@@ -28,6 +28,13 @@ class WorkTextsTests(unittest.TestCase):
             self.assertIn(phrase, main)
         self.assertNotIn("알림을 기다리기 위해", work_texts.TEXTS["mod_fork_rules"])
 
+    def test_side_default_allows_read_only_queue_status_answers(self):
+        from ciel_runtime_support.side_intake_settings import DEFAULT_SIDE_INSTRUCTION
+
+        self.assertIn('단순히 Work 보드 큐 상태만 묻는 질문', DEFAULT_SIDE_INSTRUCTION)
+        self.assertIn('work_status로 읽기 전용 조회', DEFAULT_SIDE_INSTRUCTION)
+        self.assertIn('action=answer, kind=status', DEFAULT_SIDE_INSTRUCTION)
+
     def test_ack_and_worker_guidance_cover_observed_failures(self):
         from ciel_runtime_support.side_intake_settings import DEFAULT_SIDE_INSTRUCTION
 

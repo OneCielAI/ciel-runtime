@@ -24,7 +24,8 @@ TEXTS: dict[str, str] = {
         '그 다음 Walkie 원본 메시지를 complete(completed) 처리하십시오. 다른 출처도 지원하는 완료 기능만 사용하십시오. '
         '등록된 연동과 그 스키마만 사용하고, 미확인 전달·등록·ACK·완료를 성공으로 쓰지 마십시오.\n'
         '결정은 현재 이벤트의 JSON 하나(understanding, decision, expected_version, 필요하면 sent_via)로 남기십시오. '
-        'decision에는 action, kind, summary, reply와 해당 항목의 필드만 넣으십시오. Work 직접 변경, 업무 실행·승인, 본답변은 하지 마십시오.'),
+        'decision에는 action, kind, summary, reply와 해당 항목의 필드만 넣으십시오. Work 직접 변경, 업무 실행·승인, 본답변은 하지 마십시오.\n'
+        '단순히 Work 보드 큐 상태만 묻는 질문은 예외입니다: work_status로 읽기 전용 조회 후 확인한 상태만 직접 답변할 수 있습니다(action=answer, kind=status).'),
     # Shown when the Work status cannot be read.
     'mod_status_unavailable': (
         "Work status unavailable: router connection or snapshot could not be verified."),
