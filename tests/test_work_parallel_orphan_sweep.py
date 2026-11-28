@@ -71,7 +71,7 @@ class OrphanSweepTests(unittest.TestCase):
             self.assertTrue(leases[ident]["slot"], ident)
         self.assertEqual([], result["kept"])
 
-    def test_dead_parked_worker_is_retired_without_completing_the_item(self):
+    def test_dead_parked_worker_keeps_exact_lease_for_resume(self):
         leases = {}
         for name, pid in (("dead", 11), ("live", 12), ("unknown", 13), ("legacy", None)):
             owner = {"session_pid": pid, "identity": f"birth-{pid}"} if pid else None
@@ -82,12 +82,18 @@ class OrphanSweepTests(unittest.TestCase):
                    {11: "", 12: "birth-12", 13: None}.get):
             result = sweep_module.sweep(self.store, {"claude:a"},
                                         lambda store: _orphan_preview(store, include_dead_parked=True))
-        self.assertEqual([leases["dead"]], [row["lease_id"] for row in result["released"]])
+        self.assertEqual([], result["released"])
         rows = self.store.read()["leases"]
-        self.assertEqual(("orphaned", False, None), tuple(rows[leases["dead"]][k]
-                         for k in ("state", "slot", "artifact")))
-        for name in ("live", "unknown", "legacy"):
-            self.assertEqual("waiting_input", rows[leases[name]]["state"])
+        for name in leases:
+            row = rows[leases[name]]
+            self.assertEqual(("waiting_input", False, "host-" + name),
+                             (row["state"], row["slot"], row["host_id"]))
+        # The existing resume admission can still reclaim the same lease.
+        ident = leases["dead"]
+        state, _ = self.store.reacquire(ident, expected_version=self.store.read()["version"])
+        self.assertEqual(set(rows), set(state["leases"]))
+        self.assertEqual((True, "host-dead"), (state["leases"][ident]["slot"],
+                                              state["leases"][ident]["host_id"]))
 
     def test_a_lease_the_ledger_refuses_is_kept_and_the_sweep_continues(self):
         refused = self.reserve("refused", "claude:a", owner={"session_pid": 11, "identity": "birth-11"})

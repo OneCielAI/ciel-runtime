@@ -88,7 +88,14 @@ def sweep(store: Any, live_scopes: set[str], preview: Callable[[Any], dict[str, 
             lease = leases.get(item["lease_id"]) or {}
             return (item["owner_state"] == "legacy_no_owner" and lease.get("state") == "reserved"
                     and lease.get("host_id") is None and not lease.get("dispatch_name"))
-        row = next((item for item in current["leases"] if item["lease_id"] not in tried and (
+        def awaiting_resume(item):
+            lease = leases.get(item["lease_id"]) or {}
+            # An absent launcher is not evidence that the native fork cannot
+            # resume. A parked worker already holds no execution slot.
+            return lease.get("state") == "waiting_input" and not lease.get("slot") and lease.get("host_id")
+
+        row = next((item for item in current["leases"] if item["lease_id"] not in tried
+                    and not awaiting_resume(item) and (
             item["owner_state"] == "dead"
             or (item["owner_state"] == "legacy_no_owner" and (item["scope"] not in live_scopes or stale(item))))),
             None)
