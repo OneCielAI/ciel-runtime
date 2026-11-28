@@ -38,6 +38,14 @@ class WorkForkGateTests(unittest.TestCase):
         self.assertNotIn("error", value, value.get("error"))
         return value
 
+    def test_worker_parallel_status_is_scoped_to_parent(self):
+        value = self.scenario("worker_parallel_status_scope")
+        scoped = {"scope": "claude:sess1", "hasHost": False, "denied": False}
+        self.assertEqual(scoped, value["empty"])
+        self.assertEqual(scoped, value["override"])
+        self.assertEqual({"scope": None, "hasHost": False, "denied": False}, value["unrelated"])
+        self.assertEqual({"scope": None, "hasHost": False, "denied": True}, value["missing"])
+
     def test_fork_model_follows_lease_priority_from_the_first_request(self):
         value = self.scenario("fork_model_by_host_id")
         self.assertEqual("model-p2", value["first"])

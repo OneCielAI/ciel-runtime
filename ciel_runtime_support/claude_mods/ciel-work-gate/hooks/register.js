@@ -435,18 +435,18 @@ export function register(on) {
     // own hooks never run in forks it spawned, so the read carried no session
     // and was refused; the gate names main's conversation here and drops any
     // model-supplied identity or host field. A list read shows every goal.
-    if (e.tool === PREFIX + 'work_status') {
+    const boardRead = e.tool === PREFIX + 'work_status'
+    const parallelRead = e.tool === PREFIX + 'work_parallel_status'
+    if (boardRead || parallelRead) {
       const fork = await classify($, e.agentId)
-      // A Work fork reads its own item the same way (Andy 2026-11-19: every P0
-      // fork's work_status answered "conversation identity is unavailable").
-      // Only a side fork's list read is widened to every goal.
-      if (fork.kind === 'side' || fork.kind === 'work') {
+      if (fork.kind === 'work' || (boardRead && fork.kind === 'side')) {
         const id = await $.session.id()
-        if (typeof id === 'string' && /^[A-Za-z0-9_-]{1,200}$/.test(id)) {
-          const { session_id, _host, ...rest } = e
-          return next({ ...rest, session_id: 'claude:' + id,
-            ...(fork.kind === 'side' && !rest.root_id ? { all_goals: true } : {}) })
-        }
+        if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,200}$/.test(id))
+          return { deny: DENY + 'the session identity is unavailable.' }
+        const { session_id, _host, ...rest } = e
+        // Only a side fork's board list is widened to every goal.
+        return next({ ...rest, session_id: 'claude:' + id,
+          ...(boardRead && fork.kind === 'side' && !rest.root_id ? { all_goals: true } : {}) })
       }
     }
     const input = argsOf(e)

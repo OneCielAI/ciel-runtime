@@ -154,6 +154,22 @@ await scenario('named_side_shape_is_work_fork', async () => {
   const bash = await call(gate, w, { tool: 'Bash', tool_use_id: 't1', agentId: 's3', command: 'echo' })
   return { deny: bash.result?.deny ?? null, nextCalled: bash.nextCalled }
 })
+await scenario('worker_parallel_status_scope', async () => {
+  const gate = await load(); const w = world({ rows: [workRow('f1'), { id: 'u1', type: 'general-purpose' }], leases: runningLease('f1') })
+  const tool = 'mcp__ciel-runtime-router__work_parallel_status'
+  const read = async (agentId, args = {}) => {
+    const before = w.forwarded.length
+    const result = await call(gate, w, { tool, agentId, ...args })
+    const forwarded = w.forwarded[before]
+    return { scope: forwarded?.session_id ?? null, hasHost: !!forwarded?._host, denied: !!result.result?.deny }
+  }
+  const empty = await read('f1')
+  const override = await read('f1', { session_id: 'claude:other', _host: { token: 'fake' } })
+  const unrelated = await read('u1')
+  w.$.session.id = async () => null
+  const missing = await read('f1')
+  return { empty, override, unrelated, missing }
+})
 await scenario('prebind_write_and_bash_denied_after_one_reread', async () => {
   const gate = await load(); const w = world({ rows: [workRow('f1')], leases: {} })
   const write = await call(gate, w, { tool: 'Write', tool_use_id: 't1', agentId: 'f1', file_path: WORKTREE + '\\a.txt', content: 'x' })
