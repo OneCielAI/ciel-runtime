@@ -61,10 +61,12 @@ import {startSide,pollSide,completeSide,decisionOf} from './side-intake.js'
     bareUuidRefs = decisionOf('\n\n{"understanding":"게이트 10건 판정","decision":{"action":"update","kind":"request","item_id":"n29","summary":"n29 해제: run 45571733507 성공","reply":"n29 해제","refs":[138846,160846,4c846761-5ce7-4f79-b65f-db09b5605413,226],"release_waits":[{"id":"n29","waiting_on":"run 45571733507 attempt 1 result"}]},"expected_version":0}')
   } catch (err) { bareUuidRefs = {error:String(err?.message || err)} }
   const uuidInsideText = decisionOf('{"understanding":"u","decision":{"action":"answer","kind":"status","summary":"대화 [4c846761-5ce7-4f79-b65f-db09b5605413] 확인","reply":"ok"},"expected_version":1}')
+  const singleDecisionArray = decisionOf('Correction: {"understanding":"Approval follow-up","decision":[{"action":"answer","kind":"info","summary":"Checked","reply":"Checked","ask_main":true}],"expected_version":3}')
   const noDecisionErrors = []
   for (const sample of [
     '{"analysis_focus":"Ciel host gate re-check","answer":"게이트 6건 판정","understanding":"fresh"}',
     '{"analysis_focus":"all","blockers":[{"id":"n1121"}],"decision":"string-not-object"}',
+    '{"decision":[{"action":"answer"},{"action":"update"}]}',
     '}{"no_decision":true}',
   ]) {
     try { decisionOf(sample); noDecisionErrors.push('unexpected_ok') }
@@ -155,7 +157,7 @@ import {startSide,pollSide,completeSide,decisionOf} from './side-intake.js'
   console.log(JSON.stringify({
     freshConcurrentSpawns, freshUrgentWhileBusySpawns, freshFullSpawns, freshClaims,
     missingBrace, missingBraceWithExpected, missingUnderstanding, missingNoReply,
-    escapedDecisionInSummary, noDecisionErrors, unparsedError, bareUuidRefs, uuidInsideText,
+    escapedDecisionInSummary, singleDecisionArray, noDecisionErrors, unparsedError, bareUuidRefs, uuidInsideText,
     priorityCorrection, queuePositionCorrection, missingTargetCorrection,
     bgFollowup:{resolves:bgResolves,failures:bgFailures},
   }))

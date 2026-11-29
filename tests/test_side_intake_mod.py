@@ -133,6 +133,9 @@ class SideModTests(unittest.TestCase):
         # Escaped "decision" text inside summary still extracts the real outer decision JSON.
         self.assertEqual('answer', row['escapedDecisionInSummary']['decision']['action'])
         self.assertEqual(7, row['escapedDecisionInSummary']['expected_version'])
+        self.assertEqual('answer', row['singleDecisionArray']['decision'].get('action'))
+        self.assertIs(True, row['singleDecisionArray']['decision']['ask_main'])
+        self.assertEqual(3, row['singleDecisionArray']['expected_version'])
         # Leading '{' or '}' without a valid decision object must reject cleanly instead of
         # infinite-looping in lastIndexOf(..., -1) and crashing Claude Code's hooks worker
         # (Prody 03:30Z/07:50Z, KOBE 01:00Z/03:09Z).
@@ -143,6 +146,8 @@ class SideModTests(unittest.TestCase):
             ' (top-level keys: analysis_focus, answer, understanding)',
             'side answer carries no decision JSON: a JSON object was found, but it has no decision object'
             ' (top-level keys: analysis_focus, blockers, decision; decision is a string)',
+            'side answer carries no decision JSON: a JSON object was found, but it has no decision object'
+            ' (top-level keys: decision; decision is an array)',
             'side answer carries no decision JSON: no JSON object containing "decision" was found in the answer',
         ], row['noDecisionErrors'])
         self.assertRegex(row['unparsedError'],

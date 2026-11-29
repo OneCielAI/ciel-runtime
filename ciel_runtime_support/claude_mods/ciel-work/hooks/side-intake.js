@@ -2564,7 +2564,13 @@ function parseDecisionCandidate(candidate, why) {
       if (why && !why.parse && candidate.trimStart().startsWith('{')) why.parse = line(String(error?.message || error),160)
       continue
     }
-    if (value && typeof value === 'object' && value.decision && typeof value.decision === 'object') return value
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      // A corrected answer can wrap its one decision in an array. Preserve
+      // that decision, but never choose among multiple proposed actions.
+      const wrapped = value.decision
+      const decision = Array.isArray(wrapped) && wrapped.length === 1 ? wrapped[0] : wrapped
+      if (decision && typeof decision === 'object' && !Array.isArray(decision)) return {...value, decision}
+    }
     if (why && !why.shape && value && typeof value === 'object' && !Array.isArray(value)) {
       const keys = Object.keys(value).slice(0,12).join(', ') || 'none'
       why.shape = 'top-level keys: '+keys+('decision' in value ? '; decision is '
