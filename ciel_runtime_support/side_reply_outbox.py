@@ -127,13 +127,15 @@ def prepare(state_dir, identity, receipt_id, *, config=None, source_status=False
         if previous.get('state') in ('submitting', 'uncertain', 'submitted'):
             return {'state': previous['state'], 'receipt_id': receipt_id}
         from .side_intake_inbox import unaddressed_reply
-        if (row['result'].get('action') == 'answer' and row['result'].get('kind') == 'status'
-                and route.get('source_kind') == 'external_event' and unaddressed_reply(row.get('text'))):
-            # The side read it and found nothing to answer: a status answer to an
-            # unaddressed reply is recorded, not posted. Posting it was the
-            # other agent's next event (Andy and Celly, 2026-11-19).
-            row['result']['no_reply'] = True
-        if row['result'].get('no_reply') is True:
+        result = row['result']
+        main_only_info = (result.get('kind') == 'info' and result.get('ask_main') is True
+                          and not any(result.get(key) for key in ('complaint', 'relay', 'release_waits', 'released_waits')))
+        suppress_source = (result.get('action') == 'answer'
+                           and (result.get('kind') == 'status' or main_only_info)
+                           and route.get('source_kind') == 'external_event'
+                           and unaddressed_reply(row.get('text')))
+        # Outbound suppression is separate from coordinator delivery. Keep ask_main intact.
+        if result.get('no_reply') is True or suppress_source:
             # The side judged its answer a repeat of the thread: recorded, not posted.
             row['result']['delivery'] = 'not_applicable'
             _drop_pending_outbox(row)

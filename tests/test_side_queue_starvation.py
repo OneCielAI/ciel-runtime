@@ -73,6 +73,28 @@ class SideQueueStarvationTests(unittest.TestCase):
             self.assertEqual('not_applicable', sent['state'])
             self.assertNotIn('arguments', sent)
 
+    def test_unaddressed_info_for_main_does_not_post_to_source(self):
+        for mentioned in (False, True):
+            with self.subTest(mentioned=mentioned), tempfile.TemporaryDirectory() as raw:
+                root = Path(raw)
+                inbox = SideIntakeInbox(root, IDENTITY)
+                store = session_work_plan_store(root, IDENTITY)
+                event = json.loads(walkie_event('210', 'status only'))
+                event['data'].update(reply_to_message_id='209', sender_id='other-agent')
+                event['data']['message_context']['mention_ids'] = ['main'] if mentioned else []
+                key = inbox.receive(json.dumps(event), 'echo:210', route={'source_kind': 'external_event', 'channel': 'external:default'})['receipt_id']
+                leased = claim(root, IDENTITY, 'side-1')
+                result = apply(store, key, {'action': 'answer', 'kind': 'info', 'summary': 's',
+                                           'reply': 'for main', 'ask_main': True}, store.read()['version'])
+                self.assertTrue(result['ask_main'])
+                finish(root, IDENTITY, key, leased['generation'], result)
+                sent = prepare(root, IDENTITY, key, config={'work_side_intake': {'enabled': True}})
+                if mentioned:
+                    self.assertIn('arguments', sent)
+                else:
+                    self.assertEqual('not_applicable', sent['state'])
+                    self.assertNotIn('arguments', sent)
+
     def test_no_reply_applies_only_when_nothing_reaches_anyone(self):
         asks = {'action': 'answer', 'kind': 'status', 'summary': 's', 'reply': 'r', 'no_reply': True, 'ask_main': True}
         validate(asks)
