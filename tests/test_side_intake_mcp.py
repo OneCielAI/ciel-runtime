@@ -31,6 +31,37 @@ class SideMcpTests(unittest.TestCase):
             load_config=lambda:self.config, state_dir=self.root,
             respond=lambda _id,text,error=False:{'text':text,'error':error})
 
+    def test_completed_walkie_reply_cannot_create_work(self):
+        self._claim()
+        event = {'type': 'com.ciel.walkie.support.message', 'data': {
+            'conversation': '34886995-4a66-4527-a618-814e9cb0a5bf', 'message_id': '210',
+            'event_type': 'message.created', 'reply_to_message_id': '209',
+            'message_context': {'thread_task': {'status': 'complete'}, 'mention_ids': []}}}
+        self.inbox.receive(json.dumps(event), 'completed-reply', route={'source_kind': 'external_event'})
+        receipt = self._claim()
+        host = {'token': 'x'*40, 'receipt_id': receipt['receipt_id'], 'generation': receipt['generation']}
+        response = self.invoke('work_side_resolve', {'decision': {'action': 'create', 'kind': 'request',
+            'summary': 'new work', 'title': 'new work', 'reply': 'queued', 'refs': ['210'],
+            'ask_main': True}}, host)
+        self.assertFalse(response['error'], response)
+        result = json.loads(response['text'])['result']
+        self.assertEqual([], self.store.read()['nodes'])
+        self.assertTrue(result['no_reply'])
+        self.assertNotIn('ask_main', result)
+
+    def test_completed_thread_guard_preserves_addressed_and_open_replies(self):
+        from ciel_runtime_support.side_intake_inbox import completed_unaddressed_walkie_reply
+
+        for status, mentions, sender, expected in (
+            ('complete', [], 'agent', True), ('complete', ['target'], 'agent', False),
+            ('complete', [], 'requester', False), ('progress', [], 'agent', False),
+        ):
+            event = {'type': 'com.ciel.walkie.support.message', 'data': {
+                'event_type': 'message.created', 'reply_to_message_id': '209', 'sender_id': sender,
+                'message_context': {'mention_ids': mentions, 'thread_task': {
+                    'status': status, 'requester_id': 'requester'}}}}
+            self.assertEqual(expected, completed_unaddressed_walkie_reply(json.dumps(event)))
+
     def test_claim_prepares_operator_owned_walkie_prefetch(self):
         self._claim()  # Consume the earlier fixture event.
         event_text=json.dumps({'type':'com.ciel.walkie.support.message','data':{'conversation':'34886995-4a66-4527-a618-814e9cb0a5bf','message_id':'118635'}})

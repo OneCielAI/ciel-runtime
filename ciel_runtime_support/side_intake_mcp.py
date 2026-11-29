@@ -735,6 +735,13 @@ def run(name, args, config, state_dir, identity, store):
         source_has_ids = (_resolve_source_identity((row or {}).get('text')) is not None and not gate_check
                           and not isinstance(saved, dict))
         validate(decision, source_has_ids=source_has_ids, strict_releases=not isinstance(saved, dict))
+        if decision.get('action') == 'create' and route.get('source_kind') == 'external_event':
+            from .side_intake_inbox import completed_unaddressed_walkie_reply
+            prior = store.read().get('side_decisions', {}).get(key, {})
+            if (completed_unaddressed_walkie_reply((row or {}).get('text'))
+                    and prior.get('result', {}).get('action') != 'create'):
+                decision = {'action': 'answer', 'kind': 'status', 'summary': decision['summary'],
+                            'reply': decision['summary'], 'no_reply': True}
         if config.get('work_mode', True) is not True and decision.get('action') not in ('answer', 'clarify'):
             raise WorkPlanError('Work is off; answering allowed, queue mutation denied')
         # A handoff follow-up carries main's own answer back to the source. Its

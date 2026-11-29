@@ -257,6 +257,16 @@ def unaddressed_reply(text: Any) -> bool:
     return not (isinstance(sender, str) and sender and sender == requester)
 
 
+def completed_unaddressed_walkie_reply(text: Any) -> bool:
+    if not unaddressed_reply(text):
+        return False
+    body = json.loads(text)
+    context = body['data']['message_context']
+    task = context.get('thread_task')
+    return (body.get('type') == 'com.ciel.walkie.support.message'
+            and isinstance(task, dict) and task.get('status') == 'complete')
+
+
 class SideIntakeInbox:
     def __init__(self, state_dir: Path, session_id: str) -> None:
         from .work_session_lineage import IDENTITY
