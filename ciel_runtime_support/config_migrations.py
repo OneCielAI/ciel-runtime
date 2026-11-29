@@ -570,6 +570,18 @@ def apply_config_migrations(cfg: dict[str, Any], *, policy: ConfigMigrationPolic
                     custom.append("deepseek-v4.1-flash:1017-cloud")
         migrations[marker] = True
 
+    marker = "alitoken_catalog_20261129"
+    if not migrations.get(marker):
+        from .providers.alibaba import ALIBABA_TOKEN_PLAN_NOVEMBER_MODELS
+
+        pcfg = cfg.get("providers", {}).get("alitoken", {})
+        if isinstance(pcfg, dict) and isinstance(pcfg.get("custom_models"), list):
+            custom = pcfg["custom_models"]
+            known = {normalize_model_id("alitoken", str(model)) for model in custom}
+            custom.extend(model for model in ALIBABA_TOKEN_PLAN_NOVEMBER_MODELS
+                          if normalize_model_id("alitoken", model) not in known)
+        migrations[marker] = True
+
     marker = "alitoken_deepseek_v41_flash_1017_20261019"
     if not migrations.get(marker):
         pcfg = cfg.get("providers", {}).get("alitoken", {})

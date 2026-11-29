@@ -138,7 +138,11 @@ ALIBABA_MODEL_STUDIO_MODELS = (
     "kimi-k2.7-code",
     "MiniMax-M2.5",
 )
-ALIBABA_TOKEN_PLAN_MODELS = (
+# Singapore Token Plan supported models, November 2026. The legacy
+# coding.dashscope endpoint is a separate product, not this plan catalog.
+QWEN4_MAX_MODEL = "qwen4-max"
+ALIBABA_TOKEN_PLAN_NOVEMBER_MODELS = (QWEN4_MAX_MODEL, "deepseek-v4.1-flash-1017")
+_LEGACY_TOKEN_PLAN_MODELS = (
     *ALIBABA_SINGAPORE_PLAN_TEXT_MODELS,
     "qwen3.6-plus",
     "deepseek-v4-flash",
@@ -151,10 +155,15 @@ ALIBABA_TOKEN_PLAN_MODELS = (
     "glm-5",
     "MiniMax-M2.5",
 )
+ALIBABA_TOKEN_PLAN_MODELS = (
+    *ALIBABA_TOKEN_PLAN_NOVEMBER_MODELS,
+    *_LEGACY_TOKEN_PLAN_MODELS,
+)
 ALIBABA_INDIVIDUAL_TOKEN_PLAN_MODELS = tuple(
-    model for model in ALIBABA_TOKEN_PLAN_MODELS if model != KIMI_K3_MODEL
+    model for model in _LEGACY_TOKEN_PLAN_MODELS if model != KIMI_K3_MODEL
 )
 _RESPONSES_MODEL_PREFIXES = (
+    "qwen4-max",
     "qwen3.8-max",
     "qwen3.8-flash",
     "qwen3.7-max",
@@ -306,6 +315,23 @@ class AlibabaModelStudioProviderAdapter(HttpBearerProviderAdapter):
     def model_configuration_profile(
         self, config: ProviderConfig
     ) -> tuple[Mapping[str, Any], str | None]:
+        if self._clean_model(config.model) == QWEN4_MAX_MODEL:
+            catalog = deepcopy(QWEN38_CODEX_CATALOG)
+            catalog["supported_reasoning_levels"] = [
+                entry for entry in catalog["supported_reasoning_levels"]
+                if entry["effort"] in {"low", "high", "xhigh"}
+            ]
+            catalog["default_reasoning_level"] = "high"
+            return ({
+                "context_window": 1_000_000,
+                "max_model_len": 1_000_000,
+                "max_output_tokens": 131_072,
+                "auto_compact_window": 900_000,
+                "codex_auto_compact_window": 900_000,
+                "effort_level": "high",
+                "model_profile": "qwen4-max-1m",
+                "codex_model_catalog": catalog,
+            }, None)
         if self._is_kimi_k3(config.model):
             return (
                 {
@@ -420,6 +446,8 @@ class AlibabaModelStudioProviderAdapter(HttpBearerProviderAdapter):
             or config.options.get("effort_level")
             or "xhigh"
         ).strip().lower()
+        if self._clean_model(model) == QWEN4_MAX_MODEL:
+            return self._normalize_qwen4_effort(value)
         if self._is_qwen38(model):
             return self._normalize_qwen38_effort(value)
         return value if value in _EFFORTS else "xhigh"
@@ -461,6 +489,8 @@ class AlibabaModelStudioProviderAdapter(HttpBearerProviderAdapter):
             projected["effort"] = (
                 cls._normalize_qwen38_responses_effort(effort)
                 if cls._is_qwen38(model)
+                else cls._normalize_qwen4_effort(effort)
+                if cls._clean_model(model) == QWEN4_MAX_MODEL
                 else effort if effort in _EFFORTS else "xhigh"
             )
             request["reasoning"] = projected
@@ -548,6 +578,15 @@ class AlibabaModelStudioProviderAdapter(HttpBearerProviderAdapter):
             request.pop("reasoning_effort", None)
             request.pop("reasoning", None)
             request.pop("preserve_thinking", None)
+
+    @staticmethod
+    def _normalize_qwen4_effort(value: Any) -> str:
+        effort = str(value).strip().lower()
+        if effort in {"minimal", "low"}:
+            return "low"
+        if effort in {"max", "xhigh"}:
+            return "xhigh"
+        return "high"
 
     @staticmethod
     def _normalize_qwen38_effort(value: Any) -> str:

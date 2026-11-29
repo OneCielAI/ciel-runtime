@@ -59,6 +59,35 @@ class AlibabaProviderTests(unittest.TestCase):
         )
         self.assertEqual("ap-southeast-1", config["region"])
 
+    def test_token_plan_november_catalog_and_existing_config(self):
+        models = ("qwen4-max", "deepseek-v4.1-flash-1017")
+        self.assertTrue(set(models).issubset(self.token_config()["custom_models"]))
+        self.assertNotIn("qwen4-max-preview", self.token_config()["custom_models"])
+        config = self.token_config()
+        self.assertEqual("openai_responses", ciel_runtime.select_provider_protocol(
+            "alitoken", config, "openai_responses", "qwen4-max"))
+        config["current_model"] = "qwen4-max"
+        ciel_runtime.apply_provider_model_profile("alitoken", config)
+        self.assertEqual(131_072, config["max_output_tokens"])
+        catalog = config["codex_model_catalog"]
+        self.assertEqual(983_616, catalog["context_window"])
+        self.assertEqual("high", catalog["default_reasoning_level"])
+        self.assertEqual(["low", "high", "xhigh"], [row["effort"] for row in catalog["supported_reasoning_levels"]])
+        from ciel_runtime_support.providers.alibaba import AlibabaTokenPlanProviderAdapter
+        adapter = AlibabaTokenPlanProviderAdapter()
+        for requested, expected in (("minimal", "low"), ("medium", "high"), ("max", "xhigh")):
+            payload = {"reasoning": {"effort": requested}}
+            adapter._normalize_responses(payload, "qwen4-max")
+            self.assertEqual(expected, payload["reasoning"]["effort"])
+        saved = {"migrations": {"alibaba_singapore_plan_catalog_20260918": True},
+                 "providers": {"alitoken": {"current_model": "private", "custom_models": ["private"]}}}
+        for _ in range(2):
+            ciel_runtime.apply_config_migrations(saved)
+        token = saved["providers"]["alitoken"]
+        self.assertEqual("private", token["current_model"])
+        for model in models:
+            self.assertEqual(1, token["custom_models"].count(model))
+
     def test_token_plan_enables_session_cache_only_on_responses_requests(self):
         config = self.token_config(api_key="sk-test")
 
