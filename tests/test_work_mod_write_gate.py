@@ -689,6 +689,16 @@ class WorkModWriteGateTests(unittest.TestCase):
         result.pop('scenario', None)
         self.assertEqual({'settled': True, 'wakes': 1, 'immediate': 0, 'afterWaiting': 1, 'repeated': 1}, result)
 
+    def test_sendmessage_distinguishes_unreadable_empty_and_planning_boards(self):
+        for mode, reason in [('timeout', 'router-timeout'), ('empty', 'no active goal'),
+                             ('planning', 'not in the executing phase')]:
+            with self.subTest(mode=mode):
+                result = self.run_scenario('sendmessage-resume-diagnostics', mode)
+                self.assertFalse(result['sent'])
+                for text in (reason, 'n2', 'L1', 'claude:S1'):
+                    self.assertIn(text, result['deny'])
+                self.assertNotIn('sensitive fixture', result['deny'])
+
     def test_sendmessage_goes_on_when_the_host_already_resumed_the_same_worker(self):
         # Celly 2026-11-20 n1041: HEAD denied with "could not return to running:
         # Parallel read failed: transition" although the worker was running.

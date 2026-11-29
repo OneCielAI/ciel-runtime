@@ -3172,8 +3172,24 @@ async function parallelToolCall($, e, next) {
     const state = gate.state
     if (lease) {
       if (state.policy.paused) return { deny: 'Work parallel is paused; its workers cannot resume.' }
-      const board = await readSnapshot($, await sessionId($))
-      if (!board || board.phase !== 'executing') return { deny: 'Work approval must be restored before resuming workers.' }
+      let scope = 'unavailable', board
+      const target = () => 'Work item ' + clipped(lease.item_id, 64) + ' (lease ' + clipped(lease.id, 64)
+        + (lease.goal_id ? ', goal ' + clipped(lease.goal_id, 64) : '') + ', session ' + scope + ')'
+      try {
+        scope = await sessionId($)
+        board = await readSnapshot($, scope)
+      } catch (error) {
+        const stage = /^(?:router-(?:timeout|disconnected|auth|call|error)|snapshot-(?:parse|paged|schema))$/.test(error?.stage || '')
+          ? error.stage : 'snapshot-unavailable'
+        return { deny: target() + ': Work board could not be verified [' + stage
+          + ']. Check /work-mode status and retry after the board is readable; approval was not evaluated.' }
+      }
+      if (board.enabled === false) return { deny: target() + ': Work mode is disabled for this session.' }
+      if (board.phase !== 'executing') {
+        if (!board.active_root) return { deny: target() + ': This session has no active goal. Verify the original Work session before resuming.' }
+        return { deny: target() + ': The Work board is not in the executing phase (active goal '
+          + clipped(board.active_root.id, 64) + '). Check the goal and its execution approval before resuming.' }
+      }
       // A question-wait lease gave its execution slot back while parked. The
       // same worker needs a slot again before SendMessage resumes it; if the
       // five active slots are busy, it remains recorded as waiting.

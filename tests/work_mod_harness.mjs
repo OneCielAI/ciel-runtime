@@ -2135,6 +2135,21 @@ const scenarios = {
   // Celly 2026-11-20 (n1041): the host's parked resume moved the lease to
   // running between main's SendMessage read and its resume transition; the
   // transition was refused ("transition") and main's message was blocked.
+  async 'sendmessage-resume-diagnostics'() {
+    const mode = process.argv[3]
+    const { $ } = host(async tool => {
+      if (tool === 'work_status') {
+        if (mode === 'timeout') throw new Error('timeout sensitive fixture')
+        if (mode === 'empty') return text({ ...snapshot('planning'), total: 0, active_root: null })
+        return text(snapshot('planning'))
+      }
+      return text({ version: 9, policy: { enabled: true, paused: false }, leases: { L1: {
+        id: 'L1', item_id: 'n2', goal_id: 'n1', role: 'worker', state: 'waiting_input', host_id: 'agent-wait', slot: true,
+      } } })
+    })
+    const out = await handlers['tool.call']($, { tool: 'SendMessage', to: 'agent-wait', message: 'continue' }, next({ sent: true }))
+    return { sent: out?.sent === true, deny: out?.deny || null }
+  },
   async 'sendmessage-after-the-host-already-resumed-the-worker'() {
     const lease = { id: 'L1', item_id: 'n2', role: 'worker', state: 'waiting_input', host_id: 'agent-wait', slot: true, plan_version: 7 }
     const other = process.argv[3] === 'other-worker'
