@@ -49,6 +49,9 @@ const ROUTER_HOST_ONLY = new Set(['work_priority_command'].map(tool => PREFIX + 
 // The side default instruction already forbade this, but only as text: a fresh
 // side actor runs on main's system prompt, whose Work rules name these tools.
 const WORK_TOOL_PREFIX = PREFIX + 'work_'
+const SIDE_WALKIE_READS = new Set(['walkie_read_messages', 'walkie_knowledge_search',
+  'walkie_search_tools', 'walkie_identity'].map(tool => 'mcp__walkie__' + tool))
+const SIDE_WALKIE_READ_OPERATIONS = new Set(['threads.read', 'messages.work.get'])
 const SIDE_ROUTER_READS = new Set(['work_status', 'work_parallel_status', 'work_proposal_status',
   'work_side_code_read', 'work_side_code_search'].map(tool => PREFIX + tool))
 const SIDE_DENY = 'Ciel Work side gate: '
@@ -293,12 +296,14 @@ async function judge($, tool, input, agentId, callId) {
   const started = Date.now()
   const fork = await classify($, agentId)
   if (fork.kind === 'side') {
-    // Every other side call stays untouched, as before.
-    if (!tool.startsWith(WORK_TOOL_PREFIX) || SIDE_ROUTER_READS.has(tool)) return null
-    note($, 'decision agent=' + shortId(agentId) + ' tool=' + tool + ' verdict=deny rule=side-work-write'
+    if (SIDE_ROUTER_READS.has(tool) || READ_TOOLS.has(tool) || SIDE_WALKIE_READS.has(tool)
+        || (tool === 'mcp__walkie__walkie_call_tool' && SIDE_WALKIE_READ_OPERATIONS.has(input?.operation_id))) return null
+    const work = tool.startsWith(WORK_TOOL_PREFIX)
+    const rule = work ? 'side-work-write' : 'side-read-only'
+    note($, 'decision agent=' + shortId(agentId) + ' tool=' + tool + ' verdict=deny rule=' + rule
       + (callId ? ' call=' + shortId(callId) : ''))
-    return { verdict: 'deny', rule: 'side-work-write', reason: SIDE_DENY + tool.slice(PREFIX.length)
-      + ' is not available to a side actor. Put the Work change in your decision JSON; the host records it.' }
+    return { verdict: 'deny', rule, reason: SIDE_DENY + (work ? tool.slice(PREFIX.length) : tool)
+      + ' is not available to a side actor. Put your response in the decision JSON; the host handles it.' }
   }
   if (fork.kind !== 'work') return null
   const result = await decide($, tool, input, agentId, fork)

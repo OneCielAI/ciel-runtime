@@ -137,6 +137,9 @@ await scenario('side_actor_board_write_denied', async () => {
     codeSearch: await go(54, { tool: 'mcp__ciel-runtime-router__work_side_code_search', pattern: 'x' }),
     bash: await go(55, { tool: 'Bash', command: 'echo' }),
     walkie: await go(56, { tool: 'mcp__walkie__walkie_call_tool', operation_id: 'messages.work.get' }),
+    fileWrite: await go(57, { tool: 'Write', file_path: 'C:/fixture.txt', content: 'fixture' }),
+    externalWrite: await go(58, { tool: 'mcp__walkie__walkie_call_tool', operation_id: 'admin_changes.create' }),
+    directReply: await go(59, { tool: 'mcp__walkie__walkie_send_message' }),
     routerCalls: routerCalls(w).length,
   }
 })

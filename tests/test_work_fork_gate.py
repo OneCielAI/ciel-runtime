@@ -73,7 +73,7 @@ class WorkForkGateTests(unittest.TestCase):
         # No main model chosen: the inherited engine model, main's own, not model-side.
         self.assertEqual(ALIAS_MAIN, value["inherit"])
         # Still a side fork for every other gate rule.
-        self.assertTrue(value["sideBashNext"])
+        self.assertFalse(value["sideBashNext"])
         # Fresh-session side actor retry uses main's model the same way.
         self.assertEqual("ciel-runtime-p-chosen", value["freshWithMain"])
         self.assertEqual(ALIAS_MAIN, value["freshInherit"])
@@ -153,21 +153,23 @@ class WorkForkGateTests(unittest.TestCase):
             self.assertIn("decision", result["deny"])
         self.assertFalse(value["checkNext"])
         self.assertIn("work_node_update", value["checkDeny"])
-        # Reads, the side-only code reads, and every non-Work tool still pass.
-        for key in ("status", "parallelStatus", "proposalStatus", "codeRead", "codeSearch", "bash", "walkie"):
+        for key in ("fileWrite", "externalWrite", "directReply", "bash"):
+            self.assertFalse(value[key]["next"], key)
+            self.assertTrue(value[key]["deny"].startswith("Ciel Work side gate: "), key)
+        for key in ("status", "parallelStatus", "proposalStatus", "codeRead", "codeSearch", "walkie"):
             self.assertTrue(value[key]["next"], key)
             self.assertIsNone(value[key]["deny"], key)
         # The rule needs no router read.
         self.assertEqual(0, value["routerCalls"])
 
-    def test_exact_side_actor_shape_is_untouched(self):
+    def test_exact_side_actor_shape_is_read_only(self):
         side = self.scenario("side_actor_passes")
-        self.assertTrue(side["bashNext"])
+        self.assertFalse(side["bashNext"])
         # A side actor's own work_side_resolve is a board write (side default
         # instruction: no work_* create/update/execute/report/handoff/resolve).
         self.assertFalse(side["resolveNext"])
         self.assertEqual(0, side["routerCalls"])
-        self.assertTrue(self.scenario("side_actor_by_row_after_reload")["bashNext"])
+        self.assertFalse(self.scenario("side_actor_by_row_after_reload")["bashNext"])
         named = self.scenario("named_side_shape_is_work_fork")
         self.assertFalse(named["nextCalled"])
         self.assertIn("unrecognized ciel-work fork", named["deny"])
