@@ -2261,8 +2261,7 @@ def _publish_pending_review(store, identity, lease):
         _close_recovered_predecessor(store, lease["id"])
         return
     reviews = finalization(store)
-    state = reviews.read()
-    reviews.pending(facts, expected_version=state["version"])
+    _finalization_write(reviews, lambda version: reviews.pending(facts, expected_version=version))
     # A real, verifiable review replaces an undecided stranded row for this lease.
     _close_stranded(store, lease["id"], undecided_only=True)
     _close_recovered_predecessor(store, lease["id"])

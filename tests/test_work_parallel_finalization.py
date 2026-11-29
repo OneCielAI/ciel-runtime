@@ -138,6 +138,24 @@ class MainReviewTests(unittest.TestCase):
 
     # Projection --------------------------------------------------------------
 
+    def test_pending_review_retries_finalization_version_race(self):
+        reserve, _, _ = self.completed()
+        lease_id = reserve["lease_id"]
+        original = WorkParallelFinalizationStore.pending
+        injected = []
+
+        def pending(store, facts, *, expected_version):
+            if not injected:
+                injected.append(True)
+                raise m.WorkParallelConflict("Work finalization changed; reread")
+            return original(store, facts, expected_version=expected_version)
+
+        with patch.object(WorkParallelFinalizationStore, "pending", pending):
+            self.idle(lease_id)
+        self.assertTrue(injected)
+        self.assertEqual("pending", self.review_row(lease_id)["state"])
+        self.assertEqual([lease_id], [row["lease_id"] for row in self.call("status", {})["review"]["pending"]])
+
     def test_projection_waits_for_receipt_and_positive_idle_then_is_bounded(self):
         reserve, workspace, artifact = self.completed()
         # Completion alone (slot released, no positive idle) publishes nothing.
