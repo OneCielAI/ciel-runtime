@@ -859,12 +859,17 @@ def dispatch_work_tool(
                 and not args.get('root_id') and args.get('projection') != 'phase'):
             from .side_intake_inbox import SideIntakeInbox
             state = json.loads(output)
-            receipts = SideIntakeInbox(state_dir, identity).summaries()
-            # Ordinary Work status can reach the main model. Full originals and
-            # side conversations belong only in the host-only side-status pane.
-            state['side_inbox_receipts'] = [
-                {key: row[key] for key in ('receipt_id', 'stage', 'item_id', 'external_ack')}
-                for row in receipts]
+            try:
+                receipts = SideIntakeInbox(state_dir, identity).summaries()
+            except PermissionError:
+                # Side receipt enrichment is not authoritative for the board.
+                state['side_inbox_receipts_unavailable'] = True
+            else:
+                # Ordinary Work status can reach the main model. Full originals and
+                # side conversations belong only in the host-only side-status pane.
+                state['side_inbox_receipts'] = [
+                    {key: row[key] for key in ('receipt_id', 'stage', 'item_id', 'external_ack')}
+                    for row in receipts]
             if state.get('side_reviews'):
                 # Main must know whether the person actually received each answer.
                 from .side_review import with_delivery

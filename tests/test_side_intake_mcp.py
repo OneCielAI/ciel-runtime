@@ -862,6 +862,18 @@ class SideMcpTests(unittest.TestCase):
         self.assertTrue(failure['reason'].startswith('Side router operation failed: work_side_resolve'))
         self.assertIsNone(json.loads(self.invoke('work_side_claim',{'owner':'actor'})['text'])['claim'])
 
+    def test_main_status_preserves_board_when_side_summary_access_is_denied(self):
+        from unittest.mock import patch
+
+        with patch.object(SideIntakeInbox, 'summaries', side_effect=PermissionError('private fixture path')):
+            status = self.invoke('work_status', {'format': 'json'})
+        self.assertFalse(status['error'], status)
+        board = json.loads(status['text'])
+        self.assertIsInstance(board['version'], int)
+        self.assertTrue(board['side_inbox_receipts_unavailable'])
+        self.assertNotIn('side_inbox_receipts', board)
+        self.assertNotIn('private fixture path', status['text'])
+
     def test_main_status_never_contains_side_original_or_answer(self):
         status=self.invoke('work_status',{'format':'json'})
         self.assertFalse(status['error'])
