@@ -254,6 +254,14 @@ TEXTS: dict[str, str] = {
 }
 
 
+FORK_EXIT_REQUIRED = (
+    "This Work fork is still recorded as running. Before ending the turn, use work_parallel_report "
+    "with the original assignment's exact lease_id and worker_token. Submit completion only if the "
+    "result and its verification are ready; otherwise submit a structured handoff with completed work, "
+    "remaining checks, blockers, workspace and next step. If you need an answer, report a question instead. "
+    "Do not fabricate results or credentials."
+)
+
 MOD_PREFIX = "mod_"
 MOD_TEXTS_FILE = "texts.generated.js"
 

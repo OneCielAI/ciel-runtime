@@ -241,6 +241,8 @@ async function decide($, tool, input, agentId, fork) {
   if (tool.startsWith(PREFIX))
     return deny('router', tool.slice(PREFIX.length) + ' is not available to ' + who
       + '; a worker reports only through work_parallel_report with its worker_token.')
+  if (tool === 'SendMessage') return deny('tool', 'SendMessage is not available to ' + who
+    + '. Use work_parallel_report with the original lease_id and worker_token: question for main input, handoff for unfinished work, or completion for a verified result.')
   const fileWrite = FILE_WRITES.has(tool)
   if (!fileWrite && !SHELLS.has(tool) && !tool.startsWith('mcp__'))
     return deny('tool', tool + ' is not available to ' + who + '.')
@@ -401,6 +403,22 @@ function requestModel(names, current) {
 }
 
 export function register(on) {
+  on('classic.SubagentStop', async ($, e, next) => {
+    // One corrective turn; native interruption and post-exit salvage stay independent.
+    if (e.stop_hook_active || typeof e.agent_id !== 'string' || !e.agent_id) return next(e)
+    const fork = await classify($, e.agent_id)
+    if (fork.kind !== 'work') return next(e)
+    try {
+      const status = await routerJson($, 'work_parallel_status', { projection:'gate', host_id:e.agent_id })
+      const leases = Object.values(status?.leases || {}).filter(lease => lease?.host_id === e.agent_id)
+      if (leases.length === 1 && leases[0].state === 'running' && typeof status.fork_exit_required === 'string'
+          && status.fork_exit_required.trim()) return {block:status.fork_exit_required}
+    } catch {
+      note($, 'fork-exit-status-unreadable agent=' + shortId(e.agent_id))
+    }
+    return next(e)
+  })
+
   on('agent.spawn', async ($, e, next) => {
     // Parity row 10: a Work fork never starts agents.
     if (typeof e.parentAgentId === 'string' && e.parentAgentId) {

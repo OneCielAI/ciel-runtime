@@ -117,6 +117,12 @@ class WorkForkGateTests(unittest.TestCase):
         hooks = json.loads((GATE_DIR / "hooks" / "hooks.json").read_text(encoding="utf-8"))
         self.assertEqual(["./register.js"], hooks["modules"])
 
+    def test_work_fork_normal_stop_requires_report_once(self):
+        row = self.scenario('work_fork_exit_contract')
+        self.assertEqual({'block': 'Submit or hand off this lease.'}, row['first'])
+        for key in ('repeated', 'unrelated', 'submitted', 'parked', 'unavailable'):
+            self.assertEqual({}, row[key], key)
+
     def test_gate_version_literal(self):
         source = (GATE_DIR / "hooks" / "register.js").read_text(encoding="utf-8")
         self.assertEqual(["1"], re.findall(r"^const GATE_VERSION = '([^']+)'$", source, re.M))

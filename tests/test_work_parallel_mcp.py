@@ -583,6 +583,18 @@ class WorkParallelMCPTests(unittest.TestCase):
         self.assertEqual(s.read()["leases"][ident]["state"], "running")
 
 
+    def test_fork_exit_instruction_requires_authenticated_exact_running_fork(self):
+        _, _, _, run = self.env
+        ident = launch(self.env)
+        for host, target in ((None, "agent-1"), ({}, "other")):
+            self.assertNotIn("fork_exit_required", run("status", host, projection="gate", host_id=target))
+        row = run("status", {}, projection="gate", host_id="agent-1")
+        self.assertIn("work_parallel_report", row["fork_exit_required"])
+        self.assertEqual([ident], list(row["leases"]))
+        run("event", {"agent_id": "agent-1"}, event="question", lease_id=ident,
+            plan_version=7, evidence="need input")
+        self.assertNotIn("fork_exit_required", run("status", {}, projection="gate", host_id="agent-1"))
+
     def test_auth_and_default_capability(self):
         env = self.env
         s, b, c, run = env

@@ -3876,6 +3876,9 @@ def _gate_project(store, identity, board, *, host_id=None, models_only=False, fo
                         pass
             leases[ident] = row
         view["leases"] = leases
+        if target_host is not None and not for_model and len(leases) == 1 and next(iter(leases.values()))["state"] == "running":
+            from .work_texts import FORK_EXIT_REQUIRED
+            view["fork_exit_required"] = FORK_EXIT_REQUIRED
     if (models_only or for_model) and isinstance(config, dict):
         try:
             from .work_fork_models import projection as fork_model_projection

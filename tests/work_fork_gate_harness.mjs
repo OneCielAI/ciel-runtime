@@ -43,7 +43,8 @@ function world(options = {}) {
         let value
         if (tool === 'work_parallel_status') {
           const leases = w.leaseSequence ? (w.leaseSequence.shift() ?? w.leases) : w.leases
-          value = { version: 7, leases, ...(options.forkModels ? { fork_models: options.forkModels } : {}) }
+          value = { version: 7, leases, ...(options.forkModels ? { fork_models: options.forkModels } : {}),
+            ...(options.exitText ? { fork_exit_required: options.exitText } : {}) }
         } else if (tool === 'work_status') value = w.board
         else return { isError: true, content: [{ type: 'text', text: 'unexpected tool ' + tool }] }
         if (w.paged) {
@@ -89,6 +90,25 @@ async function scenario(name, fn) {
   try { out[name] = await fn() } catch (error) { out[name] = { error: String(error?.stack || error) } }
 }
 
+await scenario('work_fork_exit_contract', async () => {
+  const gate = await load()
+  const w = world({ rows:[workRow('f1'), { id:'u1', type:'fork' }], leases:runningLease('f1'), exitText:'Submit or hand off this lease.' })
+  const stop = (agent_id, stop_hook_active = false) => {
+    const next = async () => ({})
+    return gate.hooks['classic.SubagentStop']?.(w.$, { agent_id, stop_hook_active }, next)
+  }
+  const first = await stop('f1')
+  const repeated = await stop('f1', true)
+  const unrelated = await stop('u1')
+  w.leases = runningLease('f1', {state:'submitted'})
+  const submitted = await stop('f1')
+  w.leases = runningLease('f1', {state:'waiting_input'})
+  const parked = await stop('f1')
+  w.leases = runningLease('f1')
+  w.routerFails = true
+  const unavailable = await stop('f1')
+  return { first, repeated, unrelated, submitted, parked, unavailable }
+})
 await scenario('main_write_passes', async () => {
   const gate = await load(); const w = world()
   const r = await call(gate, w, { tool: 'Write', tool_use_id: 't1', file_path: 'C:/x/a.txt', content: '' })
