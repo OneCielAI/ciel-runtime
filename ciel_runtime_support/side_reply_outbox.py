@@ -3,7 +3,8 @@ import time
 import uuid
 
 from .channel_message_repository import exclusive_file_lock
-from .side_intake_inbox import SideIntakeInbox, reply_retry_pin as retry_pin
+from .side_intake_inbox import (SideIntakeInbox, completed_unmentioned_walkie_reply,
+                                reply_retry_pin as retry_pin, unaddressed_reply)
 from .side_notice import PIN_REF
 from .stat_verdict_cache import StatVerdictCache
 from .work_plan_tree import WorkPlanError
@@ -53,11 +54,26 @@ def pending(state_dir, identity, limit=10):
     return rows
 
 
+def _reply_original(inbox, row):
+    event_key = str(row.get('event_key') or '')
+    if event_key.startswith('handoff:'):
+        # The follow-up routes to the original receipt, not its synthetic text.
+        source = inbox._load(event_key[len('handoff:'):])
+        return source.get('text', '') if source else ''
+    return row.get('text', '')
+
+
+def _closed_source_reply(row, original):
+    return ((row.get('route') or {}).get('source_kind') == 'external_event'
+            and completed_unmentioned_walkie_reply(original))
+
+
 def _prepare_failure(inbox, receipt_id, row, config):
     """The source learns the truth: not processed, handed to main (no ACK prefix)."""
     from .side_reply_connector import prepare as connector_prepare
-    connector = connector_prepare(config or {}, row.get('route') or {}, receipt_id, FAILURE_TEXT, 'status',
-                                  original=row.get('text', ''))
+    original = row.get('text', '')
+    connector = None if _closed_source_reply(row, original) else connector_prepare(
+        config or {}, row.get('route') or {}, receipt_id, FAILURE_TEXT, 'status', original=original)
     if connector is None:
         row['outbox'] = {'state': 'not_applicable', 'updated_at': time.time(), 'failure_reply': True}
         inbox._save_file(inbox._event_path('pending', receipt_id), row)
@@ -126,7 +142,6 @@ def prepare(state_dir, identity, receipt_id, *, config=None, source_status=False
         route = row.get('route', {})
         if previous.get('state') in ('submitting', 'uncertain', 'submitted'):
             return {'state': previous['state'], 'receipt_id': receipt_id}
-        from .side_intake_inbox import unaddressed_reply
         result = row['result']
         main_only_info = (result.get('kind') == 'info' and result.get('ask_main') is True
                           and not any(result.get(key) for key in ('complaint', 'relay', 'release_waits', 'released_waits')))
@@ -135,8 +150,9 @@ def prepare(state_dir, identity, receipt_id, *, config=None, source_status=False
                            and route.get('source_kind') == 'external_event'
                            and unaddressed_reply(row.get('text')))
         # Outbound suppression is separate from coordinator delivery. Keep ask_main intact.
-        if result.get('no_reply') is True or suppress_source:
-            # The side judged its answer a repeat of the thread: recorded, not posted.
+        original = _reply_original(inbox, row) if route.get('source_kind') == 'external_event' else ''
+        if result.get('no_reply') is True or suppress_source or _closed_source_reply(row, original):
+            # Keep the decision and any main handoff; do not post to the source.
             row['result']['delivery'] = 'not_applicable'
             _drop_pending_outbox(row)
             inbox._save_file(inbox._event_path('receipts', receipt_id), row)
@@ -149,13 +165,6 @@ def prepare(state_dir, identity, receipt_id, *, config=None, source_status=False
         connector = None
         if route.get('source_kind') == 'external_event':
             from .side_reply_connector import prepare as connector_prepare
-            original = row.get('text', '')
-            event_key = str(row.get('event_key') or '')
-            if event_key.startswith('handoff:'):
-                # A coordinator follow-up answers the event that asked; its own
-                # text is the answer, so the reply target is that event's.
-                source = inbox._load(event_key[len('handoff:'):])
-                original = source.get('text', '') if source else ''
             connector = connector_prepare(config or {}, route, receipt_id, message, kind, original=original)
         # An event that referenced no message or thread has no source to answer:
         # not_applicable, never route_unavailable (which asks main to send it).
@@ -215,6 +224,9 @@ def retry(state_dir, identity, receipt_id, expected_state, confirmed=False, *, a
             raise WorkPlanError('side delivery changed; refresh before retry')
         if current not in ('failed', 'route_unavailable', 'uncertain', 'submitting'):
             raise WorkPlanError('this delivery cannot be retried')
+        if ((row.get('route') or {}).get('source_kind') == 'external_event'
+                and _closed_source_reply(row, _reply_original(inbox, row))):
+            raise WorkPlanError('automatic replies to completed unmentioned threads cannot be retried')
         if current in ('uncertain', 'submitting') and confirmed is not True:
             raise WorkPlanError('unknown send outcome: explicit duplicate-send confirmation required')
         row.setdefault('delivery_retries', []).append({'previous': dict(row.get('outbox', {})),

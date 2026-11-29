@@ -257,6 +257,28 @@ def unaddressed_reply(text: Any) -> bool:
     return not (isinstance(sender, str) and sender and sender == requester)
 
 
+def completed_unmentioned_walkie_reply(text: Any) -> bool:
+    """Closed replies with no mention must not trigger automatic public posts."""
+    from .side_reply_connector import walkie_target
+    try:
+        body = json.loads(text)
+    except (ValueError, TypeError):
+        return False
+    if not isinstance(body, dict) or body.get('type') != 'com.ciel.walkie.support.message':
+        return False
+    data = body.get('data')
+    if not isinstance(data, dict) or data.get('event_type') != 'message.created':
+        return False
+    context = data.get('message_context')
+    if not isinstance(context, dict) or context.get('mention_ids') != []:
+        return False
+    task = context.get('thread_task')
+    if not isinstance(task, dict) or task.get('status') != 'complete':
+        return False
+    target = walkie_target(text)
+    return bool(target and target.get('reply_to_message_id'))
+
+
 def completed_unaddressed_walkie_reply(text: Any) -> bool:
     if not unaddressed_reply(text):
         return False

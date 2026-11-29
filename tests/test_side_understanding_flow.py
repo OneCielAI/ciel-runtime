@@ -139,6 +139,55 @@ class UnderstandingFlowTests(unittest.TestCase):
         self.assertEqual('not_applicable', replay['state'])
         self.assertNotIn('arguments', replay)
 
+    def test_completed_unmentioned_reply_never_posts_automatically(self):
+        from ciel_runtime_support.side_intake_processing import finish
+        for status, mentions, parent, event_type, suppress in (
+                ('complete', [], '100001', 'message.created', True),
+                ('progress', [], '100001', 'message.created', False),
+                ('complete', ['operator'], '100001', 'message.created', False),
+                ('complete', [], None, 'message.created', False),
+                ('complete', [], '100001', 'message.approved', False),
+                (None, [], '100001', 'message.created', False)):
+            for failed in (False, True):
+                with self.subTest(status=status, mentions=mentions, parent=parent, event_type=event_type, failed=failed), tempfile.TemporaryDirectory() as raw:
+                    root = Path(raw)
+                    inbox = SideIntakeInbox(root, IDENTITY)
+                    event = json.loads(walkie_event())
+                    data = event['data']
+                    data.update(sender_id='requester', reply_to_message_id=parent, thread_root_id='100001', event_type=event_type)
+                    data['message_context'].update(mention_ids=mentions, thread_task={'requester_id': 'requester', 'status': status})
+                    key = inbox.receive(json.dumps(event), 'reply', route=ROUTE)['receipt_id']
+                    leased = claim(root, IDENTITY, 'side-x')
+                    if failed:
+                        fail(root, IDENTITY, key, leased['generation'], {'category': 'invalid_answer'})
+                    else:
+                        finish(root, IDENTITY, key, leased['generation'], {'action': 'answer', 'kind': 'info',
+                               'ask_main': False, 'reply': 'status recorded', 'delivery': 'pending'})
+                    if not failed and suppress:
+                        from ciel_runtime_support.side_reply_outbox import retry
+                        linked = inbox.receive('coordinator follow-up', 'handoff:' + key, route=ROUTE)['receipt_id']
+                        linked_lease = claim(root, IDENTITY, 'side-x')
+                        self.assertEqual(linked, linked_lease['receipt_id'])
+                        finish(root, IDENTITY, linked, linked_lease['generation'], {'reply': 'follow-up', 'delivery': 'route_unavailable'})
+                        with self.assertRaisesRegex(Exception, 'cannot be retried'):
+                            retry(root, IDENTITY, linked, 'route_unavailable', revision=0)
+                        self.assertEqual('not_applicable', reply_prepare(root, IDENTITY, linked, config=self.config)['state'])
+                    from unittest.mock import patch
+                    from ciel_runtime_support import side_reply_connector
+                    with patch.object(side_reply_connector, 'prepare', wraps=side_reply_connector.prepare) as connector:
+                        prepared = reply_prepare(root, IDENTITY, key, config=self.config)
+                        self.assertEqual(0 if suppress else 1, connector.call_count)
+                    self.assertEqual(not suppress, 'arguments' in prepared)
+                    if suppress:
+                        self.assertEqual('not_applicable', prepared['state'])
+                        self.assertEqual('not_applicable', reply_prepare(root, IDENTITY, key, config=self.config)['state'])
+                        self.assertNotIn(key, [row['receipt_id'] for row in replies_owed(root, IDENTITY)])
+                        row = inbox._load(key)
+                        if failed:
+                            self.assertTrue(row['side_failure']['quarantined'])
+                        else:
+                            self.assertEqual('status recorded', row['result']['reply'])
+
     def test_quarantined_event_gets_a_truthful_failure_reply_once(self):
         stamp = 1_000_000.0
         for attempt in range(6):
