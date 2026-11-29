@@ -2856,12 +2856,13 @@ def _roll_forward(store, board_store, identity, host, lease_id):
     row = fstate["reviews"].get(lease_id)
     require(row is not None and row["scope"] == identity and row["decision"] is not None,
             "no durable review decision to roll forward")
+    initial_decision = row["decision_digest"]
     try:
         return _roll_forward_stages(store, board_store, identity, host, lease_id)
     except ValueError as error:
         fstate = reviews.read()
         row = fstate["reviews"][lease_id]
-        if row["state"] in ("finalized", "rework_ready"):
+        if row["state"] in ("finalized", "rework_ready") or row["decision_digest"] != initial_decision:
             raise
         fstate, row = reviews.block(lease_id, "stage_failed", str(error)[:300] or type(error).__name__,
                                     expected_version=fstate["version"])
@@ -2896,28 +2897,43 @@ def _roll_forward_stages(store, board_store, identity, host, lease_id):
     evidence = row["evidence"]
     coord = coordination(store)
 
+    decision_digest_at_start = row["decision_digest"]
+
+    def mark(stage, state_value=None):
+        # Retry only the checkpoint, and never mark a superseding decision.
+        def write(version):
+            snapshot = reviews.read()
+            if snapshot["version"] != version:
+                raise WorkParallelConflict("Work finalization changed; reread")
+            current = snapshot["reviews"].get(lease_id)
+            require(current is not None and current["decision_digest"] == decision_digest_at_start,
+                    "review decision changed before checkpoint")
+            return reviews.mark(lease_id, stage, state_value=state_value, expected_version=version)
+
+        return _finalization_write(reviews, write)
+
     if decision in ("approve", "close"):
         if not row["stages"]["accepted"]:
             current = store.read()
             store.main_accept(lease_id, plan_version=row["plan_version"], artifact=row["artifact"],
                               evidence=evidence, expected_version=current["version"])
-            fstate, row = reviews.mark(lease_id, "accepted", expected_version=reviews.read()["version"])
+            fstate, row = mark("accepted")
         # The result is retained by default. Cleanup remains a separately
         # verified policy; retention is safe and is itself the proof.
         cleanup = (UNCONFINED_CLEANUP_PROOF if row["workspace"] is None else
                    "retained verified workspace " + row["workspace"]["path"] + " at " + row["workspace"]["head"])
         if not row["stages"]["workspace"]:
-            fstate, row = reviews.mark(lease_id, "workspace", expected_version=reviews.read()["version"])
+            fstate, row = mark("workspace")
         if not row["stages"]["board"]:
             if decision == "approve":
                 _board_accept(board_store, row["item_id"], row["artifact"], evidence)
-            fstate, row = reviews.mark(lease_id, "board", expected_version=reviews.read()["version"])
+            fstate, row = mark("board")
         if not row["stages"]["lease"]:
             current = store.read()
             store.finalize_accepted(lease_id, plan_version=row["plan_version"], artifact=row["artifact"],
                                     evidence=evidence, cleanup_proof=cleanup,
                                     expected_version=current["version"])
-            fstate, row = reviews.mark(lease_id, "lease", expected_version=reviews.read()["version"])
+            fstate, row = mark("lease")
         if not row["stages"]["archive"]:
             archived_rework = decision == "close" and _closed_rework_already_archived(
                 coord.read(), store.read()["leases"].get(lease_id), row)
@@ -2928,8 +2944,7 @@ def _roll_forward_stages(store, board_store, identity, host, lease_id):
                                              "receipt_digest": row["completion_receipt"],
                                              "artifact_digest": row["artifact"], "published": False},
                            completion_receipt=row["completion_receipt"])
-            fstate, row = reviews.mark(lease_id, "archive", state_value="finalized",
-                                       expected_version=reviews.read()["version"])
+            fstate, row = mark("archive", state_value="finalized")
         return {"decision": decision, "lease_id": lease_id, "item_id": row["item_id"],
                 "state": "finalized", "version": store.read()["version"],
                 "finalization_version": fstate["version"]}
@@ -2999,7 +3014,7 @@ def _roll_forward_stages(store, board_store, identity, host, lease_id):
             if replacement_id not in store.read()["leases"]:
                 raise
         if not row["stages"]["accepted"] or released:
-            fstate, row = reviews.mark(lease_id, "accepted", expected_version=reviews.read()["version"])
+            fstate, row = mark("accepted")
     missing_workspace = (row["workspace"] is not None and not row["stages"]["board"]
                          and (store.read()["leases"].get(replacement_id) or {}).get("workspace") is None)
     if not row["stages"]["workspace"] or released or missing_workspace:
@@ -3021,7 +3036,7 @@ def _roll_forward_stages(store, board_store, identity, host, lease_id):
             if (replacement.get("workspace") or {}).get("path") != rebound["path"]:
                 store.attach_workspace(replacement_id, rebound, expected_version=current["version"])
         if not row["stages"]["workspace"] or released or missing_workspace:
-            fstate, row = reviews.mark(lease_id, "workspace", expected_version=reviews.read()["version"])
+            fstate, row = mark("workspace")
     if not row["stages"]["board"]:
         approval = _assignment_approval(coord, board_store, row["root_id"], identity)
         current = coord.read()
@@ -3042,7 +3057,7 @@ def _roll_forward_stages(store, board_store, identity, host, lease_id):
                 "created_at": time.time(),
             }, expected_version=current["version"],
                 **_replacement_p0_authorization(store, identity, row["replacement_lease_id"], row["item_id"]))
-        fstate, row = reviews.mark(lease_id, "board", expected_version=reviews.read()["version"])
+        fstate, row = mark("board")
     if not row["stages"]["lease"]:
         current = coord.read()
         if lease_id in current["runs"]:
@@ -3059,10 +3074,9 @@ def _roll_forward_stages(store, board_store, identity, host, lease_id):
                      + " to resume lease " + row["replacement_lease_id"])
             store.retire_reworked(lease_id, row["replacement_lease_id"], proof=proof,
                                   expected_version=current_ledger["version"])
-        fstate, row = reviews.mark(lease_id, "lease", expected_version=reviews.read()["version"])
+        fstate, row = mark("lease")
     if not row["stages"]["archive"]:
-        fstate, row = reviews.mark(lease_id, "archive", state_value="rework_ready",
-                                   expected_version=reviews.read()["version"])
+        fstate, row = mark("archive", state_value="rework_ready")
     # Capability is minted only when authenticated host consumes dispatch intent.
     # Main receives neither token nor hash.
     return {"decision": "rework", "lease_id": lease_id, "item_id": row["item_id"],

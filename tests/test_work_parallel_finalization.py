@@ -1599,6 +1599,28 @@ class MainReviewTests(unittest.TestCase):
         self.assertEqual("finalized", done["state"])
         self.assertIsNone(self.review_row(reserve["lease_id"])["blocked"])
 
+    def test_review_stage_retries_unrelated_finalization_version_change(self):
+        reserve, _, _ = self.completed()
+        lease_id = reserve["lease_id"]
+        self.idle(lease_id)
+        original = WorkParallelFinalizationStore.mark
+        raced = []
+
+        def mark(store, target, stage, *, expected_version, state_value=None):
+            if target == lease_id and stage == "accepted" and not raced:
+                # Stand in for a concurrent journal write after the host read.
+                store._change(lambda state: state["reviews"][target].update(
+                    updated_at=state["reviews"][target]["updated_at"] + 1), expected_version)
+                raced.append(True)
+            return original(store, target, stage, expected_version=expected_version,
+                            state_value=state_value)
+
+        with patch.object(WorkParallelFinalizationStore, "mark", mark):
+            result = self.review(lease_id, "approve", decision_id="version-race")
+        self.assertTrue(raced)
+        self.assertEqual("finalized", result["state"])
+        self.assertIsNone(self.review_row(lease_id)["blocked"])
+
     # Crash replay ------------------------------------------------------------
 
     def _crash_once(self, stage):
