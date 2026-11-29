@@ -1296,6 +1296,8 @@ def _worker_event(store, board_store, lease, args):
                            "verification": evidence, "workspace": None} if kind == "completion" else
                           {"receipt_id": args.get("related_lease_id") or "legacy", "pass": True,
                            "coverage": [lease["item_id"]], "findings": [], "verification": evidence})
+            if kind == "completion" and lease.get("workspace") is None and detail.get("workspace") is not None:
+                raise WorkParallelError("completion has no bound worktree; omit detail.workspace or set it to null")
             cstate = coord.read()
             coord.persist_receipt(lease["id"], kind, detail, expected_version=cstate["version"])
         d, _ = store.report_completion(lease["id"], plan_version=lease["plan_version"],

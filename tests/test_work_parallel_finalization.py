@@ -521,6 +521,25 @@ class MainReviewTests(unittest.TestCase):
                      self.board, self.config)
         return reserve
 
+    def test_unconfined_completion_rejects_worktree_claim_before_receipt(self):
+        reserve = self.call("event", {"fork": True}, event="reserve", item_id=self.board.item, priority="P1")
+        ident = reserve["lease_id"]
+        self.assertIsNone(reserve["workspace"])
+        self.call("event", {"host_id": "worker-1"}, event="bind", lease_id=ident)
+        before = self.store.read(), m.coordination(self.store).read()
+        with patch.object(m, "ledger", return_value=self.store):
+            with self.assertRaisesRegex(WorkParallelError, "no bound worktree"):
+                m.report({"lease_id": ident, "worker_token": reserve["worker_token"],
+                          "event": "completion", "plan_version": self.board.read()["version"],
+                          "artifact": "b" * 64, "evidence": "posted",
+                          "detail": {"summary": "done", "coverage": [{"item_id": self.board.item,
+                                     "verified": True}], "verification": "posted", "workspace": {
+                              "path": str(self.tmp), "branch": "main", "head": "a" * 40,
+                              "dirty": False, "changed_files": [], "diff_stat": "clean"}}},
+                         self.board, self.config)
+        self.assertEqual(before, (self.store.read(), m.coordination(self.store).read()))
+        self.assertEqual("running", self.store.read()["leases"][ident]["state"])
+
     def test_unconfined_completion_publishes_a_review_after_positive_idle(self):
         reserve = self.completed_unconfined()
         self.assertEqual([], self.call("status", {})["review"]["pending"])
