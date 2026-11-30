@@ -1958,9 +1958,11 @@ def _review_facts(store, identity, lease):
                                   artifact=lease["artifact"], completion_receipt=run_row["exit"]["digest"],
                                   host_id=lease["host_id"], idle_proof=lease["idle_proof"])
     receipt_workspace = detail.get("workspace")
-    if isinstance(receipt_workspace, dict):
-        if observed is None:
-            raise WorkParallelError("stale completion workspace snapshot; result retained")
+    if lease.get("workspace") is not None and isinstance(receipt_workspace, dict):
+        # An unconfined lease has no trusted worktree to compare against. A
+        # legacy receipt may nevertheless carry a workspace claim; it is never
+        # promoted into a binding or review fact. The review stays usable as an
+        # unconfined result instead of being left without a main decision path.
         for key in ("path", "branch", "head", "dirty"):
             if receipt_workspace.get(key) != observed.get(key):
                 raise WorkParallelError("stale completion workspace snapshot; result retained")

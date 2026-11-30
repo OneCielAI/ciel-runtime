@@ -1548,7 +1548,10 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertNotIn("host_salvage", result["early"]["calls"], result)
         self.assertNotIn("unreported", result["early"]["calls"], result)
         self.assertEqual(0, result["early"]["stops"], result)
-        self.assertEqual(["host_salvage", "unreported"],
+        self.assertNotIn("host_salvage", result["running"]["calls"], result)
+        self.assertNotIn("unreported", result["running"]["calls"], result)
+        self.assertEqual(0, result["running"]["stops"], result)
+        self.assertEqual(["reconcile", "host_salvage", "unreported"],
                          [event for event in result["calls"] if event != "native_observation"], result)
         self.assertEqual(1, len(result["sent"]), result)
         self.assertEqual({"tool": "TaskStop", "task_id": "agent-old"}, result["tools"][0])
@@ -1869,7 +1872,6 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual(5, result["boardVersion"], result)
         self.assertEqual(["LA"], result["rolled"], result)
 
-    @unittest.skip('retired 2026-11-18 (user): Stop never injects a message into main; the side checks at turn end instead')
     def test_stop_rereads_and_holds_pending_review_until_explicit_decision(self):
         result = self.run_scenario("parallel-review-stop-gate")
         self.assertIn("work_parallel_item_review", result["first"]["block"])

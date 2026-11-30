@@ -1,4 +1,5 @@
 """Main-session review and roll-forward finalization; temp config, no live runtime."""
+import copy
 import json
 import subprocess
 import time
@@ -539,6 +540,24 @@ class MainReviewTests(unittest.TestCase):
                          self.board, self.config)
         self.assertEqual(before, (self.store.read(), m.coordination(self.store).read()))
         self.assertEqual("running", self.store.read()["leases"][ident]["state"])
+
+    def test_legacy_unconfined_receipt_workspace_snapshot_is_not_changed(self):
+        reserve = self.completed_unconfined()
+        coord = m.coordination(self.store)
+        before = coord.read()
+        run = before["runs"][reserve["lease_id"]]
+        detail = copy.deepcopy(coord.detail(run["exit"]["digest"]))
+        detail["workspace"] = {"path": str(self.tmp / "legacy-worktree"), "branch": "main",
+                               "head": "a" * 40, "dirty": False, "changed_files": [],
+                               "diff_stat": "legacy snapshot"}
+        coord_class = coord.__class__
+        with patch.object(coord_class, "detail", return_value=detail):
+            idle = self.idle(reserve["lease_id"])
+            pending = self.call("status", {})["review"]["pending"]
+        self.assertNotIn("review_publication_error", idle)
+        self.assertEqual([reserve["lease_id"]], [row["lease_id"] for row in pending])
+        self.assertIsNone(pending[0]["workspace"])
+        self.assertEqual(before, coord.read())
 
     def test_unconfined_completion_publishes_a_review_after_positive_idle(self):
         reserve = self.completed_unconfined()

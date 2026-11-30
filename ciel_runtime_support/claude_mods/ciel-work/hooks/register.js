@@ -5027,7 +5027,11 @@ async function parallelResumeReleased($, leaseIds, texts = null) {
 async function parallelReconcileAtTurnEnd($, e, s, agents, id, binding) {
   const lease = s.leases[binding.lease_id]
   const row = agents.find(a => a.id === id)
-  const terminal = id === e.agentId || (row && parallelTerminal.has(row.status))
+  // A stale terminal callback can arrive after the same fork was resumed and
+  // is listed running again (Celly n111, 2026-11-30). A live native row is
+  // stronger evidence than that callback: never settle a running fork.
+  const live = row && !parallelTerminal.has(row.status)
+  const terminal = !live && (id === e.agentId || (row && parallelTerminal.has(row.status)))
   if (lease?.state === 'waiting_input' && lease.slot && terminal) {
     await parallelEvent($, { event:'wait', lease_id:binding.lease_id },
       { proof:'Native worker waiting/terminal: ' + (row?.status || e.reason || 'turn.complete') })
@@ -5330,9 +5334,15 @@ async function workStop($, e, next) {
   // missed work and tidies the queue. It never holds or messages main.
   if (gateCheck?.identity === identity && typeof gateCheck.run === 'function') void gateCheck.run(true).catch(() => {})
   remindPendingReviews($)
-  // User 2026-11-18: Stop never injects a message into main any more. The side
-  // check above handles released blocks, approvals and other work instead.
-  return result
+  // A pending main review still holds Stop even when the post-pump reread
+  // misses its bounded deadline. The pump just projected the durable review
+  // queue; releasing Stop here is how delivered reviews were left undecided
+  // while the reminder alone reached main (Andy, 2026-11-30).
+  if (s.enabled !== false) {
+    const reviewGate = parallelReviewGate(identity, false)
+    if (reviewGate?.notice) stopNotice($, identity, reviewGate.notice)
+    if (reviewGate?.block) return { ...result, block:reviewGate.block }
+  }
   if (lifecycle !== starts || turn !== mainTurnEpoch || epoch !== compactEpoch
       || await sessionId($).catch(() => null) !== identity || compacting(identity)) return result
   // The pump can reserve, release or record a review. Decide on reads taken
