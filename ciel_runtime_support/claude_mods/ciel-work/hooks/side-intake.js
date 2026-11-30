@@ -1463,6 +1463,34 @@ async function legacyNotice($,identity,eventId,text) {
 // receipt. The backend grants that receipt's notice once (side_notice.py), so
 // a new process, /clear plus a reload, or an evicted $.state row cannot issue
 // it again. Claimed first, appended once, then an idle main is woken.
+// register.js delivers one exact Work-fork question to the main conversation.
+// The claim identity is the question's parking episode, not a side event. It
+// deliberately reuses the durable terminal prompt registry rather than the
+// backend receipt notice protocol: a question is not a side receipt, and the
+// caller has already verified every lease/run/agent/digest fact. Return the
+// raw append state so the caller can leave a failed delivery available to Stop.
+export async function questionToMain($, episode, text, wakeText, stillEligible) {
+  if (mainBusy() || !stillEligible()) return 'deferred'
+  const key = 'question:' + episode
+  const ref = episode.slice(0, 16)
+  const row = {key, ref, generation:crypto.randomUUID()}
+  const claim = await claimPromptKey($, row)
+  if (claim.state === 'terminal') {
+    if (claim.row.outcome !== 'queued') return claim.row.outcome
+  } else if (claim.state === 'claimed') {
+    const fence = {...row, registered:true}
+    // Main can start a turn while the durable claim is being acquired.
+    const result = mainBusy() || !stillEligible() ? {state:'failed'} : await appendToMain($, text, ref)
+    await finishDelivery($, fence, result.state)
+    if (result.state !== 'appended') return result.state
+  } else return 'deferred'
+  // An append claim and a wake claim are distinct. Hydrated append success can
+  // reuse the wake claim after reload without appending or raw-submitting again.
+  // No generic notice tracking: that would schedule an independent wake.
+  if (!mainBusy()) void sidePromptSubmit($, 'parallel-question:' + episode, wakeText,
+    {kind:'parallel', ref:ref + '.wake'})
+  return 'appended'
+}
 export async function noticeToMain($,identity,eventId,text) {
   let claim = null
   for (let tries = 0; tries < 3 && !claim; tries++) {

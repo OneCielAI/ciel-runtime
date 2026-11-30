@@ -79,7 +79,7 @@ class FinalizationRetentionTests(unittest.TestCase):
     def near_cap(self, *, protect_recent=0, extra=()):
         """Old finalized rows that fill the journal to within one new row of MAX_BYTES."""
         base = self.template("t0", filler=3900)
-        rows, size, index = list(extra), 0, 0
+        rows, index = list(extra), 0
         while True:
             lease = "old%04d" % index
             row = finalized({**copy.deepcopy(base), "lease_id": lease}, at=self.now - 3 * DAY + index)
@@ -89,7 +89,7 @@ class FinalizationRetentionTests(unittest.TestCase):
                              ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
             if len(raw) > fin.MAX_BYTES - 1500:
                 break
-            rows, size, index = candidate, len(raw), index + 1
+            rows, index = candidate, index + 1
         for offset in range(protect_recent):
             # Recent rows: younger than the protection window.
             rows[-1 - offset] = finalized(rows[-1 - offset], at=self.now - 60 - offset)
@@ -120,7 +120,10 @@ class FinalizationRetentionTests(unittest.TestCase):
         replacement = finalized(self.template("repl", filler=100, item="n9", generation=2), at=self.now - 4 * DAY)
         rows = self.near_cap(extra=[pending, predecessor, replacement])
         store = self.store()
-        store.pending(facts("new-lease", filler=3900), expected_version=store.read()["version"])
+        # Row granularity and serialized timestamp widths leave a variable gap
+        # below MAX_BYTES. Pin the added row to cross the cap on every run.
+        with patch.object(fin, "MAX_BYTES", self.path.stat().st_size + 1):
+            store.pending(facts("new-lease", filler=3900), expected_version=store.read()["version"])
         state = store.read()
         self.assertIn("live-pending", state["reviews"])
         self.assertIn("pred", state["reviews"])

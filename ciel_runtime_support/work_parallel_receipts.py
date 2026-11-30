@@ -736,6 +736,30 @@ class WorkCoordinationStore:
         receipts = [{key: row[key] for key in ("digest", "lease_id", "kind", "created_at")}
                     for row in state["receipts"].values() if row["lease_id"] in lease_ids]
         receipts.sort(key=lambda row: (row["created_at"], row["digest"]), reverse=True)
+        pending_questions = []
+        if host_view:
+            for run in visible_runs:
+                exit_row = run.get("exit") or {}
+                if run["state"] != "waiting" or exit_row.get("kind") != "question":
+                    continue
+                receipt = state["receipts"].get(exit_row.get("digest") or "")
+                detail = state["details"].get(exit_row.get("digest") or "")
+                if (receipt is None or receipt["lease_id"] != run["lease_id"] or receipt["kind"] != "question"
+                        or detail is None or detail["kind"] != "question" or not run["agent_id"]):
+                    continue
+                body = detail["body"]
+                episode = _sha([run["lease_id"], run["agent_id"], run["generation"],
+                                receipt["digest"], run["state_changed_at"]])[:32]
+                pending_questions.append({
+                    "lease_id": run["lease_id"], "agent_id": run["agent_id"],
+                    "generation": run["generation"], "question_digest": receipt["digest"],
+                    "parking_episode": episode,
+                    "question": body["question"],
+                    "decision_needed": body["decision_needed"],
+                    "blocking_todos": list(body["blocking_todos"])[:32],
+                    "created_at": receipt["created_at"]})
+            pending_questions.sort(key=lambda row: (row["created_at"], row["lease_id"]))
+            pending_questions = pending_questions[:limit]
         archive = []
         for row in reversed(state["archive"]):
             if row["run"]["scope"] != scope:
@@ -747,6 +771,7 @@ class WorkCoordinationStore:
             if len(archive) == limit:
                 break
         return {"version": state["version"], "runs": visible_runs, "receipts": receipts[:limit],
+                "pending_questions": pending_questions,
                 "diagnostics": copy.deepcopy(state["scheduler"]["diagnostics"][-limit:]),
                 "archive": archive, "archive_dropped": state["archive_dropped"],
                 "truncated": len(runs) > len(visible_runs) or len(receipts) > limit}

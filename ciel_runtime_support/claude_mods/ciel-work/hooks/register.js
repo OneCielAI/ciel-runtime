@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import { startSide, pollSide, sideSpawnInput, sideTool, completeSide, suppressSide, sideReceipts, sideActors, sideMcpParity, readWorkMcp, hostJson, eventView, sideMainBusy, sideStopWake, sideRecordStopWake, sideWakeKnown, sidePromptSubmit, sidePromptPending, sidePromptTurnStart, sidePromptTurnComplete, sidePromptReassert, sidePromptRef, sideMainTurnStart, sideMainStep, sideMainFence, sideAppendStored, sideStopNotPresented, sideWakeRead, sideWakeReminded, sideReviewAppended, sideReviewDelivery, sideReviewRecheck, noticeToMain, sideParkedResume, sideThreadReadAfter, sideWorkflowApproved, sideApprovalRead, sidePersonInput } from './side-intake.js'
+import { startSide, pollSide, sideSpawnInput, sideTool, completeSide, suppressSide, sideReceipts, sideActors, sideMcpParity, readWorkMcp, hostJson, eventView, sideMainBusy, sideStopWake, sideRecordStopWake, sideWakeKnown, sidePromptSubmit, sidePromptPending, sidePromptTurnStart, sidePromptTurnComplete, sidePromptReassert, sidePromptRef, sideMainTurnStart, sideMainStep, sideMainFence, sideAppendStored, sideStopNotPresented, sideWakeRead, sideWakeReminded, sideReviewAppended, sideReviewDelivery, sideReviewRecheck, noticeToMain, questionToMain, sideParkedResume, sideThreadReadAfter, sideWorkflowApproved, sideApprovalRead, sidePersonInput } from './side-intake.js'
 import { T, setTextOverrides } from './texts.generated.js'
 
 // Router is authoritative; this cache is display-only and never persisted.
@@ -1975,6 +1975,8 @@ const HOSTS_PRE_B2 = 'router predates B2 ownership; cross-process protection ina
 // The router's fixed refusal texts (backend failures 05d448c1), shown verbatim.
 const noticedParallelReviews = new Set()
 let pendingParallelReviews = []
+let pendingParallelQuestions = []
+const presentedParallelQuestions = new Set()
 let pendingParallelReviewVersion = null
 // Display-only: every projected review row (awaiting, rework, finalizing).
 let observatoryReviews = []
@@ -2369,6 +2371,7 @@ function parallelReviewText(review) {
 // ledger event, main decision, turn end, session start, Stop, or a native
 // observation that published a review). No timer polls for reviews.
 async function projectParallelReviews($, state, wakeMode = 'event') {
+  projectParallelQuestions(state)
   const queue = parallelReviewQueue(state)
   const rows = queue.rows.filter(parallelReviewPending)
   pendingParallelReviews = rows.map(row => parallelReviewView(row, queue.version))
@@ -2380,8 +2383,75 @@ async function projectParallelReviews($, state, wakeMode = 'event') {
     const review = parallelReviewView(source, queue.version)
     await scheduleParallelWake($, source, review, wakeMode)
   }
+  if (wakeMode === 'event' && !working) await pushParallelQuestion($)
   $.ui.invalidate('ui.render')
   return rows
+}
+function validQuestionText(value, limit) {
+  return typeof value === 'string' && !!value.trim() && !value.includes('\0') && [...value].length <= limit
+}
+function parallelQuestionQueue(state) {
+  const leases = state?.leases && typeof state.leases === 'object' ? state.leases : {}
+  const runs = new Map((Array.isArray(state?.coordination?.runs) ? state.coordination.runs : [])
+    .map(row => [String(row?.lease_id || ''), row]))
+  const rows = []
+  for (const source of Array.isArray(state?.coordination?.pending_questions) ? state.coordination.pending_questions : []) {
+    const lease = leases?.[source?.lease_id]
+    const run = runs.get(String(source?.lease_id || ''))
+    if (!lease || !run) continue
+    if (lease.state !== 'waiting_input' || lease.slot !== false || !lease.host_id || !ownLeaseProcess(lease)) continue
+    if (lease.role === 'reviewer' || lease.id !== source.lease_id || lease.host_id !== source.agent_id) continue
+    if (lease.wait_cleared === true || lease.effective_priority === 'P0') continue
+    if (run.state !== 'waiting' || run.agent_id !== source.agent_id) continue
+    if (!Number.isInteger(source.generation) || run.generation !== source.generation) continue
+    if (run.exit?.kind !== 'question' || run.exit.digest !== source.question_digest) continue
+    if (!/^[0-9a-f]{64}$/.test(source.question_digest || '') || !/^[0-9a-f]{32}$/.test(source.parking_episode || '')) continue
+    if (!validQuestionText(source.question, 2000) || !validQuestionText(source.decision_needed, 2000)) continue
+    if (!Array.isArray(source.blocking_todos) || source.blocking_todos.length > 32
+        || !source.blocking_todos.every(value => validQuestionText(value, 200))) continue
+    rows.push({ lease_id:lease.id, item_id:lease.item_id, agent_id:lease.host_id,
+      generation:run.generation, question_digest:source.question_digest,
+      parking_episode:source.parking_episode,
+      question:source.question, decision_needed:source.decision_needed, blocking_todos:source.blocking_todos })
+  }
+  return rows
+}
+function projectParallelQuestions(state) {
+  pendingParallelQuestions = parallelQuestionQueue(state)
+  const current = new Set(pendingParallelQuestions.map(row => row.parking_episode))
+  for (const episode of [...presentedParallelQuestions]) if (!current.has(episode)) presentedParallelQuestions.delete(episode)
+}
+let parallelQuestionFlight = null
+const failedParallelQuestionPushes = new Set()
+function parallelQuestionText(row) {
+  return T('mod_fork_question_stop', {rows:JSON.stringify([row]), agent_id:row.agent_id})
+}
+async function pushParallelQuestion($) {
+  if (parallelQuestionFlight) return
+  const row = pendingParallelQuestions.find(row => !presentedParallelQuestions.has(row.parking_episode)
+    && !failedParallelQuestionPushes.has(row.parking_episode))
+  if (!row) return
+  const episode = row.parking_episode
+  const flight = {episode}
+  const eligible = () => parallelQuestionFlight === flight && !working && !presentedParallelQuestions.has(episode)
+    && pendingParallelQuestions.some(row => row.parking_episode === episode)
+  parallelQuestionFlight = flight
+  try {
+    const outcome = await questionToMain($, episode, parallelQuestionText(row),
+      T('mod_fork_question_wake', {ref:episode.slice(0, 16)}), eligible)
+    if (parallelQuestionFlight !== flight) return
+    if (outcome === 'appended') remember(presentedParallelQuestions, episode)
+    else if (outcome === 'failed' || outcome === 'uncertain') remember(failedParallelQuestionPushes, episode)
+  } finally {
+    if (parallelQuestionFlight === flight) parallelQuestionFlight = null
+  }
+}
+function parallelQuestionGate() {
+  const row = pendingParallelQuestions.find(row => !presentedParallelQuestions.has(row.parking_episode)
+    && !sidePromptPending('parallel-question:' + row.parking_episode))
+  if (!row) return null
+  remember(presentedParallelQuestions, row.parking_episode)
+  return {block:parallelQuestionText(row)}
 }
 async function stopParallelStatus($) {
   let timer
@@ -4086,7 +4156,8 @@ function resetParallelHostState() {
   // so a late notification from a fork of the previous lifecycle stays out of main.
   for (const id of retiredParallelAgents) ownParallelAgent(id)
   parallelExitAttempts.clear(); retiredParallelAgents.clear(); parallelAbsentSince.clear()
-  noticedParallelReviews.clear(); parallelWakeFlights.clear(); pendingParallelReviews = []; pendingParallelReviewVersion = null; observatoryReviews = []; observatoryParallel = null
+  parallelQuestionFlight = null; failedParallelQuestionPushes.clear()
+  noticedParallelReviews.clear(); parallelWakeFlights.clear(); pendingParallelReviews = []; pendingParallelQuestions = []; presentedParallelQuestions.clear(); pendingParallelReviewVersion = null; observatoryReviews = []; observatoryParallel = null
   parallelFailures.length = 0; parallelPumpRunning = false; parallelPumpAgain = false; parallelPumpResendTried = null
   nativeObserving = null; lastNativeConfirmed = null
 }
@@ -4241,6 +4312,8 @@ function parallelRollForwardDue(row) {
 // the projection (the owner's router scope becoming bound, measured).
 function parallelIdleDue(state) {
   return parallelReviews(state).some(row => parallelRollForwardDue(row))
+    || parallelQuestionQueue(state).some(row => !presentedParallelQuestions.has(row.parking_episode)
+      && !failedParallelQuestionPushes.has(row.parking_episode))
 }
 function parallelIdleSignature(state) {
   return JSON.stringify({
@@ -4253,6 +4326,7 @@ function parallelIdleSignature(state) {
     policy:state?.policy ? [state.policy.enabled, state.policy.paused, state.policy.launches_per_minute,
       state.policy.max_rework, state.policy.priority_limits] : null,
     leases:Object.values(state?.leases || {}).map(row => [row.id, row.state, row.host_id, row.owner_process]),
+    questions:parallelQuestionQueue(state).map(row => row.parking_episode),
     reviews:parallelReviews(state).map(row => [parallelReviewId(row), parallelReviewState(row), row?.decision,
       row?.blocked?.code, row?.wake?.state, row?.launch?.state, row?.replacement_lease_id]),
   })
@@ -5342,6 +5416,8 @@ async function workStop($, e, next) {
     const reviewGate = parallelReviewGate(identity, false)
     if (reviewGate?.notice) stopNotice($, identity, reviewGate.notice)
     if (reviewGate?.block) return { ...result, block:reviewGate.block }
+    const questionGate = parallelQuestionGate()
+    if (questionGate?.block) return { ...result, block:questionGate.block }
   }
   if (lifecycle !== starts || turn !== mainTurnEpoch || epoch !== compactEpoch
       || await sessionId($).catch(() => null) !== identity || compacting(identity)) return result
@@ -5466,6 +5542,8 @@ async function workStop($, e, next) {
   const reviewGate = s.enabled !== false ? parallelReviewGate(identity, parallelAfter) : null
   if (reviewGate?.notice) stopNotice($, identity, reviewGate.notice)
   if (reviewGate?.block) return { ...result, block:reviewGate.block }
+  const questionGate = s.enabled !== false ? parallelQuestionGate() : null
+  if (questionGate?.block) return { ...result, block:questionGate.block }
   if (!s.enabled || s.auto_continue !== true) return result
   // Every stop that leaves unfinished Work either continues with a runnable item or says why not.
   if (s.approval === 'ask' && ((s.phase === 'planning' && s.ready)

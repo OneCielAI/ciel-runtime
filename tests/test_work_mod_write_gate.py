@@ -1892,6 +1892,31 @@ class WorkModWriteGateTests(unittest.TestCase):
         # A decided row is the backend's finalization saga; Stop no longer holds main.
         self.assertNotIn("block", result["after"])
 
+    def test_stop_presents_exact_fork_question_once_per_parking_episode(self):
+        result = self.run_scenario("parallel-question-stop-gate")
+        self.assertNotIn("block", result["mismatch"], result)
+        self.assertIn("Which API should this use?", result["first"]["block"])
+        self.assertIn('"agent_id":"agent-q"', result["first"]["block"])
+        self.assertIn('"lease_id":"LQ"', result["first"]["block"])
+        self.assertNotIn("block", result["repeat"], result)
+        self.assertNotIn("block", result["wrongKind"], result)
+        self.assertIn("Which database should this use?", result["answered"]["block"])
+
+    def test_idle_push_delivers_exact_fork_question_once_per_episode(self):
+        result = self.run_scenario("parallel-question-idle-push")
+        self.assertEqual(1, result["appends"], result)
+        self.assertTrue(result["carriesQuestion"], result)
+        self.assertEqual(1, result["promptCount"], result)
+        self.assertEqual(0, result["sideSpawns"], result)
+        self.assertNotIn("Which endpoint should this use?", "\n".join(str(row) for row in result["prompt"]))
+        self.assertNotIn("block", result["stop"], result)
+
+    def test_denied_idle_question_append_still_reaches_stop(self):
+        result = self.run_scenario("parallel-question-idle-denied")
+        self.assertEqual(1, result["appends"], result)
+        self.assertEqual(0, result["promptCount"], result)
+        self.assertIn("UNIQUE-IDLE-QUESTION", result["stop"]["block"])
+
     def test_owned_work_fork_notifications_never_reach_main(self):
         result = self.run_scenario("parallel-owned-fork-notifications-suppressed")
         self.assertIn("consumed", result["busy"])

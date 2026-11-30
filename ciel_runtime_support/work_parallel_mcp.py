@@ -692,9 +692,11 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
                     run["agent_name"] = None
         coordination_summary = {"version": receipts["version"],
             "runs": receipts["runs"], "receipts": receipts["receipts"],
+            "pending_questions": receipts.get("pending_questions", []),
             "truncated": receipts["truncated"]}
     except Exception:
-        coordination_summary = {"version": None, "assignments": [], "runs": [], "receipts": [], "truncated": False}
+        coordination_summary = {"version": None, "assignments": [], "runs": [], "receipts": [],
+                                "pending_questions": [], "truncated": False}
     try:
         reviews_store = finalization(store)
         review_summary = reviews_store.projection(identity, limit=MODEL_LEASE_LIMIT)

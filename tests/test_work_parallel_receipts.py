@@ -246,6 +246,65 @@ class CoordinationStoreTests(unittest.TestCase):
         self.assertEqual(receipt_digest, repeated)
         self.assertEqual(before, state["version"])
 
+    def test_projection_exposes_only_bounded_question_details_to_host(self):
+        self.approve()
+        state = self.assign("q1")
+        state = self.assign("h1")
+        for lease in ("q1", "h1"):
+            state, _ = self.store.bind_run(lease, "agent-" + lease, "work-" + lease,
+                                           expected_version=state["version"])
+        question = {"question": "Which API should this use? " + "x" * 1800,
+                    "blocking_todos": ["i1"], "decision_needed": "Pick the API"}
+        state, question_digest = self.store.persist_receipt(
+            "q1", "question", question, expected_version=state["version"])
+        state, _ = self.store.persist_receipt("h1", "handoff", handoff(),
+                                              expected_version=state["version"])
+
+        host = self.store.projection(SCOPE, host_view=True)
+        self.assertEqual(1, len(host["pending_questions"]), host)
+        row = host["pending_questions"][0]
+        self.assertEqual(("q1", "agent-q1", 1, question_digest, question["question"],
+                          question["decision_needed"], ["i1"]),
+                         (row["lease_id"], row["agent_id"], row["generation"],
+                          row["question_digest"], row["question"], row["decision_needed"],
+                          row["blocking_todos"]))
+        self.assertRegex(row["parking_episode"], r"^[0-9a-f]{32}$")
+        self.assertNotIn("implemented parser", json.dumps(host["pending_questions"]))
+        self.assertNotIn("next_step", json.dumps(host["pending_questions"]))
+
+        model = self.store.projection(SCOPE)
+        self.assertEqual([], model["pending_questions"])
+        self.assertNotIn("Which API should this use?", json.dumps(model))
+
+        first_episode = row["parking_episode"]
+        state, _ = self.store.update_native("q1", "running", expected_version=state["version"])
+        self.assertEqual([], self.store.projection(SCOPE, host_view=True)["pending_questions"])
+        state, _ = self.store.update_native("q1", "waiting", expected_version=state["version"])
+        reparking = self.store.projection(SCOPE, host_view=True)["pending_questions"]
+        self.assertNotEqual(first_episode, reparking[0]["parking_episode"])
+
+    def test_pending_question_survives_receipt_header_window(self):
+        self.approve()
+        state = self.store.read()
+        first_digest = None
+        for index in range(26):
+            lease = "q%02d" % index
+            state = self.assign(lease)
+            state, _ = self.store.bind_run(lease, "agent-" + lease, "work-" + lease,
+                                           expected_version=state["version"])
+            state, digest_value = self.store.persist_receipt(
+                lease, "question",
+                {"question": "which API %d?" % index, "blocking_todos": ["i1"],
+                 "decision_needed": "pick one"},
+                expected_version=state["version"])
+            if first_digest is None:
+                first_digest = digest_value
+
+        host = self.store.projection(SCOPE, limit=24, host_view=True)
+        self.assertNotIn(first_digest, {row["digest"] for row in host["receipts"]})
+        self.assertIn(first_digest, {row["question_digest"] for row in host["pending_questions"]})
+        self.assertEqual(24, len(host["pending_questions"]))
+
     def test_strict_receipt_schema_and_forbidden_run_payload(self):
         self.approve()
         state = self.assign()

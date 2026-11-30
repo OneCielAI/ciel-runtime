@@ -1626,6 +1626,86 @@ const scenarios = {
     const after = await stop()
     return {first, second, third, after, decided, decision:state.decision, logs:state.logs}
   },
+  async 'parallel-question-stop-gate'() {
+    const digest = 'a'.repeat(64), nextDigest = 'b'.repeat(64)
+    const lease = { id:'LQ', item_id:'n294', item_title:'Question item', priority:'P3', role:'worker',
+      state:'waiting_input', slot:false, host_id:'agent-q', agent_name:'work-q', owner_process:'own' }
+    const run = { lease_id:'LQ', item_id:'n294', generation:1, agent_id:'agent-q', state:'waiting',
+      exit:{ kind:'question', digest } }
+    let question = { lease_id:'LQ', agent_id:'agent-other', generation:1, question_digest:digest,
+      parking_episode:'1'.repeat(32), question:'Which API should this use?', decision_needed:'Pick the API',
+      blocking_todos:['n294'] }
+    const { $, state } = host(async (tool, args) => {
+      if (tool === 'work_status') return text({...snapshot(), auto_continue:false})
+      if (tool === 'work_parallel_status') return text({ version:9, active_device:0,
+        policy:{ enabled:true, paused:false, priority_limits:{P1:1,P2:0,P3:1,P4:0,P5:0} },
+        leases:{ LQ:lease }, coordination:{ runs:[run], receipts:[], pending_questions:[question] },
+        review:{ version:1, pending:[] } })
+      if (tool === 'work_parallel_event' && args.event === 'reserve_next') return {isError:true,...text('no eligible candidate')}
+      return text({})
+    })
+    $.session.repo = async () => null; $.session.root = async () => '/repo'
+    $.prompt = { submit: async () => ({}) }
+    $.session.append = async () => ({})
+    await mainTurn($, 'TQ')
+    const stop = () => handlers['classic.Stop']($, { session_id:'S1' }, next({}))
+    const mismatch = await stop()
+    question = { ...question, agent_id:'agent-q' }
+    const first = await stop()
+    const repeat = await stop()
+    question = { ...question, question_digest:nextDigest, parking_episode:'2'.repeat(32),
+      question:'Which database should this use?', decision_needed:'Pick the database' }
+    run.exit = { kind:'completion', digest:nextDigest }
+    const wrongKind = await stop()
+    run.exit = { kind:'question', digest:nextDigest }
+    const answered = await stop()
+    return { mismatch, first, repeat, wrongKind, answered, logs:state.logs }
+  },
+  async 'parallel-question-idle-denied'() {
+    return scenarios['parallel-question-idle-push'](true)
+  },
+  async 'parallel-question-idle-push'(deny = false) {
+    const digest = 'c'.repeat(64)
+    const lease = { id:'LQI', item_id:'n331', item_title:'Idle question', priority:'P3', role:'worker',
+      state:'waiting_input', slot:false, host_id:'agent-idle-q', agent_name:'work-idle-q', owner_process:'own' }
+    const run = { lease_id:'LQI', item_id:'n331', generation:1, agent_id:'agent-idle-q', state:'waiting',
+      exit:{ kind:'question', digest } }
+    const question = { lease_id:'LQI', agent_id:'agent-idle-q', generation:1, question_digest:digest,
+      parking_episode:'d'.repeat(32), question:'Which endpoint should this use? UNIQUE-IDLE-QUESTION',
+      decision_needed:'Pick the endpoint', blocking_todos:['n331'] }
+    const { $, state } = host(async (tool, args) => {
+      if (tool === 'work_status') return text({...snapshot(), auto_continue:false})
+      if (tool === 'work_parallel_status') return text({ version:9, active_device:0,
+        policy:{ enabled:true, paused:false, priority_limits:{P1:1,P2:0,P3:1,P4:0,P5:0} },
+        leases:{ LQI:lease }, coordination:{ runs:[run], receipts:[], pending_questions:[question] },
+        review:{ version:1, pending:[] } })
+      if (tool === 'work_parallel_event' && args.event === 'reserve_next') return {isError:true,...text('no eligible candidate')}
+      return text({})
+    })
+    $.session.repo = async () => null; $.session.root = async () => '/repo'
+    const appended = [], prompts = []
+    $.session.append = async row => {
+      appended.push(row)
+      return deny ? {deny:'fixture'} : {uuid:'question-append-' + appended.length}
+    }
+    $.prompt = { submit: async args => { prompts.push(args); return {} } }
+    await handlers['session.start']($, { isInteractive:true }, next(undefined))
+    await sleep(50)
+    const reload = await keyInstance('question')
+    await reload.handlers['session.start']($, { isInteractive:true }, next(undefined))
+    await sleep(50)
+    const texts = appended.map(row => row.message.content[0].text)
+    const stop = await reload.handlers['classic.Stop']($, { session_id:'S1' }, next({}))
+    return {
+      appends: texts.length,
+      carriesQuestion: texts.some(value => value.includes('UNIQUE-IDLE-QUESTION')),
+      promptCount: prompts.length,
+      sideSpawns: state.sideSpawn ? 1 : 0,
+      stop,
+      prompt: prompts,
+      logs: state.logs
+    }
+  },
   async 'parallel-owned-fork-notifications-suppressed'() {
     const parallel = { version: 11, active_device: 0,
       policy: { enabled: true, paused: false, priority_limits: { P1: 5, P2: 3, P3: 1, P4: 1, P5: 1 } }, leases: {} }
