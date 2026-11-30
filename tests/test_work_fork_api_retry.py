@@ -41,6 +41,12 @@ class WorkForkApiRetryTests(unittest.TestCase):
                                      "message": {"content": [{"type": "text", "text":
                                          "API Error: Upstream Anthropic stream ended before message_stop."}]},
                                      "timestamp": "2026-11-22T07:02:30Z"}, False, "transport_interrupted"),
+            ("mixed_gateway_timeout", {"type": "assistant", "uuid": "u-mixed", "isApiErrorMessage": True,
+                                       "error": "unknown", "message": {"content": [{"type": "text", "text":
+                                           "API Error: agy/example: provider — Model agy/example timed out (HTTP 504); "
+                                           "openrouter/example: model — Insufficient credits (HTTP 402); "
+                                           "opencode-go/example: provider — Model opencode-go/example timed out (HTTP 504)"}]}},
+             False, "gateway_fallback_timeout"),
             ("empty_stream", {"type": "assistant", "uuid": "u-empty", "isApiErrorMessage": True,
                               "error": "unknown",
                               "message": {"content": [{"type": "text", "text": EMPTY_STREAM_ERROR}]},
@@ -82,6 +88,11 @@ class WorkForkApiRetryTests(unittest.TestCase):
                                   "error": "rate_limit", "apiErrorStatus": 429, "apiErrorIsTransient": False}]),
             ("cannot_cure", [{"type": "assistant", "uuid": "e3", "isApiErrorMessage": True,
                               "error": "server_error", "apiErrorStatus": 500, "resendCannotCure": True}]),
+            ("credits_only", [{"type": "assistant", "isApiErrorMessage": True, "error": "unknown",
+                               "message": {"content": "API Error: gateway/a: model — insufficient credits (HTTP 402); gateway/b: model — not authorized (HTTP 403)"}}]),
+            ("timeout_mentioned_in_explanation", [{"type": "assistant", "isApiErrorMessage": True,
+                                                   "error": "unknown", "message": {"content":
+                                                       "API Error: gateway/a: model — previous request timed out (HTTP 504); gateway/b: model — insufficient credits (HTTP 402)"}}]),
             ("normal_reply", [{"type": "assistant", "uuid": "ok1", "message": {"content": [{"type": "text", "text": "done"}]}}]),
             ("recovered_after_503", [
                 {"type": "assistant", "uuid": "e4", "isApiErrorMessage": True, "error": "server_error", "apiErrorStatus": 503},

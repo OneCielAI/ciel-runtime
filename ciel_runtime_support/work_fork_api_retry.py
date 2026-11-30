@@ -20,7 +20,7 @@ from typing import Any
 
 from .claude_typed_turn_resend import auto_compact_failed
 from .fork_turn_watch import _parse_time, is_empty_stream_error, subagents_dir
-from .runtime_input_retry import classify_claude_api_error
+from .runtime_input_retry import _record_text, classify_claude_api_error
 
 TAIL_BYTES = 131_072
 MAX_RECORD_BYTES = 4 * 1024 * 1024
@@ -61,6 +61,19 @@ def _classify_error_record(record: dict[str, Any]) -> tuple[str, bool] | None:
         return failure.label, False
     if failure.transient:
         return failure.label, False
+    # A fallback chain can report several HTTP results in a single Claude
+    # error without setting apiErrorStatus. Match the gateway's typed timeout
+    # clause, not an arbitrary mention of 504 in the provider's explanation.
+    if record.get("error") == "unknown" and record.get("apiErrorStatus") is None:
+        text = _record_text(record)
+        prefix = "API Error: "
+        if text.startswith(prefix) and len(text) <= 8192:
+            clauses = text[len(prefix):].split("; ")
+            if len(clauses) > 1 and any(
+                re.fullmatch(r"[^\s:;]+: provider\s+[^\w\s]+\s+Model [^\s;]+ timed out \(HTTP 504\)", clause)
+                for clause in clauses
+            ):
+                return "gateway_fallback_timeout", False
     return None
 
 
