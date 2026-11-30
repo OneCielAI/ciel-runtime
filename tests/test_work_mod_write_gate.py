@@ -1545,6 +1545,9 @@ class WorkModWriteGateTests(unittest.TestCase):
 
     def test_second_missing_exit_salvages_before_stop(self):
         result = self.lifecycle(self.run_scenario("parallel-second-missing-exit-salvages-before-stop"))
+        self.assertNotIn("host_salvage", result["early"]["calls"], result)
+        self.assertNotIn("unreported", result["early"]["calls"], result)
+        self.assertEqual(0, result["early"]["stops"], result)
         self.assertEqual(["host_salvage", "unreported"],
                          [event for event in result["calls"] if event != "native_observation"], result)
         self.assertEqual(1, len(result["sent"]), result)

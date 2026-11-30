@@ -1931,7 +1931,10 @@ test('exit-contract salvage never sends a second message that revives a revoked 
   expect(sends.filter(x => x.to === 'fork-salv-1').length).toBe(1)
   expect(events.includes('host_salvage')).toBe(false)
   expect(leaseState).toBe('running')
-  // Inside the 30 s grace window, a second tick still holds salvage.
+  // The same worker can emit another terminal callback before the next poll.
+  // Neither that callback nor the next poll may bypass the nudge grace.
+  await $.turn.complete({ ...TURN_DONE, agentId: 'fork-salv-1' })
+  expect(events.includes('host_salvage')).toBe(false)
   await clock.advance(16000)
   expect(events.includes('host_salvage')).toBe(false)
   expect(sends.filter(x => x.to === 'fork-salv-1').length).toBe(1)

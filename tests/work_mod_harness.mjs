@@ -2492,9 +2492,14 @@ const scenarios = {
     state.agents = [{ id:'agent-old', status:'running' }]
     await handlers['session.start']($, { isInteractive:false }, next(undefined))
     state.sent = []; calls.length = 0; state.agents[0].status='completed'
+    let now = 1000
+    $.clock.now = async () => now
     await handlers['turn.complete']($, { agentId:'agent-old', reason:'answer' }, next(undefined))
     await handlers['turn.complete']($, { agentId:'agent-old', reason:'answer' }, next(undefined))
-    return { calls, tools, sent:state.sent, lease:leases.L1 }
+    const early = { calls:calls.slice(), stops:tools.filter(e => e.tool === 'TaskStop').length }
+    now += 30000
+    await handlers['turn.complete']($, { agentId:'agent-old', reason:'answer' }, next(undefined))
+    return { calls, tools, sent:state.sent, lease:leases.L1, early }
   },
   // Andy n2532/n623 2026-11-21: a fork this process spawned ended without a
   // report (its own turn.complete never reaches this plugin) and the engine

@@ -4135,7 +4135,7 @@ function absentForkDue(lease) {
   }
   return Date.now() - since >= ABSENT_EXIT_GRACE_MS
 }
-async function parallelEnsureExitContract($, state, lease, row, reason = 'native terminal', hostRetry = false, { minWaitMs = 0 } = {}) {
+async function parallelEnsureExitContract($, state, lease, row, reason = 'native terminal', hostRetry = false) {
   if (!lease?.host_id) return false
   const retry = hostRetry ? hostRetryAttempt(lease.id) : null
   if (retry?.exitAttempted) return false
@@ -4154,7 +4154,9 @@ async function parallelEnsureExitContract($, state, lease, row, reason = 'native
   let now = Date.now()
   try { const t = await $.clock.now(); if (typeof t === 'number' && Number.isFinite(t)) now = t } catch { /* Wall time. */ }
   const prior = parallelExitAttempts.get(key) || { attempts: 0, failures: 0, at: 0 }
-  if (prior.attempts > 0 && minWaitMs > 0 && now - (prior.at || 0) < minWaitMs) return false
+  // All entry points share the same grace, including a second terminal callback
+  // while the worker is still receiving the first exit-contract message.
+  if (prior.attempts > 0 && now - prior.at < ABSENT_EXIT_GRACE_MS) return false
   if (prior.attempts < 1) {
     const current = { attempts: prior.attempts + 1, failures: prior.failures + 1, at: now }
     parallelExitAttempts.set(key, current)
@@ -4197,8 +4199,7 @@ async function parallelSettleEndedForks($, state, agents, scope) {
     if (row) parallelAbsentSince.delete(lease.id)
     if (row && !parallelTerminal.has(row.status)) continue
     if (!row && !(absentForkSettleable(lease) && absentForkDue(lease))) continue
-    await parallelEnsureExitContract($, state, lease, row || null, row ? 'native ' + row.status : 'native agent absent',
-      false, { minWaitMs: ABSENT_EXIT_GRACE_MS })
+    await parallelEnsureExitContract($, state, lease, row || null, row ? 'native ' + row.status : 'native agent absent')
   }
 }
 // Bind an already-started rework fork to its lease. A lost bind response is
@@ -5033,8 +5034,7 @@ async function parallelReconcileAtTurnEnd($, e, s, agents, id, binding) {
     return
   }
   if (terminal && lease?.state === 'running') {
-    await parallelEnsureExitContract($, s, lease, row, e.reason || 'turn.complete',
-      false, id === e.agentId ? {} : { minWaitMs: ABSENT_EXIT_GRACE_MS })
+    await parallelEnsureExitContract($, s, lease, row, e.reason || 'turn.complete')
     return
   }
   if (lease && row) parallelAbsentSince.delete(lease.id)
@@ -5045,7 +5045,7 @@ async function parallelReconcileAtTurnEnd($, e, s, agents, id, binding) {
     // takes the salvage step; the attempt count is never reset, so nudge and
     // revival cannot loop.
     if (absentForkDue(lease))
-      await parallelEnsureExitContract($, s, lease, null, 'native agent absent', false, { minWaitMs: ABSENT_EXIT_GRACE_MS })
+      await parallelEnsureExitContract($, s, lease, null, 'native agent absent')
     return
   }
   const idle = terminal && ['submitted', 'verifying', 'reviewing', 'accepted', 'cleanup_pending'].includes(lease?.state)
