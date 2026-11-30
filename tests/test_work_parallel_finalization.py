@@ -323,11 +323,21 @@ class MainReviewTests(unittest.TestCase):
         ident = reserve["lease_id"]
         self.idle(ident)
         replacement = self.review(ident, "rework")["dispatch"]["lease_id"]
-        self.call("event", {"proof": "launch never started"}, event="release", lease_id=replacement)
+        self.call("event", LAUNCH_HOST, event="rework_launch_intent", lease_id=replacement,
+                  dispatch_name="resume-exact", generation=2)
+        self.call("event", LAUNCH_HOST, event="rework_spawn_observed", lease_id=replacement,
+                  dispatch_name="resume-exact", agent_id="worker-2")
+        self.call("event", {"host_id": "worker-2"}, event="bind", lease_id=replacement)
+        self.call("event", {"proof": "replacement stopped without a report"}, event="unreported", lease_id=replacement)
         coord = m.coordination(self.store)
+        self.assertIn(replacement, coord.read()["runs"])
 
         def prune(state):
             state["archive"] = [r for r in state["archive"] if r["run"]["lease_id"] != ident]
+            for digest, receipt in list(state["receipts"].items()):
+                if receipt["lease_id"] == ident:
+                    del state["receipts"][digest]
+                    state["details"].pop(digest, None)
             state["archive_dropped"] += 1
 
         coord._change(prune, coord.read()["version"])

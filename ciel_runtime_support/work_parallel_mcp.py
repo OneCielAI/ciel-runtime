@@ -2885,12 +2885,19 @@ def _closed_rework_already_archived(coord_state, lease, row):
         return bool(archived["run"].get("replaced_by"))
     if lease_id in coord_state["runs"] or not coord_state["archive_dropped"] or not lease:
         return False
-    receipt = coord_state["receipts"].get(row["completion_receipt"]) or {}
-    return (lease["state"] == "done" and not lease["slot"]
-            and all(lease[key] == row[key] for key in ("scope", "item_id", "plan_version", "artifact"))
-            and receipt.get("lease_id") == lease_id and receipt.get("kind") == "completion"
-            and re.fullmatch(r"(?:workspace rebound|reworked without a workspace) to resume lease [0-9a-f]{32}",
-                             lease.get("cleanup_proof") or "") is not None)
+    successor = re.fullmatch(r"(?:workspace rebound|reworked without a workspace) to resume lease ([0-9a-f]{32})",
+                             lease.get("cleanup_proof") or "")
+    if (lease["state"] != "done" or lease["slot"] or successor is None
+            or any(lease[key] != row[key] for key in ("scope", "item_id", "plan_version", "artifact"))):
+        return False
+    receipt = coord_state["receipts"].get(row["completion_receipt"])
+    if receipt is not None:
+        return receipt["lease_id"] == lease_id and receipt["kind"] == "completion"
+    # Byte retention can prune the old receipt as well as its archive row.
+    # Require the recorded successor's exact lineage before closing unreviewed.
+    run = coord_state["runs"].get(successor[1])
+    return (run is not None and run["generation"] == row["generation"] + 1
+            and all(run[key] == row[key] for key in ("scope", "item_id", "root_id")))
 
 
 def _roll_forward_stages(store, board_store, identity, host, lease_id):
