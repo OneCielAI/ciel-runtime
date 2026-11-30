@@ -1302,9 +1302,11 @@ def _worker_event(store, board_store, lease, args):
                 raise WorkParallelError("completion has no bound worktree; omit detail.workspace or set it to null")
             cstate = coord.read()
             coord.persist_receipt(lease["id"], kind, detail, expected_version=cstate["version"])
-        d, _ = store.report_completion(lease["id"], plan_version=lease["plan_version"],
-                                       artifact=artifact, evidence=evidence,
-                                       expected_version=store.read()["version"])
+        # The completion receipt is final. Retry only the ledger write with a
+        # fresh version; replaying the coordination write cannot succeed.
+        d, _ = _retry_conflict(lambda: store.report_completion(
+            lease["id"], plan_version=lease["plan_version"], artifact=artifact,
+            evidence=evidence, expected_version=store.read()["version"]), attempts=4)
         if workflow_report is not None:
             from .work_workflow_parallel import report_record
             usage = args.get("usage") if isinstance(args.get("usage"), dict) else {}

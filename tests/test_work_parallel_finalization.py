@@ -119,6 +119,46 @@ class MainReviewTests(unittest.TestCase):
                      self.board, self.config)
         return reserve, workspace, artifact
 
+    def test_completion_report_retries_a_ledger_version_race(self):
+        item_id = self.board.item
+        reserve = self.call("event", {"fork": True, "workspace_repo": str(self.repo)},
+                            event="reserve", item_id=item_id, priority="P1")
+        self.call("event", {"host_id": "worker-1"}, event="bind", lease_id=reserve["lease_id"])
+        workspace = Path(reserve["workspace"]["path"])
+        (workspace / "result.txt").write_text("result")
+        lease_id = reserve["lease_id"]
+        coord = m.coordination(self.store)
+        original = self.store.report_completion
+        versions = []
+
+        def race(*args, **kwargs):
+            version = kwargs["expected_version"]
+            versions.append(version)
+            if len(versions) == 1:
+                run = coord.read()["runs"][lease_id]
+                self.assertEqual(("terminal", "completion"), (run["state"], run["exit"]["kind"]))
+                self.store.configure({"paused": True}, capability_ready=True, expected_version=version)
+            return original(*args, **kwargs)
+
+        with (patch.object(m, "ledger", return_value=self.store),
+              patch.object(m, "coordination", return_value=coord),
+              patch.object(coord, "persist_receipt", wraps=coord.persist_receipt) as persist,
+              patch.object(self.store, "report_completion", side_effect=race)):
+            result = json.loads(m.report({
+                "lease_id": lease_id, "worker_token": reserve["worker_token"],
+                "event": "completion", "plan_version": self.board.read()["version"],
+                "artifact": "a" * 64, "evidence": "tests pass",
+                "detail": {"summary": "done", "coverage": [{"item_id": item_id, "verified": True}],
+                           "verification": "tests pass"},
+            }, self.board, self.config))
+        self.assertEqual("submitted", result["state"])
+        self.assertTrue(result["slot_released"])
+        self.assertFalse(self.store.read()["leases"][lease_id]["slot"])
+        self.assertEqual([versions[0], versions[0] + 1], versions)
+        persist.assert_called_once()
+        self.idle(lease_id)
+        self.assertIsNotNone(self.review_row(lease_id))
+
     def idle(self, lease_id):
         return self.call("event", {"state": "idle", "proof": "native completed"},
                          event="reconcile", lease_id=lease_id)
