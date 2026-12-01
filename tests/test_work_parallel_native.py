@@ -313,6 +313,87 @@ class SplitReportTests(unittest.TestCase):
         lease = self.env.store.read()["leases"][a]
         self.assertEqual(("running", True), (lease["state"], lease["slot"]))
 
+    def split_completion(self, lease_id):
+        """A completion whose coordination receipt landed while the ledger half failed (e.g. byte limit)."""
+        coord = m.coordination(self.env.store)
+        body = {
+            "summary": "Implemented and verified",
+            "coverage": [{"item_id": "n1", "verified": True}],
+            "verification": "unit tests pass",
+            "workspace": None,
+        }
+        _, digest = coord.persist_receipt(lease_id, "completion", body, expected_version=coord.read()["version"])
+        return digest
+
+    def test_a_split_completion_is_settled_to_submitted_and_releases_slot_once_turn_ended(self):
+        a = self.env.launch("n1", "agent-a")
+        self.env.observe([{"lease_id": a, "agent_id": "agent-a", "status": "running"}])
+        digest = self.split_completion(a)
+        # While still running, do not settle prematurely.
+        self.env.observe([{"lease_id": a, "agent_id": "agent-a", "status": "running"}])
+        lease = self.env.store.read()["leases"][a]
+        self.assertEqual(("running", True), (lease["state"], lease["slot"]))
+        # Once the fork is observed idle/failed after the receipt, settle to submitted + slot=False
+        # and publish the review row so the slot is released without losing the completion work.
+        self.env.observe([{"lease_id": a, "agent_id": "agent-a", "status": "idle"}])
+        lease = self.env.store.read()["leases"][a]
+        self.assertEqual(("submitted", False), (lease["state"], lease["slot"]))
+        self.assertEqual(digest, lease["artifact"])
+        self.assertIsNone(lease["report_hash"])
+        review = m.finalization(self.env.store).read()["reviews"].get(a)
+        self.assertIsNotNone(review)
+        self.assertEqual("pending", review["state"])
+
+    def test_a_split_completion_whose_fork_disappeared_after_receipt_still_settles_on_absent_observe(self):
+        a = self.env.launch("n1", "agent-a")
+        self.env.observe([{"lease_id": a, "agent_id": "agent-a", "status": "running"}])
+        digest = self.split_completion(a)
+        # Reproduces Celly 2026-12-01 (n181/n192/n182): coordination recorded a completion receipt,
+        # native_status became terminal ("failed") or disappeared after the receipt, and the ledger
+        # remained running+slot=True.
+        coord = m.coordination(self.env.store)
+        coord.update_native(a, "failed", expected_version=coord.read()["version"])
+        self.env.observe([])
+        lease = self.env.store.read()["leases"][a]
+        self.assertEqual(("submitted", False), (lease["state"], lease["slot"]))
+        self.assertEqual(digest, lease["artifact"])
+        self.assertIsNone(lease["report_hash"])
+        review = m.finalization(self.env.store).read()["reviews"].get(a)
+        self.assertIsNotNone(review)
+        self.assertEqual("pending", review["state"])
+
+    def test_worker_retry_after_split_completion_succeeds_without_receipt_rejection(self):
+        a = self.env.launch("n1", "agent-a")
+        self.env.observe([{"lease_id": a, "agent_id": "agent-a", "status": "running"}])
+        # Simulate first attempt failing on ledger write after receipt persisted.
+        digest = self.split_completion(a)
+        token = "worker-token-retry-test-0001"
+        import hashlib
+        def set_token(doc):
+            doc["leases"][a]["report_hash"] = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        self.env.store._change(set_token, self.env.store.read()["version"])
+        class Board:
+            def read(self):
+                return board()
+        with patch.object(m, "ledger", return_value=self.env.store):
+            res = json.loads(m.report({
+                "lease_id": a,
+                "worker_token": token,
+                "event": "completion",
+                "artifact": "b" * 64,
+                "evidence": "retry after ledger byte limit resolved",
+                "detail": {
+                    "summary": "Retried completion with slightly different wording",
+                    "coverage": [{"item_id": "n1", "verified": True}],
+                    "verification": "unit tests pass",
+                    "workspace": None,
+                },
+            }, Board(), self.env.config))
+        self.assertEqual(("submitted", True), (res["state"], res["slot_released"]))
+        after = self.env.store.read()["leases"][a]
+        self.assertEqual(("submitted", False), (after["state"], after["slot"]))
+        self.assertEqual(digest, m.coordination(self.env.store).read()["runs"][a]["exit"]["digest"])
+
 
 if __name__ == "__main__":
     unittest.main()

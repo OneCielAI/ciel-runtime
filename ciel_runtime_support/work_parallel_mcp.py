@@ -1562,7 +1562,15 @@ def _worker_event(store, board_store, lease, args):
             if kind == "completion" and lease.get("workspace") is None and detail.get("workspace") is not None:
                 raise WorkParallelError("completion has no bound worktree; omit detail.workspace or set it to null")
             cstate = coord.read()
-            coord.persist_receipt(lease["id"], kind, detail, expected_version=cstate["version"])
+            prior_exit = (cstate.get("runs", {}).get(lease["id"]) or {}).get("exit") or {}
+            # Celly 2026-12-01 (n181/n192/n182): when a previous attempt wrote the
+            # durable completion receipt and then failed on the ledger half (for
+            # example "byte limit"), the lease stayed running+slot with its token
+            # intact. Do not reject a retry with "completed run exit receipt is
+            # final": preserve that immutable receipt and finish the ledger half.
+            if not (kind == "completion" and prior_exit.get("kind") == "completion"
+                    and digest(prior_exit.get("digest"))):
+                coord.persist_receipt(lease["id"], kind, detail, expected_version=cstate["version"])
         # The completion receipt is final. Retry only the ledger write with a
         # fresh version; replaying the coordination write cannot succeed.
         d, _ = _retry_conflict(lambda: store.report_completion(
@@ -3801,6 +3809,76 @@ def _settle_split_handoffs(store, identity):
     return settled
 
 
+def _settle_split_completions(store, identity):
+    """Finish completions whose durable receipt landed while the ledger half failed.
+
+    Celly 2026-12-01 (n181/n192/n182): before ledger retention (9b9dfd4), a
+    2 MiB byte-limit failure on work-parallel.json left three runs with a final
+    completion receipt in coordination while their ledger leases stayed
+    ``running`` with ``slot=True`` and held 2 P1 + 1 P3 slots after the forks
+    ended. Once the fork's native turn is observed ended after the receipt (or
+    coordination already recorded a terminal native status after the receipt),
+    commit the ledger half as ``submitted`` (releasing the slot) using the
+    durable receipt digest and publish its main review row.
+    """
+    coord = coordination(store)
+    cstate = coord.read()
+    records = native_evidence(store).read().get("records", {})
+    settled, published = [], []
+    for lease_id, lease in store.read()["leases"].items():
+        if lease["scope"] != identity or lease["state"] != "running" or not lease["slot"] or not lease["host_id"]:
+            continue
+        run = cstate["runs"].get(lease_id) or {}
+        exit_row = run.get("exit") or {}
+        receipt = cstate["receipts"].get(exit_row.get("digest") or "")
+        if (exit_row.get("kind") != "completion" or receipt is None
+                or receipt["lease_id"] != lease_id or receipt["kind"] != "completion"):
+            continue
+        record = records.get(lease_id) or {}
+        native_ended = (record.get("agent_id") == lease["host_id"]
+                        and record.get("status") in NATIVE_IDLE_STATUSES
+                        and record.get("status_changed_at", 0) >= receipt["created_at"])
+        coord_terminal = (run.get("agent_id") == lease["host_id"]
+                          and run.get("native_status") in ("completed", "failed", "killed")
+                          and (run.get("native_seen_at") or 0) >= receipt["created_at"])
+        if not (native_ended or coord_terminal):
+            continue
+        status = (record.get("status") if native_ended else run.get("native_status")) or "idle"
+        try:
+            summary_body = coord.detail(receipt["digest"]).get("summary") or ""
+        except WorkParallelError:
+            summary_body = ""
+        proof = _clip(
+            f"host: settled split completion receipt {receipt['digest']}; native {status} after it"
+            + (f"; {summary_body}" if summary_body else ""),
+            2000,
+        )
+        try:
+            def settle(lease_id=lease_id, digest_value=receipt["digest"], evidence=proof):
+                current = store.read()
+                row = current["leases"].get(lease_id)
+                if row is None or row["state"] != "running" or not row["slot"]:
+                    return
+                store.report_completion(lease_id, plan_version=row["plan_version"],
+                                        artifact=digest_value, evidence=evidence,
+                                        expected_version=current["version"])
+            _retry_conflict(settle)
+            side = p0_state(store)
+            side.close_lease_intents(lease_id, expected_version=side.read()["version"])
+            settled.append(lease_id)
+        except WorkParallelError:
+            continue
+        updated = store.read()["leases"].get(lease_id)
+        if updated is not None and updated["state"] == "submitted" and not _has_review_row(store, lease_id):
+            try:
+                _observe_idle_and_publish_review(store, identity, updated, "Native status: " + status)
+                if _has_review_row(store, lease_id):
+                    published.append(lease_id)
+            except ValueError:
+                pass
+    return settled, published
+
+
 def _publish_native_idle_review(store, identity, row):
     """Publish a submitted result's review from a listed idle fork row.
 
@@ -4888,6 +4966,8 @@ def run(name, args, board_store, identity, config, save_config, log=None):
             elif outcome:
                 skipped.append({"lease_id": row["lease_id"], "reason": outcome})
         _settle_split_handoffs(store, identity)
+        _, split_published = _settle_split_completions(store, identity)
+        published.extend(split_published)
         return json.dumps({"evidence_version": state["version"], "changed": changed,
                            "skipped": skipped[:MAX_NATIVE_SKIPPED],
                            "observed_terminal": observed_terminal[:MAX_NATIVE_SKIPPED],
