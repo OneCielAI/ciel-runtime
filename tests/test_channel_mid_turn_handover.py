@@ -294,6 +294,21 @@ class InflightUnseenRuleTests(unittest.TestCase):
         self.assertEqual([], self.released)
         self.assertEqual([7866], self.completed)
 
+    def test_large_burst_over_512k_retains_unattributed_enqueue(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from ciel_runtime_support.channel_transcript_repository import ChannelTranscriptRepository
+
+        # Celly 2026-12-01 (message 18145): 1.01 MiB of attachment/api-request-shape
+        # records arrived after the contentless enqueue and pushed it past 512 KiB.
+        filler = {"type": "api-request-shape", "timestamp": ABSORBED, "payload": "x" * 200_000}
+        records = (enqueue(QUEUED), *(filler for _ in range(6)))
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "session.jsonl"
+            path.write_text(text(*records) + "\n", encoding="utf-8")
+            tail = ChannelTranscriptRepository.read_tail_text(path)
+        self.assertTrue(queue_holds_unattributed_input(tail, epoch(SENT)))
+
 
 if __name__ == "__main__":
     unittest.main()

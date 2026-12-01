@@ -221,6 +221,17 @@ class InvestigationTests(unittest.TestCase):
         self.assertEqual(board_before['version'], store.read()['version'])
         self.assertIn('[Ciel Turn Investigation]', resolved['main_notice'])
         self.assertIn('Verified n1', resolved['main_notice'])
+        # Notice append updates the report delivery field from pending -> appended.
+        ev_id = resolved['receipt']['receipt_id']
+        wake_host = {'_host': {**host}}
+        prep_wake = side_intake_mcp.run('work_side_wake', {**wake_host, 'event_id': ev_id, 'state': 'notice_prepare',
+                                                           'owner_nonce': 'own-1', 'text': resolved['main_notice']},
+                                        cfg, self.root, ANDY, store)
+        aid = prep_wake['attempt_id']
+        side_intake_mcp.run('work_side_wake', {**wake_host, 'event_id': ev_id, 'state': 'notice_appended',
+                                               'attempt_id': aid, 'owner_nonce': 'own-1', 'receipt': 'rcpt-1'},
+                            cfg, self.root, ANDY, store)
+        self.assertEqual('appended', inv.InvestigationStore(self.root, ANDY).read()['reports'][-1]['delivery'])
 
     def test_live_setting_validates_and_persists_exact_scopes(self):
         cfg = _config()

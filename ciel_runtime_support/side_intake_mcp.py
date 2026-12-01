@@ -483,8 +483,18 @@ def run(name, args, config, state_dir, identity, store):
                 return side_notice.retry(inbox, event_id, attempt_ref=args.get('attempt_ref'),
                                          revision=args.get('revision'),
                                          confirmed=args.get('confirmed') is True)
-            return side_notice.record(inbox, event_id, state[len('notice_'):], args.get('attempt_id'),
-                                      owner_nonce=args.get('owner_nonce'), receipt=args.get('receipt'))
+            res = side_notice.record(inbox, event_id, state[len('notice_'):], args.get('attempt_id'),
+                                     owner_nonce=args.get('owner_nonce'), receipt=args.get('receipt'))
+            if state == 'notice_appended':
+                try:
+                    ev = inbox._load(event_id)
+                    route = (ev or {}).get('route') or {}
+                    if route.get('source_kind') == 'turn_investigation' and route.get('round_id'):
+                        from .work_turn_investigation import InvestigationStore
+                        InvestigationStore(state_dir, identity).mark_delivery(route['round_id'], 'appended')
+                except Exception:  # noqa: BLE001 - best-effort delivery status sync
+                    pass
+            return res
         if isinstance(state, str) and state.startswith('review_'):
             # Parallel-review delivery sidecar (review_delivery.py): where the
             # review payload was appended and whether main read it. Never the

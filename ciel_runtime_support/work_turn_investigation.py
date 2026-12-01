@@ -285,3 +285,20 @@ class InvestigationStore:
             doc['reports'] = (doc['reports'] + [result])[-16:]
             return result
         return self._change(apply)
+
+    def mark_delivery(self, round_id, state):
+        if state not in ('appended', 'read') or not isinstance(round_id, str) or not round_id:
+            return {'updated': False}
+
+        def apply(doc):
+            for row in reversed(doc['reports']):
+                if row.get('round_id') != round_id:
+                    continue
+                if row.get('delivery') == 'read' and state == 'appended':
+                    return {'updated': False, 'delivery': 'read'}
+                if row.get('delivery') == state:
+                    return {'updated': False, 'delivery': state}
+                row['delivery'] = state
+                return {'updated': True, 'delivery': state}
+            return {'updated': False}
+        return self._change(apply)

@@ -654,7 +654,7 @@ class ChannelTranscriptRepository:
     @staticmethod
     def read_tail_text(
         path: Path,
-        max_bytes: int = 512 * 1024,
+        max_bytes: int = 4 * 1024 * 1024,
     ) -> str:
         try:
             size = path.stat().st_size
