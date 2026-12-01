@@ -273,8 +273,7 @@ class WorkParallelRecoveryStore:
                         "Work recovery slot replay changed")
                 return row
             require(row["state"] == "prepared", "Work recovery slot transition")
-            expected = row["ledger_before_version"] + 1
-            require(ledger_after_version == expected, "Work recovery slot ledger version")
+            require(ledger_after_version > row["ledger_before_version"], "Work recovery slot ledger version")
             row.update(state="slot_acquired", ledger_after_version=ledger_after_version,
                        updated_at=max(stamp, row["created_at"]))
             return row

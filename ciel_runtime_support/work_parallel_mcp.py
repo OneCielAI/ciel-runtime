@@ -3774,6 +3774,46 @@ def _observe_coordination_row(store, identity, lease, row):
 NATIVE_IDLE_STATUSES = frozenset(("idle", "completed", "failed", "killed"))
 
 
+def _settle_observed_question_slot(store, identity, observed_lease, row, host):
+    """A fresh owned idle observation can finish a missed question-slot release."""
+    if (observed_lease["state"] != "waiting_input" or not observed_lease["slot"]
+            or row["status"] not in NATIVE_IDLE_STATUSES):
+        return
+    ident = observed_lease["id"]
+    current = store.read()
+    if (current["leases"].get(ident) != observed_lease
+            or _restart_owner_class(store, ident, host.get("launch_nonce")) != "own"):
+        return
+    coord = coordination(store).read()
+    run = coord["runs"].get(ident) or {}
+    exit_row = run.get("exit") or {}
+    receipt = coord["receipts"].get(exit_row.get("digest")) or {}
+    if (run.get("agent_id") != row["agent_id"] or exit_row.get("kind") != "question"
+            or receipt.get("kind") != "question" or receipt.get("lease_id") != ident):
+        return
+    native = native_evidence(store).read()["records"].get(ident) or {}
+    if (native.get("status") != row["status"] or native.get("agent_id") != row["agent_id"]
+            or native.get("missing_since") is not None
+            or native.get("last_seen_at", 0) < receipt["created_at"]
+            or p0_state(store).open_send_for_lease(ident) is not None):
+        return
+    journal = recovery_state(store)
+    recovery = journal.open_for_lease(identity, ident)
+    if recovery is not None:
+        # A prepared attempt has not crossed the one-shot native-send boundary.
+        # Only cancel the exact, aged attempt; CAS refuses a concurrent advance.
+        if (recovery["state"] != "prepared" or recovery["agent_id"] != row["agent_id"]
+                or recovery["generation"] != run["generation"]
+                or recovery["question_digest"] != exit_row["digest"]
+                or native.get("last_seen_at", 0) < recovery["updated_at"]
+                or time.time() - recovery["updated_at"] < STALE_PREPARED_RECOVERY_SECONDS):
+            return
+        journal.cancel_prepared(recovery["attempt_id"], expected_version=journal.read()["version"])
+    # No retry against a newer ledger: the observation predates that change.
+    store.wait(ident, proof="host: question receipt and native " + row["status"],
+               expected_version=current["version"])
+
+
 def _settle_split_handoffs(store, identity):
     """Finish handoffs whose receipt landed but whose ledger half did not.
 
@@ -4484,9 +4524,10 @@ def run(name, args, board_store, identity, config, save_config, log=None):
             lease_now = current["leases"].get(lease_id)
             if not integer(ledger_after):
                 raise WorkParallelError("recovery slot ledger version required")
-            require(current["version"] == ledger_after and lease_now is not None
+            require(current["version"] >= ledger_after and lease_now is not None
                     and lease_now["scope"] == identity and lease_now["state"] == "waiting_input"
-                    and lease_now["slot"] is True and lease_now["host_id"] == row["agent_id"],
+                    and lease_now["slot"] is True and lease_now["host_id"] == row["agent_id"]
+                    and lease_now.get("idle_proof") == f"recovery-slot:{row['attempt_id']}:{ledger_after}",
                     "exact recovery slot acquisition must be observed; attempt retained")
 
             def mark():
@@ -4541,7 +4582,8 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                     and current_lease["host_id"] == row["agent_id"]
                     and current_lease["item_id"] == row["item_id"]
                     and (current_lease.get("agent_name") or current_lease.get("dispatch_name")) == row["native_name"]
-                    and current_lease["slot"] is True,
+                    and current_lease["slot"] is True
+                    and current_lease.get("idle_proof") == f"recovery-slot:{row['attempt_id']}:{expected_after}",
                     "durable Work recovery lease changed before spawn")
             if event == "recovery_spawn_consume":
                 _, claimed = _retry_recovery_conflict(lambda: journal.consume(
@@ -5055,6 +5097,11 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                 published.append(row["lease_id"])
             elif outcome:
                 skipped.append({"lease_id": row["lease_id"], "reason": outcome})
+        for row in valid:
+            try:
+                _settle_observed_question_slot(store, identity, leases[row["lease_id"]], row, host)
+            except (WorkParallelError, OSError) as error:
+                skipped.append({"lease_id": row["lease_id"], "reason": str(error)[:200]})
         _settle_split_handoffs(store, identity)
         _, split_published = _settle_split_completions(store, identity)
         published.extend(split_published)
@@ -5289,10 +5336,24 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                 observed_prior = process_identity(prior_owner.get("session_pid"))
                 if not observed_prior or (prior_owner.get("identity") and observed_prior != prior_owner.get("identity")):
                     adopted_owner = _proven_owner(host, identity)
+            recovery_id = None
+            attempt_receipt = args.get("attempt_receipt")
+            if attempt_receipt is not None:
+                require(host.get("internal") is True and send is None and isinstance(attempt_receipt, str),
+                        "verified Work recovery slot host required")
+                recovery = recovery_state(store).open_for_lease(identity, ident)
+                run = coordination(store).read()["runs"].get(ident) or {}
+                require(recovery is not None and recovery["state"] == "prepared"
+                        and hmac.compare_digest(recovery["attempt_receipt"], attempt_receipt)
+                        and recovery["agent_id"] == lease["host_id"]
+                        and recovery["generation"] == run.get("generation")
+                        and run.get("exit") == {"kind": "question", "digest": recovery["question_digest"]},
+                        "exact prepared Work recovery required")
+                recovery_id = recovery["attempt_id"]
             d, _ = store.reacquire(
                 ident, expected_version=version,
                 admission_bypass="p0" if send is not None else None,
-                p0_send=send, owner=adopted_owner)
+                p0_send=send, owner=adopted_owner, recovery_attempt_id=recovery_id)
             result = {"lease_id": ident, "version": d["version"], "slot_reacquired": True,
                       "item_id": lease["item_id"]}
             if send is None and _wait_lane_consume(

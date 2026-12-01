@@ -80,6 +80,27 @@ class NativeEvidenceTests(unittest.TestCase):
         self.tmp.cleanup()
 
     @patch.object(m, "_restart_owner_class", return_value="own")
+    def test_native_idle_releases_slot_left_on_question(self, _owner):
+        ident = self.env.launch("n1", "agent-q1")
+        self.env.run("event", {"agent_id": "agent-q1"}, event="question", lease_id=ident,
+                     plan_version=3, evidence="waiting for answer")
+        coord = m.coordination(self.env.store)
+        coord.persist_receipt(ident, "question", {"question": "which branch?", "blocking_todos": ["n1"],
+                              "decision_needed": "choose"}, expected_version=coord.read()["version"])
+        digest = coord.read()["runs"][ident]["exit"]["digest"]
+        row = {"lease_id": ident, "agent_id": "agent-q1", "agent_name": "work-n1"}
+        self.env.observe([{**row, "status": "running"}])
+        self.assertTrue(self.env.store.read()["leases"][ident]["slot"])
+        self.env.observe([])
+        self.assertTrue(self.env.store.read()["leases"][ident]["slot"])
+        self.env.observe([{**row, "status": "idle"}])
+        lease = self.env.store.read()["leases"][ident]
+        self.assertFalse(lease["slot"])
+        self.assertEqual("waiting_input", lease["state"])
+        self.assertEqual("agent-q1", lease["host_id"])
+        self.assertEqual(digest, coord.read()["runs"][ident]["exit"]["digest"])
+
+    @patch.object(m, "_restart_owner_class", return_value="own")
     def test_late_running_observation_keeps_parked_question_recoverable(self, _owner):
         lease_id = self.env.launch("n1", "agent-q1")
         q = {"question": "which branch?", "blocking_todos": ["n1"], "decision_needed": "choose"}

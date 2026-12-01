@@ -598,8 +598,16 @@ class WorkParallelMCPTests(unittest.TestCase):
         }
         host = {"internal": True}
         prepared = run("event", host, **prepared_args)
-        reacquired = run("event", {}, event="reacquire", lease_id=ident)
+        run("configure", {}, changes={"launches_per_minute": 21})
+        reacquired = run("event", host, event="reacquire", lease_id=ident,
+                         attempt_receipt=prepared["attempt_receipt"])
         self.assertTrue(reacquired["slot_reacquired"])
+        run("configure", {}, changes={"launches_per_minute": 22})
+        self.assertGreater(s.read()["version"], reacquired["version"])
+        with self.assertRaisesRegex(WorkParallelError, "exact recovery slot acquisition"):
+            run("event", host, event="recovery_slot_acquired", lease_id=ident,
+                recovery_request_id=prepared["request_id"], attempt_receipt=prepared["attempt_receipt"],
+                recovery_ledger_after_version=s.read()["version"])
         marked = run("event", host, event="recovery_slot_acquired", lease_id=ident,
                      recovery_request_id=prepared["request_id"],
                      attempt_receipt=prepared["attempt_receipt"],

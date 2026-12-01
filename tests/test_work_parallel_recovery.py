@@ -59,14 +59,17 @@ class RecoveryStoreTests(unittest.TestCase):
         with self.assertRaisesRegex(WorkParallelError, "request changed"):
             self.prepare(facts=facts(agent_id="agent-2"))
 
-    def test_slot_acquired_requires_exact_next_ledger_version(self):
+    def test_slot_acquired_records_later_version_and_pins_replay(self):
         self.prepare()
         with self.assertRaisesRegex(WorkParallelError, "slot ledger"):
-            self.store.mark_slot_acquired(ATTEMPT_ID, 9,
+            self.store.mark_slot_acquired(ATTEMPT_ID, 7,
                                           expected_version=self.store.read()["version"], now=101.0)
         _, row = self.store.mark_slot_acquired(
-            ATTEMPT_ID, 8, expected_version=self.store.read()["version"], now=101.0)
-        self.assertEqual(("slot_acquired", 8), (row["state"], row["ledger_after_version"]))
+            ATTEMPT_ID, 9, expected_version=self.store.read()["version"], now=101.0)
+        self.assertEqual(("slot_acquired", 9), (row["state"], row["ledger_after_version"]))
+        with self.assertRaisesRegex(WorkParallelError, "slot replay changed"):
+            self.store.mark_slot_acquired(ATTEMPT_ID, 10,
+                                          expected_version=self.store.read()["version"], now=102.0)
 
     def test_uncertain_can_complete_by_exact_slot_and_receipt(self):
         self.prepare()

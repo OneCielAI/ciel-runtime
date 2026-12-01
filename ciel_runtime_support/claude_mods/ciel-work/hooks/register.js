@@ -3462,7 +3462,9 @@ async function parallelToolCall($, e, next) {
       let p0Child = null, reacquiredVersion = null
       if (lease.state === 'waiting_input' && !lease.slot) {
         try {
-          const reacquireReply = await parallelEvent($, { event: 'reacquire', lease_id: lease.id })
+          const reacquireReply = await parallelEvent($, { event: 'reacquire', lease_id: lease.id,
+            ...(durableAttempt ? { attempt_receipt:durableAttempt.attempt_receipt } : {}) },
+          durableAttempt ? await hostProcess($, { internal:true }) : {})
           if (reacquireReply?.slot_reacquired === true && Number.isInteger(reacquireReply.version))
             reacquiredVersion = reacquireReply.version
           p0Child = p0ReacquireChild(reacquireReply)
@@ -5293,7 +5295,9 @@ async function parallelResumeParked($, state, listed, only = null, texts = null,
       let p0Child = null
       let reacquireWrite = hostWrites
       try {
-        const reacquireReply = await parallelEvent($, { event:'reacquire', lease_id:lease.id })
+        const reacquireReply = await parallelEvent($, { event:'reacquire', lease_id:lease.id,
+          ...(durable ? { attempt_receipt:durable.attempt_receipt } : {}) },
+        durable ? await hostProcess($, { internal:true }) : {})
         p0Child = p0ReacquireChild(reacquireReply)
         if (durable && !p0Child && durableRecoveryAvailable(state)) {
           if (Number.isInteger(reacquireReply?.version)) {

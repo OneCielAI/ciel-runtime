@@ -974,7 +974,7 @@ class WorkParallelStore:
         return self._change(apply, expected_version)
 
     def reacquire(self, ident, *, expected_version, admission_bypass=None,
-                  p0_send=None, owner=None):
+                  p0_send=None, owner=None, recovery_attempt_id=None):
         """Reclaim a slot for the same waiting lease before resuming it."""
         require(admission_bypass in (None, "p0") and
                 ((admission_bypass == "p0") == (p0_send is not None)),
@@ -1006,7 +1006,10 @@ class WorkParallelStore:
                         f"active slot capacity reached for {r['priority']}; item remains waiting")
             require(not lease_bound_reached(d["leases"]),
                     "lease bound reached (100); P0 waits for a slot" if bypass is not None else "lease bound")
-            r.update(slot=True, idle_proof=None)
+            require(recovery_attempt_id is None or (bypass is None and digest(recovery_attempt_id)),
+                    "invalid recovery slot identity")
+            r.update(slot=True, idle_proof=(f"recovery-slot:{recovery_attempt_id}:{expected_version + 1}"
+                                           if recovery_attempt_id is not None else None))
             if owner is not None:
                 r["owner"] = copy.deepcopy(owner)
         return self._change(apply, expected_version)
