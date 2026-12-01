@@ -110,6 +110,38 @@ test('main recovers one exact parked worker through the native host without spaw
   expect(s.tools.some(e => e.tool === 'Agent')).toBe(false)
 })
 
+test('main recovers a projected P0 rework through its existing child, not generic durable recovery', async ($, on) => {
+  const s = setup(on, { phase: 'executing' })
+  const lease = { id:'rework-lease', item_id:'n2', role:'resume', state:'waiting_input', slot:false,
+    host_id:'original-agent', agent_name:'work-rework-rework-lease-a1', plan_version:1, owner_process:'own',
+    effective_priority:'P0', wait_clear_now:true, wait_cleared:false }
+  s.parallelStatus = () => ({ version:1, capabilities:['durable_recovery_attempt'],
+    policy:{enabled:true,paused:false}, leases:{[lease.id]:lease},
+    coordination:{runs:[{lease_id:lease.id,agent_id:lease.host_id,generation:2,state:'waiting',
+      exit:{kind:'question',digest:'a'.repeat(64)}}]} })
+  const events=[]
+  s.parallelEvent = args => {
+    events.push(args.event)
+    if (args.event === 'reacquire') {
+      lease.slot = true
+      return {version:2,state:'slot_acquired',slot_reacquired:true,send_id:'send1',
+        parent_intent_id:'intent1',child_generation:1,send_receipt:'b'.repeat(64)}
+    }
+    if (args.event === 'resume') lease.state = 'running'
+    return {version:3}
+  }
+  const sends=[]
+  on('session.send', (_, e) => { sends.push(e); return {isDelivered:true} })
+  const result = await $.tool.call({tool:T+'work_parallel_event',event:'recover_parked_worker',
+    lease_id:lease.id,generation:2,detail_digest:'a'.repeat(64),evidence:'Resume existing approved assignment only.'})
+  expect(result.deny).toBeUndefined()
+  expect(sends.length).toBe(1)
+  expect(events.includes('recovery_prepare')).toBe(false)
+  expect(events.includes('p0_reacquire_complete')).toBe(true)
+  expect(lease.state).toBe('running')
+  expect(s.tools.some(e => e.tool === 'Agent')).toBe(false)
+})
+
 test('live Work settings command works while board is off without model prompt', async ($, on) => {
   const s = setup(on, { enabled: false })
   s.liveSettings = [{ key: 'work_mode', label: 'Work mode', value: true }]

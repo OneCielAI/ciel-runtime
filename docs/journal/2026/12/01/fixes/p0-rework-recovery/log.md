@@ -1,0 +1,10 @@
+# Deployment log
+
+## 2026-12-01
+
+- Root cause commit `b39d6a00f3de9bf0c7f7e719fb2156ebc57dbdd7` pushed to beta. Windows and existing Linux py310/py311 each ran 69 affected tests, no failures or skips. Initial Linux run lacked a test dependency and failed import; rerun with repo test dependencies passed.
+- Git-source overlay installed `work_parallel_mcp.py` in all seven approved roots; preflight matched prior source and post-write SHA256 prefix is `8166f5c8a5f7` everywhere. Actions `46728069640` is verifying npm publication; not yet confirmed public at this entry.
+- Betty official restart-router attempt refused `managed router ownership could not be verified`; no ownership override, kill, alternate-user launch or operational state edit was performed. Follow-up import diagnostics encountered a workspace migration marker PermissionError and were stopped. This diagnosis cannot establish router ownership.
+- Supported session_socket submit_input message8669 was accepted. Actual main transcript at 19:34:42Z proves receipt: Betty rechecked original authorization (implementation through TEST E2E, not LIVE changes/deployment), retained original worker/worktree and awaited fix activation. No resumed worker activity yet.
+- At 19:35:58Z (`11:35:58` router local time) the CLI child exited with return code0. The socket was cleared, client12452 released, router stopped at 19:36:02Z with reason claude_exit. Subsequent health/submit connection refused and OS read-only process inspection found no Betty launcher/Claude/router, only unrelated transcript-relay. Why the CLI exited is not established. Do not describe this as a crash or as caused by the failed restart attempt.
+- The follow-up request asking the owning Betty host to activate the installed code was not delivered (connection refused). Manual recovery remains blocked because there is no active owning Claude process. User must reopen the existing Betty session in its own window; this is not a request for another blind router restart. Do not launch an unattended duplicate under SYSTEM.
