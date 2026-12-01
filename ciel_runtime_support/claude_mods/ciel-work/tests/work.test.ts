@@ -86,6 +86,30 @@ function setup(on, extra = {}) {
   })
   return s
 }
+test('main recovers one exact parked worker through the native host without spawning a replacement', async ($, on) => {
+  const s = setup(on, { phase: 'executing' })
+  const lease = { id:'recovery-lease', item_id:'n2', role:'worker', state:'waiting_input', slot:false,
+    host_id:'parked-agent', agent_name:'work-auto-parked', plan_version:1, owner_process:'own',
+    wait_clear_now:true, wait_cleared:false }
+  s.parallelStatus = () => ({ version:1, policy:{enabled:true,paused:false}, leases:{'recovery-lease':lease},
+    coordination:{runs:[{lease_id:lease.id,agent_id:lease.host_id,generation:1,state:'waiting',
+      exit:{kind:'question',digest:'a'.repeat(64)}}]} })
+  s.parallelEvent = args => {
+    if (args.event === 'reacquire') lease.slot = true
+    if (args.event === 'resume') lease.state = 'running'
+    return {version:2}
+  }
+  const sends=[]
+  on('session.send', (_, e) => { sends.push(e); return {isDelivered:true} })
+  const result = await $.tool.call({tool:T+'work_parallel_event',event:'recover_parked_worker',
+    lease_id:lease.id,generation:1,detail_digest:'a'.repeat(64),evidence:'Main answer: continue original assignment.'})
+  expect(result.deny).toBeUndefined()
+  expect(sends.length).toBe(1)
+  expect(lease.state).toBe('running')
+  expect(lease.slot).toBe(true)
+  expect(s.tools.some(e => e.tool === 'Agent')).toBe(false)
+})
+
 test('live Work settings command works while board is off without model prompt', async ($, on) => {
   const s = setup(on, { enabled: false })
   s.liveSettings = [{ key: 'work_mode', label: 'Work mode', value: true }]

@@ -1794,6 +1794,31 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertIn("Work recovery", result["sent"][0]["text"])
         self.assertTrue(result["duplicate"].startswith("deny: Work item n2 already has lease L1"), result)
 
+    def test_main_can_recover_exact_parked_worker_with_answer(self):
+        row = self.run_scenario('recover-parked-command')
+        self.assertEqual(1, row['sends'], row)
+        self.assertEqual('running', row['lease']['state'], row)
+        self.assertTrue(row['lease']['slot'], row)
+
+    def test_parked_recovery_refuses_worker_stale_wait_and_missing_answer(self):
+        for mode in ('worker', 'stale', 'blocked', 'missing-answer'):
+            with self.subTest(mode=mode):
+                row = self.run_scenario('recover-parked-command', mode)
+                self.assertEqual(0, row['sends'], row)
+                self.assertIn('deny', row['out'], row)
+                self.assertNotIn('reacquire', row['events'], row)
+
+    def test_parked_recovery_retains_capacity_and_rolls_back_failed_send(self):
+        for mode, sends in (('capacity', 0), ('send-failed', 1)):
+            with self.subTest(mode=mode):
+                row = self.run_scenario('recover-parked-command', mode)
+                self.assertEqual(sends, row['sends'], row)
+                self.assertFalse(row['lease']['slot'], row)
+                self.assertEqual('waiting_input', row['lease']['state'], row)
+                result = json.loads(row['out']['result'])
+                self.assertFalse(result['delivered'], row)
+                self.assertEqual('not_resumed', result['state'], row)
+
     def test_restart_sendmessage_authorizes_deferred_exact_spawn_once(self):
         # Prody 2026-11-09: SendMessage returned, then agent.spawn arrived after
         # the old finally block had already deleted the resume authorization.

@@ -5,6 +5,18 @@
 
 ---
 
+## Claude Work: 기존 대기 포크 복구
+
+메인 에이전트가 `work_parallel_status`에서 현재 질문의 리스·세대·영수증을 확인한 뒤 호출한다.
+
+```json
+{"event":"recover_parked_worker","lease_id":"<exact lease id>","generation":1,"detail_digest":"<question receipt SHA-256>","evidence":"메인의 질문 답변과 원래 승인 범위에서 계속할 단계"}
+```
+
+도구는 `work_parallel_event`이다. `evidence`는 1–2000자 답변이며, 생략하면 호스트가 기록된 대기 해소를 확인한 경우에만 재개한다. 이 명령은 현재 Claude 메인 호스트에서 실행하며 새 포크를 만들지 않는다. 기록된 외부 대기·실행 승인·정원·원래 포크 신원 검사를 우회하지 않는다. 다른 프로세스에서 REST/CLI로 직접 호출해 네이티브 호스트를 흉내 내지 않는다.
+
+`message_delivered`는 전송 확인일 뿐 실제 작업 재개나 완료가 아니다(`activity_verified=false`). `not_resumed`는 이유와 함께 반환하며, 전송 실패 시 기존 대기 리스의 슬롯을 되돌린다. `already_active`이면 중복 메시지를 보내지 않는다. 오래된 세대·질문 영수증이나 메인이 아닌 호출은 거부한다.
+
 ## ciel-runtime
 
 기본값은 Claude Code를 Router를 통해 실행한다. 다른 런타임은 명시적으로 선택한다.

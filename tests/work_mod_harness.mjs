@@ -2829,6 +2829,36 @@ const scenarios = {
   },
   // SendMessage returns before the engine emits the deferred restart spawn.
   // The exact durable lease/name authorization must survive that boundary.
+  async 'recover-parked-command'() {
+    const mode = process.argv[3] || 'answer'
+    const lease = {id:'L1',item_id:'n2',role:'worker',state:'waiting_input',slot:false,
+      host_id:'agent-old',agent_name:'work-auto-exact',plan_version:7,owner_process:'own',
+      wait_clear_now:mode !== 'blocked',wait_seen:false,wait_cleared:false}
+    const events=[]
+    const {$,state}=host(async(tool,args)=>{
+      if(tool==='work_status') return text(snapshot())
+      if(tool==='work_parallel_status') return text({version:9,policy:{enabled:true,paused:false},leases:{L1:lease},
+        coordination:{runs:[{lease_id:'L1',agent_id:'agent-old',generation:1,state:'waiting',exit:{kind:'question',digest:'a'.repeat(64)}}]}})
+      if(tool==='work_parallel_event') {
+        events.push(args.event)
+        if(args.event==='reacquire') {
+          if(mode==='capacity') return {isError:true,...text('active slot capacity reached for P3')}
+          lease.slot=true
+        }
+        if(args.event==='wait') lease.slot=false
+        if(args.event==='resume') lease.state='running'
+        return text({})
+      }
+      return text({})
+    })
+    state.agents=[]
+    $.session.send=async args=>{(state.sent ||= []).push(args);return {isDelivered:mode!=='send-failed',reason:'native resume refused'}}
+    const out=await handlers['tool.call']($,{tool:'mcp__ciel-runtime-router__work_parallel_event',
+      event:'recover_parked_worker',lease_id:'L1',generation:mode==='stale'?2:1,detail_digest:'a'.repeat(64),
+      ...(mode==='missing-answer'?{}:{evidence:'Main answer: continue original approved assignment.'}),
+      ...(mode==='worker'?{agentId:'child'}:{})},next({}))
+    return {out,events,sends:(state.sent||[]).length,lease}
+  },
   async 'parallel-restart-sendmessage-deferred-spawn'() {
     const lease = { id: 'L1', item_id: 'n2', role: 'worker', state: 'running', host_id: 'agent-old',
       agent_name: 'work-auto-exact', dispatch_name: 'work-auto-exact', slot: true, plan_version: 7 }

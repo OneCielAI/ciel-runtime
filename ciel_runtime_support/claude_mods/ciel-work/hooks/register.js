@@ -3106,7 +3106,56 @@ const HOST_ONLY_SIDE_TOOLS = new Set(['work_side_wake', 'work_side_fail', 'work_
   'work_side_ack', 'work_side_understanding', 'work_side_reply', 'work_side_claim', 'work_side_retry_reply',
   'work_side_gate_check', 'work_side_workflow_event', 'work_side_discard_failed', 'work_side_texts',
   'work_side_status'].map(tool => PREFIX + tool))
-// Recover one submitted result without confusing a worker report with native idle proof.
+// Explicit main answer/recovery uses the same host send path as a cleared wait.
+const parkedRecoveryFlights = new Set()
+async function recoverParkedWorker($, args) {
+  const {lease_id:leaseId, generation, detail_digest:digest, evidence:answer} = args
+  if (typeof leaseId !== 'string' || !leaseId || leaseId.length > 200 || !Number.isSafeInteger(generation) || generation < 1
+      || !/^[0-9a-f]{64}$/.test(digest || '')) throw new Error('Exact lease, generation and question digest required')
+  if (answer !== undefined && (typeof answer !== 'string' || !answer.trim() || answer.length > 2000 || answer.includes('\0')))
+    throw new Error('Recovery answer must be 1-2000 characters without NUL')
+  const identity = await sessionId($), lifecycle = starts, key = identity + ':' + leaseId
+  if (parkedRecoveryFlights.has(key)) throw new Error('Recovery already in progress for this lease')
+  parkedRecoveryFlights.add(key)
+  try {
+    const inspect = async () => {
+      const state = await hostStatus($)
+      const lease = state?.leases?.[leaseId]
+      const run = (state?.coordination?.runs || []).find(r => r.lease_id === leaseId)
+      if (lifecycle !== starts || await sessionId($) !== identity) throw new Error('Work host changed; retry from current status')
+      if (!lease || lease.state !== 'waiting_input' || lease.slot !== false || !lease.host_id
+          || !lease.agent_name || !ownLeaseProcess(lease) || !['worker','resume'].includes(lease.role)
+          || run?.agent_id !== lease.host_id || run.generation !== generation || run.state !== 'waiting'
+          || run.exit?.kind !== 'question' || run.exit.digest !== digest)
+        throw new Error('Exact owned parked lease and current question receipt required')
+      if (!state.policy?.enabled || state.policy.paused || lease.wait_clear_now !== true)
+        throw new Error('Recovery blocked by current policy, approval or recorded board wait')
+      if (!answer && lease.wait_cleared !== true) throw new Error('Main answer required for this parked question')
+      return {state,lease}
+    }
+    const before = await inspect()
+    const board = await readSnapshot($, identity)
+    if (!board || board.enabled === false || board.phase !== 'executing') throw new Error('Executing Work approval required')
+    const agents = await listNativeAgents($)
+    if (!Array.isArray(agents)) throw new Error('Native agent list unavailable')
+    const target = agents.filter(a => a.id === before.lease.host_id)
+    if (target.length > 1 || target.some(a => (a.type && a.type !== 'fork') || sideOwned(a)))
+      throw new Error('Target is not one exact Work fork')
+    if (target.some(a => ['running','pending'].includes(a.status)))
+      return {lease_id:leaseId,state:'already_active',delivered:false}
+    const current = await inspect()
+    if (current.lease.host_id !== before.lease.host_id || current.lease.agent_name !== before.lease.agent_name)
+      throw new Error('Recovery target changed; reread status')
+    const deliveries = new Set()
+    const outcomes = await parallelResumeParked($, current.state, {fresh:async()=>agents},
+      new Set([leaseId]), answer ? new Map([[leaseId,answer]]) : null, deliveries)
+    const outcome = outcomes.get(leaseId), delivered = deliveries.has(leaseId)
+    return {lease_id:leaseId,agent_id:current.lease.host_id,generation,
+      state:delivered ? 'message_delivered' : 'not_resumed',delivered,
+      ...(delivered ? {} : {reason:outcome === true ? 'Another resume is in flight; delivery not verified' : String(outcome || 'No recovery outcome recorded')}),
+      activity_verified:false}
+  } finally { parkedRecoveryFlights.delete(key) }
+}
 const submittedRecoveryFlights = new Set()
 async function recoverSubmittedReview($, leaseId) {
   const identity = await sessionId($)
@@ -3193,6 +3242,11 @@ async function parallelToolCall($, e, next) {
   if (HOST_ONLY_SIDE_TOOLS.has(e.tool))
     return {deny:e.tool.slice(PREFIX.length)+' is called only by the Ciel Work host itself. A person retries an uncertain delivery from the Side pane or the Work web UI; acknowledge side events with work_side_handoff.'}
   const mainSide = ['work_side_handoff','work_side_review','work_parallel_item_review'].find(tool => e.tool === PREFIX+tool)
+  if (e.tool === PREFIX+'work_parallel_event' && e.event === 'recover_parked_worker') {
+    if (e.agentId !== undefined || next.origin?.plugin !== 'engine') return {deny:'Only main can recover a parked Work worker'}
+    try { return {result:JSON.stringify(await recoverParkedWorker($, e))} }
+    catch (error) { return {deny:String(error?.message || error)} }
+  }
   if (e.tool === PREFIX+'work_parallel_event' && e.event === 'recover_submitted_review') {
     if (e.agentId !== undefined || next.origin?.plugin !== 'engine') return {deny:'Only main can recover a submitted Work review'}
     if (typeof e.lease_id !== 'string' || !e.lease_id || e.lease_id.length > 200) return {deny:'Exact lease_id required'}
@@ -4917,7 +4971,7 @@ const parkedResumeInFlight = new Set()
 // concurrent pump holding a pre-resume hostStatus snapshot skips reacquire
 // even after parkedResumeInFlight has already cleared (Andy 2026-11-24).
 const parkedResumedStamp = new Map()
-async function parallelResumeParked($, state, listed, only = null, texts = null) {
+async function parallelResumeParked($, state, listed, only = null, texts = null, deliveries = null) {
   const outcomes = new Map()
   // The pump takes only leases whose recorded wait was cleared; a released
   // wait (`only`) is checked below for the board alone.
@@ -5007,6 +5061,7 @@ async function parallelResumeParked($, state, listed, only = null, texts = null)
       } catch (error) { sent = { isDelivered:false, reason:String(error?.message || error) } }
       const p0Completion = p0Child ? await completeP0Reacquire($, lease, p0Child, sent) : null
       if (sent?.isDelivered) {
+        deliveries?.add(lease.id)
         parkedResumeTried.delete(lease.id)
         parkedResumedStamp.set(lease.id, reacquireWrite)
         if (parkedResumedStamp.size > 200) parkedResumedStamp.delete(parkedResumedStamp.keys().next().value)
