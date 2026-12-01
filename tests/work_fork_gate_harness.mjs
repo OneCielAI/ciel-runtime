@@ -24,10 +24,11 @@ function world(options = {}) {
     rows: options.rows || [], listFails: !!options.listFails, token: options.token === undefined ? TOKEN : options.token,
     leases: options.leases || {}, board: options.board || { enabled: true, phase: 'executing', approval: 'ask', version: 3, done: 0, total: 2, active_root: null },
     routerFails: !!options.routerFails, leaseSequence: options.leaseSequence || null, paged: !!options.paged,
-    calls: [], logs: [], forwarded: [], pages: new Map(),
+    calls: [], logs: [], forwarded: [], pages: new Map(), elapsed: 0, sleeps: [],
   }
   const json = value => ({ content: [{ type: 'text', text: JSON.stringify(value) }] })
   w.$ = {
+    clock: { sleep: async ms => { w.elapsed += ms; w.sleeps.push(ms); options.onSleep?.(w) } },
     agent: { list: async () => { if (w.listFails) throw new Error('list unavailable'); return w.rows } },
     env: { get: async key => key === 'CIEL_RUNTIME_WORK_PARALLEL_HOST_TOKEN' ? w.token : undefined },
     session: { id: async () => 'sess1' },
@@ -209,6 +210,28 @@ await scenario('bind_seen_on_reread_allows', async () => {
   const w = world({ rows: [workRow('f1')], leaseSequence: [{}, runningLease('f1')] })
   const bash = await call(gate, w, { tool: 'Bash', tool_use_id: 't1', agentId: 'f1', command: 'echo' })
   return { deny: bash.result?.deny ?? null, nextCalled: bash.nextCalled, routerCalls: routerCalls(w) }
+})
+await scenario('bind_after_714ms', async () => {
+  const gate = await load()
+  const w = world({ rows: [workRow('f1')], onSleep: w => {
+    if (w.elapsed >= 714) w.leases = runningLease('f1')
+  } })
+  const bash = await call(gate, w, { tool: 'Bash', tool_use_id: 'late', agentId: 'f1', command: 'echo' })
+  return { nextCalled: bash.nextCalled, deny: bash.result?.deny ?? null, elapsed: w.elapsed }
+})
+await scenario('delayed_binding_negative_cases', async () => {
+  const results = {}
+  for (const kind of ['absent', 'other-agent', 'terminal', 'router-failure']) {
+    const gate = await load()
+    const w = world({ rows: [workRow('f1')], onSleep: w => {
+      if (kind === 'other-agent') w.leases = runningLease('f2')
+      if (kind === 'terminal') w.leases = runningLease('f1', { state: 'done' })
+      if (kind === 'router-failure') w.routerFails = true
+    } })
+    const r = await call(gate, w, { tool: 'Bash', tool_use_id: kind, agentId: 'f1', command: 'echo' })
+    results[kind] = { next: r.nextCalled, deny: r.result?.deny, elapsed: w.elapsed }
+  }
+  return results
 })
 await scenario('reads_and_worker_tools', async () => {
   const gate = await load(); const w = world({ rows: [workRow('f1')], leases: {} })

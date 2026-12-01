@@ -249,8 +249,14 @@ async function decide($, tool, input, agentId, fork) {
   let lease
   try {
     lease = await leaseOf($, agentId)
-    // Pre-bind re-read (G4): the host records the bind just after the spawn resolves.
+    // A native fork can call tools before spawn resolves and the host binds it.
+    // Keep the immediate reread, then await bounded fresh observations. Never
+    // infer authority from a dispatch name or a ready workspace.
     if (!lease || !BOUND_STATES.has(lease.state)) lease = await leaseOf($, agentId)
+    for (let attempt = 0; !lease && attempt < 8; attempt++) {
+      await $.clock.sleep(250)
+      lease = await leaseOf($, agentId)
+    }
   } catch (error) {
     return deny('state-unreadable', 'Work state unreadable (' + (error?.gateFault ? error.message : 'router read failed')
       + '); ' + tool + ' by ' + who + ' is refused.')

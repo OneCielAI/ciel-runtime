@@ -38,6 +38,22 @@ class WorkForkGateTests(unittest.TestCase):
         self.assertNotIn("error", value, value.get("error"))
         return value
 
+    def test_first_shell_waits_for_exact_delayed_binding(self):
+        value = self.scenario('bind_after_714ms')
+        self.assertTrue(value['nextCalled'], value)
+        self.assertIsNone(value['deny'])
+        self.assertGreaterEqual(value['elapsed'], 714)
+        self.assertLessEqual(value['elapsed'], 2000)
+
+    def test_delayed_binding_never_grants_missing_or_wrong_authority(self):
+        values = self.scenario('delayed_binding_negative_cases')
+        for kind, value in values.items():
+            self.assertFalse(value['next'], (kind, value))
+            self.assertIsInstance(value['deny'], str)
+            self.assertLessEqual(value['elapsed'], 2000)
+        self.assertIn('is done', values['terminal']['deny'])
+        self.assertIn('unreadable', values['router-failure']['deny'])
+
     def test_worker_parallel_status_is_scoped_to_parent(self):
         value = self.scenario("worker_parallel_status_scope")
         scoped = {"scope": "claude:sess1", "hasHost": False, "denied": False}
@@ -180,14 +196,14 @@ class WorkForkGateTests(unittest.TestCase):
         self.assertFalse(named["nextCalled"])
         self.assertIn("unrecognized ciel-work fork", named["deny"])
 
-    def test_prebind_mutation_is_denied_after_one_reread(self):
+    def test_prebind_mutation_is_denied_after_bounded_wait(self):
         value = self.scenario("prebind_write_and_bash_denied_after_one_reread")
         self.assertFalse(value["writeNext"])
         self.assertFalse(value["bashNext"])
         self.assertIn("lease binding yet", value["writeDeny"])
         self.assertIn("retry", value["writeDeny"])
         self.assertTrue(value["writeDeny"].startswith("Ciel Work fork gate: "))
-        self.assertEqual(2, value["routerAfterWrite"])
+        self.assertEqual(10, value["routerAfterWrite"])
         self.assertIn("lease binding yet", value["bashDeny"])
         self.assertTrue(value["hostArgs"])
         self.assertEqual(2, value["decisionLogs"])
