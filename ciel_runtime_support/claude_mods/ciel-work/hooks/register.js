@@ -3249,7 +3249,8 @@ async function recoverParkedWorker($, args) {
       if (lifecycle !== starts || await sessionId($) !== identity) throw new Error('Work host changed; retry from current status')
       if (!lease || lease.state !== 'waiting_input' || lease.slot !== false || !lease.host_id
           || !lease.agent_name || !ownLeaseProcess(lease) || !['worker','resume'].includes(lease.role)
-          || run?.agent_id !== lease.host_id || run.generation !== generation || run.state !== 'waiting'
+          || run?.agent_id !== lease.host_id || run.generation !== generation
+          || !['waiting', 'active'].includes(run.state)
           || run.exit?.kind !== 'question' || run.exit.digest !== digest)
         throw new Error('Exact owned parked lease and current question receipt required')
       if (!state.policy?.enabled || state.policy.paused || lease.wait_clear_now !== true)

@@ -260,7 +260,7 @@ def _verified_recovery_context(store, identity, board_store, host, args, *, requ
                     "exact parked lease and current question receipt required")
         require(run is not None and run["scope"] == identity
                 and run["item_id"] == lease["item_id"] and run["agent_id"] == lease["host_id"]
-                and run["generation"] == generation and run["state"] == "waiting"
+                and run["generation"] == generation and run["state"] in ("waiting", "active")
                 and run["exit"] == {"kind": "question", "digest": detail_digest},
                 "exact parked lease and current question receipt required")
         receipt = coordination(store).read()["receipts"].get(detail_digest)
@@ -3756,9 +3756,11 @@ def _observe_coordination_row(store, identity, lease, row):
         # positive observation of the same durable agent.
         _bind_coordination_run(store, lease["id"], lease["host_id"],
                                lease.get("agent_name") or row.get("agent_name"))
+        parked = lease.get("state") == "waiting_input" and not lease.get("slot")
         for attempt in range(3):
             try:
-                coord.update_native(lease["id"], row["status"], expected_version=coord.read()["version"])
+                coord.update_native(lease["id"], row["status"], expected_version=coord.read()["version"],
+                                    parked=parked)
                 return ""
             except WorkParallelConflict:
                 if attempt == 2:

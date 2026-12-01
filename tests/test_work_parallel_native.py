@@ -79,6 +79,47 @@ class NativeEvidenceTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    @patch.object(m, "_restart_owner_class", return_value="own")
+    def test_late_running_observation_keeps_parked_question_recoverable(self, _owner):
+        lease_id = self.env.launch("n1", "agent-q1")
+        q = {"question": "which branch?", "blocking_todos": ["n1"], "decision_needed": "choose"}
+        reported = self.env.report(lease_id, event="question", detail=q, evidence="waiting for branch")
+        coord = m.coordination(self.env.store).read()
+        digest = coord["runs"][lease_id]["exit"]["digest"]
+        self.assertEqual("waiting", coord["runs"][lease_id]["state"])
+        # Fork finishes its question turn a few seconds later while agent.list still reports running.
+        self.env.observe([{"lease_id": lease_id, "agent_id": "agent-q1", "agent_name": "work-n1", "status": "running"}])
+        coord_after = m.coordination(self.env.store).read()
+        self.assertEqual("waiting", coord_after["runs"][lease_id]["state"])
+        # Preparing durable recovery against that parked question must succeed.
+        prep = self.env.run("event", {"internal": True, "launch_nonce": "nonce-1"}, event="recovery_prepare",
+                            lease_id=lease_id, recovery_request_id="req-q1", generation=1,
+                            detail_digest=digest, evidence="Main answer: use main branch",
+                            recovery_kind="parked")
+        self.assertEqual(lease_id, prep["lease_id"])
+        self.assertEqual("waiting_input", reported["state"])
+
+    @patch.object(m, "_restart_owner_class", return_value="own")
+    def test_already_reopened_parked_question_is_recoverable_and_restored(self, _owner):
+        lease_id = self.env.launch("n1", "agent-q2")
+        q = {"question": "which target?", "blocking_todos": ["n1"], "decision_needed": "pick"}
+        self.env.report(lease_id, event="question", detail=q, evidence="waiting")
+        coord_store = m.coordination(self.env.store)
+        coord = coord_store.read()
+        digest = coord["runs"][lease_id]["exit"]["digest"]
+        # Simulate an older build having reopened the coordination run to active.
+        coord_store.update_native(lease_id, "running", expected_version=coord["version"], parked=False)
+        self.assertEqual("active", coord_store.read()["runs"][lease_id]["state"])
+        # Recovery still succeeds against the exact parked lease + question receipt.
+        prep = self.env.run("event", {"internal": True, "launch_nonce": "nonce-2"}, event="recovery_prepare",
+                            lease_id=lease_id, recovery_request_id="req-q2", generation=1,
+                            detail_digest=digest, evidence="Main answer: target A",
+                            recovery_kind="parked")
+        self.assertEqual(lease_id, prep["lease_id"])
+        # Next native observation while still parked restores coordination state to waiting.
+        self.env.observe([{"lease_id": lease_id, "agent_id": "agent-q2", "agent_name": "work-n1", "status": "running"}])
+        self.assertEqual("waiting", coord_store.read()["runs"][lease_id]["state"])
+
     def test_reads_create_nothing_and_missing_evidence_is_not_observed(self):
         evidence = NativeForkEvidence(Path(self.tmp.name) / "work-parallel-native.json")
         self.assertEqual(0, evidence.read()["version"])

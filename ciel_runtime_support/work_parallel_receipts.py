@@ -545,7 +545,7 @@ class WorkCoordinationStore:
             return run
         return self._change(apply, expected_version)
 
-    def update_native(self, lease_id, status, *, expected_version):
+    def update_native(self, lease_id, status, *, expected_version, parked=False):
         require(text(lease_id, 200) and status in NATIVE_STATUSES, "native status")
         stamp = time.time()
         def apply(state):
@@ -553,7 +553,9 @@ class WorkCoordinationStore:
             require(run is not None and run["agent_id"] is not None, "unknown bound run")
             require(run["native_status"] not in ("completed", "failed", "killed")
                     or run["native_status"] == status, "terminal native status is immutable")
-            if run["native_status"] == status:
+            kind = (run["exit"] or {}).get("kind")
+            parked_question = parked is True and kind == "question"
+            if run["native_status"] == status and not (parked_question and run["state"] != "waiting"):
                 return run
             run["native_status"] = status
             run["native_seen_at"] = stamp
@@ -563,10 +565,14 @@ class WorkCoordinationStore:
             # so a native observation must never reopen that run: the main
             # review's archive stage requires it terminal. A run an older build
             # reopened is restored to its receipt's state. A question receipt is
-            # not an exit; the same worker resumes after its answer.
-            kind = (run["exit"] or {}).get("kind")
+            # not an exit; once resumed it runs again, but while its ledger
+            # lease stays parked (waiting_input, slot=False), a late running
+            # observation from the question turn must not reopen it to active.
             if kind is not None and kind != "question":
                 run["state"] = "handed_off" if kind in ("handoff", "host_salvage") else "terminal"
+                return run
+            if parked_question:
+                run["state"] = "waiting"
                 return run
             if status in ("pending", "running"):
                 run["state"] = "active"
