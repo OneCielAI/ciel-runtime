@@ -4,6 +4,7 @@ import contextvars
 import functools
 import os
 import subprocess
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -13,7 +14,10 @@ from dataclasses import dataclass
 from ciel_runtime_support import dangerous_rm_auto_allow, launch_data_path
 from ciel_runtime_support.claude_environment import CLAUDE_PROJECTED_ENV_KEYS, default_powershell_tool
 from ciel_runtime_support.managed_tool_injection import should_inject_tool, codex_native_web_tool_overrides
-from ciel_runtime_support.codex_cli import codex_without_resume_command
+from ciel_runtime_support import codex_loopback_resume
+from ciel_runtime_support.codex_cli import codex_passthrough_first_non_option_index, codex_without_resume_command
+from ciel_runtime_support.codex_config import codex_config_override_keys
+from ciel_runtime_support.codex_session_repository import CodexSessionRepository, codex_sqlite_home
 from ciel_runtime_support.codex_router_auth import authenticated_codex_command
 from ciel_runtime_support.runtime_constants import (
     CLAUDE_SERVER_SIDE_WEB_TOOLS,
@@ -1638,6 +1642,18 @@ def run_codex(
         env[launch_data_path.GATEWAY_API_KEY_ENV] = data_path.api_key
     elif not use_native_codex and not use_codex_routed:
         env[CODEX_RUNTIME_API_KEY_ENV] = env.get(CODEX_RUNTIME_API_KEY_ENV) or "ciel-runtime-router-local-key"
+    resume_sqlite_home: Path | None = None
+    resume_index = codex_passthrough_first_non_option_index(codex_passthrough)
+    if (router_data_path and not data_path.direct and codex_loopback_resume.is_loopback_http(ROUTER_BASE)
+            and resume_index >= 0 and codex_passthrough[resume_index] == "resume"
+            and not codex_config_override_keys(codex_passthrough).intersection({
+                "model_provider", "openai_base_url", "cli_auth_credentials_store", "forced_login_method", "sqlite_home",
+            })):
+        resume_id = _codex_explicit_resume_session_id(codex_passthrough)
+        if resume_id:
+            sqlite_home = codex_sqlite_home(codex_passthrough, env=env, cwd=launch_cwd).resolve()
+            if CodexSessionRepository(sqlite_home / "state_5.sqlite", router_log).provider_for_thread(resume_id) == "openai":
+                resume_sqlite_home = sqlite_home
     log_codex_passthrough_mapping(codex_passthrough_notes)
     model_alias_args: list[str] = []
     if not native_codex_enabled(provider):
@@ -1665,6 +1681,8 @@ def run_codex(
                 "model_args": tuple(codex_current_model_cli_args(pcfg, codex_passthrough)),
                 "routed_config_args": tuple(codex_native_routed_config_args()),
                 "router_config_args": tuple(
+                    codex_loopback_resume.config_args(ROUTER_BASE, resume_sqlite_home)
+                    if resume_sqlite_home is not None else
                     codex_runtime_config_args(data_path.endpoint, env_key=launch_data_path.GATEWAY_API_KEY_ENV, provider_id=launch_data_path.DIRECT_PROVIDER_ID,
                                               request_max_retries=data_path.request_max_retries)
                     if data_path.direct
@@ -1692,10 +1710,18 @@ def run_codex(
         str(pcfg.get("current_model") or ("" if native_codex_enabled(provider) else current_alias(cfg)) or ""),
     )
 
+    original_codex_home = Path(env.get("CODEX_HOME") or (Path.home() / ".codex"))
+
     def run_codex_process() -> int:
+        if resume_sqlite_home is None:
+            return invoke_codex_process(env)
+        with tempfile.TemporaryDirectory(prefix="ciel-codex-resume-", ignore_cleanup_errors=True) as home:
+            return invoke_codex_process(codex_loopback_resume.child_environment(Path(home), env, codex_passthrough))
+
+    def invoke_codex_process(child_env: dict[str, str]) -> int:
         _set_channel_transcript_scope(
             "codex",
-            codex_home=Path(env.get("CODEX_HOME") or (Path.home() / ".codex")),
+            codex_home=original_codex_home,
             cwd=launch_cwd,
             session_id=_codex_explicit_resume_session_id(codex_passthrough),
             request_identity=not native_codex_enabled(provider) and not launched_direct,
@@ -1703,7 +1729,7 @@ def run_codex(
         codex_synthetic_enter = None if _channel_wake_enter_env_is_fixed() else b"\r"
         return _child_session("codex", "channel_proxy", lambda: subprocess_call_with_channel_wake_proxy(
             cmd,
-            env,
+            child_env,
             wake_for_llm_delivery=channel_delivery_mode(cfg) == "llm",
             # Windows Codex receives typed input as key events: a large body
             # drops characters and stalls the composer, so only the short

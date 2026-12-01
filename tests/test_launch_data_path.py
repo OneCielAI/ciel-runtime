@@ -9,6 +9,7 @@ import argparse
 import ast
 import copy
 import io
+import contextlib
 import json
 import tempfile
 import time
@@ -738,7 +739,8 @@ class ClaudeLaunchTests(ResolverHarness):
 
 
 class CodexLaunchTests(ResolverHarness):
-    def codex(self, resolver, *requests, data_path_setting="direct", delivery_mode="llm"):
+    def codex(self, resolver, *requests, data_path_setting="direct", delivery_mode="llm",
+              passthrough=(), saved_provider=None):
         launches = []
         self.parent_bypass = []
         self.wake_options = []
@@ -757,6 +759,9 @@ class CodexLaunchTests(ResolverHarness):
         services.process.path_with_ciel_runtime_user_dirs.side_effect = lambda env: env.get("PATH", "")
 
         def call_with_wake(command, env, **kwargs):
+            if 'model_provider="openai"' in command:
+                with (Path(env['CODEX_HOME']) / 'auth.json').open(encoding='utf-8') as auth:
+                    self.assertEqual('ciel-runtime-router-local-key', json.load(auth)['OPENAI_API_KEY'])
             launches.append((list(command), dict(env)))
             self.parent_bypass.append(os.environ.get(launch_data_path.ACTIVE_ENV))
             self.wake_options.append({key: kwargs.get(key) for key in ("wake_for_llm_delivery", "channel_wake_display_body")})
@@ -812,9 +817,43 @@ class CodexLaunchTests(ResolverHarness):
             os.environ.pop("CIEL_RUNTIME_CODEX_API_KEY", None)
             stack.enter_context(mock.patch.object(runtime_launch, "codex_native_web_tool_overrides", return_value=[]))
             stack.enter_context(redirect_stdout(io.StringIO()))
-            self.assertEqual(0, runtime_launch.run_codex([], skip_menu=True, update_check=False,
+            if passthrough:
+                from ciel_runtime_support import codex_cli
+                services.cli_policy.codex_passthrough_args_for_launch.side_effect = codex_cli.codex_passthrough_args_for_launch
+                services.cli_policy.codex_resume_picker_requested.side_effect = codex_cli.codex_resume_picker_requested
+                services.cli_policy.codex_resume_with_session_id.side_effect = codex_cli.codex_resume_with_session_id
+                services.channel.select_codex_resume_session.return_value = "legacy-id"
+                import sqlite3
+                temp = stack.enter_context(tempfile.TemporaryDirectory())
+                os.environ['CODEX_SQLITE_HOME'] = temp
+                os.environ['CODEX_HOME'] = temp
+                with contextlib.closing(sqlite3.connect(Path(temp) / 'state_5.sqlite')) as db, db:
+                    db.execute('CREATE TABLE threads (id TEXT PRIMARY KEY, model_provider TEXT)')
+                    if saved_provider:
+                        db.execute('INSERT INTO threads VALUES (?, ?)', ('legacy-id', saved_provider))
+            self.assertEqual(0, runtime_launch.run_codex(list(passthrough), skip_menu=True, update_check=False,
                                                          self_update_check=False, services=services))
         return launches, services
+
+    def test_loopback_resume_keeps_saved_openai_id_and_routes_with_child_auth(self):
+        for args in (("resume", "legacy-id"), ("--resume",), ("--continue",)):
+            with self.subTest(args=args):
+                launches, _ = self.codex(None, passthrough=args, saved_provider="openai")
+                cmd, env = launches[0]
+                self.assertIn('model_provider="openai"', cmd)
+                self.assertIn(f'openai_base_url="{ROUTER_BASE}/v1"', cmd)
+                self.assertIn("legacy-id", cmd)
+                self.assertNotIn("CODEX_API_KEY", env)
+                self.assertFalse(Path(env["CODEX_HOME"]).exists())
+                self.assertFalse(any("model_providers.ciel-runtime." in value for value in cmd))
+
+    def test_missing_and_managed_resume_providers_keep_normal_routing(self):
+        for saved_provider in (None, "ciel-runtime"):
+            with self.subTest(saved_provider=saved_provider):
+                launches, _ = self.codex(None, passthrough=("resume", "legacy-id"), saved_provider=saved_provider)
+                cmd, _env = launches[0]
+                self.assertIn('model_provider="ciel-runtime"', cmd)
+                self.assertFalse(any(value.startswith("openai_base_url=") for value in cmd))
 
     def test_router_mode_launch_is_identical_with_or_without_the_resolver(self):
         without, _ = self.codex(None)

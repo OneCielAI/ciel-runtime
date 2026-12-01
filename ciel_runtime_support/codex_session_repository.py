@@ -58,6 +58,20 @@ class CodexSessionRepository:
         self.database = database
         self.log = log
 
+    def provider_for_thread(self, thread_id: str) -> str | None:
+        if not thread_id or not self.database.is_file():
+            return None
+        uri = self.database.resolve().as_uri() + "?mode=ro"
+        try:
+            with contextlib.closing(sqlite3.connect(uri, uri=True, timeout=1.0)) as connection:
+                row = connection.execute(
+                    "SELECT model_provider FROM threads WHERE id = ?", (thread_id,),
+                ).fetchone()
+        except (OSError, sqlite3.Error) as exc:
+            self.log("WARN", f"codex_resume_provider_read_failed error={type(exc).__name__}")
+            return None
+        return str(row[0]) if row and row[0] else None
+
     def resumable(
         self,
         limit: int = 200,
