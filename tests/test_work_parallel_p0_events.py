@@ -204,6 +204,31 @@ class P0EventTests(unittest.TestCase):
                 if isinstance(row, dict) and row.get("lease_id") == reserved["lease_id"]]
         self.assertEqual([("P1", "P0")], [(row["priority"], row["effective_priority"]) for row in rows])
 
+    def test_bound_p0_rework_keeps_authority_with_rework_native_name(self):
+        reserved = self.reserve()
+        launch = {key: reserved[key] for key in ('intent_id', 'lease_id', 'dispatch_name')}
+        self.call('p0_launch_spawning', {'internal': True}, **launch)
+        self.call('bind', {'host_id': 'agent', 'agent_name': reserved['dispatch_name']},
+                  lease_id=reserved['lease_id'])
+        side = p0_store(self.store)
+        side._change(lambda doc: doc['intents'][reserved['intent_id']].update(
+            continuation='rework', predecessor_lease_id='a' * 32), side.read()['version'])
+        self.store._change(lambda doc: doc['leases'][reserved['lease_id']].update(
+            dispatch_name='work-rework-' + reserved['lease_id'] + '-a1',
+            agent_name='work-rework-' + reserved['lease_id'] + '-a1',
+            state='waiting_input', slot=False, usage=0, idle_proof='waiting'),
+            self.store.read()['version'])
+        row = m.project(self.store, SCOPE, self.board.doc, host_view=True)['leases'][reserved['lease_id']]
+        self.assertEqual('P0', row.get('effective_priority'))
+        self.assertTrue(row['wait_clear_now'])
+        gate = m._gate_project(self.store, SCOPE, self.board.doc, host_id='agent')
+        self.assertEqual('P0', gate['leases'][reserved['lease_id']]['effective_priority'])
+        intent = side.read()['intents'][reserved['intent_id']]
+        lease = self.store.read()['leases'][reserved['lease_id']]
+        for change in ({'id': 'b' * 32}, {'host_id': None}, {'agent_name': 'work-rework-other-a1'}):
+            self.assertFalse(m._p0_native_binding_matches(intent, {**lease, **change}))
+        self.assertFalse(m._p0_native_binding_matches({**intent, 'state': 'reserved'}, lease))
+
     def test_a_p0_wait_projected_in_planning_is_resumable(self):
         reserved = self.reserve()
         args = {key: reserved[key] for key in ("intent_id", "lease_id", "dispatch_name")}

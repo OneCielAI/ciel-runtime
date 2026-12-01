@@ -871,8 +871,7 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
                         root = _root_for(board, source["item_id"])
                         marker = p0_state(store).matching_active_marker(
                             p0_doc, identity, root["id"], root.get("created_at"))
-                        new_fork_name = (intent["continuation"] == "reacquire"
-                                         or source.get("dispatch_name") == intent["dispatch_name"])
+                        new_fork_name = _p0_native_binding_matches(intent, source)
                         if (marker is not None and intent["root_id"] == root["id"]
                                 and intent["root_created_at"] == root.get("created_at")
                                 and new_fork_name):
@@ -1425,6 +1424,16 @@ def _p0_continuation_intent(store, board_store, identity, item_id, continuation,
     }, expected_version=p0.read()["version"])
     del state
     return intent
+
+
+def _p0_native_binding_matches(intent, lease):
+    """P0 rework uses a replacement-lease native name, not the intent name."""
+    if intent["continuation"] == "reacquire" or lease.get("dispatch_name") == intent["dispatch_name"]:
+        return True
+    name = lease.get("agent_name") or lease.get("dispatch_name") or ""
+    return (intent["continuation"] == "rework" and intent["state"] == "bound"
+            and bool(lease.get("host_id"))
+            and re.fullmatch(r"work-rework-" + re.escape(lease["id"]) + r"-a[1-9][0-9]*", name) is not None)
 
 
 def _p0_approval_intent(store, board, lease):
@@ -4331,8 +4340,7 @@ def _gate_project(store, identity, board, *, host_id=None, models_only=False, fo
                         root = _root_for(board, source["item_id"])
                         marker = p0_state(store).matching_active_marker(
                             p0_doc, identity, root["id"], root.get("created_at"))
-                        new_fork_name = (intent["continuation"] == "reacquire"
-                                         or source.get("dispatch_name") == intent["dispatch_name"])
+                        new_fork_name = _p0_native_binding_matches(intent, source)
                         if (marker is not None and intent["root_id"] == root["id"]
                                 and intent["root_created_at"] == root.get("created_at")
                                 and new_fork_name):
