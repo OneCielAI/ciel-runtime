@@ -74,8 +74,15 @@ def save_proposal(state_dir, identity, receipt_id, generation, proposal, *, exis
         # board ids only, and its actor must not invent message ids. A proposal
         # already saved (an older router saved it without refs) is final.
         gate_check = str(row.get('event_key') or '').startswith(GATE_CHECK_PREFIX)
-        validate(decision, source_has_ids=source_identity(row.get('text')) is not None and not gate_check
-                 and not isinstance(prior, dict), strict_releases=not isinstance(prior, dict))
+        if (row.get('route') or {}).get('source_kind') == 'turn_investigation':
+            from .work_turn_investigation import validate_decision
+            try:
+                validate_decision(decision)
+            except ValueError as error:
+                raise WorkPlanError(str(error)) from None
+        else:
+            validate(decision, source_has_ids=source_identity(row.get('text')) is not None and not gate_check
+                     and not isinstance(prior, dict), strict_releases=not isinstance(prior, dict))
         if expected is not None and type(expected) is not int:
             raise WorkPlanError('expected Work version must be an integer')
         if not isinstance(prior, dict) and existing_item_ids is not None:

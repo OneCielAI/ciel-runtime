@@ -1366,6 +1366,14 @@ function scheduleGateCheck($, identity) {
       const end = turnEnd === true ? { turn_end: true } : {}
       const first = await parallelCall($, 'work_side_gate_check', { idle: !working, forks_running: forks, thread_reads: true, ...end })
       let value = first
+      if (first?.investigation?.state === 'instructions_required') {
+        const texts = await parallelCall($, 'work_side_texts')
+        const instruction = texts?.texts?.investigation_instructions || ''
+        if (!instruction) throw new Error('managed investigation instruction unavailable')
+        await hostNoticeToMain($, instruction + '\n' + JSON.stringify(first.investigation),
+          'investigation-instructions:' + identity + ':' + first.investigation.version,
+          instruction)
+      }
       const threads = first?.reason === 'read_threads' && Array.isArray(first.read_threads) ? first.read_threads.slice(0, 200) : []
       const approvals = Array.isArray(first?.approvals_due) ? first.approvals_due.slice(0, 32) : []
       const reads = []
@@ -3358,7 +3366,7 @@ async function parallelToolCall($, e, next) {
   if (next.origin?.plugin === 'ciel-work' && (e.tool === PREFIX+'send_message' || e.tool.startsWith(PREFIX+'work_side_'))) return next(e)
   if (HOST_ONLY_SIDE_TOOLS.has(e.tool))
     return {deny:e.tool.slice(PREFIX.length)+' is called only by the Ciel Work host itself. A person retries an uncertain delivery from the Side pane or the Work web UI; acknowledge side events with work_side_handoff.'}
-  const mainSide = ['work_side_handoff','work_side_review','work_parallel_item_review'].find(tool => e.tool === PREFIX+tool)
+  const mainSide = ['work_side_handoff','work_side_review','work_parallel_item_review','work_side_investigation'].find(tool => e.tool === PREFIX+tool)
   if (e.tool === PREFIX+'work_parallel_event' && e.event === 'recover_parked_worker') {
     if (e.agentId !== undefined || next.origin?.plugin !== 'engine') return {deny:'Only main can recover a parked Work worker'}
     try { return {result:JSON.stringify(await recoverParkedWorker($, e))} }

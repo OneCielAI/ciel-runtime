@@ -30,3 +30,19 @@ test('native hooks do not admit a different bound agent', async ($, on) => {
   expect(state.ran()).toBe(0)
   expect(state.elapsed()).toBe(2000)
 })
+
+test('side investigator may call read-only Walkie lookups but never write tools or work_side_investigation', async ($, on) => {
+  let ran = 0
+  on('session.id', () => ({ value: 'side-test' }))
+  on('env.get', () => ({ value: 'isolated-test-token' }))
+  on('agent.list', () => ({ value: [{ id: 'side-1', type: 'ciel-work:side-fresh', status: 'running',
+    spawnedBy: 'ciel-work', description: 'Side SSE 0123456789ab' }] }))
+  on('tool.call', () => { ran++; return { result: 'ok' } })
+  const readTask = await $.tool.call({ tool: 'mcp__walkie__walkie_call_tool', agentId: 'side-1', tool_use_id: 'r1', operation_id: 'tasks.search' })
+  expect(readTask.deny).toBeUndefined()
+  const writeReply = await $.tool.call({ tool: 'mcp__walkie__walkie_call_tool', agentId: 'side-1', tool_use_id: 'w1', operation_id: 'messages.create' })
+  expect(writeReply.deny).toContain('Ciel Work side gate')
+  const writeInv = await $.tool.call({ tool: 'mcp__ciel-runtime-router__work_side_investigation', agentId: 'side-1', tool_use_id: 'w2', operation: 'instructions' })
+  expect(writeInv.deny).toContain('Ciel Work side gate')
+  expect(ran).toBe(1)
+})

@@ -590,7 +590,8 @@ def run(name, args, config, state_dir, identity, store):
                 # The decision fields this router accepts: the mod sends no field
                 # a router does not list (refs, 2026-11-20, is refused by older ones).
                 from .side_work_decision import FIELDS as DECISION_FIELDS
-                active['decision_fields'] = sorted(DECISION_FIELDS)
+                active['decision_fields'] = (['action', 'kind', 'summary', 'reply', 'ask_main', 'investigation_report']
+                    if (active.get('route') or {}).get('source_kind') == 'turn_investigation' else sorted(DECISION_FIELDS))
                 from .side_reply_connector import source_read
                 active['source_read'] = source_read(config, active.get('route', {}), active['text'])
                 active['source_context'] = (active['source_read'] or {}).get('classification', 'not_walkie')
@@ -645,10 +646,11 @@ def run(name, args, config, state_dir, identity, store):
         # gate_actor), not on the SSE side instruction.
         # It travels only with a gate re-check claim: on every claim it pushed
         # the response over the page size (24 kB) and paged all claims.
-        if isinstance(active, dict) and (active.get('route') or {}).get('source_kind') == 'gate_check':
+        if isinstance(active, dict) and (active.get('route') or {}).get('source_kind') in ('gate_check', 'turn_investigation'):
             from .work_workflow_prompts import effective as _prompt_text
-            settings['gate_instruction'] = '\n\n'.join(_prompt_text(state_dir, name) for name in
-                                                      ('gate_actor', 'gate_verification_contract'))
+            names = (('investigation_actor',) if (active.get('route') or {}).get('source_kind') == 'turn_investigation'
+                     else ('gate_actor', 'gate_verification_contract'))
+            settings['gate_instruction'] = '\n\n'.join(_prompt_text(state_dir, name) for name in names)
         # wake_protocol 2: main_wakes lists every appended row main has not read.
         # main_notices: released-wait notices a host may issue once more (a
         # definite failure, or a person-confirmed release); each is claimed
@@ -704,6 +706,7 @@ def run(name, args, config, state_dir, identity, store):
         return {'receipt': understanding_record(state_dir, identity, key, args.get('state'),
                                                 attempt_id=host.get('attempt_id'))}
     inbox = SideIntakeInbox(state_dir, identity)
+    investigation_notice = None
     with exclusive_file_lock(inbox._event_path('locks', key)):
         row = inbox._load(key)
         if row and row.get('stage') == 'processed' and row.get('processing', {}).get('generation') == generation:
@@ -729,53 +732,71 @@ def run(name, args, config, state_dir, identity, store):
         route = (row or {}).get('route') or {}
         gate_check = (route.get('source_kind') == 'gate_check'
                       and str((row or {}).get('event_key') or '').startswith(GATE_CHECK_PREFIX))
-        gate_pins = route.get('gate_pins') if gate_check else None
-        # A saved proposal passed the refs check when it was saved; one saved by
-        # an older router (before refs, 2026-11-20) is final and still commits.
-        source_has_ids = (_resolve_source_identity((row or {}).get('text')) is not None and not gate_check
-                          and not isinstance(saved, dict))
-        validate(decision, source_has_ids=source_has_ids, strict_releases=not isinstance(saved, dict))
-        if decision.get('action') == 'create' and route.get('source_kind') == 'external_event':
-            from .side_intake_inbox import completed_unaddressed_walkie_reply
-            prior = store.read().get('side_decisions', {}).get(key, {})
-            if (completed_unaddressed_walkie_reply((row or {}).get('text'))
-                    and prior.get('result', {}).get('action') != 'create'):
-                decision = {'action': 'answer', 'kind': 'status', 'summary': decision['summary'],
-                            'reply': decision['summary'], 'no_reply': True}
-        if config.get('work_mode', True) is not True and decision.get('action') not in ('answer', 'clarify'):
-            raise WorkPlanError('Work is off; answering allowed, queue mutation denied')
-        # A handoff follow-up carries main's own answer back to the source. Its
-        # decision never asks main again (owned proof 2026-11-08: 4 cycles in 5 min).
-        main_reply = str((row or {}).get('event_key') or '').startswith('handoff:')
-        # One recheck per event: a second board change commits on the current board.
-        observed = host.get('work_digest') if not (row or {}).get('rechecks') else None
-        changed = None
-        parked, ledger_path = _parked_projection(store, identity, decision)
-        try:
-            from .side_intake_inbox import source_identity, source_priority
-            from .work_workflow_tools import side_workflow_context
-            original = (row or {}).get('text')
-            p0_roots = (_active_p0_roots(identity) if decision.get('action') in ('update', 'prioritize')
-                        else frozenset())
-            result = apply(store, key, decision, args.get('expected_version'), main_reply=main_reply,
-                           observed_digest=observed if isinstance(observed, str) else None,
-                           source=source_identity(original), source_priority=source_priority(original),
-                           p0_roots=p0_roots, source_context=(row or {}).get('source_context'),
-                           parked_projection=parked, gate_check=gate_check, gate_pins=gate_pins,
-                           source_has_ids=source_has_ids,
-                           workflow=side_workflow_context(config, state_dir, row))
-        except WorkChanged as error:
-            changed = str(error)
-        if changed is None:
-            _settle_side_p0(store, identity, key, result)
-        if changed is None and result.get('wait_boost') and ledger_path is not None:
-            # After the board commit; a duplicate replay recreates a missing row.
-            result['wait_boost_record'] = _record_wait_boost(ledger_path, identity, key, result)
-        if changed is None:
-            result['usage'] = args.get('usage') if isinstance(args.get('usage'), dict) else None
-            # Legacy decisions only: what the side AI says it sent itself. New
-            # actors have no send tool; the host sends final_text.
-            result['reported_sends'] = _reported_sends(host.get('reported_sends'))
+        investigation = route.get('source_kind') == 'turn_investigation'
+        if investigation:
+            from .work_turn_investigation import InvestigationStore, format_report_notice, validate_decision
+            try:
+                validate_decision(decision)
+                report = InvestigationStore(state_dir, identity).report(
+                    store.read(), route.get('round_id'), decision.get('investigation_report'))
+            except ValueError as error:
+                raise WorkPlanError(str(error)) from None
+            investigation_notice = format_report_notice(decision.get('summary') or '', report)
+            result = {'action': 'answer', 'kind': 'info', 'ask_main': True,
+                      'summary': str(decision.get('summary') or '')[:2000],
+                      'reply': investigation_notice, 'investigation': report}
+            changed = None
+        else:
+            gate_pins = route.get('gate_pins') if gate_check else None
+            # A saved proposal passed the refs check when it was saved; one saved by
+            # an older router (before refs, 2026-11-20) is final and still commits.
+            source_has_ids = (_resolve_source_identity((row or {}).get('text')) is not None and not gate_check
+                              and not isinstance(saved, dict))
+            validate(decision, source_has_ids=source_has_ids, strict_releases=not isinstance(saved, dict))
+            if decision.get('action') == 'create' and route.get('source_kind') == 'external_event':
+                from .side_intake_inbox import completed_unaddressed_walkie_reply
+                prior = store.read().get('side_decisions', {}).get(key, {})
+                if (completed_unaddressed_walkie_reply((row or {}).get('text'))
+                        and prior.get('result', {}).get('action') != 'create'):
+                    decision = {'action': 'answer', 'kind': 'status', 'summary': decision['summary'],
+                                'reply': decision['summary'], 'no_reply': True}
+            if config.get('work_mode', True) is not True and decision.get('action') not in ('answer', 'clarify'):
+                raise WorkPlanError('Work is off; answering allowed, queue mutation denied')
+            # A handoff follow-up carries main's own answer back to the source. Its
+            # decision never asks main again (owned proof 2026-11-08: 4 cycles in 5 min).
+            main_reply = str((row or {}).get('event_key') or '').startswith('handoff:')
+            # One recheck per event: a second board change commits on the current board.
+            observed = host.get('work_digest') if not (row or {}).get('rechecks') else None
+            changed = None
+            parked, ledger_path = _parked_projection(store, identity, decision)
+            try:
+                from .side_intake_inbox import source_identity, source_priority
+                from .work_workflow_tools import side_workflow_context
+                original = (row or {}).get('text')
+                p0_roots = (_active_p0_roots(identity) if decision.get('action') in ('update', 'prioritize')
+                            else frozenset())
+                result = apply(store, key, decision, args.get('expected_version'), main_reply=main_reply,
+                               observed_digest=observed if isinstance(observed, str) else None,
+                               source=source_identity(original), source_priority=source_priority(original),
+                               p0_roots=p0_roots, source_context=(row or {}).get('source_context'),
+                               parked_projection=parked, gate_check=gate_check, gate_pins=gate_pins,
+                               source_has_ids=source_has_ids,
+                               workflow=side_workflow_context(config, state_dir, row))
+            except WorkChanged as error:
+                changed = str(error)
+            if changed is None:
+                _settle_side_p0(store, identity, key, result)
+            if changed is None and result.get('wait_boost') and ledger_path is not None:
+                # After the board commit; a duplicate replay recreates a missing row.
+                result['wait_boost_record'] = _record_wait_boost(ledger_path, identity, key, result)
+            if changed is None:
+                result['usage'] = args.get('usage') if isinstance(args.get('usage'), dict) else None
+                # Legacy decisions only: what the side AI says it sent itself. New
+                # actors have no send tool; the host sends final_text.
+                result['reported_sends'] = _reported_sends(host.get('reported_sends'))
+    if investigation_notice is not None:
+        receipt = finish(state_dir, identity, key, generation, result, main_notice=investigation_notice, config=config)
+        return {'receipt': receipt, 'result': result, 'main_notice': investigation_notice}
     if changed is not None:
         # Decided "new" against goals main has since changed: decide again once.
         from .side_intake_processing import release_for_recheck

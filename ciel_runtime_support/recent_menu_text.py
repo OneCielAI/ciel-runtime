@@ -6,6 +6,8 @@ TEXT = {
     "sse_injection_mode": ("SSE injection", "SSE 주입 방식", "SSE 注入方式", "SSE 注入方式"),
     "work_gate_check_minutes": ("Gate re-check interval (min, 0 = off)", "게이트 재확인 주기 (분, 0 = 끔)",
                                 "ゲート再確認の間隔（分、0 = オフ）", "门控复查间隔（分钟，0 = 关闭）"),
+    "work_turn_investigation_scopes": ("Turn-end investigator sessions (JSON list)", "턴 종료 조사원 활성 세션 (JSON 목록)",
+                                       "ターン終了調査員の有効セッション（JSON配列）", "回合结束调查员启用会话（JSON 列表）"),
     "work_workflow_main_delegates": ("Main delegates execution to forks",
                                      "메인은 실행을 포크에 맡김",
                                      "メインは実行をフォークに任せる",

@@ -161,6 +161,7 @@ DESCRIPTIONS = {
     'work_discovery_test_default_override': ('Use the default discovery instruction instead of custom text.', '사용자 지정 문구 대신 기본 작업 탐색 지시를 사용합니다.', 'カスタム文ではなく既定の検索指示を使用します。', '使用默认查找指令而不是自定义文本。'),
     'work_discovery_instruction': ('Instruction used to discover outstanding requests; not approval to execute.', '미결 요청 탐색에 사용할 지시입니다. 실행 승인이 아닙니다.', '未処理要求の検索に使う指示であり、実行承認ではありません。', '用于查找未完成请求的指令；不是执行审批。'),
     'work_discovery_file_path': ('Load discovery instructions from this file; empty clears the path.', '이 파일에서 탐색 지시를 읽습니다. 빈 값으로 경로를 해제합니다.', 'このファイルから検索指示を読み込みます。空欄でパスを解除します。', '从此文件加载查找指令；留空会清除路径。'),
+    'work_turn_investigation_scopes': ('Exact Claude conversation IDs enabled for report-only turn-end investigation (JSON array; empty disables). Separate from external SSE side intake.', '보고 전용 턴 종료 조사원을 켤 정확한 Claude 대화 ID 목록(JSON 배열, 빈 배열이면 끔). 외부 SSE 사이드 수신과는 별도입니다.', '報告専用のターン終了調査員を有効にする正確な Claude 会話 ID 一覧（JSON 配列、空でオフ）。外部 SSE サイド受信とは別です。', '启用仅报告回合结束调查员的精确 Claude 会话 ID 列表（JSON 数组，留空关闭）。与外部 SSE 侧边接收相互独立。'),
 }
 
 VALUE_PREFIX = {

@@ -30,7 +30,7 @@ def known_keys():
     from .work_fork_models import KEYS as MODEL_KEYS
     from .work_gate_check import KEY as GATE_KEY
     from .work_workflow import KEYS as WORKFLOW_KEYS, MENU_KEYS as WORKFLOW_MENU_KEYS
-    return (*BASIC, INJECTION_KEY, *CLAUDE_KEYS, *KEYS, *MODEL_KEYS, DISCOVERY_FILE_KEY, *SIDE_KEYS, GATE_KEY,
+    return (*BASIC, INJECTION_KEY, *CLAUDE_KEYS, *KEYS, *MODEL_KEYS, DISCOVERY_FILE_KEY, *SIDE_KEYS, GATE_KEY, 'work_turn_investigation_scopes',
             *(PREFIX + name for name in FIELDS), *WORKFLOW_KEYS, *WORKFLOW_MENU_KEYS)
 
 
@@ -69,6 +69,19 @@ def _set(config, key, value, save):
                 # through ctl); REST and the web use workflow-resolve/prompt-set.
                 raise WorkPlanError(key + ' is a menu row: use the menu, the web Workflow tab, REST '
                                     'workflow-resolve/workflow-prompt-set or ciel-runtimectl')
+        elif key == 'work_turn_investigation_scopes':
+            import json
+            from .work_turn_investigation import SCOPE
+            try:
+                scopes = json.loads(value) if isinstance(value, str) else value
+            except ValueError:
+                raise WorkPlanError('exact conversation scope JSON list required') from None
+            if (not isinstance(scopes, list) or len(scopes) > 200
+                    or any(not isinstance(s, str) or not SCOPE.fullmatch(s) for s in scopes)
+                    or len(set(scopes)) != len(scopes)):
+                raise WorkPlanError('exact conversation scope list required')
+            config['work_turn_investigation'] = {**(config.get('work_turn_investigation') or {}), 'enabled_scopes': scopes}
+            save(config)
         elif key == 'work_gate_check_minutes':
             from .work_gate_check import set_minutes
             try:
@@ -245,6 +258,10 @@ def settings(config, args, save, *, load=None):
                       'choices': list(INJECTION_MODES)})
     projected.append({'key': 'work_side_intake_enabled', 'label': menu_text('work_side_intake_enabled', language),
                       'value': config.get('work_side_intake', {}).get('enabled') is True, 'kind': 'boolean'})
+    import json
+    projected.append({'key': 'work_turn_investigation_scopes', 'label': menu_text('work_turn_investigation_scopes', language),
+                      'value': json.dumps((config.get('work_turn_investigation') or {}).get('enabled_scopes', [])),
+                      'kind': 'text', 'status': 'next_gate_check'})
     from .work_gate_check import minutes as gate_minutes
     projected.append({'key': 'work_gate_check_minutes', 'label': menu_text('work_gate_check_minutes', language),
                       'value': gate_minutes(config), 'kind': 'number', 'status': 'next_idle_check'})

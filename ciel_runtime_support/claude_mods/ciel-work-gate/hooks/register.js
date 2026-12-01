@@ -51,7 +51,8 @@ const ROUTER_HOST_ONLY = new Set(['work_priority_command'].map(tool => PREFIX + 
 const WORK_TOOL_PREFIX = PREFIX + 'work_'
 const SIDE_WALKIE_READS = new Set(['walkie_read_messages', 'walkie_knowledge_search',
   'walkie_search_tools', 'walkie_identity'].map(tool => 'mcp__walkie__' + tool))
-const SIDE_WALKIE_READ_OPERATIONS = new Set(['threads.read', 'messages.work.get'])
+const SIDE_WALKIE_READ_OPERATIONS = new Set(['threads.read', 'threads.list', 'messages.work.get',
+  'messages.context', 'messages.get', 'tasks.search', 'tasks.get', 'approvals.list', 'approvals.get'])
 const SIDE_ROUTER_READS = new Set(['work_status', 'work_parallel_status', 'work_proposal_status',
   'work_side_code_read', 'work_side_code_search'].map(tool => PREFIX + tool))
 const SIDE_DENY = 'Ciel Work side gate: '

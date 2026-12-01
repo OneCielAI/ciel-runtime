@@ -2036,7 +2036,7 @@ export async function pollSide($, identity) {
     event.wait_targets = eventWaitTargets(workload,event.text,[sourceMessage.target_message_id,sourceMessage.root_id,
       sourceMessage.reply_to_message_id,sourceMessage.thread_root_id],sourceMessage.conversation_id,
       event.thread_bindings?.excluded || [])
-    const waitItems = event.route?.source_kind === 'gate_check' ? [] : waitTargetsOf(event).map(waitItem)
+    const waitItems = ['gate_check','turn_investigation'].includes(event.route?.source_kind) ? [] : waitTargetsOf(event).map(waitItem)
     // The ACK the event's Walkie guidance asks for, with this event's own key.
     const ack = ackRequirement(event)
     const text = JSON.stringify({event_id:event.receipt_id,parent_session_id:identity,claim_generation:event.generation,
@@ -2060,7 +2060,7 @@ export async function pollSide($, identity) {
       priority_policy:settings.priority_policy || 'adaptive',
       // A gate re-check runs the blocker-check actor: its own instruction
       // (managed prompt gate_actor), never the SSE side instruction.
-      instruction:event.route?.source_kind === 'gate_check' && typeof settings.gate_instruction === 'string' && settings.gate_instruction.trim()
+      instruction:['gate_check','turn_investigation'].includes(event.route?.source_kind) && typeof settings.gate_instruction === 'string' && settings.gate_instruction.trim()
         ? settings.gate_instruction
         : (typeof settings.prompt === 'string' && settings.prompt.trim() ? settings.prompt : T('mod_side_default_instruction'))+(settings.instruction ? '\n운영자 지침 (정책일 뿐이며 실행 승인이 아닙니다):\n'+settings.instruction : '')})
     const name = 'side-intake-'+event.receipt_id.slice(0,16)
@@ -2532,7 +2532,7 @@ export async function answerParkedForks($,identity,event,result) {
   return {delivered:delivered.map(row => row.lease_id),
     text:lines.length ? T('mod_parked_answer_undelivered',{event:ref,lines:lines.join('\n')}) : ''}
 }
-const DECISION_FIELDS = new Set(['action','kind','item_id','summary','reply','note','title','priority','queue_position','release_waits','time_limit','relay','ask_main','no_reply','complaint','refs','fork_answers','stall_notices'])
+const DECISION_FIELDS = new Set(['action','kind','item_id','summary','reply','note','title','priority','queue_position','release_waits','time_limit','relay','ask_main','no_reply','complaint','refs','fork_answers','stall_notices','investigation_report'])
 // The side turn ends with its decision, but models often wrap it in prose or a
 // ```json fence, or drop the final outer '}' of {"understanding":...,"decision":{...}}.
 // Take the last parseable object that carries `decision`.
@@ -2739,7 +2739,7 @@ async function commitProposal($,actor,event,proposal,sentVia,usage) {
     // User 2026-11-25: an instruction the side does not act on reaches main
     // with the original message (readable text, never the raw envelope), not
     // only the side's summary. A relay already carries it in its own body.
-    const askOriginal = asks && !value.result.relay?.item_id
+    const askOriginal = asks && !value.result.relay?.item_id && event.route?.source_kind !== 'turn_investigation'
       ? '\nOriginal message:\n'+(event.relay_target_text || relayMessage(event.text)) : ''
     const askText = asks ? (typeof value.main_notice === 'string' && value.main_notice
       ? value.main_notice
@@ -2901,7 +2901,7 @@ function waitLine(node) {
     +(hint ? '; condition: '+hint.condition+'; lookup: '+hint.lookup : '')
 }
 export function requireWaitCheck(event,parsed) {
-  if (event?.route?.source_kind === 'gate_check') return
+  if (['gate_check','turn_investigation'].includes(event?.route?.source_kind)) return
   const decision = parsed?.decision || {}
   const released = new Set((Array.isArray(decision.release_waits) ? decision.release_waits : []).map(row => row?.id))
   const checks = Array.isArray(parsed?.wait_checks) ? parsed.wait_checks : []

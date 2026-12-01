@@ -84,6 +84,9 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
          "inputSchema": {"type": "object", "properties": {}}},
         {"name": "work_side_drain", "description": "Coordinator-only: retry pending durable side inbox admission without approving execution. Full board remains queued.",
          "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 100}}}},
+        {"name": "work_side_investigation", "description": "Main-only investigation instructions/status. Research actors report evidence; main decides and executes all Work actions.",
+         "inputSchema": {"type": "object", "properties": {"operation": {"type": "string", "enum": ["status", "instructions"]},
+             "entries": {"type": "array", "items": {"type": "object"}}, "expected_version": {"type": "integer"}}, "required": ["operation"]}},
         {"name": "work_side_gate_check", "description": "Host-only: queue one side gate re-check of blocked/waiting Work (P0 first, then P1, then the rest) when it is due, also while main is busy and Work forks run; one round at a time. Or claim/record the host's own round (host_report). idle reports whether main's turn has ended; it no longer defers the check.",
          "inputSchema": {"type": "object", "properties": {"idle": {"type": "boolean"}, "forks_running": {"type": "integer", "minimum": 0},
                                                           "host_report": {"type": "object"},
@@ -403,6 +406,25 @@ def dispatch_work_tool(
             identity = args.get("session_id")
             if not isinstance(identity, str) or not identity.startswith("claude:"):
                 raise tree.WorkPlanError("conversation identity is unavailable; no shared Work fallback is allowed")
+        if name == 'work_side_investigation':
+            from .work_parallel_mcp import host_context
+            from .work_turn_investigation import InvestigationStore
+            host, _ = host_context(args, config)
+            if host.get('agent_id') is not None or not _host_verified(args, config):
+                raise tree.WorkPlanError('investigation instructions require coordinator host')
+            scoped = store or session_work_plan_store(state_dir, identity, log=log)
+            service = InvestigationStore(state_dir, identity)
+            try:
+                if args.get('operation') == 'status':
+                    leases, reviews, priority = _investigation_context(identity)
+                    value = service.status(scoped.read(), leases=leases, reviews=reviews, priority=priority)
+                elif args.get('operation') == 'instructions':
+                    value = service.instructions(scoped.read(), args.get('entries'), expected_version=args.get('expected_version'))
+                else:
+                    raise tree.WorkPlanError('unknown investigation operation')
+            except ValueError as error:
+                raise tree.WorkPlanError(str(error)) from None
+            return respond(request_id, json.dumps(value, ensure_ascii=False))
         if name == "work_priority_command":
             from .work_parallel_mcp import host_context, ledger
             from .work_priority_service import mutate_existing_priority
@@ -585,9 +607,39 @@ def dispatch_work_tool(
             host, _ = host_context(args, config)
             if host.get("agent_id") is not None:
                 raise tree.WorkPlanError("gate check requires coordinator host")
+            from .work_turn_investigation import InvestigationStore, enabled as investigation_enabled
             interval = minutes(config)
             side_on = (config.get("work_side_intake") or {}).get("enabled") is True
             status = {"interval_minutes": interval, "queued": False, "side_intake": side_on}
+            if not investigation_enabled(config, identity) and (config.get("work_turn_investigation") or {}).get("enabled_scopes"):
+                return respond(request_id, json.dumps({**status, "reason": "scope_disabled"}))
+            if investigation_enabled(config, identity):
+                if interval == 0:
+                    return respond(request_id, json.dumps({**status, "reason": "off"}))
+                if not side_on:
+                    return respond(request_id, json.dumps({**status, "reason": "side_intake_off", "host_only": True}))
+                scoped = store or session_work_plan_store(state_dir, identity, log=log)
+                service = InvestigationStore(state_dir, identity)
+                leases, reviews, priority = _investigation_context(identity)
+                active_in_inbox = _investigation_receipt_active(state_dir, identity, service.read().get('round'))
+                try:
+                    packet = service.prepare(scoped.read(), interval=interval * 60, leases=leases,
+                                             reviews=reviews, priority=priority, active_in_inbox=active_in_inbox)
+                except ValueError as error:
+                    raise tree.WorkPlanError(str(error)) from None
+                if packet['state'] == 'ready':
+                    from .side_intake_service import receive
+                    from .work_workflow_prompts import effective
+                    event_key = 'investigation:' + packet['round_id']
+                    receipt = receive(state_dir, identity,
+                                      effective(state_dir, 'investigation_event') + '\n' + json.dumps(packet, ensure_ascii=False),
+                                      event_key, admit=False,
+                                      route={'source_kind': 'turn_investigation', 'round_id': packet['round_id']})
+                    service.record_receipt(packet['round_id'], receipt.get('receipt_id'))
+                    return respond(request_id, json.dumps({**status, 'queued': True, 'receipt_id': receipt.get('receipt_id'),
+                        'investigation': packet}, ensure_ascii=False))
+                return respond(request_id, json.dumps({**status, 'queued': False, 'reason': packet['state'],
+                    'investigation': packet}, ensure_ascii=False))
             if isinstance(args.get("approvals_read"), list):
                 # Approval workflow 4.4.1, one batch per tick (2026-11-18): the
                 # request messages the host read for this tick's approvals_due
@@ -1161,6 +1213,41 @@ def _after(doc: dict[str, Any], message: str) -> str:
     # Versions advance only when a change commits; state the real one so a
     # follow-up mutation never has to guess it.
     return f"{message}\nVersion: {doc.get('version', 0)} (expected_version for the next change)\n\n{tree.render(doc)}"
+
+
+def _investigation_context(identity: str):
+    leases, reviews, priority = None, None, None
+    try:
+        from .work_gate_check import effective_priority_for
+        priority = effective_priority_for(identity)
+    except Exception:
+        priority = None
+    try:
+        from .work_parallel_mcp import finalization, ledger
+        current = ledger()
+        leases = current.read().get('leases') or {}
+        reviews = finalization(current).read().get('reviews') or {}
+    except Exception:
+        pass
+    return leases, reviews, priority
+
+
+def _investigation_receipt_active(state_dir: Path, identity: str, active_round: Any) -> bool | None:
+    if not isinstance(active_round, dict) or active_round.get('state') != 'pending':
+        return None
+    receipt_id = active_round.get('receipt_id')
+    if not isinstance(receipt_id, str) or len(receipt_id) != 64:
+        return None
+    try:
+        import time
+        from .side_intake_inbox import SideIntakeInbox
+        inbox = SideIntakeInbox(state_dir, identity)
+        row = inbox._load(receipt_id)
+        if row is None:
+            return False
+        return SideIntakeInbox._stage(SideIntakeInbox._stage_inputs(row), time.time()) in ('received', 'processing', 'failed')
+    except Exception:
+        return None
 
 
 def _expected_version(args: dict[str, Any]) -> int | None:
