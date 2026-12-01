@@ -212,7 +212,8 @@ def validate(d):
 REWORK_HARD_REFUSALS = ("unknown", "not_reworkable", "rework_limit")
 
 
-def rework_admission(d, ident, *, now, excluded_lease_ids=frozenset(), grant=0):
+def rework_admission(d, ident, *, now, excluded_lease_ids=frozenset(), grant=0,
+                     allow_retired_rereserve=False, replacement_ident=None):
     """(code, message) for a submitted result's next resume generation.
 
     ``code`` is "" when admissible. unknown/not_reworkable/rework_limit can never
@@ -221,8 +222,22 @@ def rework_admission(d, ident, *, now, excluded_lease_ids=frozenset(), grant=0):
     old = d["leases"].get(ident)
     if old is None:
         return "unknown", "unknown lease"
-    if old["role"] not in ("worker", "resume") or old["state"] != "submitted" or old["slot"]:
+    retired_ok = (
+        allow_retired_rereserve
+        and isinstance(replacement_ident, str) and bool(replacement_ident)
+        and old["role"] in ("worker", "resume")
+        and old["state"] == "done" and not old["slot"]
+        and isinstance(old.get("cleanup_proof"), str)
+        and old["cleanup_proof"].endswith(" to resume lease " + replacement_ident)
+    )
+    if not retired_ok and (old["role"] not in ("worker", "resume") or old["state"] != "submitted" or old["slot"]):
         return "not_reworkable", "result is not reworkable"
+    if retired_ok and any(
+        a["scope"] == old["scope"] and a["item_id"] == old["item_id"]
+        and a["role"] in ("worker", "resume") and a["state"] in ACTIVE_STATES
+        for a in d["leases"].values()
+    ):
+        return "not_reworkable", "item already has an active execution lease"
     p = d["policy"]
     # grant: reworks an approval-workflow escalation granted past the limit
     # (main chose another model; work_rework_grants sidecar, 0 otherwise).
@@ -616,7 +631,7 @@ class WorkParallelStore:
 
     def reserve_stranded_recovery(self, ident, replacement_ident, *, owner,
                                   expected_version, now=None, admission_bypass=None,
-                                  p0_intent=None):
+                                  p0_intent=None, allow_retired_rereserve=False):
         """Fresh workspace recovery for an unavailable result; not a rework attempt.
 
         It deliberately keeps the predecessor's rework counter, so recovery is
@@ -642,9 +657,21 @@ class WorkParallelStore:
                         and prior["item_id"] == old["item_id"] and prior["rework"] == old["rework"],
                         "recovery id collision")
                 return replacement_ident
-            require(old["role"] in ("worker", "resume")
-                    and old["state"] in ("submitted", "unreported") and not old["slot"],
+            retired_ok = (
+                allow_retired_rereserve
+                and old["role"] in ("worker", "resume")
+                and old["state"] == "done" and not old["slot"]
+                and old.get("cleanup_proof") == "stranded result recovered in a fresh workspace by lease " + replacement_ident
+            )
+            require(retired_ok or (old["role"] in ("worker", "resume")
+                    and old["state"] in ("submitted", "unreported") and not old["slot"]),
                     "stranded result is not recoverable")
+            if retired_ok:
+                require(not any(
+                    a["scope"] == old["scope"] and a["item_id"] == old["item_id"]
+                    and a["role"] in ("worker", "resume") and a["state"] in ACTIVE_STATES
+                    for a in d["leases"].values()
+                ), "item already has an active execution lease")
             p = d["policy"]
             excluded = _p0_active_lease_ids(self.path)
             counts = active_by_priority(d["leases"], excluded_lease_ids=excluded)
@@ -689,7 +716,7 @@ class WorkParallelStore:
 
     def reserve_rework(self, ident, replacement_ident, *, owner,
                        expected_version, now=None, admission_bypass=None,
-                       p0_intent=None):
+                       p0_intent=None, allow_retired_rereserve=False):
         """Idempotently reserve a fresh resume generation for a submitted result.
 
         The old submitted row is the duplicate fence until coordination supersedes
@@ -719,7 +746,9 @@ class WorkParallelStore:
             from .work_rework_grants import grant as rework_grant
             code, refusal = rework_admission(
                 d, ident, now=stamp, excluded_lease_ids=_p0_active_lease_ids(self.path),
-                grant=rework_grant(self.path, old["scope"], old["item_id"]))
+                grant=rework_grant(self.path, old["scope"], old["item_id"]),
+                allow_retired_rereserve=allow_retired_rereserve,
+                replacement_ident=replacement_ident)
             if bypass is not None and code in ("paused", "capacity", "launch_rate"):
                 code, refusal = "", ""
             require(not refusal, refusal)

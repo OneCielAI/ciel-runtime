@@ -863,7 +863,7 @@ class WorkParallelFinalizationStore:
         return {"finalization_version": state["version"], "launches": rows[:limit],
                 "truncated": len(rows) > limit}
 
-    def projection(self, scope, *, limit=MAX_PROJECTION):
+    def projection(self, scope, *, limit=MAX_PROJECTION, leases=None):
         require(text(scope, 200) and integer(limit, 1, MAX_PROJECTION), "finalization projection")
         state = self.read()
         reviews = state["reviews"]
@@ -878,6 +878,8 @@ class WorkParallelFinalizationStore:
             if (row["decision"] != "rework" or row["state"] != "rework_ready"
                     or row["blocked"] is not None or not all(row["stages"].values())):
                 return False
+            if leases is not None and bound_replacement_ended(row, leases):
+                return True
             replacement = reviews.get(row["replacement_lease_id"])
             return (replacement is not None
                     and replacement["lease_id"] == row["replacement_lease_id"]
@@ -899,6 +901,14 @@ class WorkParallelFinalizationStore:
                 "replacement_generation", "stages", "wake", "launch", "blocked")})
         return {"version": state["version"], "pending": projected,
                 "truncated": len(rows) > limit}
+
+
+def bound_replacement_ended(row, leases):
+    """A durably bound replacement is no longer dispatchable after ledger retirement."""
+    if row["launch"]["state"] != "bound":
+        return False
+    replacement = leases.get(row["replacement_lease_id"])
+    return replacement is None or replacement["state"] in ("done", "orphaned", "unreported")
 
 
 def finalization_store(store):

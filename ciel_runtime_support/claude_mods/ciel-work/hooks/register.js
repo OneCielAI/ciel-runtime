@@ -1110,8 +1110,16 @@ async function graphicAction($, identity, data) {
     await moveRoot($, chosen.id, data.by, identity)
   else if (action === 'resolve-launch') await requestReworkLaunchResolution($, identity)
 }
-// Resolves 'opened', 'off' or 'unavailable'.
+async function withinBudget(reading, ms, fallback) {
+  let timer
+  try {
+    return await Promise.race([reading, new Promise(resolve => { timer = setTimeout(() => resolve(fallback), ms) })])
+  } finally { clearTimeout(timer) }
+}
+// Resolves 'opened', 'off' or 'unavailable'. Router waits share the press budget.
 async function openDetails($, id = null, origin = null, focus = true, onlyIfEmpty = false) {
+  const deadline = Date.now() + 3500
+  const readInTime = (reading, fallback = null) => withinBudget(reading, Math.max(0, deadline - Date.now()), fallback)
   // The automatic open never replaces a board the pane already holds.
   if (onlyIfEmpty && await read($, detailView)) return 'kept'
   const identity = await sessionId($)
@@ -1119,10 +1127,10 @@ async function openDetails($, id = null, origin = null, focus = true, onlyIfEmpt
   // A display refresh started meanwhile (idle poll, turn start) supersedes this one and
   // refresh() yields null; /work-mode view then returned without opening the pane
   // (owned console, 2026-11-07). The person asked for the pane: read this request's own snapshot.
-  let s = await refresh($)
-  if (!s && await sessionId($) === identity) {
+  let s = await readInTime(refresh($), cachedSession === identity ? cached : null)
+  if (!s && Date.now() < deadline && await sessionId($) === identity) {
     const ticket = generation
-    s = await readSnapshot($, identity).catch(() => null)
+    s = await readInTime(readSnapshot($, identity).catch(() => null))
     if (await sessionId($) !== identity || cachedSession !== identity) return 'unavailable'
     // A verified fallback must seed an empty summary cache too; otherwise the
     // matching detail is discarded and an already-open pane stays unavailable.
@@ -1139,8 +1147,12 @@ async function openDetails($, id = null, origin = null, focus = true, onlyIfEmpt
     const priorRoot = previous?.session === identity && previous.nodes?.some(n => n.id === id)
       ? previous.nodes.find(n => n.parent_id === null) : null
     const rootId = queuedRoot?.id || priorRoot?.id
-    const detail = parseJson(await readWorkMcp($, 'work_status', {
-      format: 'json', detail: true, ...(rootId ? { root_id: rootId } : {}), session_id: identity }), 'Work details read')
+    const outcome = await readInTime(readWorkMcp($, 'work_status', {
+      format: 'json', detail: true, ...(rootId ? { root_id: rootId } : {}), session_id: identity })
+      .then(value => ({ ok: true, value }), error => ({ ok: false, error })), null)
+    if (outcome === null) throw new Error('Work details read timed out. Use Refresh to try again.')
+    if (!outcome.ok) throw outcome.error
+    const detail = parseJson(outcome.value, 'Work details read')
     if (await sessionId($) !== identity || cachedSession !== identity) return
     if (!detail || !Array.isArray(detail.nodes) || detail.version !== s.version || cached?.version !== s.version)
       throw new Error('Plan changed; refresh to inspect the latest version.')
@@ -1986,10 +1998,15 @@ let observatoryReviews = []
 // fork is revived in place with no agent.spawn at all (CC 2.1.323, owned run
 // p0-row3t-20261112-172101), so nothing would ever consume it: the authorization
 // is dropped when the fork is listed after the send, and expires otherwise.
+// map still holds it briefly after a router-durable claim: the durable row is
+// the only cross-reload evidence, so every consumption revokes it by key.
 const parallelResuming = new Map()
 const RESUME_AUTHORIZATION_MS = 120000
-function authorizeResume(leaseId, name) {
-  parallelResuming.set(leaseId, { name, until: Date.now() + RESUME_AUTHORIZATION_MS })
+function authorizeResume(leaseId, name, attempt = null) {
+  parallelResuming.set(leaseId, { name, until: Date.now() + RESUME_AUTHORIZATION_MS,
+    attemptId: attempt?.attempt_id || null, attemptReceipt: attempt?.attempt_receipt || null,
+    ledgerAfterVersion: attempt?.ledger_after_version ?? null,
+    generation: attempt?.generation ?? null, durableConsumed: attempt?.durableConsumed === true })
   // A resumed fork gets a full grace before its absence counts again.
   parallelAbsentSince.delete(leaseId)
 }
@@ -2010,6 +2027,87 @@ function resumeAuthorization(leaseId) {
   if (held && held.until > Date.now()) return held
   parallelResuming.delete(leaseId)
   return null
+}
+function durableRecoveryAvailable(state) {
+  return Array.isArray(state?.capabilities) && state.capabilities.includes('durable_recovery_attempt')
+}
+function recoveryRequestId(kind, leaseId) {
+  const bytes = new Uint8Array(10)
+  crypto.getRandomValues(bytes)
+  const nonce = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+  return String(kind).slice(0, 20) + ':' + String(leaseId).slice(0, 24) + ':' + nonce
+}
+function heldRecovery(leaseId) {
+  return durableRecoveryHeld.get(leaseId) || null
+}
+const durableRecoveryHeld = new Map()
+function holdRecoveryAttempt(attempt, kind) {
+  if (!attempt?.lease_id) return null
+  durableRecoveryHeld.set(attempt.lease_id, { attempt, kind })
+  return durableRecoveryHeld.get(attempt.lease_id)
+}
+async function recoveryPrepare($, args = {}) {
+  return parallelEvent($, { event:'recovery_prepare', ...args }, await hostProcess($, {internal:true}))
+}
+async function recoverySlotFailed($, attempt) {
+  return parallelCall($, 'work_parallel_event', {
+    event:'recovery_slot_failed', lease_id:attempt.lease_id,
+    recovery_request_id:attempt.request_id, attempt_receipt:attempt.attempt_receipt,
+    generation:attempt.generation, detail_digest:attempt.question_digest },
+    { internal:true })
+}
+async function recoverySlotAcquired($, attempt, ledgerAfterVersion) {
+  return parallelCall($, 'work_parallel_event', {
+    event:'recovery_slot_acquired', lease_id:attempt.lease_id,
+    recovery_request_id:attempt.request_id, attempt_receipt:attempt.attempt_receipt,
+    recovery_ledger_after_version:ledgerAfterVersion,
+    generation:attempt.generation, detail_digest:attempt.question_digest },
+    { internal:true })
+}
+async function recoverySpawnConsume($, attempt, e) {
+  return parallelCall($, 'work_parallel_event', {
+    event:'recovery_spawn_consume', state:'after_durable_claim_before_native_queue', lease_id:attempt.lease_id,
+    recovery_request_id:attempt.request_id, attempt_receipt:attempt.attempt_receipt,
+    recovery_ledger_after_version:attempt.ledger_after_version,
+    generation:attempt.generation, detail_digest:attempt.question_digest,
+    agent_id:attempt.agent_id, host_id:attempt.agent_id, native_name:attempt.native_name,
+    message_text:attempt.answer_text || null },
+    { internal:true })
+}
+async function recoverySpawnRollback($, attempt, e) {
+  return parallelCall($, 'work_parallel_event', {
+    event:'recovery_spawn_rollback', lease_id:attempt.lease_id,
+    recovery_request_id:attempt.request_id, attempt_receipt:attempt.attempt_receipt,
+    recovery_ledger_after_version:attempt.ledger_after_version,
+    generation:attempt.generation, detail_digest:attempt.question_digest,
+    agent_id:attempt.agent_id, host_id:attempt.agent_id,
+    native_name:attempt.native_name, evidence:e?.text || null },
+    { internal:true })
+}
+function recoveryHeldSpawnConsumed(leaseId) {
+  return durableRecoveryHeld.get(leaseId)?.spawnConsumed === true
+}
+function markRecoverySpawnConsumed(leaseId) {
+  const held = durableRecoveryHeld.get(leaseId)
+  if (held) held.spawnConsumed = true
+}
+async function recoveryComplete($, attempt, outcome, identityHint = null) {
+  if (!attempt) return null
+  return parallelCall($, 'work_parallel_event', {
+    event:'recovery_complete', lease_id:attempt.lease_id,
+    recovery_request_id:attempt.request_id, attempt_receipt:attempt.attempt_receipt,
+    recovery_outcome:outcome, recovery_ledger_after_version:attempt.ledger_after_version,
+    ...(identityHint || {}) }, { internal:true })
+}
+async function recoveryUncertainThenRetry($, attempt, identityHint) {
+  try { return await recoveryComplete($, attempt, 'uncertain', identityHint) }
+  catch { /* The next prepare with this request id returns the open journal row. */ }
+  return null
+}
+async function recoveryRollBack($, attempt) {
+  if (!attempt) return null
+  return recoveryComplete($, attempt, 'failed', {
+    rollback_receipt_digest:'0'.repeat(64), operation_digest:'1'.repeat(64) })
 }
 const parallelFailures = []
 function rememberParallelFailure(stage, detail) {
@@ -2401,7 +2499,7 @@ function parallelQuestionQueue(state) {
     if (!lease || !run) continue
     if (lease.state !== 'waiting_input' || lease.slot !== false || !lease.host_id || !ownLeaseProcess(lease)) continue
     if (lease.role === 'reviewer' || lease.id !== source.lease_id || lease.host_id !== source.agent_id) continue
-    if (lease.wait_cleared === true || lease.effective_priority === 'P0') continue
+    if (lease.resume_approved === false || lease.wait_cleared === true || lease.effective_priority === 'P0') continue
     if (run.state !== 'waiting' || run.agent_id !== source.agent_id) continue
     if (!Number.isInteger(source.generation) || run.generation !== source.generation) continue
     if (run.exit?.kind !== 'question' || run.exit.digest !== source.question_digest) continue
@@ -2587,10 +2685,12 @@ async function mainParallelReview($, args) {
       request.expected_review_pin = projected
   }
   delete request.expected_version
-  const result = await parallelCall($, 'work_parallel_item_review', request)
-  // A decision changes the queue (and a rework intent needs the host): refill
-  // through the serialized pump, outside main's call stack.
-  void parallelPump($, 'main-review').catch(() => {})
+  const result = await parallelCall($, 'work_parallel_item_review', request, await hostProcess($))
+  // Preserve a committed review even if the serialized dispatch takes longer
+  // than this call can wait. A pump already in flight coalesces another pass.
+  const refill = parallelPump($, 'main-review').catch(error =>
+    rememberParallelFailure('review-refill', String(error?.message || error)))
+  if (result?.decision === 'rework') await withinBudget(refill, 3000, null)
   return result
 }
 function parallelAssignment(r) {
@@ -2921,7 +3021,8 @@ const SELF_VERSIONED_EVENTS = new Set(['p0_launch_assignment', 'p0_launch_spawni
   'p0_outcome_claim', 'failure_record', 'gate_presence', 'host_attach', 'rework_launch_status',
   'rework_launch_manual_request', 'rework_fork_attribution', 'fork_identity', 'rework_launch_intent',
   'rework_launch_denied', 'rework_spawn_observed', 'rework_launch_absent', 'rework_launch_manual_resolve',
-  'rework_launch_present'])
+  'rework_launch_present', 'recovery_slot_failed', 'recovery_slot_acquired', 'recovery_spawn_consume',
+  'recovery_spawn_rollback', 'recovery_complete', 'recovery_status'])
 async function parallelEvent($, args, observed = {}) {
   if (SELF_VERSIONED_EVENTS.has(args?.event)) return parallelCall($, 'work_parallel_event', { ...args }, observed)
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -2940,7 +3041,9 @@ const REWORK_LAUNCH_EVENTS = new Set(['rework_launch_intent', 'rework_launch_den
   'rework_launch_absent', 'rework_launch_manual_resolve', 'rework_launch_present',
   'rework_launch_status', 'rework_launch_manual_request', 'rework_fork_attribution', 'fork_identity',
   'review_wake', 'review_roll_forward', 'review_close_resolved', 'restart_submitted_terminal', 'failure_record',
-  'p0_outcome_claim', 'parked_notice_claim'])
+  'p0_outcome_claim', 'parked_notice_claim', 'recovery_prepare', 'recovery_slot_failed',
+  'recovery_slot_acquired', 'recovery_spawn_consume', 'recovery_spawn_rollback',
+  'recovery_complete', 'recovery_status'])
 function reworkLaunchEvent($, args, observed = {}) {
   return parallelEvent($, args, { ...observed, internal:true })
 }
@@ -3112,8 +3215,21 @@ async function recoverParkedWorker($, args) {
   const {lease_id:leaseId, generation, detail_digest:digest, evidence:answer} = args
   if (typeof leaseId !== 'string' || !leaseId || leaseId.length > 200 || !Number.isSafeInteger(generation) || generation < 1
       || !/^[0-9a-f]{64}$/.test(digest || '')) throw new Error('Exact lease, generation and question digest required')
+  const requestId = args.recovery_request_id === undefined ? recoveryRequestId('parked', leaseId)
+    : args.recovery_request_id
+  if (typeof requestId !== 'string' || !/^[!-~]{1,80}$/.test(requestId))
+    throw new Error('Recovery request id must be 1-80 visible ASCII characters')
   if (answer !== undefined && (typeof answer !== 'string' || !answer.trim() || answer.length > 2000 || answer.includes('\0')))
     throw new Error('Recovery answer must be 1-2000 characters without NUL')
+  let attempt = null
+  try {
+    const state = await hostStatus($)
+    if (durableRecoveryAvailable(state) && state.leases?.[leaseId]?.effective_priority !== 'P0') {
+      attempt = await recoveryPrepare($, { lease_id:leaseId, recovery_request_id:requestId,
+        generation, detail_digest:digest, ...(answer ? {evidence:answer} : {}), recovery_kind:'parked' })
+      holdRecoveryAttempt(attempt, 'parked')
+    }
+  } catch (error) { throw error }
   const identity = await sessionId($), lifecycle = starts, key = identity + ':' + leaseId
   if (parkedRecoveryFlights.has(key)) throw new Error('Recovery already in progress for this lease')
   parkedRecoveryFlights.add(key)
@@ -3146,9 +3262,10 @@ async function recoverParkedWorker($, args) {
     const current = await inspect()
     if (current.lease.host_id !== before.lease.host_id || current.lease.agent_name !== before.lease.agent_name)
       throw new Error('Recovery target changed; reread status')
-    const deliveries = new Set()
+    const deliveries = new Set(), recoveries = new Map()
+    if (attempt) recoveries.set(leaseId, {attempt, kind:'parked'})
     const outcomes = await parallelResumeParked($, current.state, {fresh:async()=>agents},
-      new Set([leaseId]), answer ? new Map([[leaseId,answer]]) : null, deliveries)
+      new Set([leaseId]), answer ? new Map([[leaseId,answer]]) : null, deliveries, recoveries)
     const outcome = outcomes.get(leaseId), delivered = deliveries.has(leaseId)
     return {lease_id:leaseId,agent_id:current.lease.host_id,generation,
       state:delivered ? 'message_delivered' : 'not_resumed',delivered,
@@ -3314,14 +3431,45 @@ async function parallelToolCall($, e, next) {
         return { deny: target() + ': The Work board is not in the executing phase (active goal '
           + clipped(board.active_root.id, 64) + '). Check the goal and its execution approval before resuming.' }
       }
+      const run = (state.coordination?.runs || []).find(r => r.lease_id === lease.id)
+      let durableAttempt = null
+      if (lease.state === 'waiting_input' && durableRecoveryAvailable(state) && lease.effective_priority !== 'P0') {
+        if (!e.message || typeof e.message !== 'string' || !e.message.trim() || e.message.length > 2000 || e.message.includes('\0')
+            || !run || run.generation == null || !/^[0-9a-f]{64}$/.test(run.exit?.digest || ''))
+          return { deny: 'SendMessage durable recovery requires the exact current question receipt and a 1-2000 character answer.' }
+        try {
+          durableAttempt = await recoveryPrepare($, {
+            lease_id: lease.id, recovery_request_id: recoveryRequestId('sendmessage', lease.id),
+            generation: run.generation, detail_digest: run.exit.digest,
+            evidence: e.message, recovery_kind: 'sendmessage', message_text: e.message })
+          holdRecoveryAttempt(durableAttempt, 'sendmessage')
+        } catch (error) {
+          return { deny: 'Durable recovery was not started for work item ' + lease.item_id + ': ' + String(error.message || error) }
+        }
+      }
       // A question-wait lease gave its execution slot back while parked. The
       // same worker needs a slot again before SendMessage resumes it; if the
       // five active slots are busy, it remains recorded as waiting.
-      let p0Child = null
+      let p0Child = null, reacquiredVersion = null
       if (lease.state === 'waiting_input' && !lease.slot) {
         try {
-          p0Child = p0ReacquireChild(await parallelEvent($, { event: 'reacquire', lease_id: lease.id }))
+          const reacquireReply = await parallelEvent($, { event: 'reacquire', lease_id: lease.id })
+          if (reacquireReply?.slot_reacquired === true && Number.isInteger(reacquireReply.version))
+            reacquiredVersion = reacquireReply.version
+          p0Child = p0ReacquireChild(reacquireReply)
+          if (durableAttempt && !p0Child) {
+            if (!Number.isInteger(reacquireReply?.version))
+              throw new Error('durable recovery reacquired a slot without a ledger version')
+            const marked = await recoverySlotAcquired($, durableAttempt, reacquireReply.version)
+            durableAttempt.ledger_after_version = marked?.ledger_after_version ?? reacquireReply.version
+            durableAttempt.state = 'slot_acquired'
+          } else if (durableAttempt && p0Child) {
+            throw new Error('P0 recovery uses its existing durable child; durable recovery is unavailable')
+          }
         } catch (error) {
+          if (durableAttempt?.state === 'prepared') {
+            try { await recoverySlotFailed($, durableAttempt) } catch {}
+          }
           return { deny: 'Work item ' + lease.item_id + ' remains queued as waiting: ' + String(error.message || error) }
         }
         if (p0ReacquireUnresolved(p0Child))
@@ -3338,13 +3486,43 @@ async function parallelToolCall($, e, next) {
           // now running with the same worker and a slot goes on to the send.
           let current = null
           try { current = (await hostStatus($)).leases?.[lease.id] } catch {}
-          if (!(current?.state === 'running' && current.slot && current.host_id === lease.host_id))
-            return { deny: 'Work item ' + lease.item_id + ' could not return to running: ' + String(error.message || error) }
+          if (!(current?.state === 'running' && current.slot && current.host_id === lease.host_id)) {
+            const detail = String(error.message || error)
+            let rolledBack = false
+            if (p0Child) {
+              const reply = await completeP0Reacquire($, lease, p0Child, { sent: false, deny: detail }).catch(() => null)
+              rolledBack = reply?.slot_rolled_back === true
+            } else if (durableAttempt) {
+              const reply = await recoverySpawnRollback($, durableAttempt, { text: 'resume transition refused: ' + detail }).catch(() => null)
+              rolledBack = reply?.slot_rolled_back === true || reply?.state === 'rolled_back'
+            }
+            if (reacquiredVersion !== null && !rolledBack) {
+              await parallelCall($, 'work_parallel_event',
+                { event: 'wait', lease_id: lease.id, expected_version: reacquiredVersion },
+                { proof: 'Rollback reacquired slot after resume refusal: ' + clipped(detail, 200) }).catch(() => {})
+            }
+            return { deny: 'Work item ' + lease.item_id + ' could not return to running: ' + detail }
+          }
         }
       }
-      authorizeResume(lease.id, lease.agent_name || lease.dispatch_name || '')
+      authorizeResume(lease.id, lease.agent_name || lease.dispatch_name || '', durableAttempt || p0Child)
+      const durableAuth = resumeAuthorization(lease.id)
       const resumed = await next(e)
       if (p0Child) await completeP0Reacquire($, lease, p0Child, resumed)
+      if (durableAttempt && !recoveryHeldSpawnConsumed(lease.id)) {
+        if (resumed?.sent !== false && !resumed?.deny && resumed?.result?.success !== false)
+          await recoveryComplete($, durableAttempt, 'sent')
+        else {
+          const heldAttempt = durableAttempt || {
+            attempt_id:durableAuth?.attemptId, attempt_receipt:durableAuth?.attemptReceipt,
+            lease_id:lease.id, recovery_request_id: durableAttempt?.request_id,
+            recovery_ledger_after_version:durableAttempt?.ledger_after_version,
+            generation: run.generation, detail_digest: run.exit.digest,
+            agent_id:lease.host_id, native_name:lease.agent_name || lease.dispatch_name }
+          try { await recoverySpawnRollback($, heldAttempt, { text: `SendMessage failed: ${resumed?.deny || 'not sent'}` }) }
+          catch { await recoveryUncertainThenRetry($, durableAttempt).catch(() => null) }
+        }
+      }
       // Deferred native resumes (a fork this process never listed) consume this
       // authorization in parallelAgentSpawn below. A listed fork was revived in
       // place and no spawn follows, so the authorization ends now.
@@ -3749,13 +3927,42 @@ async function parallelAgentSpawn($, e, next) {
       // a model/engine-origin spawn still needs the one-shot map below.
       authorizeResume(resumed.id, e.name || resumed.agent_name || '')
     }
+    const activeRecovery = resumed && durableRecoveryAvailable(s)
+      && Array.isArray(s.recovery_attempts?.open_attempts)
+      ? s.recovery_attempts.open_attempts.find(row => row.lease_id === resumed.id
+          && row.agent_id === resumed.host_id && row.native_name === (resumed.agent_name || resumed.dispatch_name)
+          && row.state === 'slot_acquired') : null
+    let heldActive = heldRecovery(resumed?.id)
+    if (activeRecovery && (!heldActive?.attempt?.attempt_receipt
+        || heldActive.attempt.request_id !== activeRecovery.request_id)) {
+      // A host-status snapshot is paged and may omit an open-row's receipt.
+      // Re-prepare with the same request id before the one-shot claim so a
+      // later hook visit does not trust receipt-less authorization state.
+      try {
+        const replay = await recoveryPrepare($, { lease_id: resumed.id,
+          recovery_request_id: activeRecovery.request_id,
+          generation: activeRecovery.generation,
+          detail_digest: activeRecovery.question_digest,
+          recovery_kind: heldActive?.kind || 'parked' })
+        heldActive = holdRecoveryAttempt(replay, heldActive?.kind || 'parked')
+        authorizeResume(resumed.id, e.name || resumed.agent_name || '', replay)
+      } catch (error) {
+        return { deny:'Durable recovery replay refused before native queue: ' + String(error?.message || error) }
+      }
+    }
     if (resumed && resumeAuthorization(resumed.id)?.name === e.name
         && (!e.resume || e.resume.agentId === resumed.host_id)
         && !s.policy.paused && e.fork === true && e.subagentType === 'fork' && e.parentAgentId === undefined
         && ['engine','ciel-work'].includes(next.origin?.plugin)) {
+      const held = heldRecovery(resumed.id)
+      // Consume the durable one-shot authorization BEFORE the native queue or
+      // running transition can omit this hook or fail after starting work.
+      // A queue failure can be finalized by recoverySpawnRollback.
+      const auth = resumeAuthorization(resumed.id)
+      parallelResuming.delete(resumed.id)
+      markRecoverySpawnConsumed(resumed.id)
       // Same durable lease and exact stored agent name: no new reservation, so
       // the item cannot run twice. Consume the one-shot recovery authorization.
-      parallelResuming.delete(resumed.id)
       // A reacquired waiting worker returns to running here, where the engine
       // actually resumes it, so it can report again. Refusing the spawn leaves
       // the fork parked and the send undelivered (measured, 2.1.327).
@@ -3763,11 +3970,42 @@ async function parallelAgentSpawn($, e, next) {
         try { await parallelResumeTransition($, resumed) }
         catch (error) { return { deny:'Work item ' + resumed.item_id + ' could not return to running: ' + String(error?.message || error) } }
       }
-      const started = await next(e)
+      if (auth?.attemptId) {
+        try {
+          const claimAttempt = { ...(held?.attempt || {}), attempt_id:auth.attemptId,
+            attempt_receipt:auth.attemptReceipt, request_id:held?.attempt?.request_id || activeRecovery?.request_id }
+          await recoverySpawnConsume($, claimAttempt, e)
+          auth.durableConsumed = true
+        } catch (error) {
+          return { deny:'Durable recovery claim refused before native queue: ' + String(error?.message || error) }
+        }
+      } else if (activeRecovery) {
+        try {
+          await recoverySpawnConsume($, {
+            ...activeRecovery, attempt_receipt:held?.attempt?.attempt_receipt }, e)
+          auth.durableConsumed = true
+        } catch (error) {
+          return { deny:'Durable recovery claim refused before native queue: ' + String(error?.message || error) }
+        }
+      }
+      let started
+      try { started = await next(e) }
+      catch (error) {
+        if (held?.attempt) await recoveryUncertainThenRetry($, held.attempt)
+        throw error
+      }
       if (started?.agentId) {
+        if (held?.attempt) await recoveryComplete($, held.attempt, 'sent')
         ownParallelAgent(started.agentId)
         noteProcessAgents([started.agentId])
         parallelBound.set(started.agentId, { lease_id: resumed.id, scope: await sessionId($), role: resumed.role })
+      } else if (auth?.attemptId) {
+        const heldAttempt = held?.attempt || {
+          attempt_id:auth.attemptId, attempt_receipt:auth.attemptReceipt,
+          lease_id:resumed.id, request_id:held?.attempt?.request_id || activeRecovery?.request_id,
+          ledger_after_version:auth.ledgerAfterVersion, generation:auth.generation,
+          agent_id:resumed.host_id, native_name:resumed.agent_name || resumed.dispatch_name }
+        try { await recoverySpawnRollback($, heldAttempt, {text:`Native queue did not start: ${started?.deny || 'no agent id'}`}) } catch {}
       }
       return started
     }
@@ -4356,16 +4594,34 @@ async function bindReworkFork($, scope, leaseId, row, name) {
 // a slot, or a decided saga whose stage failed. Main never resends its body,
 // and the host never makes a new decision here. Called at pump boundaries,
 // including the periodic idle-host status boundary.
-function parallelRollForwardDue(row) {
-  const state = parallelReviewState(row)
-  return Boolean(parallelReviewId(row)) && row?.decision && (state === 'awaiting_capacity'
-    || (state === 'deciding' && row?.blocked && typeof row.blocked === 'object'))
+function parallelRollForwardDue(row, state = null) {
+  const reviewState = parallelReviewState(row)
+  if (!parallelReviewId(row) || !row?.decision) return false
+  if (reviewState === 'awaiting_capacity' || (reviewState === 'deciding' && row?.blocked && typeof row.blocked === 'object'))
+    return true
+  const launchState = row?.launch?.state || 'none'
+  return reviewState === 'rework_ready' && row.decision === 'rework'
+    && ['none', 'spawn_denied'].includes(launchState)
+    && typeof row.replacement_lease_id === 'string' && Boolean(state?.leases)
+    && !state.leases[row.replacement_lease_id]
+}
+function parallelReworkLaunchDue(row, state) {
+  if (parallelReviewState(row) !== 'rework_ready' || row?.decision !== 'rework') return false
+  const launchState = row?.launch?.state || 'none'
+  if (!['none', 'spawn_denied'].includes(launchState)) return false
+  const leaseId = row.replacement_lease_id
+  if (typeof leaseId !== 'string' || !leaseId) return false
+  const lease = state?.leases?.[leaseId]
+  return !lease || (lease.role === 'resume' && lease.state === 'reserved' && !lease.host_id)
 }
 // Work the idle tick must start even when nothing in the projection changed:
 // a stored decision whose admission can clear without any event that changes
-// the projection (the owner's router scope becoming bound, measured).
+// the projection (the owner's router scope becoming bound, measured), or a
+// ready rework whose replacement fork has not been launched yet.
 function parallelIdleDue(state) {
-  return parallelReviews(state).some(row => parallelRollForwardDue(row))
+  const dispatchOpen = Boolean(state?.policy?.enabled && !state?.policy?.paused)
+  return parallelReviews(state).some(row => parallelRollForwardDue(row, state)
+      || (dispatchOpen && parallelReworkLaunchDue(row, state)))
     || parallelQuestionQueue(state).some(row => !presentedParallelQuestions.has(row.parking_episode)
       && !failedParallelQuestionPushes.has(row.parking_episode))
 }
@@ -4401,11 +4657,14 @@ async function parallelRollForward($, state) {
       if (!/unsupported parallel event/.test(detail)) rememberParallelFailure('review-close-resolved', detail)
     }
   }
-  for (const row of parallelReviews(state).filter(parallelRollForwardDue)) {
+  for (const row of parallelReviews(state).filter(item => parallelRollForwardDue(item, state))) {
     try {
+      const missingReplacement = parallelReviewState(row) === 'rework_ready'
+        && typeof row.replacement_lease_id === 'string' && !state?.leases?.[row.replacement_lease_id]
       const result = await parallelCall($, 'work_parallel_event', { event:'review_roll_forward', lease_id:parallelReviewId(row) },
         { internal:true })
-      if (result?.state && result.state !== parallelReviewState(row)) advanced++
+      if (result?.state && (result.state !== parallelReviewState(row)
+          || (missingReplacement && result.state === 'rework_ready'))) advanced++
     } catch (error) {
       const detail = String(error?.message || error)
       if (!/capacity|launch rate|paused|lease bound/.test(detail)) rememberParallelFailure('review-roll-forward', detail)
@@ -4790,119 +5049,125 @@ function busyTurnPump($) {
   busyPumpAt = now
   void parallelPump($, 'main-step').catch(() => {})
 }
+let parallelPumpPromise = null
 async function parallelPump($, trigger = 'host', resendTried = null, agents = null, initial = null) {
   if (resendTried?.size) parallelPumpResendTried = new Set([...(parallelPumpResendTried || []), ...resendTried])
   parallelPumpAgain = true
-  if (parallelPumpRunning) return
+  if (parallelPumpRunning) return trigger === 'main-review' ? parallelPumpPromise : undefined
   parallelPumpRunning = true
   const lifecycle = starts
-  try {
-    do {
-      parallelPumpAgain = false
-      const tried = parallelPumpResendTried
-      parallelPumpResendTried = null
-      const listed = pumpAgentList($, agents)
-      agents = null
-      if (lifecycle !== starts) return
-      // A status read nothing has written since (session.start's hydrate read)
-      // stands for this first read (KOBE hotfix 2026-11-18).
-      let state = hostStateCurrent(initial) ? initial : await hostStatus($)
-      initial = null
-      if (lifecycle !== starts) return
-      // A decided saga is finished from its journal first: an approve whose
-      // stage failed completes even while dispatch is paused. A rework that
-      // reaches rework_ready is dispatched below from a fresh read.
-      if (await parallelRollForward($, state) > 0) {
-        state = await hostStatus($)
+  const run = (async () => {
+    try {
+      do {
+        parallelPumpAgain = false
+        const tried = parallelPumpResendTried
+        parallelPumpResendTried = null
+        const listed = pumpAgentList($, agents)
+        agents = null
         if (lifecycle !== starts) return
-      }
-      // At classic.Stop the Stop block itself is the wake. Submitting another
-      // idle prompt there would schedule the same review twice; worker reports,
-      // ledger events and session/turn boundaries use append/prompt delivery.
-      // The minute timers must not speed up a refused review wake: its retries
-      // stay paced by the events and idle ticks that always drove them.
-      await projectParallelReviews($, state, trigger === 'classic.Stop' ? 'stop'
-        : trigger === 'periodic' || trigger === 'gate-check' ? 'paced' : 'event')
-      // Neither is a dispatch: a started fork's bind and a stale fork's stop do
-      // not wait for the policy.
-      await parallelSettleBoundRework($, state, tried)
-      await rejectStaleReworkForks($, state, listed)
-      if (lifecycle !== starts) return
-      // P0 runs first and its backend intent explicitly bypasses disabled,
-      // paused, approval, priority capacity and launch-rate gates. It never
-      // preempts a running fork; it adds a fork up to the hard 100-lease bound.
-      // Drain all immediately eligible P0 roots before the ordinary policy lane.
-      // The router's status names each root's effective priority (board read
-      // with the P0 marker); only an effective P0 root costs a reserve round trip.
-      const p0Roots = Array.isArray(state.root_priorities)
-        && state.root_priorities.some(row => row?.effective_priority === 'P0')
-      let p0GateMissing = false
-      for (let i = 0; p0Roots && i < 100; i++) {
+        // A status read nothing has written since (session.start's hydrate read)
+        // stands for this first read (KOBE hotfix 2026-11-18).
+        let state = hostStateCurrent(initial) ? initial : await hostStatus($)
+        initial = null
         if (lifecycle !== starts) return
-        let result
-        try { result = await parallelP0Spawn($) }
-        catch (error) {
-          const detail = String(error?.message || error)
-          if (!/no eligible candidate|lease bound reached/.test(detail)) rememberParallelFailure('p0-fill:' + trigger, detail)
-          break
+        // A decided saga is finished from its journal first: an approve whose
+        // stage failed completes even while dispatch is paused. A rework that
+        // reaches rework_ready is dispatched below from a fresh read.
+        if (await parallelRollForward($, state) > 0) {
+          state = await hostStatus($)
+          if (lifecycle !== starts) return
         }
-        if (result?.dispatch === 'fork_gate_missing') p0GateMissing = true
-        if (!result || result.dispatch !== 'started') break
-      }
-      // A stopped policy holds back ordinary/rework dispatch, not P0 and not
-      // reconcile of a replacement launch that was already started. Read again
-      // only when this module wrote since the read above (KOBE hotfix 2026-11-18).
-      if (!hostStateCurrent(state)) state = await hostStatus($)
-      if (lifecycle !== starts) return
-      try { await parallelP0Outcomes($, state, p0GateMissing) }
-      catch (error) { rememberParallelFailure('p0-outcome', String(error?.message || error)) }
-      // A reservation whose reserve reply was lost holds a slot no fork uses;
-      // give it back before parked resumes and new launches need it.
-      if (await releaseLostReserves($, state, listed)) {
-        state = await hostStatus($)
+        // At classic.Stop the Stop block itself is the wake. Submitting another
+        // idle prompt there would schedule the same review twice; worker reports,
+        // ledger events and session/turn boundaries use append/prompt delivery.
+        // The minute timers must not speed up a refused review wake: its retries
+        // stay paced by the events and idle ticks that always drove them.
+        await projectParallelReviews($, state, trigger === 'classic.Stop' ? 'stop'
+          : trigger === 'periodic' || trigger === 'gate-check' ? 'paced' : 'event')
+        // Neither is a dispatch: a started fork's bind and a stale fork's stop do
+        // not wait for the policy.
+        await parallelSettleBoundRework($, state, tried)
+        await rejectStaleReworkForks($, state, listed)
         if (lifecycle !== starts) return
-      }
-      const stopped = !state.policy.enabled || state.policy.paused
-      await parallelStartRework($, state, !stopped, listed)
-      if (stopped || lifecycle !== starts) return
-      // A parked worker whose wait is now cleared resumes on its own lease and
-      // fork before new forks take the slot it needs (Stage 3, 2026-11-17).
-      const parkedOutcomes = await parallelResumeParked($, state, listed)
-      logParkedState($, state, parkedOutcomes)
-      await parallelParkedNotices($, state, parkedOutcomes)
-      if (resumedCount(parkedOutcomes) > 0) {
-        state = await hostStatus($)
-        if (lifecycle !== starts) return
-      }
-      for (let i = 0; i < 100; i++) {
-        if (lifecycle !== starts) return
-        const key = 'work-auto-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
-        const request = { scope:await sessionId($), role:'worker', auto:true }
-        parallelPending.set(key, request)
-        let result
-        try { result = await parallelDirectSpawn($, key, request) }
-        catch (error) {
-          parallelPending.delete(key)
-          const detail = String(error?.message || error)
-          if (/launch rate reached/.test(detail) && !parallelRetry) {
-            const retryLifecycle = starts
-            parallelRetry = $.clock.after(15000, async () => {
-              parallelRetry = null
-              if (retryLifecycle === starts) await parallelPump($, 'launch-rate-retry')
-            })
+        // P0 runs first and its backend intent explicitly bypasses disabled,
+        // paused, approval, priority capacity and launch-rate gates. It never
+        // preempts a running fork; it adds a fork up to the hard 100-lease bound.
+        // Drain all immediately eligible P0 roots before the ordinary policy lane.
+        // The router's status names each root's effective priority (board read
+        // with the P0 marker); only an effective P0 root costs a reserve round trip.
+        const p0Roots = Array.isArray(state.root_priorities)
+          && state.root_priorities.some(row => row?.effective_priority === 'P0')
+        let p0GateMissing = false
+        for (let i = 0; p0Roots && i < 100; i++) {
+          if (lifecycle !== starts) return
+          let result
+          try { result = await parallelP0Spawn($) }
+          catch (error) {
+            const detail = String(error?.message || error)
+            if (!/no eligible candidate|lease bound reached/.test(detail)) rememberParallelFailure('p0-fill:' + trigger, detail)
+            break
           }
-          if (!/no eligible candidate|capacity reached|launch rate reached|lease bound|disabled\/paused/.test(detail))
-            rememberParallelFailure('auto-fill:' + trigger, detail)
-          break
+          if (result?.dispatch === 'fork_gate_missing') p0GateMissing = true
+          if (!result || result.dispatch !== 'started') break
         }
-        if (!result || JSON.parse(result.result || '{}').dispatch !== 'started') break
-      }
-    } while (parallelPumpAgain && lifecycle === starts)
-  } finally {
-    parallelPumpRunning = false
-    // A trigger can arrive after the loop condition but before finally.
-    if (parallelPumpAgain && lifecycle === starts) void parallelPump($, 'pending-again').catch(() => {})
-  }
+        // A stopped policy holds back ordinary/rework dispatch, not P0 and not
+        // reconcile of a replacement launch that was already started. Read again
+        // only when this module wrote since the read above (KOBE hotfix 2026-11-18).
+        if (!hostStateCurrent(state)) state = await hostStatus($)
+        if (lifecycle !== starts) return
+        try { await parallelP0Outcomes($, state, p0GateMissing) }
+        catch (error) { rememberParallelFailure('p0-outcome', String(error?.message || error)) }
+        // A reservation whose reserve reply was lost holds a slot no fork uses;
+        // give it back before parked resumes and new launches need it.
+        if (await releaseLostReserves($, state, listed)) {
+          state = await hostStatus($)
+          if (lifecycle !== starts) return
+        }
+        const stopped = !state.policy.enabled || state.policy.paused
+        await parallelStartRework($, state, !stopped, listed)
+        if (stopped || lifecycle !== starts) return
+        // A parked worker whose wait is now cleared resumes on its own lease and
+        // fork before new forks take the slot it needs (Stage 3, 2026-11-17).
+        const parkedOutcomes = await parallelResumeParked($, state, listed)
+        logParkedState($, state, parkedOutcomes)
+        await parallelParkedNotices($, state, parkedOutcomes)
+        if (resumedCount(parkedOutcomes) > 0) {
+          state = await hostStatus($)
+          if (lifecycle !== starts) return
+        }
+        for (let i = 0; i < 100; i++) {
+          if (lifecycle !== starts) return
+          const key = 'work-auto-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
+          const request = { scope:await sessionId($), role:'worker', auto:true }
+          parallelPending.set(key, request)
+          let result
+          try { result = await parallelDirectSpawn($, key, request) }
+          catch (error) {
+            parallelPending.delete(key)
+            const detail = String(error?.message || error)
+            if (/launch rate reached/.test(detail) && !parallelRetry) {
+              const retryLifecycle = starts
+              parallelRetry = $.clock.after(15000, async () => {
+                parallelRetry = null
+                if (retryLifecycle === starts) await parallelPump($, 'launch-rate-retry')
+              })
+            }
+            if (!/no eligible candidate|capacity reached|launch rate reached|lease bound|disabled\/paused/.test(detail))
+              rememberParallelFailure('auto-fill:' + trigger, detail)
+            break
+          }
+          if (!result || JSON.parse(result.result || '{}').dispatch !== 'started') break
+        }
+      } while (parallelPumpAgain && lifecycle === starts)
+    } finally {
+      parallelPumpRunning = false
+      parallelPumpPromise = null
+      // A trigger can arrive after the loop condition but before finally.
+      if (parallelPumpAgain && lifecycle === starts) void parallelPump($, 'pending-again').catch(() => {})
+    }
+  })()
+  parallelPumpPromise = run
+  return run
 }
 // Stage 3 (user decision 2026-11-17): a worker parked in waiting_input (slot
 // given back) resumes on its own lease, fork and worktree once its wait is
@@ -4971,7 +5236,7 @@ const parkedResumeInFlight = new Set()
 // concurrent pump holding a pre-resume hostStatus snapshot skips reacquire
 // even after parkedResumeInFlight has already cleared (Andy 2026-11-24).
 const parkedResumedStamp = new Map()
-async function parallelResumeParked($, state, listed, only = null, texts = null, deliveries = null) {
+async function parallelResumeParked($, state, listed, only = null, texts = null, deliveries = null, recoveries = null) {
   const outcomes = new Map()
   // The pump takes only leases whose recorded wait was cleared; a released
   // wait (`only`) is checked below for the board alone.
@@ -5012,15 +5277,33 @@ async function parallelResumeParked($, state, listed, only = null, texts = null,
     if (!only && tried && Date.now() - tried < PARKED_RESUME_RETRY_MS) {
       outcomes.set(lease.id, 'a resume was refused within the last 5 minutes'); continue
     }
+    const durable = recoveries?.get(lease.id)?.attempt || null
     parkedResumeInFlight.add(lease.id)
     try {
       let p0Child = null
       let reacquireWrite = hostWrites
       try {
-        p0Child = p0ReacquireChild(await parallelEvent($, { event:'reacquire', lease_id:lease.id }))
+        const reacquireReply = await parallelEvent($, { event:'reacquire', lease_id:lease.id })
+        p0Child = p0ReacquireChild(reacquireReply)
+        if (durable && !p0Child && durableRecoveryAvailable(state)) {
+          if (Number.isInteger(reacquireReply?.version)) {
+            const marked = await recoverySlotAcquired($, durable, reacquireReply.version)
+            // The private receipt is not echoed by slot marking; keep it for
+            // completion while resolving the durable version/after fields.
+            durable.ledger_after_version = marked?.ledger_after_version ?? reacquireReply.version
+            holdRecoveryAttempt(durable, 'parked')
+          } else {
+            throw new Error('durable recovery reacquired a slot without a ledger version')
+          }
+        } else if (durable && p0Child) {
+          throw new Error('P0 recovery uses its existing durable child; durable recovery is unavailable')
+        }
         reacquireWrite = hostWrites
       }
       catch (error) {
+        if (durable && durable.state === 'prepared' && durable.ledger_after_version == null) {
+          try { await recoverySlotFailed($, durable) } catch {}
+        }
         const detail = String(error?.message || error)
         if (/P0 reacquire exact waiting lease|not a slot-released wait/.test(detail)) {
           let fresh = null
@@ -5048,7 +5331,7 @@ async function parallelResumeParked($, state, listed, only = null, texts = null,
         rememberParallelFailure('parked-resume', 'lease ' + clipped(lease.id, 40) + ': ' + detail)
         outcomes.set(lease.id, detail); continue
       }
-      authorizeResume(lease.id, lease.agent_name)
+      authorizeResume(lease.id, lease.agent_name, durable || p0Child)
       if (hasAnswer)
         parkedResumeReason.set(lease.id, 'Work host resumed the parked worker with the side answer to its question')
       let sent = null
@@ -5060,6 +5343,10 @@ async function parallelResumeParked($, state, listed, only = null, texts = null,
             + 'the worker_token from your original assignment. This is not new execution approval.' })
       } catch (error) { sent = { isDelivered:false, reason:String(error?.message || error) } }
       const p0Completion = p0Child ? await completeP0Reacquire($, lease, p0Child, sent) : null
+      if (durable && !recoveryHeldSpawnConsumed(lease.id)) {
+        if (sent?.isDelivered) await recoveryComplete($, durable, 'sent')
+        else await recoveryUncertainThenRetry($, durable)
+      }
       if (sent?.isDelivered) {
         deliveries?.add(lease.id)
         parkedResumeTried.delete(lease.id)
@@ -5085,6 +5372,12 @@ async function parallelResumeParked($, state, listed, only = null, texts = null,
         rememberParallelFailure('parked-resume', detail)
         $.ui.log('Work: could not resume parked worker, ' + detail)
         outcomes.set(lease.id, 'the resume was not delivered: ' + reason)
+        if (durable && !resumeAuthorization(lease.id)?.durableConsumed
+              && !recoveryHeldSpawnConsumed(lease.id)) {
+          // Spawn-hook consumer is the only durable-completing path; if it never
+          // consumed, this undelivered send is finalized by exact rollback.
+          try { await recoverySpawnRollback($, durable) } catch {}
+        }
         // Nothing runs: the worker stays parked and gives the slot back. A P0
         // child's completion has already rolled its exact slot back.
         if (!p0Child || p0Completion?.slot_rolled_back !== true) {

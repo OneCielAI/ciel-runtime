@@ -460,3 +460,41 @@ test('a list with no running fork does not redraw on the pane clock', async ($, 
   expect(before.join('\n')).not.toContain('●포크실행')
   await ui.unmount()
 })
+
+test('opening the observatory bounds slow router detail reads inside the 10s press budget', async ($, on) => {
+  let opened = 0
+  on('session.id', () => ({ value: 'session-a' }))
+  on('env.get', (_, e) => ({ value: e.key === 'CLAUDE_CODE_SUBAGENT_MODEL_FORCE' ? '0' : 'fixture-host-token' }))
+  on('mcp.call', async (_, e) => {
+    if (e.tool === 'work_status' && e.args.detail) {
+      await new Promise(resolve => setTimeout(resolve, 12000))
+    }
+    let value: unknown = {}
+    if (e.tool === 'work_status') value = { ...SNAPSHOT, version: 4 }
+    if (e.tool === 'work_live_settings') value = { settings: SETTINGS, provider: 'p' }
+    if (e.tool === 'work_parallel_status') value = { version: 2, active_device: 0, leases: {},
+      policy: { enabled: true, paused: false, priority_limits: { P1: 2 } }, root_priorities: [],
+      forks: { available: true, confirmed_count: 0, evidence_version: 2,
+        confirmed: [], waiting: [], reservation: [], uncertain: [], validating: [], ended: [] } }
+    if (e.tool === 'work_side_status') value = { side_inbox_receipts: [] }
+    if (e.tool === 'work_side_claim') value = { claim: null, settings: {}, handoff_replies: [] }
+    if (e.tool === 'work_parallel_event') value = { recorded: true }
+    return { value: { isError: false, content: [{ type: 'text', text: JSON.stringify(value) }] } }
+  })
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('ui.open', () => { opened++; return { value: { isPlaced: true } } })
+  on('ui.close', () => ({}))
+  on('session.start', () => ({ cwd: '/isolated' }))
+
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
+  const band = await $.ui.mount({ plugin: 'ciel-work', component: 'AbovePrompt', surface: 'terminal',
+    viewport: { columns: 80, rows: 40 }, props: { hasSurvey: false, isWorking: false, maxRows: 16, bodyColumns: 80,
+      scroll: { offset: 0, bodyRows: 15 }, view: {} } })
+  if (await band.find({ key: 'work-expand' })) await band.press({ key: 'work-expand' })
+  const started = Date.now()
+  await band.press({ key: 'work-all' })
+  const elapsed = Date.now() - started
+  expect(opened).toBe(1)
+  expect(elapsed).toBeLessThan(7000)
+  await band.unmount()
+})

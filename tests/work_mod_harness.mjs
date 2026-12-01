@@ -1745,6 +1745,84 @@ const scenarios = {
       item_id: 'n227', priority: 'P1', role: 'reviewer' }, next({}))
     return { run: verdict(run), events }
   },
+  async 'parallel-rework-decision-dispatches-immediately'() {
+    const mode = process.argv[3] || 'direct'
+    const replacement = { id:'R2', item_id:'n2', priority:'P1', role:'resume', state:'reserved', slot:true, host_id:null, plan_version:7,
+      workspace:{ path:'C:/w/rework', branch:'work/n2', head:'abc' } }
+    let review = mode === 'missing-replacement'
+      ? { lease_id:'L1', item_id:'n2', priority:'P1', state:'rework_ready', decision:'rework', evidence:'fix missing',
+          replacement_lease_id:'R2', replacement_generation:2, launch:{ state:'none', attempt:0 }, workspace:replacement.workspace }
+      : { lease_id:'L1', item_id:'n2', priority:'P1', state:'pending', decision:null, review_pin:'a'.repeat(64),
+          workspace:replacement.workspace }
+    let hasReplacement = false, bound = false
+    const calls = [], spawned = []
+    const { $ } = host(async (tool, args) => {
+      if (tool === 'work_status') return text(snapshot())
+      if (tool === 'work_parallel_status') return text({ version:9, active_device:hasReplacement ? 1 : 0,
+        policy:{ enabled:true, paused:false, priority_limits:{ P1:2, P2:0, P3:0, P4:0, P5:0 } },
+        leases:hasReplacement ? { R2:{ ...replacement, ...(bound ? { state:'running', host_id:'agent-rework' } : {}) } } : {},
+        review:{ version:4, pending:[review] } })
+      if (tool === 'work_parallel_item_review') {
+        calls.push({ tool, decision:args.decision, session_pid:args._host?.session_pid ?? null })
+        review = { lease_id:'L1', item_id:'n2', priority:'P1', state:'rework_ready', decision:'rework', evidence:args.evidence,
+          replacement_lease_id:'R2', replacement_generation:2, launch:{ state:'none', attempt:0 }, workspace:replacement.workspace }
+        hasReplacement = true
+        return text({ decision:'rework', lease_id:'L1', item_id:'n2', state:'rework_ready', finalization_version:5,
+          dispatch:{ kind:'native_resume', lease_id:'R2', role:'resume', generation:2, workspace:replacement.workspace.path } })
+      }
+      if (tool === 'work_parallel_event') {
+        calls.push({ event:args.event, lease_id:args.lease_id || null, session_pid:args._host?.session_pid ?? null })
+        if (args.event === 'review_roll_forward' && args.lease_id === 'L1') {
+          hasReplacement = true
+          return text({ decision:'rework', lease_id:'L1', item_id:'n2', state:'rework_ready',
+            dispatch:{ kind:'native_resume', lease_id:'R2', role:'resume', generation:2, workspace:replacement.workspace.path } })
+        }
+        if (args.event === 'rework_launch_status') return text({ finalization_version:5, launches:hasReplacement ? [{
+          review_lease_id:'L1', lease_id:'R2', item_id:'n2', generation:2, dispatch_name:null, state:'none', attempt:0,
+          manual_requested:false, manual_from:null, intent_nonce_present:false, same_process:null, observed_agent_id:null }] : [] })
+        if (args.event === 'rework_dispatch') return text({ lease_id:'R2', worker_token:'b'.repeat(64), plan_version:7,
+          item_id:'n2', priority:'P1', role:'resume', generation:2, workspace:replacement.workspace })
+        if (args.event === 'rework_launch_intent') return text({ state:'launch_intent' })
+        if (args.event === 'rework_spawn_observed') return text({ state:'spawn_observed' })
+        if (args.event === 'bind') { bound = true; return text({}) }
+        if (args.event === 'reserve_next') return { isError:true, ...text('no eligible candidate') }
+        return text({})
+      }
+      return text({})
+    })
+    $.session.repo = async () => null; $.session.root = async () => '/repo'
+    $.agent.spawn = async args => { spawned.push(args); return { agentId:'agent-rework' } }
+    await handlers['session.start']($, { isInteractive:true }, next(undefined))
+    if (mode === 'missing-replacement') {
+      return { calls, spawnedCount:spawned.length, bound }
+    }
+    const call = next({ result:'unused' }); call.origin = { plugin:'engine' }
+    const reviewResult = await handlers['tool.call']($, {
+      tool:'mcp__ciel-runtime-router__work_parallel_item_review',
+      lease_id:'L1', decision:'rework', evidence:'fix it immediately' }, call)
+    return { reviewResult:JSON.parse(reviewResult.result), spawnedBeforeReturn:spawned.length, boundBeforeReturn:bound, calls }
+  },
+  async 'parallel-unresumable-question-never-wakes'() {
+    const digest = '9'.repeat(64), episode = '8'.repeat(32)
+    let appends = 0, prompts = 0
+    const { $ } = host(async tool => {
+      if (tool === 'work_status') return text(snapshot())
+      if (tool === 'work_parallel_status') return text({ version:9, policy:{ enabled:true, paused:false },
+        leases:{ L1:{ id:'L1', item_id:'n79', role:'worker', state:'waiting_input', slot:false, host_id:'agent-q',
+          owner_process:'own', resume_approved:false } },
+        coordination:{ version:2, runs:[{ lease_id:'L1', agent_id:'agent-q', state:'waiting', generation:1,
+          exit:{ kind:'question', digest } }], receipts:[], pending_questions:[{ lease_id:'L1', item_id:'n79',
+            agent_id:'agent-q', generation:1, question_digest:digest, parking_episode:episode,
+            question:'STALE-REMOVED-ITEM-QUESTION', decision_needed:'should not wake', blocking_todos:[] }] },
+        review:{ version:1, pending:[] } })
+      return text({})
+    })
+    $.session.append = async () => { appends++; return {} }
+    $.session.prompt = async () => { prompts++; return {} }
+    await handlers['session.start']($, { isInteractive:true }, next(undefined))
+    const stop = await handlers['classic.Stop']($, {}, next({}))
+    return { appends, prompts, stop }
+  },
   async 'parallel-rework-dispatch-started'() {
     const replacement={id:'R2',item_id:'n2',priority:'P1',role:'resume',state:'reserved',slot:true,host_id:null,plan_version:7,
       workspace:{path:'C:/w/rework',branch:'work/n2',head:'abc'}}
@@ -2156,6 +2234,7 @@ const scenarios = {
   },
   async 'parallel-waiting-releases-slot-and-sendmessage-reacquires'() {
     const lease = { id: 'L1', item_id: 'n2', role: 'worker', state: 'waiting_input', host_id: 'agent-wait', slot: true, plan_version: 7 }
+    const refuse = process.argv[3] === 'refused'
     const calls = []
     const { $, state } = host(async (tool, args) => {
       if (tool === 'work_status') return text(snapshot())
@@ -2164,8 +2243,11 @@ const scenarios = {
         calls.push(args)
         if (args.event === 'wait') lease.slot = false
         if (args.event === 'reacquire') lease.slot = true
-        if (args.event === 'resume') lease.state = 'running'
-        return text({ version: 10, leases: { L1: lease } })
+        if (args.event === 'resume') {
+          if (refuse) return { ...text('Work item n2 was removed from the board'), isError:true }
+          lease.state = 'running'
+        }
+        return text({ version: 10, slot_reacquired:args.event === 'reacquire', leases: { L1: lease } })
       }
       return text({})
     })
@@ -2175,7 +2257,8 @@ const scenarios = {
     const afterWait = { slot: lease.slot, calls: calls.map(c => c.event) }
     calls.length = 0
     const resumed = await handlers['tool.call']($, { tool: 'SendMessage', to: 'agent-wait', message: 'continue' }, next({ sent: true }))
-    return { afterWait, resumed: Boolean(resumed?.sent), slot: lease.slot, state: lease.state, calls: calls.map(c => c.event),
+    return { afterWait, resumed: Boolean(resumed?.sent), denial: resumed?.deny || '', slot: lease.slot, state: lease.state,
+      calls: calls.map(c => c.event), rollbackVersion: calls.find(c => c.event === 'wait')?.expected_version,
       resume: calls.find(c => c.event === 'resume') || null }
   },
   async 'p0-sendmessage-settles-reacquire'() {
@@ -2835,15 +2918,24 @@ const scenarios = {
       host_id:'agent-old',agent_name:'work-auto-exact',plan_version:7,owner_process:'own',
       wait_clear_now:mode !== 'blocked',wait_seen:false,wait_cleared:false}
     const events=[]
+    const durable = mode.startsWith('durable')
+    const attempt={attempt_id:'b'.repeat(64),attempt_receipt:'c'.repeat(64),request_id:'fixture',lease_id:'L1',
+      agent_id:'agent-old',native_name:'work-auto-exact',generation:1,question_digest:'a'.repeat(64),state:'prepared'}
     const {$,state}=host(async(tool,args)=>{
       if(tool==='work_status') return text(snapshot())
-      if(tool==='work_parallel_status') return text({version:9,policy:{enabled:true,paused:false},leases:{L1:lease},
+      if(tool==='work_parallel_status') return text({version:9,capabilities:durable?['durable_recovery_attempt']:[],policy:{enabled:true,paused:false},leases:{L1:lease},
+        recovery_attempts:{open_attempts:['slot_acquired','sending'].includes(attempt.state)?[{...attempt}]:[]},
         coordination:{runs:[{lease_id:'L1',agent_id:'agent-old',generation:1,state:'waiting',exit:{kind:'question',digest:'a'.repeat(64)}}]}})
       if(tool==='work_parallel_event') {
         events.push(args.event)
+        if(args.event==='recovery_prepare') return text({...attempt})
+        if(args.event==='recovery_slot_acquired') { attempt.state='slot_acquired'; attempt.ledger_after_version=10; return text({...attempt}) }
+        if(args.event==='recovery_spawn_consume') { attempt.state='sending'; return text({authorized:true}) }
+        if(args.event==='recovery_complete') { attempt.state=args.recovery_outcome==='sent'?'delivered':'uncertain'; return text({...attempt}) }
         if(args.event==='reacquire') {
           if(mode==='capacity') return {isError:true,...text('active slot capacity reached for P3')}
           lease.slot=true
+          if(durable) return text({version:10})
         }
         if(args.event==='wait') lease.slot=false
         if(args.event==='resume') lease.state='running'
@@ -2852,12 +2944,21 @@ const scenarios = {
       return text({})
     })
     state.agents=[]
-    $.session.send=async args=>{(state.sent ||= []).push(args);return {isDelivered:mode!=='send-failed',reason:'native resume refused'}}
+    $.session.send=async args=>{
+      (state.sent ||= []).push(args)
+      if(mode==='durable-native') {
+        const nativeNext=async()=>({agentId:'agent-old'}); nativeNext.origin={plugin:'engine'}
+        const result=await handlers['agent.spawn']($,{name:'work-auto-exact',subagentType:'fork',fork:true,
+          resume:{agentId:'agent-old'},prompt:'resume',description:'resume'},nativeNext)
+        if(result?.deny) return {isDelivered:false,reason:result.deny}
+      }
+      return {isDelivered:mode!=='send-failed',reason:'native resume refused'}
+    }
     const out=await handlers['tool.call']($,{tool:'mcp__ciel-runtime-router__work_parallel_event',
       event:'recover_parked_worker',lease_id:'L1',generation:mode==='stale'?2:1,detail_digest:'a'.repeat(64),
       ...(mode==='missing-answer'?{}:{evidence:'Main answer: continue original approved assignment.'}),
       ...(mode==='worker'?{agentId:'child'}:{})},next({}))
-    return {out,events,sends:(state.sent||[]).length,lease}
+    return {out,events,sends:(state.sent||[]).length,lease,attemptState:attempt.state}
   },
   async 'parallel-restart-sendmessage-deferred-spawn'() {
     const lease = { id: 'L1', item_id: 'n2', role: 'worker', state: 'running', host_id: 'agent-old',

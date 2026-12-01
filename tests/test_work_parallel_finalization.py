@@ -1147,6 +1147,17 @@ class MainReviewTests(unittest.TestCase):
                   plan_version=self.store.read()["leases"][lease_id]["plan_version"], evidence="answered")
         self.assertEqual("running", self.store.read()["leases"][lease_id]["state"])
 
+    def test_removed_item_cannot_reacquire_a_slot(self):
+        ident, question = self._question(item_id=self.board.item2)
+        with patch.object(m, "ledger", return_value=self.store):
+            m.report(question, self.board, self.config)
+        self.board.transaction(lambda d: tree.remove_node(d, self.board.item2),
+                               expected_version=self.board.read()["version"])
+        before = self.store.read()
+        with self.assertRaisesRegex(WorkParallelError, "removed from the board"):
+            self.call("event", {}, event="reacquire", lease_id=ident)
+        self.assertEqual(before, self.store.read())
+
     def test_resume_is_refused_while_the_goal_is_back_in_planning(self):
         lease_id = self._parked()
         self.board.transaction(lambda d: tree.set_phase(d, "planning", self.board.root),
@@ -1221,6 +1232,45 @@ class MainReviewTests(unittest.TestCase):
                          (self.review_row(reserve["lease_id"])["state"], self.review_row(reserve["lease_id"])["decision"],
                           all(self.review_row(reserve["lease_id"])["stages"].values()),
                           self.review_row(reserve["lease_id"])["launch"]["state"]))
+
+    def test_unbound_rework_reservation_lost_after_finalization_is_restored(self):
+        reserve, _, _ = self.completed()
+        predecessor = reserve["lease_id"]
+        self.idle(predecessor)
+        replacement = self.review(predecessor, "rework", decision_id="lost")["dispatch"]["lease_id"]
+        before = self.store.read()
+        self.store.orphan_release(replacement, proof="fixture owner exited",
+                                  observation={"owner_state": "dead", "observed_identity": ""},
+                                  expected_version=before["version"])
+        self.assertNotIn(replacement, self.store.read()["leases"])
+        result = self.call("event", {"internal": True}, event="review_roll_forward", lease_id=predecessor)
+        self.assertEqual(replacement, result["dispatch"]["lease_id"])
+        after = self.store.read()["leases"]
+        self.assertEqual("reserved", after[replacement]["state"])
+        self.assertEqual(before["leases"][replacement]["workspace"]["path"], after[replacement]["workspace"]["path"])
+        self.assertEqual("done", after[predecessor]["state"])
+        self.call("event", {"fork": True}, event="rework_dispatch", lease_id=replacement)
+        self.call("event", LAUNCH_HOST, event="rework_launch_intent", lease_id=replacement,
+                  dispatch_name="resume-restored", generation=2)
+        self.call("event", {"host_id": "worker-restored", "agent_name": "resume-restored"},
+                  event="bind", lease_id=replacement)
+        self.assertEqual("running", self.store.read()["leases"][replacement]["state"])
+
+    def test_ended_bound_replacement_no_longer_occupies_review_queue(self):
+        reserve, _, _ = self.completed()
+        self.idle(reserve["lease_id"])
+        replacement = self.review(reserve["lease_id"], "rework", decision_id="ended")["dispatch"]["lease_id"]
+        self.call("event", {"fork": True}, event="rework_dispatch", lease_id=replacement)
+        self.call("event", LAUNCH_HOST, event="rework_launch_intent", lease_id=replacement,
+                  dispatch_name="resume-ended", generation=2)
+        self.call("event", LAUNCH_HOST, event="rework_spawn_observed", lease_id=replacement,
+                  dispatch_name="resume-ended", agent_id="worker-ended")
+        self.call("event", {"host_id": "worker-ended"}, event="bind", lease_id=replacement)
+        self.assertEqual([reserve["lease_id"]], self._projected_ids())
+        self.store.terminate_unreported(replacement, proof="native terminal evidence",
+                                        expected_version=self.store.read()["version"])
+        self.assertEqual([], self._projected_ids())
+        self.assertEqual("bound", self.review_row(reserve["lease_id"])["launch"]["state"])
 
     def test_twice_reworked_item_projects_only_its_latest_live_generation(self):
         reserve, workspace, artifact = self.completed()

@@ -90,7 +90,7 @@ def launch(env):
     s, b, c, run = env
     run("configure", {}, changes={"enabled": True})
     r = run("event", {"fork": True}, event="reserve", item_id="n1", priority="P1")
-    run("event", {"host_id": "agent-1"}, event="bind", lease_id=r["lease_id"])
+    run("event", {"host_id": "agent-1", "agent_name": "work-auto-fixture"}, event="bind", lease_id=r["lease_id"])
     return r["lease_id"]
 
 
@@ -541,6 +541,85 @@ class WorkParallelMCPTests(unittest.TestCase):
         assert b["nodes"][2]["status"] == "pending"
         retry = run("event", {"fork": True}, event="reserve", item_id="n3", priority="P1")
         assert retry["lease_id"] != ident
+
+    @patch.object(m, "_restart_owner_class", return_value="own")
+    def test_durable_recovery_prepare_survives_replay_without_native_send(self, _owner):
+        env = self.env
+        s, b, c, run = env
+        run("configure", {}, changes={"enabled": True, "launches_per_minute": 20})
+        ident = launch(env)
+        run("event", {"host_id": "agent-1", "agent_name": "work-auto-fixture"}, event="bind", lease_id=ident)
+        run("event", {"agent_id": "agent-1"}, event="question", lease_id=ident,
+            plan_version=7, evidence="need input")
+        run("event", {"proof": "native host status: waiting"}, event="wait", lease_id=ident)
+        coord = m.coordination(s)
+        coord.persist_receipt(ident, "question", {"question": "choose?", "blocking_todos": ["n1"],
+                              "decision_needed": "main answer"}, expected_version=coord.read()["version"])
+        run_row = coord.read()["runs"][ident]
+        parked = s.read()["leases"][ident]
+        self.assertEqual(("waiting_input", False), (parked["state"], parked["slot"]))
+        prepared_args = {
+            "event": "recovery_prepare", "lease_id": ident,
+            "recovery_request_id": "parked:fixture-1", "generation": run_row["generation"],
+            "detail_digest": run_row["exit"]["digest"], "evidence": "main answer",
+            "recovery_kind": "parked",
+        }
+        host = {"internal": True}
+        prepared = run("event", host, **prepared_args)
+        self.assertEqual(("prepared", ident), (prepared["state"], prepared["lease_id"]))
+        self.assertRegex(prepared["attempt_receipt"], r"^[0-9a-f]{64}$")
+        replayed = run("event", host, **prepared_args)
+        self.assertEqual(prepared["attempt_id"], replayed["attempt_id"])
+        with self.assertRaises(WorkParallelError):
+            run("event", host, **{**prepared_args, "recovery_request_id": "parked:fixture-2"})
+        forever = run("status", {})
+        self.assertIn(ident, json.dumps(forever.get("recovery_attempts", {})))
+        self.assertFalse(s.read()["leases"][ident]["slot"])
+
+    @patch.object(m, "_restart_owner_class", return_value="own")
+    def test_durable_recovery_slot_and_completion_follow_reacquire(self, _owner):
+        env = self.env
+        s, b, c, run = env
+        run("configure", {}, changes={"enabled": True, "launches_per_minute": 20})
+        ident = launch(env)
+        run("event", {"host_id": "agent-1", "agent_name": "work-auto-fixture"}, event="bind", lease_id=ident)
+        run("event", {"agent_id": "agent-1"}, event="question", lease_id=ident,
+            plan_version=7, evidence="need input")
+        run("event", {"proof": "native host status: waiting"}, event="wait", lease_id=ident)
+        coord = m.coordination(s)
+        coord.persist_receipt(ident, "question", {"question": "choose?", "blocking_todos": ["n1"],
+                              "decision_needed": "main answer"}, expected_version=coord.read()["version"])
+        run_row = coord.read()["runs"][ident]
+        prepared_args = {
+            "event": "recovery_prepare", "lease_id": ident,
+            "recovery_request_id": "sendmessage:fixture-1", "generation": run_row["generation"],
+            "detail_digest": run_row["exit"]["digest"], "evidence": "main answer",
+            "recovery_kind": "sendmessage", "message_text": "main answer",
+        }
+        host = {"internal": True}
+        prepared = run("event", host, **prepared_args)
+        reacquired = run("event", {}, event="reacquire", lease_id=ident)
+        self.assertTrue(reacquired["slot_reacquired"])
+        marked = run("event", host, event="recovery_slot_acquired", lease_id=ident,
+                     recovery_request_id=prepared["request_id"],
+                     attempt_receipt=prepared["attempt_receipt"],
+                     recovery_ledger_after_version=reacquired["version"],
+                     generation=run_row["generation"], detail_digest=run_row["exit"]["digest"])
+        self.assertEqual(reacquired["version"], marked["ledger_after_version"])
+        resumed = s.read()["leases"][ident]
+        claimed = run("event", host, event="recovery_spawn_consume",
+                      state="after_durable_claim_before_native_queue", lease_id=ident,
+                      recovery_request_id=prepared["request_id"], attempt_receipt=prepared["attempt_receipt"],
+                      recovery_ledger_after_version=marked["ledger_after_version"],
+                      generation=run_row["generation"], detail_digest=run_row["exit"]["digest"],
+                      agent_id="agent-1", native_name=resumed.get("agent_name") or resumed.get("dispatch_name"),
+                      message_text="main answer")
+        self.assertTrue(claimed["authorized"])
+        completed = run("event", host, event="recovery_complete",
+                        lease_id=ident, recovery_request_id=prepared["request_id"],
+                        attempt_receipt=prepared["attempt_receipt"], recovery_outcome="sent",
+                        recovery_ledger_after_version=marked["ledger_after_version"])
+        self.assertEqual("delivered", completed["state"])
 
     def test_wait_event_releases_only_execution_slot_and_reacquire_restores_it(self):
         env = self.env

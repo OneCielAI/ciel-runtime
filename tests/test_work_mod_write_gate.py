@@ -1673,6 +1673,14 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual("running", result["state"])
         self.assertEqual(7, result["resume"]["plan_version"])
 
+    def test_sendmessage_rolls_back_the_exact_slot_if_resume_is_refused(self):
+        result = self.run_scenario("parallel-waiting-releases-slot-and-sendmessage-reacquires", "refused")
+        self.assertEqual(["reacquire", "resume", "wait"], result["calls"])
+        self.assertEqual(10, result["rollbackVersion"])
+        self.assertIn("removed from the board", result["denial"])
+        self.assertFalse(result["resumed"])
+        self.assertFalse(result["slot"])
+
     def test_p0_sendmessage_records_the_native_delivery_on_the_exact_reacquire(self):
         result = self.run_scenario("p0-sendmessage-settles-reacquire")
         self.assertEqual(1, result["sends"], result)
@@ -1799,6 +1807,24 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual(1, row['sends'], row)
         self.assertEqual('running', row['lease']['state'], row)
         self.assertTrue(row['lease']['slot'], row)
+
+    def test_durable_parked_recovery_records_delivery_in_the_new_router_path(self):
+        row = self.run_scenario('recover-parked-command', 'durable')
+        self.assertNotIn('deny', row['out'], row)
+        self.assertEqual(1, row['sends'], row)
+        self.assertEqual('delivered', row['attemptState'], row)
+        self.assertIn('recovery_prepare', row['events'], row)
+        self.assertIn('recovery_slot_acquired', row['events'], row)
+        self.assertIn('recovery_complete', row['events'], row)
+        self.assertFalse(json.loads(row['out']['result'])['activity_verified'], row)
+
+    def test_durable_engine_origin_resume_consumes_before_native_start(self):
+        row = self.run_scenario('recover-parked-command', 'durable-native')
+        self.assertNotIn('deny', row['out'], row)
+        self.assertTrue(json.loads(row['out']['result'])['delivered'], row)
+        self.assertEqual('delivered', row['attemptState'], row)
+        self.assertEqual(1, row['events'].count('recovery_spawn_consume'), row)
+        self.assertEqual(1, row['events'].count('recovery_complete'), row)
 
     def test_parked_recovery_refuses_worker_stale_wait_and_missing_answer(self):
         for mode in ('worker', 'stale', 'blocked', 'missing-answer'):
@@ -1954,6 +1980,26 @@ class WorkModWriteGateTests(unittest.TestCase):
         result = self.run_scenario("parallel-reviewer-run-denied")
         self.assertTrue(result["run"].startswith("deny: Work parallel starts workers only"), result)
         self.assertEqual([], result["events"])
+
+    def test_rework_decision_immediately_dispatches_replacement_fork(self):
+        result = self.run_scenario("parallel-rework-decision-dispatches-immediately", "direct")
+        self.assertEqual("rework_ready", result["reviewResult"]["state"])
+        self.assertEqual(1, result["spawnedBeforeReturn"], result)
+        self.assertTrue(result["boundBeforeReturn"], result)
+
+    def test_missing_rework_replacement_rolls_forward_and_dispatches_in_same_pump(self):
+        result = self.run_scenario("parallel-rework-decision-dispatches-immediately", "missing-replacement")
+        events = [row.get("event") for row in result["calls"] if row.get("event")]
+        self.assertIn("review_roll_forward", events, result)
+        self.assertIn("rework_dispatch", events, result)
+        self.assertEqual(1, result["spawnedCount"], result)
+        self.assertTrue(result["bound"], result)
+
+    def test_unresumable_parked_question_never_wakes_or_blocks_stop(self):
+        result = self.run_scenario("parallel-unresumable-question-never-wakes")
+        self.assertEqual(0, result["appends"], result)
+        self.assertEqual(0, result["prompts"], result)
+        self.assertFalse(result["stop"].get("block"), result)
 
     def test_rework_decision_starts_resume_fork_from_retained_workspace(self):
         result = self.lifecycle(self.run_scenario("parallel-rework-dispatch-started"))

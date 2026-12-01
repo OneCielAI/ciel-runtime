@@ -58,6 +58,15 @@ def schemas():
                   "items": {"type": "string", "maxLength": 200}},
         "ids": {"type": "array", "maxItems": 64,
                 "items": {"type": "string", "maxLength": 200}},
+        "recovery_request_id": {"type": "string", "maxLength": 80},
+        "recovery_outcome": {"type": "string", "enum": ["sent", "failed", "uncertain"]},
+        "recovery_ledger_after_version": {"type": "integer", "minimum": 0},
+        "attempt_receipt": {"type": "string"},
+        "recovery_kind": {"type": "string", "enum": ["parked", "sendmessage", "restart"]},
+        "message_text": {"type": "string"},
+        "native_name": {"type": "string"},
+        "rollback_receipt_digest": {"type": "string"},
+        "operation_digest": {"type": "string"},
     }
     descriptions = {
         "work_discovery_pickup": "Register caller-verified external open search items by priority/latest, with durable dedup and cooldown; never approves execution. Requires source, scope, results. Each result: source,item_id,priority,created_at,title,link,status,scope.",
@@ -149,6 +158,194 @@ def p0_state(store=None):
     """P0 root/launch state ignored by builds through 57dbfb3."""
     from .work_parallel_p0 import p0_store
     return p0_store(store or ledger())
+
+
+def recovery_state(store=None):
+    """Durable parked-worker recovery journal beside the legacy ledger."""
+    from .work_parallel_recovery import WorkParallelRecoveryStore
+    return WorkParallelRecoveryStore.beside((store or ledger()).path)
+
+
+def _retry_recovery_conflict(fn, attempts=4):
+    """Bounded CAS retry for one durable attempt write."""
+    for attempt in range(attempts):
+        try:
+            return fn()
+        except WorkParallelConflict:
+            if attempt == attempts - 1:
+                raise
+    raise AssertionError("unreachable")
+
+
+def _recovery_attempt_view(row, *, include_receipt=False):
+    """Public host view of one attempt; the private receipt is opt-in only."""
+    view = {key: row[key] for key in (
+        "attempt_id", "request_id", "lease_id", "item_id", "agent_id",
+        "native_name", "generation", "question_digest", "answer_digest",
+        "state", "ledger_before_version", "ledger_after_version",
+        "rollback_receipt_digest", "operation_digest", "outcome",
+        "created_at", "updated_at")}
+    if include_receipt:
+        view["attempt_receipt"] = row["attempt_receipt"]
+        view["answer_text"] = row["answer_text"]
+    return view
+
+
+def _verified_recovery_context(store, identity, board_store, host, args, *, require_prepare_slot=True):
+    """Fresh exact recovery facts; no learner fields are authoritative here."""
+    from .work_parallel_attachments import OTHER_LIVE
+
+    lease_id = args.get("lease_id")
+    detail_digest = args.get("detail_digest")
+    generation = args.get("generation")
+    answer = args.get("evidence")
+    require(text(lease_id, 200) and integer(generation, 1) and digest(detail_digest),
+            "exact lease, generation and question digest required")
+    require(answer is None or (text(answer, 2000) and answer.strip()),
+            "recovery answer must be 1-2000 characters without NUL")
+    ledger_version = store.read()["version"]
+    if ledger_version != args.get("expected_version"):
+        raise WorkParallelConflict("state changed; reread")
+    current = store.read()
+    require(current["version"] == args.get("expected_version"), "state changed; reread")
+    lease = current["leases"].get(lease_id)
+    board = _board_or_none(board_store)
+    require(board is not None, "Work board unavailable for recovery")
+    require(lease is not None and lease["scope"] == identity
+            and lease["role"] in ("worker", "resume")
+            and lease["state"] in ("waiting_input", "running")
+            and lease.get("host_id")
+            and (lease.get("agent_name") or lease.get("dispatch_name")),
+            "exact owned parked lease and current question receipt required")
+    p0_intent = _p0_approval_intent(store, board, lease)
+    if p0_intent is not None and args.get("recovery_kind") != "restart":
+        raise WorkParallelError("P0 reacquire uses its existing durable child; durable recovery is unavailable for this lease")
+    wait_cleared = parked_wait_cleared(board, lease["item_id"], p0_authorized=p0_intent is not None)
+    wait_name_seen = bool(_parked_wait_marks(store, board, {lease_id: lease["item_id"]}))
+    owner = _restart_owner_class(store, lease_id, host.get("launch_nonce"))
+    if owner == OTHER_LIVE:
+        _record_owner_wait(store, identity, lease_id, "owner_live", host.get("launch_nonce"))
+        raise WorkParallelError("Another live Work host owns this worker; waiting for that host")
+    # ``unknown`` never authorizes a first repair. ``earlier_child`` is the
+    # projected spelling of this launcher's own worker on restart paths.
+    if owner not in ("own", "earlier_child", "gone"):
+        raise WorkParallelError("current Work host ownership required; no durable recovery was started")
+    if not current["policy"].get("enabled") or current["policy"].get("paused"):
+        raise WorkParallelError("Work parallel is off or paused; recovery is blocked")
+    require(_root_approved(store, board, lease) and wait_cleared,
+            "Recovery blocked by current policy, approval or recorded board wait")
+    if answer is None and not wait_name_seen:
+        raise WorkParallelError("Main answer required for this parked question")
+    if args.get("recovery_kind") == "sendmessage":
+        if require_prepare_slot and lease["state"] != "waiting_input":
+            raise WorkParallelError("SendMessage durable recovery requires an exact parked lease")
+        if lease["state"] not in ("waiting_input", "running"):
+            raise WorkParallelError("SendMessage durable recovery is not available for this lease")
+        if lease["state"] == "waiting_input":
+            if require_prepare_slot and lease["slot"] is not False:
+                raise WorkParallelError("SendMessage durable recovery requires a slot-free parked lease")
+            if not require_prepare_slot and lease["slot"] is not True:
+                raise WorkParallelError("SendMessage recovery slot was not acquired")
+        if args.get("message_text") is not None:
+            answer = args["message_text"]
+            require(text(answer, 2000) and answer.strip(),
+                    "recovery answer must be 1-2000 characters without NUL")
+    if args.get("recovery_kind") == "restart":
+        require(lease["state"] == "running" and lease["slot"] is True,
+                "restart durable recovery requires an exact running lease")
+    run = coordination(store).read().get("runs", {}).get(lease_id)
+    if args.get("recovery_kind") == "parked" or args.get("recovery_kind") == "sendmessage":
+        if args.get("recovery_kind") == "parked":
+            require(lease["state"] == "waiting_input" and lease["slot"] is False,
+                    "exact parked lease and current question receipt required")
+        require(run is not None and run["scope"] == identity
+                and run["item_id"] == lease["item_id"] and run["agent_id"] == lease["host_id"]
+                and run["generation"] == generation and run["state"] == "waiting"
+                and run["exit"] == {"kind": "question", "digest": detail_digest},
+                "exact parked lease and current question receipt required")
+        receipt = coordination(store).read()["receipts"].get(detail_digest)
+        require(receipt is not None and receipt["lease_id"] == lease_id and receipt["kind"] == "question",
+                "exact durable question receipt required")
+    elif args.get("recovery_kind") == "restart":
+        require(run is not None and run["scope"] == identity
+                and run["item_id"] == lease["item_id"] and run["agent_id"] == lease["host_id"]
+                and run["generation"] == generation and run["state"] in ("active", "bound"),
+                "exact running lease and current run required for restart recovery")
+    return {"current": current, "lease": lease, "run": run, "board": board,
+            "p0_intent": p0_intent, "recovery_kind": args.get("recovery_kind"),
+            "answer": answer}
+
+
+def _prepare_recovery_attempt(store, identity, board_store, host, args):
+    """Mint the private durable attempt before any slot/native action."""
+    from .work_parallel_recovery import new_attempt_credentials
+
+    lease_id = args.get("lease_id")
+    request_id = args.get("recovery_request_id")
+    detail_digest = args.get("detail_digest")
+    generation = args.get("generation")
+    require(text(lease_id, 200) and text(request_id, 80)
+            and all(32 <= ord(char) <= 126 for char in request_id),
+            "exact lease and recovery request id required")
+    journal = recovery_state(store)
+    existing = journal.open_for_lease(identity, lease_id)
+    if existing is not None:
+        if existing["request_id"] != request_id:
+            raise WorkParallelError("Work recovery already in progress for this lease; reconcile the open attempt")
+        # A process can lose the in-memory private receipt after the first
+        # router call commits but before its reply is observed. Re-verification
+        # fails after the parked lease has already taken its slot, so the exact
+        # request can still resume the durable attempt by generation/digest.
+        if existing["generation"] != generation or existing["question_digest"] != detail_digest:
+            raise WorkParallelError("Work recovery request changed")
+        supplied = args.get("evidence")
+        require(supplied is None or (text(supplied, 2000) and supplied.strip()),
+                "recovery answer must be 1-2000 characters without NUL")
+        require(supplied is None or hashlib.sha256(supplied.encode("utf-8")).hexdigest() == existing["answer_digest"],
+                "Work recovery answer changed")
+        current = store.read()["leases"].get(lease_id)
+        board = _board_or_none(board_store)
+        run = coordination(store).read()["runs"].get(lease_id)
+        require(current is not None and current["scope"] == identity
+                and current["host_id"] == existing["agent_id"]
+                and current["state"] in ("waiting_input", "running")
+                and run is not None and run["generation"] == generation
+                and run["exit"] == {"kind": "question", "digest": detail_digest}
+                and _restart_owner_class(store, lease_id, host.get("launch_nonce")) in ("own", "earlier_child", "gone")
+                and board is not None and parked_wait_cleared(board, current["item_id"])
+                and store.read()["policy"]["enabled"] and not store.read()["policy"]["paused"],
+                "Work recovery context changed; existing attempt retained")
+        return existing
+    context = _verified_recovery_context(store, identity, board_store, host, args)
+    current = context["current"]
+    lease = current["leases"][lease_id]
+    facts = {"scope": identity, "lease_id": lease_id, "item_id": lease["item_id"],
+             "agent_id": lease["host_id"],
+             "native_name": lease.get("agent_name") or lease.get("dispatch_name"),
+             "generation": generation, "question_digest": detail_digest}
+    attempt_id, attempt_receipt = new_attempt_credentials()
+
+    def write():
+        return journal.prepare(
+            facts, attempt_id=attempt_id, request_id=request_id, answer=context["answer"],
+            attempt_receipt=attempt_receipt, ledger_before_version=current["version"],
+            expected_version=journal.read()["version"])
+
+    _, row = _retry_recovery_conflict(write)
+    if row["request_id"] != request_id:
+        raise WorkParallelError("Work recovery already in progress for this lease; reconcile the open attempt")
+    return row
+
+
+def _complete_recovery_attempt(journal, row, args, attempt_receipt):
+    outcome = args.get("recovery_outcome")
+    require(outcome in ("sent", "uncertain"),
+            "Work recovery outcome must be sent or uncertain; failures require verified slot rollback")
+    _, completed = _retry_recovery_conflict(lambda: journal.complete(
+        row["attempt_id"], outcome=outcome,
+        ledger_after_version=args.get("recovery_ledger_after_version"),
+        expected_version=journal.read()["version"], attempt_receipt=attempt_receipt))
+    return _recovery_attempt_view(completed)
 
 
 def _root_for(board, item_id):
@@ -456,7 +653,7 @@ EVIDENCE_GROUPS = ("confirmed", "waiting", "reservation", "uncertain", "validati
 GROUP_LABELS = {"legacy_reviewer": "Legacy reviewer (57dbfb3, read-only, draining)"}
 MODEL_LEASE_LIMIT = 24
 # Report contracts this router accepts, advertised in every parallel status.
-PARALLEL_CAPABILITIES = ("question_wait", "execute_root")
+PARALLEL_CAPABILITIES = ("question_wait", "execute_root", "durable_recovery_attempt")
 MODEL_ENDED_LIMIT = 8
 MODEL_TEXT_LIMIT = 180
 MAX_ENDED_REVIEWS = 20
@@ -650,6 +847,7 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
             # (wait_cleared below, once every row is projected). A P0 fork that
             # was launched through planning keeps that exact authorization here.
             if source["state"] == "waiting_input" and not source.get("slot") and board is not None:
+                row["resume_approved"] = not _resume_approval_error(store, board, source)
                 try:
                     row["wait_clear_now"] = parked_wait_cleared(
                         board, source["item_id"],
@@ -699,7 +897,7 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
                                 "pending_questions": [], "truncated": False}
     try:
         reviews_store = finalization(store)
-        review_summary = reviews_store.projection(identity, limit=MODEL_LEASE_LIMIT)
+        from .work_parallel_finalization import bound_replacement_ended
         raw_reviews = reviews_store.read()["reviews"]
         side_store = stranded(store)
         try:
@@ -710,8 +908,10 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
         side_rows = side_state["rows"]
         # One row per item for main: an active stranded-v1 row hides the
         # schema-5 row of the same lease, and a completed rework/recovery hides
-        # once its replacement generation has a row of its own in either journal.
+        # once its replacement generation has a row of its own in either journal
+        # or its bound replacement already ended in the ledger.
         ledger_now = store.read()
+        review_summary = reviews_store.projection(identity, limit=MODEL_LEASE_LIMIT, leases=ledger_now["leases"])
         superseding = {key: _superseding_lease(ledger_now, row) for key, row in side_rows.items()
                        if row["scope"] == identity and row["state"] in ("intent", "pending")}
         active_side = {key for key, row in side_rows.items()
@@ -738,7 +938,10 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
         for key in active_side:
             source = side_rows[key]
             if source["state"] == "recovered" and (source["replacement_lease_id"] in raw_reviews
-                                                   or source["replacement_lease_id"] in side_rows):
+                                                   or source["replacement_lease_id"] in side_rows
+                                                   or (source.get("blocked") is None
+                                                       and all((source.get("stages") or {}).values())
+                                                       and bound_replacement_ended(source, ledger_now["leases"]))):
                 continue
             other = superseding.get(key)
             if source["state"] == "pending" and other is not None:
@@ -901,6 +1104,10 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
         # G5, display only: the mod's last live probe of the Work fork gate.
         from .work_parallel_gate_presence import fork_gate_view
         view.update(fork_gate_view(store.path, identity))
+        try:
+            view["recovery_attempts"] = recovery_state(store).status(identity)
+        except Exception:  # noqa: BLE001 - status remains readable when recovery state is unavailable
+            view["recovery_attempts_error"] = "Work recovery attempts unavailable"
         # R2 B2: host-only process-attachment summary and per-lease owner
         # classification. The model projection receives neither field.
         view["session_attachments"] = attachments(store).summary(identity)
@@ -1228,6 +1435,20 @@ def _root_approved(store, board, lease):
     except WorkParallelError:
         return False
     return tree.root_phase(board, root["id"]) == "executing"
+
+
+def _resume_approval_error(store, board, lease):
+    item_id = lease["item_id"]
+    item = next((node for node in board.get("nodes", []) if node["id"] == item_id), None)
+    if item is None:
+        return f"Work item {item_id} was removed from the board; its worker cannot resume"
+    if item.get("status") == "done":
+        return f"Work item {item_id} is already completed; its worker cannot resume"
+    if not _root_approved(store, board, lease):
+        root = _root_for(board, item_id)
+        return (f"Goal {root['id']} for Work item {item_id} is not approved for execution; "
+                "approve the goal before resuming the worker")
+    return ""
 
 
 def _approval_changed(cstate, board, lease_id):
@@ -2835,14 +3056,19 @@ def close_resolved_reviews(store, board_store, identity, *, limit=CLOSE_RESOLVED
     for row in list(stranded(store).read()["rows"].values()):
         if len(closed) >= limit:
             break
-        if (row["scope"] != identity or row["state"] in ("done", "superseded", "recovered")
-                or row["decision_id"] is not None):
+        if row["scope"] != identity or row["state"] in ("done", "superseded"):
+            continue
+        if row["state"] != "recovered" and row["decision_id"] is not None:
             continue
         node = nodes.get(row["item_id"])
         if node is not None and node.get("status") != "done":
             continue
+        if row["state"] == "recovered":
+            replacement = store.read()["leases"].get(row["replacement_lease_id"])
+            if replacement is not None and replacement["state"] not in ("done", "orphaned", "unreported"):
+                continue  # Do not cancel a possibly live replacement.
         try:
-            _close_stranded(store, row["lease_id"], undecided_only=True)
+            _close_stranded(store, row["lease_id"], undecided_only=(row["state"] != "recovered"))
         except WorkParallelConflict:
             continue
         closed.append({"lease_id": row["lease_id"], "item_id": row["item_id"],
@@ -2970,9 +3196,18 @@ def _roll_forward_stages(store, board_store, identity, host, lease_id):
     # Celly 2026-11-20 (n1108): a rework replacement lease can be released by
     # orphan sweep before its coordination run exists (stages.accepted=True,
     # stages.board=False), or left reserved without adopting its P0 intent.
-    released = (row["stages"]["accepted"] and not row["stages"]["board"]
-                and replacement_id not in leases
-                and replacement_id not in coord.read()["runs"])
+    retryable_launch = row["launch"]["state"] in ("none", "spawn_denied")
+    restoring = row["stages"]["board"] and retryable_launch
+    replacement_run = coord.read()["runs"].get(replacement_id)
+    released = (row["stages"]["accepted"] and replacement_id not in leases
+                and (not row["stages"]["board"] and replacement_run is None
+                     or restoring and (replacement_run is None or (
+                         replacement_run["state"] == "reserved" and replacement_run["agent_id"] is None))))
+    if restoring and released:
+        predecessor = leases.get(lease_id)
+        require(predecessor is not None, "rework predecessor lease unavailable")
+        refusal = _resume_approval_error(store, board_store.read(), predecessor)
+        require(not refusal, refusal)
     unadopted_p0 = (not row["stages"]["board"] and replacement_id in leases
                     and leases[replacement_id]["state"] == "reserved"
                     and p0_state(store).approval_intent(
@@ -2986,7 +3221,8 @@ def _roll_forward_stages(store, board_store, identity, host, lease_id):
         if replacement_id not in current["leases"]:
             code, refusal = rework_admission(
                 current, lease_id, now=time.time(),
-                excluded_lease_ids=p0_state(store).active_lease_ids(), grant=_rework_grant(store, current, lease_id))
+                excluded_lease_ids=p0_state(store).active_lease_ids(), grant=_rework_grant(store, current, lease_id),
+                allow_retired_rereserve=restoring and released, replacement_ident=replacement_id)
             if p0_intent is not None and code in ("paused", "capacity", "launch_rate"):
                 code, refusal = "", ""
             if not code:
@@ -3000,10 +3236,11 @@ def _roll_forward_stages(store, board_store, identity, host, lease_id):
                 # Admission is not available after the durable decision. The
                 # submitted predecessor stays the duplicate fence; the host pump
                 # retries through review_roll_forward. Never silently stuck.
-                fstate, row = reviews.await_capacity(lease_id, code, refusal,
-                                                     expected_version=reviews.read()["version"])
+                if not any(row["stages"].values()):
+                    fstate, row = reviews.await_capacity(lease_id, code, refusal,
+                                                         expected_version=reviews.read()["version"])
                 return {"decision": "rework", "lease_id": lease_id, "item_id": row["item_id"],
-                        "state": "awaiting_capacity", "finalization_version": fstate["version"],
+                        "state": row["state"], "finalization_version": fstate["version"],
                         "retry": "host_pump", "reason": refusal[:300]}
         try:
             existing = current["leases"].get(replacement_id)
@@ -3017,7 +3254,7 @@ def _roll_forward_stages(store, board_store, identity, host, lease_id):
                     lease_id, replacement_id, owner=owner,
                     expected_version=current["version"],
                     admission_bypass="p0" if p0_intent is not None else None,
-                    p0_intent=p0_intent)
+                    p0_intent=p0_intent, allow_retired_rereserve=restoring and released)
                 if p0_intent is not None:
                     p0_state(store).adopt_reserved(
                         p0_intent["intent_id"], store.read()["leases"],
@@ -3029,8 +3266,10 @@ def _roll_forward_stages(store, board_store, identity, host, lease_id):
                 raise
         if not row["stages"]["accepted"] or released:
             fstate, row = mark("accepted")
-    missing_workspace = (row["workspace"] is not None and not row["stages"]["board"]
-                         and (store.read()["leases"].get(replacement_id) or {}).get("workspace") is None)
+    replacement = store.read()["leases"].get(replacement_id)
+    restoring_reserved = restoring and replacement is not None and replacement["state"] == "reserved"
+    missing_workspace = (row["workspace"] is not None and (not row["stages"]["board"] or restoring_reserved)
+                         and (replacement or {}).get("workspace") is None)
     if not row["stages"]["workspace"] or released or missing_workspace:
         # A result with no workspace has nothing to rebind: the replacement
         # resumes unconfined, like its predecessor.
@@ -3051,12 +3290,15 @@ def _roll_forward_stages(store, board_store, identity, host, lease_id):
                 store.attach_workspace(replacement_id, rebound, expected_version=current["version"])
         if not row["stages"]["workspace"] or released or missing_workspace:
             fstate, row = mark("workspace")
-    if not row["stages"]["board"]:
+    if not row["stages"]["board"] or (restoring_reserved and replacement_run is None):
         approval = _assignment_approval(coord, board_store, row["root_id"], identity)
         current = coord.read()
         replacement_workspace = store.read()["leases"][row["replacement_lease_id"]].get("workspace")
         if row["replacement_lease_id"] not in current["runs"]:
-            old_run = current["runs"].get(lease_id)
+            old_run = current["runs"].get(lease_id) or next((
+                entry["run"] for entry in reversed(current["archive"])
+                if entry["run"]["lease_id"] == lease_id and entry["run"].get("replaced_by") == replacement_id
+            ), None)
             require(old_run is not None and (old_run.get("exit") or {}).get("kind") == "completion",
                     "completion coordination record unavailable")
             coord.record_assignment(identity, row["replacement_lease_id"], {
@@ -3214,9 +3456,17 @@ def _stranded_roll_forward_stages(store, board_store, identity, host, lease_id):
     # coordination run exists, or left reserved without adopting their P0 intent
     # / attaching their workspace after a mid-stage failure. Recover all three.
     leases = store.read()["leases"]
-    released = (row["stages"]["reserved"] and not row["stages"]["coordination"]
-                and replacement_id not in leases
-                and replacement_id not in coord.read()["runs"])
+    restoring = row["stages"]["coordination"] and row["launch"]["state"] in ("none", "spawn_denied")
+    replacement_run = coord.read()["runs"].get(replacement_id)
+    released = (row["stages"]["reserved"] and replacement_id not in leases
+                and (not row["stages"]["coordination"] and replacement_run is None
+                     or restoring and (replacement_run is None or (
+                         replacement_run["state"] == "reserved" and replacement_run["agent_id"] is None))))
+    if restoring and released:
+        predecessor = leases.get(lease_id)
+        require(predecessor is not None, "stranded predecessor lease unavailable")
+        refusal = _resume_approval_error(store, board_store.read(), predecessor)
+        require(not refusal, refusal)
     unadopted_p0 = (not row["stages"]["coordination"] and replacement_id in leases
                     and leases[replacement_id]["state"] == "reserved"
                     and p0_state(store).approval_intent(
@@ -3237,8 +3487,9 @@ def _stranded_roll_forward_stages(store, board_store, identity, host, lease_id):
                 if owner is None:
                     code, refusal = OWNER_OFFLINE, OWNER_OFFLINE_TEXT
             if code:
-                _finalization_write(rows, lambda version: rows.block(
-                    lease_id, code, refusal, expected_version=version))
+                if row["state"] != "recovered":
+                    _finalization_write(rows, lambda version: rows.block(
+                        lease_id, code, refusal, expected_version=version))
                 return {"decision": "rework", "lease_id": lease_id, "item_id": row["item_id"],
                         "state": "awaiting_capacity", "retry": "host_pump", "reason": refusal[:300],
                         "stranded_version": rows.read()["version"]}
@@ -3248,7 +3499,7 @@ def _stranded_roll_forward_stages(store, board_store, identity, host, lease_id):
                     lease_id, replacement_id, owner=owner,
                     expected_version=current["version"],
                     admission_bypass="p0" if p0_intent is not None else None,
-                    p0_intent=p0_intent)
+                    p0_intent=p0_intent, allow_retired_rereserve=restoring and released)
                 if p0_intent is not None:
                     p0_state(store).adopt_reserved(
                         p0_intent["intent_id"], store.read()["leases"],
@@ -3272,8 +3523,10 @@ def _stranded_roll_forward_stages(store, board_store, identity, host, lease_id):
                 "reason": "the recovery lease of this stranded result was released before it started; "
                           "decide the result again with work_parallel_item_review",
                 "stranded_version": rows.read()["version"]}
-    missing_workspace = (not row["stages"]["coordination"]
-                         and (store.read()["leases"].get(replacement_id) or {}).get("workspace") is None)
+    replacement = store.read()["leases"].get(replacement_id)
+    restoring_reserved = restoring and replacement is not None and replacement["state"] == "reserved"
+    missing_workspace = ((not row["stages"]["coordination"] or restoring_reserved)
+                         and (replacement or {}).get("workspace") is None)
     if not row["stages"]["workspace"] or released or missing_workspace:
         # The retained worktree cannot be verified: a fresh owned worktree.
         # The broken one stays retained, never reused or removed. A re-reserved
@@ -3285,7 +3538,7 @@ def _stranded_roll_forward_stages(store, board_store, identity, host, lease_id):
             store.attach_workspace(replacement_id, fresh, expected_version=current["version"])
         if not row["stages"]["workspace"] or released or missing_workspace:
             row = mark("workspace")
-    if not row["stages"]["coordination"]:
+    if not row["stages"]["coordination"] or (restoring_reserved and replacement_run is None):
         approval = _assignment_approval(coord, board_store, row["root_id"], identity)
         cstate = coord.read()
         replacement_ws = (store.read()["leases"].get(replacement_id) or {}).get("workspace")
@@ -3296,7 +3549,7 @@ def _stranded_roll_forward_stages(store, board_store, identity, host, lease_id):
                             if entry["run"]["lease_id"] == lease_id), None)
         require(old_run is not None and (old_run.get("exit") or {}).get("digest") == row["completion_receipt"],
                 "stranded coordination record unavailable")
-        if replacement_id not in cstate["runs"] and old_run.get("replaced_by") != replacement_id:
+        if replacement_id not in cstate["runs"] and (restoring_reserved or old_run.get("replaced_by") != replacement_id):
             coord.record_assignment(identity, replacement_id, {
                 "item_id": row["item_id"], "root_id": row["root_id"], "priority": row["priority"],
                 "role": "resume", "generation": row["replacement_generation"],
@@ -3992,6 +4245,127 @@ def run(name, args, board_store, identity, config, save_config, log=None):
     if name != "work_parallel_event":
         raise WorkParallelError("dispatch requires packaged host interception")
     event = args.get("event")
+    if event in ("recovery_prepare", "recovery_slot_failed", "recovery_slot_acquired",
+                 "recovery_spawn_consume", "recovery_spawn_rollback",
+                 "recovery_complete", "recovery_status"):
+        if actor is not None or host.get("internal") is not True:
+            raise WorkParallelError("verified mod-internal Work recovery host required")
+        journal = recovery_state(store)
+        lease_id = args.get("lease_id")
+        if event == "recovery_status":
+            return json.dumps(journal.status(identity), ensure_ascii=False)
+        if event == "recovery_prepare":
+            row = _prepare_recovery_attempt(store, identity, board_store, host, args)
+            return json.dumps(_recovery_attempt_view(row, include_receipt=True), ensure_ascii=False)
+        # A lost router reply can lose the in-memory private receipt. The
+        # exact request is rediscoverable from the one-open-per-lease journal.
+        row = journal.open_for_lease(identity, lease_id)
+        if row is None:
+            raise WorkParallelError("no open durable Work recovery attempt")
+        request_id = args.get("recovery_request_id")
+        if request_id is not None and row["request_id"] != request_id:
+            raise WorkParallelError("Work recovery request changed")
+        attempt_receipt = args.get("attempt_receipt")
+        require(isinstance(attempt_receipt, str) and hmac.compare_digest(attempt_receipt, row["attempt_receipt"]),
+                "exact private Work recovery receipt required")
+        require(_restart_owner_class(store, lease_id, host.get("launch_nonce")) in ("own", "earlier_child", "gone"),
+                "current Work host ownership required")
+        if event == "recovery_slot_acquired":
+            ledger_after = args.get("recovery_ledger_after_version")
+            current = store.read()
+            lease_now = current["leases"].get(lease_id)
+            if not integer(ledger_after):
+                raise WorkParallelError("recovery slot ledger version required")
+            require(current["version"] == ledger_after and lease_now is not None
+                    and lease_now["scope"] == identity and lease_now["state"] == "waiting_input"
+                    and lease_now["slot"] is True and lease_now["host_id"] == row["agent_id"],
+                    "exact recovery slot acquisition must be observed; attempt retained")
+
+            def mark():
+                return journal.mark_slot_acquired(row["attempt_id"], ledger_after,
+                                                  expected_version=journal.read()["version"])
+            _, prepared = _retry_recovery_conflict(mark)
+            return json.dumps(_recovery_attempt_view(prepared), ensure_ascii=False)
+        if event == "recovery_slot_failed":
+            current_lease = store.read()["leases"].get(lease_id)
+            require(current_lease is not None and current_lease["scope"] == identity
+                    and current_lease["host_id"] == row["agent_id"]
+                    and current_lease["state"] == "waiting_input" and current_lease["slot"] is False
+                    and row["state"] == "prepared", "Work recovery slot outcome changed; attempt retained")
+            _, cancelled = _retry_recovery_conflict(lambda: journal.cancel_prepared(
+                row["attempt_id"], expected_version=journal.read()["version"]))
+            return json.dumps(_recovery_attempt_view(cancelled), ensure_ascii=False)
+        if event in ("recovery_spawn_consume", "recovery_spawn_rollback"):
+            # Spawn consumption first asks whether this exact recovery row is
+            # still eligible. Missing/abnormal rows stay denied, and a failed
+            # queue write can roll back only the same one-shot attempt.
+            expected_after = args.get("recovery_ledger_after_version")
+            require((row["state"] == "slot_acquired" if event == "recovery_spawn_consume"
+                     else row["state"] in ("slot_acquired", "sending"))
+                    and expected_after == row["ledger_after_version"]
+                    and row["attempt_receipt"] == attempt_receipt
+                    and row["request_id"] == request_id,
+                    "exact durable Work recovery authorization required")
+            facts = {"lease_id": lease_id, "generation": args.get("generation"),
+                     "detail_digest": args.get("detail_digest"), "evidence": args.get("evidence")}
+            supplied_answer = args.get("message_text") or args.get("evidence")
+            if supplied_answer is not None:
+                supplied_digest = hashlib.sha256(supplied_answer.encode("utf-8")).hexdigest()
+                require(supplied_digest == row["answer_digest"],
+                        "durable Work recovery answer changed")
+            require(row["generation"] == facts["generation"]
+                    and row["question_digest"] == facts["detail_digest"]
+                    and row["agent_id"] == (args.get("agent_id") or args.get("host_id"))
+                    and row["native_name"] == args.get("native_name"),
+                    "durable Work recovery authorization does not match this spawn")
+            current = store.read()
+            current_lease = current["leases"].get(lease_id)
+            board_now = _board_or_none(board_store)
+            run_now = coordination(store).read()["runs"].get(lease_id)
+            require(board_now is not None and current_lease is not None
+                    and parked_wait_cleared(board_now, current_lease["item_id"])
+                    and run_now is not None and run_now["generation"] == row["generation"]
+                    and run_now["exit"] == {"kind": "question", "digest": row["question_digest"]}
+                    and current["policy"]["enabled"] and not current["policy"]["paused"],
+                    "Work recovery approval, wait or question changed before spawn")
+            require(current_lease is not None and current_lease["scope"] == identity
+                    and current_lease["state"] in ("running", "waiting_input")
+                    and current_lease["host_id"] == row["agent_id"]
+                    and current_lease["item_id"] == row["item_id"]
+                    and (current_lease.get("agent_name") or current_lease.get("dispatch_name")) == row["native_name"]
+                    and current_lease["slot"] is True,
+                    "durable Work recovery lease changed before spawn")
+            if event == "recovery_spawn_consume":
+                _, claimed = _retry_recovery_conflict(lambda: journal.consume(
+                    row["attempt_id"], expected_version=journal.read()["version"]))
+                return json.dumps({"authorized": True,
+                                   "phase": "after_durable_claim_before_native_queue",
+                                   **_recovery_attempt_view(claimed)}, ensure_ascii=False)
+            operation_digest = hashlib.sha256((row["attempt_id"] + "\0recovery-spawn-rolled-back").encode()).hexdigest()
+            rollback_receipt = hashlib.sha256(("recovery-spawn-rolled-back\0" + attempt_receipt).encode()).hexdigest()
+            # A failed queue launch must not mark the native resume delivered:
+            # release the exact reacquired slot first, then finalize the journal.
+            current = store.read()
+            current_lease = current["leases"].get(lease_id)
+            if (current_lease is not None and current_lease["state"] == "waiting_input"
+                    and current_lease["slot"] is True and current_lease["host_id"] == row["agent_id"]
+                    and (current_lease.get("agent_name") or current_lease.get("dispatch_name")) == row["native_name"]):
+                d, _ = store.wait(lease_id, proof="Durable recovery spawn queue failed; same lease released",
+                                  expected_version=current["version"])
+            else:
+                raise WorkParallelError("recovery already advanced; retain uncertain attempt and slot")
+
+            def roll():
+                return journal.complete(
+                    row["attempt_id"], outcome="failed",
+                    ledger_after_version=row["ledger_after_version"],
+                    rollback_receipt_digest=rollback_receipt,
+                    operation_digest=operation_digest,
+                    expected_version=journal.read()["version"],
+                    attempt_receipt=attempt_receipt)
+            _, ended = _retry_recovery_conflict(roll)
+            return json.dumps(_recovery_attempt_view(ended), ensure_ascii=False)
+        return json.dumps(_complete_recovery_attempt(journal, row, args, attempt_receipt), ensure_ascii=False)
     if isinstance(event, str) and event.startswith("wait_boost_"):
         if actor is not None or host.get("internal") is not True:
             raise WorkParallelError("verified mod-internal wait host required")
@@ -4652,6 +5026,8 @@ def run(name, args, board_store, identity, config, save_config, log=None):
             return json.dumps({"lease_id": ident, "version": d["version"], "waiting": True,
                                "slot_released": True, "item_id": lease["item_id"], "item_kept": True}, ensure_ascii=False)
         if event in ("reacquire", "p0_reacquire"):
+            refusal = _resume_approval_error(store, board_store.read(), lease)
+            require(not refusal, refusal)
             side = p0_state(store)
             if event == "p0_reacquire":
                 _p0_key_ready(store, "reacquire")
@@ -4789,9 +5165,8 @@ def run(name, args, board_store, identity, config, save_config, log=None):
         if event == "resume":
             # Main resumes a parked worker (SendMessage): a scope edit since the
             # assignment does not strand it; a goal no longer approved does.
-            if not _root_approved(store, board, lease):
-                raise WorkParallelError("Work item " + lease["item_id"] + "'s goal is not approved for execution; "
-                                        "approve the goal before resuming the worker")
+            refusal = _resume_approval_error(store, board, lease)
+            require(not refusal, refusal)
         elif not _approval_current(store, board, lease):
             raise WorkParallelError("Work approval scope changed; reconcile before continuing")
         if event == "accept" and lease["role"] != "reviewer":
