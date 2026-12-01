@@ -5444,11 +5444,17 @@ async function parallelResumeReleased($, leaseIds, texts = null) {
     return new Map([...ids].map(id => [id, 'Work parallel is off or paused']))
   return parallelResumeParked($, state, pumpAgentList($), ids, texts)
 }
+const ROUTER_DISCONNECT_RE = /MCP server .* is not connected|not connected|disconnected|connection closed|no connected MCP|ECONNREFUSED|ECONNRESET|EPIPE|ETIMEDOUT|socket hang up|socket connection was closed|fetch failed|Parallel router unavailable|unable to connect/i
 // One tracked fork at a turn end: park it, ask for its missing exit receipt, or
 // reconcile its native status. Throws what the backend refuses.
 async function parallelReconcileAtTurnEnd($, e, s, agents, id, binding) {
   const lease = s.leases[binding.lease_id]
   const row = agents.find(a => a.id === id)
+  if (!lease) {
+    if (!row || parallelTerminal.has(row.status)) parallelBound.delete(id)
+    return
+  }
+  if (lease.state === 'waiting_input' && !lease.slot) return
   // A stale terminal callback can arrive after the same fork was resumed and
   // is listed running again (Celly n111, 2026-11-30). A live native row is
   // stronger evidence than that callback: never settle a running fork.
@@ -5523,20 +5529,32 @@ async function parallelTurnComplete($, e, next) {
     // parallelReconcileAtTurnEnd sees the recorded idle_proof and review row
     // instead of clobbering it with a conflicting "Native agent.list row absent".
     if (await parallelRestartSubmitted($, s, agents) > 0) s = await hostStatus($)
+    let routerDisconnected = false
     for (const [id, binding] of [...parallelBound]) {
       if (binding.scope !== scope) continue
       // One lease's refusal (for example a retained worktree that is gone) must
       // not keep this boundary from the other leases, or from its pump.
+      // A disconnected router affects every lease equally: attempt one reconnect,
+      // log once, and stop hammering the dead transport (Andy 2026-12-01).
       try {
         await parallelReconcileAtTurnEnd($, e, s, agents, id, binding)
         turnReconcileFailures.delete(binding.lease_id)
-      } catch (error) { noteTurnReconcileFailure($, binding.lease_id, error) }
+      } catch (error) {
+        noteTurnReconcileFailure($, binding.lease_id, error)
+        if (ROUTER_DISCONNECT_RE.test(String(error?.message || error))) {
+          routerDisconnected = true
+          try { await $.mcp.connect('ciel-runtime-router') } catch {}
+          break
+        }
+      }
     }
-    try { await parallelObserveNative($) } catch {}
-    // The pump can chain many router calls (spawns): it runs after this hook
-    // returns, so other hooks never wait behind it (KOBE hotfix 2026-11-18).
-    void parallelPump($, 'turn.complete', resendTried, agents).catch(() => {})
-    scheduleNativeObservation($)
+    if (!routerDisconnected) {
+      try { await parallelObserveNative($) } catch {}
+      // The pump can chain many router calls (spawns): it runs after this hook
+      // returns, so other hooks never wait behind it (KOBE hotfix 2026-11-18).
+      void parallelPump($, 'turn.complete', resendTried, agents).catch(() => {})
+      scheduleNativeObservation($)
+    }
   } catch (error) { $.ui.log('Work reconciliation: ' + String(error.message || error)) }
   return result
 }

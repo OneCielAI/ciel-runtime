@@ -1673,6 +1673,15 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual("running", result["state"])
         self.assertEqual(7, result["resume"]["plan_version"])
 
+    def test_turn_reconcile_disconnect_breaks_once_and_skips_parked_slotless_leases(self):
+        disc = self.run_scenario("parallel-turn-reconcile-disconnect-stops-and-skips-parked", "disconnect")
+        self.assertEqual(1, len(disc["reconcileCalls"]), disc)
+        self.assertEqual(1, len(disc["reconcileLogs"]), disc)
+        self.assertEqual(1, disc["reconnects"], disc)
+        parked = self.run_scenario("parallel-turn-reconcile-disconnect-stops-and-skips-parked", "parked")
+        self.assertEqual([], parked["reconcileCalls"], parked)
+        self.assertEqual([], parked["reconcileLogs"], parked)
+
     def test_sendmessage_rolls_back_the_exact_slot_if_resume_is_refused(self):
         result = self.run_scenario("parallel-waiting-releases-slot-and-sendmessage-reacquires", "refused")
         self.assertEqual(["reacquire", "resume", "wait"], result["calls"])

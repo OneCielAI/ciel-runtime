@@ -2232,6 +2232,37 @@ const scenarios = {
     await handlers['session.start']($,{isInteractive:true},next(undefined))
     return {spawned:spawned.length,reserve}
   },
+  async 'parallel-turn-reconcile-disconnect-stops-and-skips-parked'() {
+    const mode = process.argv[3] || 'disconnect'
+    const leases = {}
+    for (let i = 1; i <= 6; i++) {
+      leases['L' + i] = mode === 'parked'
+        ? { id: 'L' + i, item_id: 'n' + i, role: 'worker', state: 'waiting_input', host_id: 'agent-' + i, slot: false, plan_version: 7 }
+        : { id: 'L' + i, item_id: 'n' + i, role: 'worker', state: 'running', host_id: 'agent-' + i, slot: true, plan_version: 7 }
+    }
+    const calls = [], logs = []
+    let reconnects = 0
+    const { $, state } = host(async (tool, args) => {
+      if (tool === 'work_status') return text(snapshot())
+      if (tool === 'work_parallel_status') return text({ version: 9, policy: { enabled: true, paused: false }, leases })
+      if (tool === 'work_parallel_event') {
+        calls.push(args.event + ':' + (args.lease_id || ''))
+        if (mode === 'disconnect' && args.event === 'reconcile')
+          throw new Error('Parallel read failed: MCP server "ciel-runtime-router" is not connected')
+        return text({ version: 9, leases })
+      }
+      return text({})
+    })
+    $.ui.log = line => logs.push(String(line))
+    $.mcp.connect = async () => { reconnects++; return { ok: false } }
+    state.agents = Object.values(leases).map(l => ({ id: l.host_id, status: mode === 'parked' ? 'idle' : 'running' }))
+    await handlers['session.start']($, { isInteractive: false }, next(undefined))
+    calls.length = 0; logs.length = 0; reconnects = 0
+    await handlers['turn.complete']($, {}, next(undefined))
+    const reconcileLogs = logs.filter(l => l.startsWith('Work reconciliation:'))
+    const reconcileCalls = calls.filter(c => c.startsWith('reconcile:'))
+    return { reconcileLogs, reconcileCalls, reconnects }
+  },
   async 'parallel-waiting-releases-slot-and-sendmessage-reacquires'() {
     const lease = { id: 'L1', item_id: 'n2', role: 'worker', state: 'waiting_input', host_id: 'agent-wait', slot: true, plan_version: 7 }
     const refuse = process.argv[3] === 'refused'
