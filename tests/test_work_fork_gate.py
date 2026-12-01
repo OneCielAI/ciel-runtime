@@ -220,6 +220,7 @@ class WorkForkGateTests(unittest.TestCase):
             self.assertEqual("allowed", value[key], key)
         for key in ("outside", "sibling", "escape", "patchOutside"):
             self.assertIn("outside lease lease-1", value[key], key)
+            self.assertIn(r"C:\work\wt-lease-1", value[key], key)
         self.assertIn("absolute path", value["relative"])
         self.assertIn("names no file path", value["patchNoPath"])
 
@@ -228,7 +229,9 @@ class WorkForkGateTests(unittest.TestCase):
         self.assertEqual("allowed", value["unconfined"])
         self.assertIn("does not name lease lease-1's worktree", value["unprojected"])
         self.assertIn("not absolute", value["invalid"])
-        self.assertIn("started outside lease lease-1", self.scenario("spawn_cwd_cross_check")["deny"])
+        mismatch = self.scenario("spawn_cwd_cross_check")["deny"]
+        self.assertIn("started outside lease lease-1", mismatch)
+        self.assertIn(r"C:\work\wt-lease-1", mismatch)
 
     def test_board_phase_gates_file_writes_only(self):
         value = self.scenario("board_phase")

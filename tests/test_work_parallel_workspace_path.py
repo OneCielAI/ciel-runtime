@@ -91,6 +91,26 @@ class WorkspacePathTests(_Fixture):
         browser = m.public_projection(m.project(self.store, SCOPE, self.board, host_view=True), SCOPE)
         self.assertNotIn("workspace_path", json.dumps(browser))
 
+    def test_model_view_exposes_public_workspace_summary_without_host_key(self):
+        confined = self.call("event", {"fork": True, "workspace_repo": str(self.repo)},
+                             event="reserve", item_id=self.board.item, priority="P1")
+        unconfined = self.call("event", {"fork": True}, event="reserve", item_id=self.board.item2, priority="P1")
+        model = self.model_status()
+        ws = model["leases"][confined["lease_id"]].get("workspace")
+        self.assertEqual(
+            {
+                "path": confined["workspace"]["path"],
+                "branch": confined["workspace"]["branch"],
+                "head": confined["workspace"]["head"],
+                "status": "ready",
+            },
+            ws,
+        )
+        for internal in ("git_dir", "common_dir", "repo", "idle_proof", "workspace_path"):
+            self.assertNotIn(internal, ws)
+        self.assertNotIn("workspace", model["leases"][unconfined["lease_id"]])
+        self.assertNotIn("workspace_path", json.dumps(model))
+
     def test_a_binding_that_is_not_an_absolute_path_leaves_the_key_out(self):
         [relative, absolute] = self.seed_open_leases(2, workspace=lambda index: {
             "path": ["relative/worktree", str(self.tmp / "abs-worktree")][index], "repo": str(self.repo)})

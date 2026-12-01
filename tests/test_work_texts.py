@@ -94,6 +94,16 @@ class WorkTextsTests(unittest.TestCase):
                                prompts.fingerprint(side))
             self.assertIn('custom ci routing rule', side_instruction({}, state, ''))
 
+    def test_work_instructions_and_fork_rules_document_worktree_confinement(self):
+        main = work_texts.TEXTS["mod_instructions"]
+        for phrase in ("leases[id].workspace.path", "할당 작업트리 바깥", ".claude/worktrees/"):
+            with self.subTest(scope="main", phrase=phrase):
+                self.assertIn(phrase, main)
+        fork = work_texts.TEXTS["mod_fork_rules"]
+        for phrase in ("할당된 리스 작업트리", "work-parallel/...", ".claude/worktrees/"):
+            with self.subTest(scope="fork", phrase=phrase):
+                self.assertIn(phrase, fork)
+
     def test_no_bundled_skill_takes_a_registered_command_name(self):
         # Claude Code 2.1.330 real load (2026-11-23): a skill named work-mode made
         # $.command.register('/work-mode') throw "it is the plugin's

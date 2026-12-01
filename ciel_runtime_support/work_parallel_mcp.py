@@ -798,6 +798,28 @@ def _host_workspace_path(lease):
     return _NO_WORKSPACE_PATH
 
 
+def _public_workspace_summary(lease):
+    """Read-only workspace summary for leases[] in work_parallel_status.
+
+    Exposes the same public fields as coordination.runs[].workspace (path,
+    branch, head, plus status) so main does not read leases[id].workspace as
+    null when a worktree is already attached. Keeps internal git/host fields
+    and the host-only confinement key ``workspace_path`` out of model views.
+    """
+    workspace = lease.get("workspace")
+    if not isinstance(workspace, dict):
+        return None
+    path = workspace.get("path")
+    if not (isinstance(path, str) and 0 < len(path) <= 2000 and chr(0) not in path and Path(path).is_absolute()):
+        return None
+    summary = {"path": path}
+    for key in ("branch", "head", "status"):
+        value = workspace.get(key)
+        if isinstance(value, str) and value:
+            summary[key] = value
+    return summary
+
+
 def project(store, identity, board=None, *, host_view=False, caller_nonce=None, config=None):
     from .work_parallel import MAX_LEASES
     d = store.read()
@@ -828,6 +850,9 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
     lease_limit = max(MAX_LEASES, len(open_rows)) if host_view else MODEL_LEASE_LIMIT
     for ident, source in open_rows[:lease_limit]:
         row = {key: source.get(key) for key in allow if source.get(key) is not None}
+        ws_summary = _public_workspace_summary(source)
+        if ws_summary is not None:
+            row["workspace"] = ws_summary
         if host_view:
             # Host-only: the Work fork gate confines a bound fork's file writes
             # to this path. The model's own status never carries it.

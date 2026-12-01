@@ -282,14 +282,16 @@ async function decide($, tool, input, agentId, fork) {
   const root = pathKey(lease.workspace_path)
   if (root === null) return deny('worktree-invalid', "lease " + lease.id + "'s worktree path is not absolute; " + tool + ' is refused.')
   if (fork.cwd !== null && pathKey(fork.cwd) !== root)
-    return deny('worktree-mismatch', who + ' was started outside lease ' + lease.id + "'s worktree; " + tool + ' is refused.')
+    return deny('worktree-mismatch', who + ' was started outside lease ' + lease.id
+      + "'s worktree (" + lease.workspace_path + '); ' + tool + ' is refused.')
   const targets = writeTargets(tool, input, root)
   if (!targets.length) return deny('target-unknown', tool + ' names no file path the gate can check; it is refused.')
   for (const target of targets) {
     const key = pathKey(target)
     if (key === null) return deny('target-relative', tool + ' needs an absolute path inside the lease worktree.')
     if (!within(root, key))
-      return deny('outside-worktree', tool + ' targets a path outside lease ' + lease.id + "'s worktree; it is refused.")
+      return deny('outside-worktree', tool + ' targets a path outside lease ' + lease.id
+        + "'s worktree (" + lease.workspace_path + '); writes are allowed only inside that worktree and it is refused.')
   }
   return allow('confined')
 }
