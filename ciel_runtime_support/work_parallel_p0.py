@@ -380,11 +380,21 @@ class WorkParallelP0Store:
         return cls(Path(ledger_path).with_name("work-parallel-p0.json"))
 
     def _read(self):
-        try:
-            with self.path.open("rb") as handle:
-                raw = handle.read(MAX_BYTES + 1)
-        except FileNotFoundError:
-            return empty_state()
+        # Windows os.replace() briefly denies concurrent lock-free opens
+        # (Celly 2026-12-01 16:51:18Z PermissionError on read_snapshot).
+        # Retry the same bounded window used by _change_locked's os.replace.
+        raw = None
+        for attempt in range(20):
+            try:
+                with self.path.open("rb") as handle:
+                    raw = handle.read(MAX_BYTES + 1)
+                break
+            except FileNotFoundError:
+                return empty_state()
+            except PermissionError:
+                if attempt == 19:
+                    raise
+                time.sleep(.002)
         if len(raw) > MAX_BYTES:
             raise WorkParallelStateUnavailable("P0 byte limit")
         try:

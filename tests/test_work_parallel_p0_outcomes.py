@@ -243,6 +243,27 @@ class P0OutcomeClaimTests(P0OutcomeBase):
         plain, _ = self.goal("plain", ["b"], p0=False)
         self.assertFalse(self.claim(plain, "started"))
 
+    def test_p0_read_snapshot_retries_transient_windows_permission_error(self):
+        # Celly 2026-12-01 16:51:18Z: lock-free read_snapshot() collided with
+        # concurrent os.replace(tmp, work-parallel-p0.json) on Windows and raised
+        # uncaught PermissionError 500 on /ca/mcp.
+        side = p0_store(self.store)
+        side.path.write_text('{"schema":1,"version":0,"roots":{},"intents":{},"clears":{},"sends":{}}',
+                             encoding="utf-8")
+        real_open = Path.open
+        calls = {"n": 0}
+
+        def flaky_open(self_path, *args, **kwargs):
+            if self_path == side.path and calls["n"] < 2:
+                calls["n"] += 1
+                raise PermissionError(13, "Permission denied", str(self_path))
+            return real_open(self_path, *args, **kwargs)
+
+        with patch.object(Path, "open", flaky_open):
+            state = side.read_snapshot()
+        self.assertEqual(0, state["version"])
+        self.assertEqual(2, calls["n"])
+
 
 if __name__ == "__main__":
     unittest.main()
