@@ -21,6 +21,12 @@ from .work_parallel_primitives import (  # noqa: F401 - re-exported
     integer, number, require, text, unique_object)
 
 MAX_BYTES = 2097152
+# A write that would pass MAX_BYTES first removes the oldest terminal leases
+# down to 75% of MAX_BYTES (Celly 2026-12-01: 1,064 terminal rows filled
+# work-parallel.json to 2,096,787 bytes and blocked fork reports and reserves
+# with "byte limit"). Same target and protection window as finalization/receipts.
+TERMINAL_PROTECT_SECONDS = 24 * 60 * 60
+TERMINAL_STATES = frozenset(("done", "unreported", "orphaned"))
 # New lease records stop at this backstop; a stored ledger above it (written
 # under the old bound) must stay readable — validate uses the storage ceiling
 # and the history drains as leases complete. Active execution slots are a
@@ -264,6 +270,83 @@ def rework_refusal(d, ident, *, now, excluded_lease_ids=frozenset()):
                             excluded_lease_ids=excluded_lease_ids)[1]
 
 
+def _protected_terminal_leases(ledger_path: Path):
+    """Lease IDs still referenced by sibling sidecars, or None when any sidecar is unreadable.
+
+    Fail closed: if an existing sidecar cannot be parsed, return None so no
+    terminal lease is trimmed blindly.
+    """
+    parent = ledger_path.parent
+    protected = set()
+    sources = (
+        ("work-parallel-finalization.json", "reviews",
+         lambda row: (row.get("lease_id"), row.get("replacement_lease_id"))
+         if row.get("state") != "finalized" else ()),
+        ("work-parallel-stranded-v1.json", "rows",
+         lambda row: (row.get("lease_id"), row.get("replacement_lease_id"))
+         if row.get("state") not in ("done", "superseded") else ()),
+        ("work-parallel-coordination.json", "runs",
+         lambda row: (row.get("lease_id"),)),
+        ("work-parallel-p0.json", "intents",
+         lambda row: (row.get("lease_id"), row.get("predecessor_lease_id"))
+         if row.get("state") != "terminal" else ()),
+        ("work-parallel-recovery-v1.json", "attempts",
+         lambda row: (row.get("lease_id"),)
+         if row.get("state") not in ("delivered", "rolled_back") else ()),
+    )
+    for filename, container_key, extract in sources:
+        path = parent / filename
+        try:
+            raw = path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return None
+        try:
+            doc = json.loads(raw)
+        except ValueError:
+            return None
+        if type(doc) is not dict:
+            return None
+        container = doc.get(container_key)
+        if container is None:
+            continue
+        if type(container) is not dict:
+            return None
+        for key, row in container.items():
+            if type(row) is not dict:
+                return None
+            if container_key == "runs" and isinstance(key, str):
+                protected.add(key)
+            for ident in extract(row):
+                if isinstance(ident, str) and ident:
+                    protected.add(ident)
+    return protected
+
+
+def _trim_terminal_leases(d, size, *, now, protected):
+    """Remove oldest unprotected terminal leases until size reaches 75% of MAX_BYTES."""
+    target = MAX_BYTES * 3 // 4
+    cutoff = now - TERMINAL_PROTECT_SECONDS
+    leases = d["leases"]
+    queue = []
+    for key, row in leases.items():
+        if row["state"] not in TERMINAL_STATES or row.get("slot") or key in protected:
+            continue
+        terminal = row.get("terminal")
+        stamp = (terminal.get("observed_at") if isinstance(terminal, dict) else None) or row.get("created_at") or 0
+        if stamp < cutoff:
+            queue.append((stamp, key))
+    queue.sort()
+    for _, key in queue:
+        if size <= target:
+            break
+        removed = leases.pop(key)
+        entry_bytes = len(json.dumps(key, ensure_ascii=False, allow_nan=False).encode("utf-8"))
+        entry_bytes += len(json.dumps(removed, ensure_ascii=False, allow_nan=False).encode("utf-8")) + 4
+        size -= entry_bytes
+
+
 class WorkParallelStore:
     """Corruption stays in place and blocks writes. No-op observations preserve
     version. Terminal history is retained; admission fails closed at the bound.
@@ -315,6 +398,12 @@ class WorkParallelStore:
                 d["version"] += 1
                 validate(d)
                 raw = json.dumps(d, ensure_ascii=False, allow_nan=False).encode("utf-8")
+                if len(raw) > MAX_BYTES:
+                    protected = _protected_terminal_leases(self.path)
+                    if protected is not None:
+                        _trim_terminal_leases(d, len(raw), now=time.time(), protected=protected)
+                        validate(d)
+                        raw = json.dumps(d, ensure_ascii=False, allow_nan=False).encode("utf-8")
                 require(len(raw) <= MAX_BYTES, "byte limit")
                 tmp = self.path.with_name(self.path.name + "." + uuid.uuid4().hex + ".tmp")
                 try:
