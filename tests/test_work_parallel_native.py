@@ -394,6 +394,38 @@ class SplitReportTests(unittest.TestCase):
         self.assertEqual(("submitted", False), (after["state"], after["slot"]))
         self.assertEqual(digest, m.coordination(self.env.store).read()["runs"][a]["exit"]["digest"])
 
+    def test_stale_unbound_reservation_without_workspace_is_released_on_observe(self):
+        # Andy 2026-12-01 (n3281 a44832cd): router crashed mid-worktree-prepare
+        # leaving a reserved+slot=True worker lease with workspace=None and
+        # host_id=None. releaseLostReserves skipped workspace_path===null, so
+        # the P3 slot stayed wedged permanently.
+        reserve = self.env.run("event", {"fork": True, "dispatch_name": "work-auto-stale-ws"},
+                               event="reserve", item_id="n1", priority="P3")
+        lid = reserve["lease_id"]
+        # Age created_at / coord reserved_at past the stale threshold (15 min)
+        # without ever binding a host_id or attaching a workspace.
+        import time as _time
+        old_ts = _time.time() - 1200
+        def age_lease(doc):
+            doc["leases"][lid]["created_at"] = old_ts
+        self.env.store._change(age_lease, self.env.store.read()["version"])
+        coord = m.coordination(self.env.store)
+        def age_run(doc):
+            doc["runs"][lid]["reserved_at"] = old_ts
+            doc["runs"][lid]["state_changed_at"] = old_ts
+        coord._change(age_run, coord.read()["version"])
+        # Fresh unbound reservation (< threshold) must NOT be released.
+        fresh = self.env.run("event", {"fork": True, "dispatch_name": "work-auto-fresh-ws"},
+                             event="reserve", item_id="n2", priority="P2")
+        fresh_id = fresh["lease_id"]
+        # Complete native observation with no agent matching the stale reservation.
+        self.env.observe([])
+        leases = self.env.store.read()["leases"]
+        self.assertNotIn(lid, leases)
+        self.assertNotIn(lid, coord.read()["runs"])
+        self.assertIn(fresh_id, leases)
+        self.assertEqual(("reserved", True), (leases[fresh_id]["state"], leases[fresh_id]["slot"]))
+
 
 if __name__ == "__main__":
     unittest.main()

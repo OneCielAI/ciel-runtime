@@ -4235,7 +4235,8 @@ async function releaseLostReserves($, state, listed) {
   for (const [key, at] of lostReserves) if (now - at > LOST_RESERVE_MS) lostReserves.delete(key)
   const unbound = Object.values(state?.leases || {}).filter(lease => lease.state === 'reserved' && !lease.host_id
     && lease.slot === true && lease.role === 'worker' && typeof lease.dispatch_name === 'string' && lease.dispatch_name
-    && typeof lease.workspace_path === 'string' && lease.workspace_path && lease.owner_process === 'own')
+    && lease.owner_process === 'own'
+    && ((typeof lease.workspace_path === 'string' && lease.workspace_path) || lease.workspace_path === null))
   const current = new Set(unbound.map(lease => lease.id))
   for (const id of [...unboundSeen.keys()]) if (!current.has(id)) unboundSeen.delete(id)
   const inFlight = lease => parallelPending.has(lease.dispatch_name)

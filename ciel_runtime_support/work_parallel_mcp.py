@@ -3879,6 +3879,86 @@ def _settle_split_completions(store, identity):
     return settled, published
 
 
+STALE_UNBOUND_RESERVATION_SECONDS = 900.0
+
+
+def _release_stale_unbound_reservations(store, identity, *, host=None, observed_names=frozenset()):
+    """Release worker reservations left unbound and workspace-less past the grace window.
+
+    Andy 2026-12-01 (n3281 a44832cd): a mid-worktree-prepare router crash
+    (0xc0000005 during git subprocess) left a reserved+slot=True worker lease
+    with host_id=None and workspace=None while the owning session stayed alive.
+    The mod's releaseLostReserves ignored workspace_path===null, so the P3 slot
+    stayed wedged permanently. Only reservations with host_id=None,
+    workspace=None, no matching live native agent name, and age >= 15 minutes
+    (measured from the newer of lease.created_at and coordination.reserved_at,
+    ignoring small synthetic test timestamps < 1e9) are released.
+    """
+    now = time.time()
+    coord = coordination(store)
+    cstate = coord.read()
+    released = []
+    leases_doc = store.read()
+    candidates = [
+        lease for lease in leases_doc["leases"].values()
+        if (lease["scope"] == identity and lease["state"] == "reserved"
+            and lease.get("host_id") is None and lease.get("slot") is True
+            and lease.get("role") == "worker" and lease.get("workspace") is None)
+    ]
+    if not candidates:
+        return released
+    owner_classes = _owner_classes(store, [lease["id"] for lease in candidates],
+                                   (host or {}).get("launch_nonce"))
+    for lease in candidates:
+        lease_id = lease["id"]
+        if lease.get("owner") is not None and owner_classes.get(lease_id) in ("other_live", "unknown"):
+            continue
+        dispatch_name = lease.get("dispatch_name")
+        if dispatch_name and dispatch_name in observed_names:
+            continue
+        run = cstate.get("runs", {}).get(lease_id) or {}
+        if run.get("agent_id") is not None:
+            continue
+        stamps = [t for t in (lease.get("created_at"), run.get("reserved_at"), run.get("state_changed_at"))
+                  if isinstance(t, (int, float)) and t >= 1_000_000_000]
+        if not stamps:
+            continue
+        if now - max(stamps) < STALE_UNBOUND_RESERVATION_SECONDS:
+            continue
+        try:
+            def release(lease_id=lease_id):
+                current = store.read()
+                row = current["leases"].get(lease_id)
+                if (row is None or row["state"] != "reserved" or row.get("host_id") is not None
+                        or row.get("workspace") is not None):
+                    return False
+                store.release_unbound(
+                    lease_id,
+                    proof="host: stale unbound workspace-less reservation never completed preparation or bound a fork",
+                    expected_version=current["version"],
+                )
+                return True
+            did = _retry_conflict(release)
+            if not did:
+                continue
+        except WorkParallelError:
+            continue
+        if lease_id in coord.read().get("runs", {}):
+            try:
+                _retry_conflict(lambda lid=lease_id: coord.cancel_reserved(
+                    lid, outcome="stale unbound workspace-less reservation released",
+                    expected_version=coord.read()["version"]))
+            except WorkParallelError:
+                pass
+        try:
+            side = p0_state(store)
+            side.close_lease_intents(lease_id, expected_version=side.read()["version"])
+        except WorkParallelError:
+            pass
+        released.append(lease_id)
+    return released
+
+
 def _publish_native_idle_review(store, identity, row):
     """Publish a submitted result's review from a listed idle fork row.
 
@@ -4968,6 +5048,9 @@ def run(name, args, board_store, identity, config, save_config, log=None):
         _settle_split_handoffs(store, identity)
         _, split_published = _settle_split_completions(store, identity)
         published.extend(split_published)
+        if complete:
+            observed_names = {row.get("agent_name") for row in valid if row.get("agent_name")}
+            _release_stale_unbound_reservations(store, identity, host=host, observed_names=observed_names)
         return json.dumps({"evidence_version": state["version"], "changed": changed,
                            "skipped": skipped[:MAX_NATIVE_SKIPPED],
                            "observed_terminal": observed_terminal[:MAX_NATIVE_SKIPPED],
