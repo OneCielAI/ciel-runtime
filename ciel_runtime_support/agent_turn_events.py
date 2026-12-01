@@ -87,6 +87,16 @@ def claude_record_closing_reason(record: dict[str, Any]) -> str | None:
     return None
 
 
+def queued_task_notification(record: dict[str, Any]) -> bool:
+    """A queued native task notice is not yet an admitted main-session input."""
+    content = record.get("content")
+    if not isinstance(content, str):
+        return False
+    value = content.strip()
+    return (value.startswith("<task-notification>") and value.endswith("</task-notification>")
+            and "<task-id>" in value and "</task-id>" in value)
+
+
 def typed_by_person(text: str) -> bool:
     """Whether a turn's opening input reads as typed by a person."""
 

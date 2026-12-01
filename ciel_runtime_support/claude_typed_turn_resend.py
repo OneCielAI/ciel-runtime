@@ -59,7 +59,7 @@ from __future__ import annotations
 import time
 from typing import Any, Callable
 
-from .agent_turn_events import typed_by_person
+from .agent_turn_events import queued_task_notification, typed_by_person
 from .channel_wake_claim_repository import prompt_message_ids
 from .runtime_input_retry import classify_claude_api_error
 
@@ -230,6 +230,10 @@ class TypedTurnResend:
             if self._chain is not None and (self._opener or {}).get("ours"):
                 self._end("recovered", "answered")
         elif kind == "queue-operation" and record.get("operation") == "enqueue":
+            if queued_task_notification(record):
+                # Work may consume this notice before it opens a main turn.
+                # Cancel only if a real user record subsequently admits it.
+                return
             self._cut = None
             chain = self._chain
             if chain is not None and chain.get("submitted_at") is not None and not chain.get("delivered"):
@@ -272,6 +276,8 @@ class TypedTurnResend:
             return
         if record.get("isMeta") is True and not peer:
             return  # Reminders and caveats are not input.
+        if self._chain is not None and queued_task_notification({"content": text}):
+            self._end("cancelled", "admitted_task_notification")
         self._cut = None
         if peer or not typed_by_person(text):
             self._opener = {"typed": False, "ours": False, "uuid": str(record.get("uuid") or ""),

@@ -26,6 +26,7 @@ import time
 from typing import Any, Callable
 
 from . import claude_stream_recovery_settings
+from .agent_turn_events import queued_task_notification
 from .claude_compact_continuation import COMPACT_MARKER, CompactContinuationEvidence
 from .claude_typed_turn_resend import TypedTurnResend
 from .channel_message_repository import exclusive_file_lock
@@ -491,6 +492,9 @@ class ClaudeStreamRecoveryMonitor:
         self.resend.observe(record)
         if record.get("isSidechain") is True:
             return
+        if (record.get("type") == "queue-operation" and record.get("operation") == "enqueue"
+                and queued_task_notification(record)):
+            return  # A hook may drop this notice before it becomes input.
         if self._compact_bookkeeping and not self._drain_compact_bookkeeping():
             if len(self._compact_bookkeeping) < 16:
                 self._compact_bookkeeping.append(record)

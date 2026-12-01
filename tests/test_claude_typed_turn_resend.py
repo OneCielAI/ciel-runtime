@@ -124,6 +124,26 @@ class TypedTurnResendTests(unittest.TestCase):
         h.advance(3600)
         self.assertEqual(1, len(h.submitted))
 
+    def test_dropped_task_notification_queue_does_not_cancel_api_recovery(self):
+        h = Harness()
+        h.feed(typed('u1'), api_error('e1', status=502), {
+            'type': 'queue-operation', 'operation': 'enqueue',
+            'content': '<task-notification>\n<task-id>a147760b7b075078e</task-id>\n'
+                       '<status>completed</status>\n</task-notification>'},
+            {'type': 'system', 'subtype': 'informational',
+             'content': 'Prompt dropped by a hook: Owned Work notification retained outside main conversation'})
+        self.assertIsNotNone(h.resend.status())
+        self.assertEqual(1, h.advance(60)['attempt'])
+
+    def test_admitted_task_notification_cancels_pending_api_recovery(self):
+        h = Harness()
+        notice = '<task-notification><task-id>a1</task-id></task-notification>'
+        h.feed(typed('u1'), api_error('e1', status=502),
+               {'type': 'queue-operation', 'operation': 'enqueue', 'content': notice},
+               {'type': 'user', 'uuid': 'notification', 'isMeta': True,
+                'origin': {'kind': 'peer'}, 'message': {'content': notice}})
+        self.assertIsNone(h.resend.status())
+
     def test_new_typed_input_interrupt_queue_and_compaction_cancel(self):
         for record in (typed("u2", "something else"),
                        {"type": "user", "uuid": "i", "message": {"content": "[Request interrupted by user]"}},

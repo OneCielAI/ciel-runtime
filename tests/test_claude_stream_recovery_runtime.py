@@ -151,6 +151,19 @@ class StreamRecoveryRuntimeTests(unittest.TestCase):
         self.assertIsNone(other.tick())
         self.assertEqual(1, len(h.submitted))
 
+    def test_queued_task_notice_does_not_cancel_stream_recovery_before_admission(self):
+        h = self.h
+        h.recorder({}, {}, metadata())
+        h.monitor.observe({'type': 'permission-mode', 'permissionMode': 'default'})
+        h.monitor.observe(user('u1', 'continue'))
+        h.monitor.observe(assistant('a1', 'u1', 'msg_owned_4'))
+        h.monitor.observe(native_error('e1', 'a1'))
+        h.monitor.observe({'type': 'queue-operation', 'operation': 'enqueue',
+                           'content': '<task-notification><task-id>fork1</task-id></task-notification>'})
+        h.clock.value += recovery.QUIET_SECONDS + .1
+        self.assertEqual(1, h.monitor.tick()['attempt'])
+        self.assertEqual(1, len(h.submitted))
+
     def test_any_tool_block_excludes_the_failure(self):
         cases = [
             metadata(emitted_tool_use=True, saw_tool_use=True, tool_uncertain=True),
