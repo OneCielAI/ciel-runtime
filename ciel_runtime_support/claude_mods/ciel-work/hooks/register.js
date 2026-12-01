@@ -2054,7 +2054,7 @@ async function recoverySlotFailed($, attempt) {
     event:'recovery_slot_failed', lease_id:attempt.lease_id,
     recovery_request_id:attempt.request_id, attempt_receipt:attempt.attempt_receipt,
     generation:attempt.generation, detail_digest:attempt.question_digest },
-    { internal:true })
+    await hostProcess($, { internal:true }))
 }
 async function recoverySlotAcquired($, attempt, ledgerAfterVersion) {
   return parallelCall($, 'work_parallel_event', {
@@ -2062,7 +2062,7 @@ async function recoverySlotAcquired($, attempt, ledgerAfterVersion) {
     recovery_request_id:attempt.request_id, attempt_receipt:attempt.attempt_receipt,
     recovery_ledger_after_version:ledgerAfterVersion,
     generation:attempt.generation, detail_digest:attempt.question_digest },
-    { internal:true })
+    await hostProcess($, { internal:true }))
 }
 async function recoverySpawnConsume($, attempt, e) {
   return parallelCall($, 'work_parallel_event', {
@@ -2072,7 +2072,7 @@ async function recoverySpawnConsume($, attempt, e) {
     generation:attempt.generation, detail_digest:attempt.question_digest,
     agent_id:attempt.agent_id, host_id:attempt.agent_id, native_name:attempt.native_name,
     message_text:attempt.answer_text || null },
-    { internal:true })
+    await hostProcess($, { internal:true }))
 }
 async function recoverySpawnRollback($, attempt, e) {
   return parallelCall($, 'work_parallel_event', {
@@ -2082,7 +2082,7 @@ async function recoverySpawnRollback($, attempt, e) {
     generation:attempt.generation, detail_digest:attempt.question_digest,
     agent_id:attempt.agent_id, host_id:attempt.agent_id,
     native_name:attempt.native_name, evidence:e?.text || null },
-    { internal:true })
+    await hostProcess($, { internal:true }))
 }
 function recoveryHeldSpawnConsumed(leaseId) {
   return durableRecoveryHeld.get(leaseId)?.spawnConsumed === true
@@ -2097,7 +2097,7 @@ async function recoveryComplete($, attempt, outcome, identityHint = null) {
     event:'recovery_complete', lease_id:attempt.lease_id,
     recovery_request_id:attempt.request_id, attempt_receipt:attempt.attempt_receipt,
     recovery_outcome:outcome, recovery_ledger_after_version:attempt.ledger_after_version,
-    ...(identityHint || {}) }, { internal:true })
+    ...(identityHint || {}) }, await hostProcess($, { internal:true }))
 }
 async function recoveryUncertainThenRetry($, attempt, identityHint) {
   try { return await recoveryComplete($, attempt, 'uncertain', identityHint) }

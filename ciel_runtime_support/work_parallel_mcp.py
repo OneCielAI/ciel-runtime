@@ -276,6 +276,9 @@ def _verified_recovery_context(store, identity, board_store, host, args, *, requ
             "answer": answer}
 
 
+STALE_PREPARED_RECOVERY_SECONDS = 30.0
+
+
 def _prepare_recovery_attempt(store, identity, board_store, host, args):
     """Mint the private durable attempt before any slot/native action."""
     from .work_parallel_recovery import new_attempt_credentials
@@ -289,9 +292,21 @@ def _prepare_recovery_attempt(store, identity, board_store, host, args):
             "exact lease and recovery request id required")
     journal = recovery_state(store)
     existing = journal.open_for_lease(identity, lease_id)
-    if existing is not None:
-        if existing["request_id"] != request_id:
+    if existing is not None and existing["request_id"] != request_id:
+        lease_now = store.read()["leases"].get(lease_id)
+        stale_slotless = (
+            existing["state"] == "prepared"
+            and (time.time() - existing["updated_at"]) >= STALE_PREPARED_RECOVERY_SECONDS
+            and lease_now is not None and lease_now["scope"] == identity
+            and lease_now["state"] == "waiting_input" and lease_now["slot"] is False
+            and _restart_owner_class(store, lease_id, host.get("launch_nonce")) in ("own", "earlier_child", "gone")
+        )
+        if not stale_slotless:
             raise WorkParallelError("Work recovery already in progress for this lease; reconcile the open attempt")
+        _retry_recovery_conflict(lambda: journal.cancel_prepared(
+            existing["attempt_id"], expected_version=journal.read()["version"]))
+        existing = None
+    if existing is not None:
         # A process can lose the in-memory private receipt after the first
         # router call commits but before its reply is observed. Re-verification
         # fails after the parked lease has already taken its slot, so the exact
@@ -5068,10 +5083,18 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                 _, send = side.prepare_reacquire_send(
                     parent["intent_id"], lease, ledger_before_version=version,
                     expected_version=side.read()["version"])
+            adopted_owner = None
+            prior_owner = lease.get("owner")
+            if prior_owner is None:
+                adopted_owner = _proven_owner(host, identity)
+            else:
+                observed_prior = process_identity(prior_owner.get("session_pid"))
+                if not observed_prior or (prior_owner.get("identity") and observed_prior != prior_owner.get("identity")):
+                    adopted_owner = _proven_owner(host, identity)
             d, _ = store.reacquire(
                 ident, expected_version=version,
                 admission_bypass="p0" if send is not None else None,
-                p0_send=send)
+                p0_send=send, owner=adopted_owner)
             result = {"lease_id": ident, "version": d["version"], "slot_reacquired": True,
                       "item_id": lease["item_id"]}
             if send is None and _wait_lane_consume(

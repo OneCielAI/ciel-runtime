@@ -974,11 +974,13 @@ class WorkParallelStore:
         return self._change(apply, expected_version)
 
     def reacquire(self, ident, *, expected_version, admission_bypass=None,
-                  p0_send=None):
+                  p0_send=None, owner=None):
         """Reclaim a slot for the same waiting lease before resuming it."""
         require(admission_bypass in (None, "p0") and
                 ((admission_bypass == "p0") == (p0_send is not None)),
                 "P0 bypass requires an exact reacquire send")
+        require(owner is None or (fields(owner, "session_pid identity") and integer(owner["session_pid"], 1)
+                and (owner["identity"] is None or type(owner["identity"]) is str)), "owner identity")
         def apply(d):
             p = d["policy"]
             r = self._lease(d, ident)
@@ -1005,6 +1007,8 @@ class WorkParallelStore:
             require(not lease_bound_reached(d["leases"]),
                     "lease bound reached (100); P0 waits for a slot" if bypass is not None else "lease bound")
             r.update(slot=True, idle_proof=None)
+            if owner is not None:
+                r["owner"] = copy.deepcopy(owner)
         return self._change(apply, expected_version)
 
     def rollback_p0_reacquire(self, ident, *, p0_send, expected_version):

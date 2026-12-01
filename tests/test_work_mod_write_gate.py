@@ -1827,6 +1827,12 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertIn('recovery_complete', row['events'], row)
         self.assertFalse(json.loads(row['out']['result'])['activity_verified'], row)
 
+    def test_durable_recovery_capacity_denial_cancels_prepared_attempt_with_host_nonce(self):
+        result = self.run_scenario("recover-parked-command", "durable-capacity")
+        self.assertIn("recovery_prepare", result["events"], result)
+        self.assertIn("recovery_slot_failed", result["events"], result)
+        self.assertEqual("rolled_back", result["attemptState"], result)
+
     def test_durable_engine_origin_resume_consumes_before_native_start(self):
         row = self.run_scenario('recover-parked-command', 'durable-native')
         self.assertNotIn('deny', row['out'], row)

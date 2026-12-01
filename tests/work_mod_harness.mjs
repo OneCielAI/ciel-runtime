@@ -2959,12 +2959,15 @@ const scenarios = {
         coordination:{runs:[{lease_id:'L1',agent_id:'agent-old',generation:1,state:'waiting',exit:{kind:'question',digest:'a'.repeat(64)}}]}})
       if(tool==='work_parallel_event') {
         events.push(args.event)
+        if(String(args.event||'').startsWith('recovery_') && !args._host?.launch_nonce)
+          return {isError:true,...text('current Work host ownership required')}
         if(args.event==='recovery_prepare') return text({...attempt})
+        if(args.event==='recovery_slot_failed') { attempt.state='rolled_back'; return text({...attempt}) }
         if(args.event==='recovery_slot_acquired') { attempt.state='slot_acquired'; attempt.ledger_after_version=10; return text({...attempt}) }
         if(args.event==='recovery_spawn_consume') { attempt.state='sending'; return text({authorized:true}) }
         if(args.event==='recovery_complete') { attempt.state=args.recovery_outcome==='sent'?'delivered':'uncertain'; return text({...attempt}) }
         if(args.event==='reacquire') {
-          if(mode==='capacity') return {isError:true,...text('active slot capacity reached for P3')}
+          if(mode==='capacity' || mode==='durable-capacity') return {isError:true,...text('active slot capacity reached for P3')}
           lease.slot=true
           if(durable) return text({version:10})
         }

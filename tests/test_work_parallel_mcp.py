@@ -621,6 +621,67 @@ class WorkParallelMCPTests(unittest.TestCase):
                         recovery_ledger_after_version=marked["ledger_after_version"])
         self.assertEqual("delivered", completed["state"])
 
+    @patch.object(m, "_restart_owner_class", return_value="own")
+    def test_stale_prepared_recovery_attempt_without_slot_self_heals_after_grace(self, _owner):
+        env = self.env
+        s, b, c, run = env
+        run("configure", {}, changes={"enabled": True, "launches_per_minute": 20})
+        ident = launch(env)
+        run("event", {"host_id": "agent-1", "agent_name": "work-auto-fixture"}, event="bind", lease_id=ident)
+        run("event", {"agent_id": "agent-1"}, event="question", lease_id=ident,
+            plan_version=7, evidence="need input")
+        run("event", {"proof": "native host status: waiting"}, event="wait", lease_id=ident)
+        coord = m.coordination(s)
+        coord.persist_receipt(ident, "question", {"question": "choose?", "blocking_todos": ["n1"],
+                              "decision_needed": "main answer"}, expected_version=coord.read()["version"])
+        run_row = coord.read()["runs"][ident]
+        host = {"internal": True}
+        first = run("event", host, event="recovery_prepare", lease_id=ident,
+                    recovery_request_id="sendmessage:stale-1", generation=run_row["generation"],
+                    detail_digest=run_row["exit"]["digest"], evidence="first answer",
+                    recovery_kind="sendmessage", message_text="first answer")
+        self.assertEqual("prepared", first["state"])
+        # Within grace window: concurrent caller is still refused.
+        with self.assertRaisesRegex(WorkParallelError, "already in progress"):
+            run("event", host, event="recovery_prepare", lease_id=ident,
+                recovery_request_id="sendmessage:concurrent-2", generation=run_row["generation"],
+                detail_digest=run_row["exit"]["digest"], evidence="second answer",
+                recovery_kind="sendmessage", message_text="second answer")
+        # Age the slotless prepared row past the grace window (simulates crashed pre-slot attempt).
+        jpath = m.recovery_state(s).path
+        raw = json.loads(jpath.read_text(encoding="utf-8"))
+        raw["attempts"][first["attempt_id"]]["created_at"] -= 60
+        raw["attempts"][first["attempt_id"]]["updated_at"] -= 60
+        jpath.write_text(json.dumps(raw), encoding="utf-8")
+        second = run("event", host, event="recovery_prepare", lease_id=ident,
+                     recovery_request_id="sendmessage:fresh-3", generation=run_row["generation"],
+                     detail_digest=run_row["exit"]["digest"], evidence="fresh answer",
+                     recovery_kind="sendmessage", message_text="fresh answer")
+        self.assertEqual("prepared", second["state"])
+        self.assertEqual("sendmessage:fresh-3", second["request_id"])
+        self.assertEqual("rolled_back", m.recovery_state(s).read()["attempts"][first["attempt_id"]]["state"])
+
+    def test_reacquire_adopts_dead_owner_with_current_proven_live_owner(self):
+        import os
+        env = self.env
+        s, b, c, run = env
+        run("configure", {}, changes={"enabled": True, "launches_per_minute": 20})
+        ident = launch(env)
+        run("event", {"agent_id": "agent-1"}, event="question", lease_id=ident,
+            plan_version=7, evidence="need input")
+        run("event", {"proof": "native host status: waiting"}, event="wait", lease_id=ident)
+        # Simulate a lease whose previous launcher process has exited (dead owner).
+        raw = json.loads(s.path.read_text(encoding="utf-8"))
+        raw["leases"][ident]["owner"] = {"session_pid": 99999999, "identity": "dead-birth-id"}
+        s.path.write_text(json.dumps(raw), encoding="utf-8")
+        from ciel_runtime_support.work_parallel_primitives import PARALLEL_JSON_CACHE
+        PARALLEL_JSON_CACHE._entries.clear()
+        with patch.object(m, "process_identity", side_effect=lambda pid: "live-birth-id" if pid == os.getpid() else ""):
+            reacquired = run("event", {"session_pid": os.getpid()}, event="reacquire", lease_id=ident)
+        self.assertTrue(reacquired["slot_reacquired"])
+        updated = s.read()["leases"][ident]
+        self.assertEqual({"session_pid": os.getpid(), "identity": "live-birth-id"}, updated["owner"])
+
     def test_wait_event_releases_only_execution_slot_and_reacquire_restores_it(self):
         env = self.env
         s, b, c, run = env
