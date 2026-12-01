@@ -29,4 +29,6 @@ timestamp: 2026-12-01
 - The original Betty denial took 40.365 seconds, not 160 seconds. The 160-second delayed engine-origin scenario demonstrates an expiry edge case, not the measured cause of Betty's failure. No TTL change is included.
 - No new durable recovery-authorization store was added. This command uses existing native host send and reacquisition mechanisms; it must not be described as solving every deferred-spawn failure.
 - The missing fixed-name `ciel-runtime-test-py310` container was restored from the existing Python 3.10 image (not a per-case container). Python 3.10.22 full regression: 208 tests, 176 passed / 32 skipped. Final input-bound changes passed the three recovery tests again on Windows, Linux 3.10 and Linux 3.11.
-- Production publication, installed hook load, and a live successful invocation of this new command are not yet verified. No deployment has occurred.
+- Published npm `0.2.51-beta.20261201-021756.6c9484d` with matching `gitHead`. Overlay installed and SHA-256 verified at seven approved roots.
+- Official managed routers restarted with same session on Andy, KOBE, Prody and Betty. Celly was not restarted because managed-router ownership verification refused it.
+- A live successful invocation of this new command remains unverified. Installed bytes and router restart do not alone prove the already-running Claude process loaded the changed hook.
