@@ -40,6 +40,15 @@ is not a repository but whose shell sits inside one reserves a confined worktree
   `launch_lease_release ... not_owned`) and nothing listens on 9385 now; that account's launcher is gone, so Celly cannot
   be restarted from this session.
 
+# Live verification after c14d544/7fe5132
+
+- Betty n1970: original lease 66bcab retired (handoff 3ea4bf49…, unreported, slot false). New lease c8122cd13ae84eec94eb52ef94391887
+  carries workspace `…\sgswms-99004\.claude\worktrees\work-parallel-981dd2f7…` (branch work-parallel/981dd2f7…, HEAD 2140ca58…),
+  its fork was first seen at 18:12:10Z, ran until 18:23:22Z and asked a normal work question (`4ff46ca7…`). The workspace loop is gone.
+- Prody n1558: lease f1e77803 was still reserved without a workspace after the cwd fallback, so the resolver now trusts a path of
+  the shape `<repo>/.claude/worktrees/<name>` (the router's prepare() re-verifies the repository) instead of requiring a git probe
+  inside the engine process. Published as 7fe5132 and installed; Prody verification pending.
+
 # Not yet established
 
 - Why `$.session.repo()` returned no root after the shell directory changed (engine root vs. process cwd semantics documented in the engine type file: `$.session.repo()` uses the session's project root; a shell `cd` does not move it).
