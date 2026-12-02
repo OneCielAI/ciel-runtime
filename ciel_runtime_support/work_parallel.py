@@ -720,10 +720,13 @@ class WorkParallelStore:
             r = self._lease(d, ident)
             if r["state"] == "unreported" and (r.get("terminal") or {}).get("reason") == "main_takeover":
                 return
-            require(r["state"] in ("reserved", "running", "waiting_input") and r.get("artifact") is None,
-                    "lease cannot be taken over")
+            # A lease that already ended without a result (handoff/orphan) may be
+            # taken over too: the fork is gone but the item is unfinished, and
+            # main must be able to continue it (Prody 2026-12-02 n169422).
+            require(r["state"] in ("reserved", "running", "waiting_input", "unreported", "orphaned")
+                    and r.get("artifact") is None, "lease cannot be taken over")
             r.update(state="unreported", slot=False, usage=0, report_hash=None,
-                     idle_proof=proof, evidence=proof,
+                     idle_proof=proof, evidence=r.get("evidence") or proof,
                      terminal={"reason": "main_takeover", "observed_at": stamp, "proof": proof})
         return self._change(apply, expected_version)
 

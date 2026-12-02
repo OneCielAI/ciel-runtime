@@ -320,6 +320,12 @@ class WorkParallelMCPTests(unittest.TestCase):
             run("event", {"internal": True}, event="main_takeover_done",
                 lease_id=lease_id, reason="main finished the item")
             self.assertEqual([], run("status", {"internal": True})["takeovers"])
+            # An item whose fork already ended without a result (handoff) stays
+            # unfinished; main can take that lease over and keep working.
+            again = run("event", {"internal": True}, event="main_takeover",
+                        lease_id=lease_id, reason="fork handed off, item unfinished")
+            self.assertEqual("active", again["takeover"])
+            self.assertEqual("main_takeover", store.read()["leases"][lease_id]["terminal"]["reason"])
 
     def test_host_salvage_without_a_workspace_releases_the_slot(self):
         # KOBE 2026-11-20 n964: the session folder is not a git repository, so
