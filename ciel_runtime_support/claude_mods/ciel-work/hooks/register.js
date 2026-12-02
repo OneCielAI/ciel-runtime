@@ -3688,6 +3688,36 @@ async function parallelToolCall($, e, next) {
     return { result: JSON.stringify(state) }
   } catch (error) { return { deny: String(error.message || error) } }
 }
+// The repository root Work worktrees are prepared from. The engine's
+// session.repo() answers null when the session's project root is not inside a
+// Git repository, even while the shell works in one (Betty 2026-12-02: cwd
+// sgswms-99004, every replacement fork reserved with workspace=null and parked
+// on the same question). A shell `cd` does not move the project root, so ask
+// Git in the session's own directory before giving up on confinement.
+const workspaceRepoCache = new Map()
+async function workspaceRepoRoot($, ...hints) {
+  let repo = null
+  try { repo = await $.session.repo() } catch {}
+  if (repo?.root) return repo.root
+  const dirs = []
+  for (const hint of hints) if (typeof hint === 'string' && hint) dirs.push(hint)
+  try { dirs.push(await $.session.cwd()) } catch {}
+  try { dirs.push(await $.session.root()) } catch {}
+  for (const dir of [...new Set(dirs)]) {
+    if (workspaceRepoCache.has(dir)) {
+      if (workspaceRepoCache.get(dir)) return workspaceRepoCache.get(dir)
+      continue
+    }
+    let root = null
+    try {
+      const r = await $.process.run(['git', '-C', dir, 'rev-parse', '--show-toplevel'], { timeoutMs: 15000 })
+      if (r?.exitCode === 0 && typeof r.stdout === 'string' && r.stdout.trim()) root = r.stdout.trim()
+    } catch { root = null }
+    workspaceRepoCache.set(dir, root)
+    if (root) return root
+  }
+  return null
+}
 async function parallelP0Spawn($) {
   // P0 is a separate first lane. Its durable intent/assignment bypasses enabled,
   // paused, approval, per-priority capacity and launch-rate gates in the backend;
@@ -3696,7 +3726,7 @@ async function parallelP0Spawn($) {
   // model before the fork's first request.
   if (!await forkGatePresent($)) return { dispatch:'fork_gate_missing' }
   const scope = await sessionId($)
-  const repo = await $.session.repo()
+  const repo = { root: await workspaceRepoRoot($) }
   let reserved
   try {
     reserved = await parallelEvent($, { event:'p0_reserve_next', role:'worker' },
@@ -3763,7 +3793,7 @@ async function parallelDirectSpawn($, key, request) {
       instruction: T('mod_fork_gate_missing') + '. No worker was started and nothing was reserved; the Work item stays queued.'
         + ' Relaunch through Ciel Runtime so the ciel-work-gate plugin loads beside ciel-work.' }) }
   }
-  const repo = await $.session.repo()
+  const repo = { root: await workspaceRepoRoot($) }
   const event = request.role === 'resume' ? 'rework_dispatch' : request.auto ? 'reserve_next' : 'reserve'
   // The repository's own root (KOBE 2026-11-19: the session root was its home
   // folder, not a repository, while the cwd was inside one; every fork failed
@@ -4073,7 +4103,7 @@ async function parallelAgentSpawn($, e, next) {
       return { deny: parallelDeny(e, next, scope) }
     }
     const { scope: _pendingScope, ...args } = request
-    const repo = await $.session.repo()
+    const repo = { root: await workspaceRepoRoot($) }
     const r = await parallelEvent($, { ...args, event: 'reserve' }, { fork: e.fork,
       workspace_repo: repo?.root })
     Object.assign(request, r)
