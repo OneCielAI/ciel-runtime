@@ -3727,17 +3727,11 @@ async function workspaceRepoRoot($, ...hints) {
       if (typeof path !== 'string' || !path) continue
       const matched = /^(.*?)[\\/]\.claude[\\/]worktrees[\\/]/i.exec(path)
       if (!matched) continue
-      const candidate = matched[1]
-      const key = 'repo:' + candidate
-      let root = workspaceRepoCache.has(key) ? workspaceRepoCache.get(key) : undefined
-      if (root === undefined) {
-        try {
-          const r = await $.process.run(['git', '-C', candidate, 'rev-parse', '--show-toplevel'], { timeoutMs: 15000 })
-          root = r?.exitCode === 0 && typeof r.stdout === 'string' && r.stdout.trim() ? r.stdout.trim() : null
-        } catch { root = null }
-        workspaceRepoCache.set(key, root)
-      }
-      if (root) return root
+      // A worktree this system created names its repository by construction;
+      // the router's prepare() re-verifies the repository before it creates
+      // anything, so no extra Git probe (which can be unavailable to the
+      // engine's process) is required here.
+      return matched[1]
     }
   } catch {}
   return null
