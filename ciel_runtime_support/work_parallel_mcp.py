@@ -1537,7 +1537,13 @@ def _worker_event(store, board_store, lease, args):
         raise WorkParallelError("reviewer reports are retired; main reviews completed results")
     if event not in ("question", "result", "completion", "handoff"):
         raise WorkParallelError("worker may only report question, completion or handoff")
-    if lease["state"] != "running" or not lease["slot"]:
+    # A fork told to hand off can have asked its own question seconds earlier
+    # (Betty 2026-12-02 n1970 18:02:08Z question, 18:02:34Z handoff refused
+    # "worker lease is not active"). Its question already released the slot; the
+    # zero-write handoff then retires the same lease instead of stranding it.
+    parked_handoff = (event == "handoff" and lease["state"] == "waiting_input"
+                      and not lease["slot"] and lease.get("artifact") is None)
+    if not parked_handoff and (lease["state"] != "running" or not lease["slot"]):
         raise WorkParallelError("worker lease is not active")
     # A report is never refused because the goal's scope was edited after the
     # assignment (user 2026-11-19; Celly lost 10 completions to it): main
@@ -1617,9 +1623,13 @@ def _worker_event(store, board_store, lease, args):
             cstate = coord.read()
             _, receipt_digest = coord.persist_receipt(lease["id"], "handoff", detail,
                                                       expected_version=cstate["version"])
-        d, _ = store.report_handoff(lease["id"], plan_version=lease["plan_version"],
-                                    receipt_digest=receipt_digest, proof=evidence,
-                                    expected_version=store.read()["version"])
+        if parked_handoff:
+            d, _ = _retry_conflict(lambda: store.retire_parked(
+                lease["id"], proof=evidence, expected_version=store.read()["version"]))
+        else:
+            d, _ = store.report_handoff(lease["id"], plan_version=lease["plan_version"],
+                                        receipt_digest=receipt_digest, proof=evidence,
+                                        expected_version=store.read()["version"])
     if event == "handoff":
         side = p0_state(store)
         side.close_lease_intents(lease["id"], expected_version=side.read()["version"])

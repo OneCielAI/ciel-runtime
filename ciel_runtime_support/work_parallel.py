@@ -20,7 +20,7 @@ from .work_parallel_primitives import (  # noqa: F401 - re-exported
     WorkParallelConflict, WorkParallelError, WorkParallelStateUnavailable,
     integer, number, require, text, unique_object)
 
-MAX_BYTES = 2097152
+MAX_BYTES = 12 * 1024 * 1024
 # A write that would pass MAX_BYTES first removes the oldest terminal leases
 # down to 75% of MAX_BYTES (Celly 2026-12-01: 1,064 terminal rows filled
 # work-parallel.json to 2,096,787 bytes and blocked fork reports and reserves
@@ -682,6 +682,27 @@ class WorkParallelStore:
             r.update(state="orphaned", slot=False, usage=0, report_hash=None,
                      idle_proof=proof, evidence=proof,
                      terminal={"reason": "orphaned", "observed_at": stamp, "proof": proof})
+        return self._change(apply, expected_version)
+
+    def retire_parked(self, ident, *, proof, expected_version, now=None):
+        """A parked worker's own zero-write handoff: retire the lease, keep its evidence.
+
+        The fork that asked a question can be told to hand off instead (an exit
+        contract, or a workspace it cannot use). Its question already released
+        the slot; the handoff then ends the lease as a report-less retirement.
+        Only the exact parked state is accepted; a running, submitted or
+        artifact-bearing lease keeps its normal paths.
+        """
+        require(text(proof, 500), "parked handoff proof required")
+        stamp = time.time() if now is None else now
+        def apply(d):
+            r = self._lease(d, ident)
+            if r["state"] == "unreported":
+                return
+            require(r["state"] == "waiting_input" and not r["slot"] and r.get("artifact") is None,
+                    "lease is not a parked worker")
+            r.update(state="unreported", slot=False, usage=0, report_hash=None,
+                     evidence=proof, terminal={"reason": "handoff", "observed_at": stamp, "proof": proof})
         return self._change(apply, expected_version)
 
     def wait(self, ident, *, proof, expected_version):

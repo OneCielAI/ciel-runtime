@@ -349,12 +349,24 @@ class CoordinationStoreTests(unittest.TestCase):
         self.assertEqual(1, len(self.store.projection(SCOPE, limit=1)["runs"]))
 
 
+
+def _cap_at_legacy_limit(case):
+    """These two budget cases fill the file; keep them at the original 2 MiB size."""
+    import unittest.mock as mock
+    from ciel_runtime_support import work_parallel_receipts as r
+    for name, value in (("MAX_BYTES", 2_097_152), ("HISTORY_TRIM_TARGET", 2_097_152 * 3 // 4)):
+        patcher = mock.patch.object(r, name, value)
+        patcher.start()
+        case.addCleanup(patcher.stop)
+
+
 class CoordinationHistoryBudgetTests(unittest.TestCase):
     """Celly 2026-11-22: the sidecar held 2,097,109 of 2,097,152 bytes, mostly 1000 archive
     rows and the receipt details of runs that had left `runs`. Nothing ever removed those,
     so every reserve and every fork report failed with "coordination byte limit"."""
 
     def setUp(self):
+        _cap_at_legacy_limit(self)
         self.tmp = TemporaryDirectory()
         self.path = Path(self.tmp.name) / "work-parallel-coordination.json"
         self.store = WorkCoordinationStore(self.path)
@@ -482,6 +494,7 @@ class EndedLeaseRunRetentionTests(unittest.TestCase):
 
     def setUp(self):
         import time
+        _cap_at_legacy_limit(self)
         self.now = time.time()
         self.old = self.now - 5 * 86400
         self.tmp = TemporaryDirectory()

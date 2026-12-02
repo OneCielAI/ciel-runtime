@@ -415,6 +415,32 @@ class WorkParallelMCPTests(unittest.TestCase):
                     "plan_version": 7, "artifact": "a" * 64, "evidence": "replay"},
                     Board(), config)
 
+    def test_a_parked_worker_can_handoff_right_after_its_own_question(self):
+        store, board, config, run = self.env
+        run("configure", {}, changes={"enabled": True})
+        reserved = run("event", {"fork": True}, event="reserve", item_id="n1", priority="P1")
+        ident = reserved["lease_id"]
+        run("event", {"host_id": "agent-1", "agent_name": "work-auto-fixture"}, event="bind", lease_id=ident)
+        class Board:
+            def read(_self): return board
+        with patch.object(m, "ledger", return_value=store):
+            m.report({"lease_id": ident, "worker_token": reserved["worker_token"], "event": "question",
+                      "plan_version": 7, "evidence": "need input",
+                      "detail": {"question": "clarify?", "blocking_todos": ["n1"],
+                                 "decision_needed": "choose option"}}, Board(), config)
+        self.assertEqual("waiting_input", store.read()["leases"][ident]["state"])
+        detail = {"done": ["read the exact lease"], "remaining": ["n1"], "blockers": ["no git worktree"],
+                  "workspace": None, "next_step": "host re-queues into a repository worktree"}
+        with patch.object(m, "ledger", return_value=store):
+            result = json.loads(m.report({"lease_id": ident, "worker_token": reserved["worker_token"],
+                "event": "handoff", "evidence": "Do not ask again: zero-write handoff",
+                "detail": detail}, Board(), config))
+        self.assertEqual("unreported", result["state"])
+        lease = store.read()["leases"][ident]
+        self.assertEqual(("unreported", False, "handoff"),
+                         (lease["state"], lease["slot"], lease["terminal"]["reason"]))
+        self.assertEqual("handoff", m.coordination(store).read()["runs"][ident]["exit"]["kind"])
+
     def test_unconfined_worker_can_handoff_without_a_workspace(self):
         store, board, config, run = self.env
         run("configure", {}, changes={"enabled": True})
