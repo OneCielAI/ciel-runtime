@@ -2951,13 +2951,36 @@ const hostReadStamp = new WeakMap()
 function hostStateCurrent(state) {
   return Boolean(state) && typeof state === 'object' && hostReadStamp.get(state) === hostWrites
 }
+// A restarted router has no host_attach record for a CLI that was already
+// running: every host read is treated as an unknown caller until the CLI
+// restarts (Betty 2026-12-02: auto continue read "could not read the Work
+// status" and main could not use the host paths). Re-attach once, then retry.
+let hostReattachInFlight = null
+let hostReattachDepth = 0
+async function reattachHostOnce($) {
+  if (hostReattachInFlight) return await hostReattachInFlight
+  const flight = (async () => {
+    hostReattachDepth++
+    try { return await parallelHostAttach($) } finally { hostReattachDepth-- }
+  })()
+  hostReattachInFlight = flight
+  void flight.finally(() => { if (hostReattachInFlight === flight) hostReattachInFlight = null })
+  return await flight
+}
 async function parallelCall($, name, args = {}, observed = {}, scope = null) {
   if (!HOST_READS.has(name)) hostWrites++
   const credential = await hostCredential($)
   const identity = scope || await sessionId($)
   const request = { ...args, session_id: identity, _host: { ...observed, ...credential } }
-  const r = HOST_READS.has(name) ? await readWorkMcp($, name, request)
-    : await $.mcp.call('ciel-runtime-router', name, request)
+  const send = () => HOST_READS.has(name) ? readWorkMcp($, name, request)
+    : $.mcp.call('ciel-runtime-router', name, request)
+  let r
+  try { r = await send() }
+  catch (error) {
+    if (!observed || !Object.keys(observed).length || hostReattachDepth) throw error
+    if (!await reattachHostOnce($).catch(() => null)) throw error
+    r = await send()
+  }
   if (!r) throw new Error('Parallel router unavailable')
   const reservation = name === 'work_parallel_event'
     && ['reserve', 'reserve_next', 'p0_reserve_next'].includes(args.event)

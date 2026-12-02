@@ -33,6 +33,7 @@ function setup(on, extra = {}) {
     if (Object.hasOwn(HOST_REPLIES, e.tool)) {
       s.hostCalls.push(e)
       if (s.offline) return { deny: 'offline' }
+      if (s.failEvent === e.args?.event && (s.failEventLeft || 0) > 0) { s.failEventLeft--; return { deny: 'router-auth' } }
       // A test may answer the gate check or parallel status itself.
       const reply = e.tool === 'work_side_gate_check' && s.gateReply ? s.gateReply(e.args)
         : e.tool === 'work_parallel_status' && s.parallelStatus ? s.parallelStatus(e.args)
@@ -68,7 +69,8 @@ function setup(on, extra = {}) {
   on('ui.render', ($, e) => { s.rendered = e; return s.nativeTree || { type: 'Text', props: {}, children: e.props.modes } })
   // Host values every snapshot read uses: the Work host token (env.get) and the
   // gate's correlation log (ui.log). hints() records ui.log itself.
-  on('env.get', () => ({ value: 'fixture-host-token' }))
+  on('env.get', ($, e) => ({ value: e.name === 'CIEL_RUNTIME_WORK_LAUNCHER_PID' ? '4242'
+    : e.name === 'CIEL_WORK_HOST_PROCESS_NONCE' ? 'a'.repeat(32) : 'fixture-host-token' }))
   // No native agents run in these sessions (the host start phase lists them),
   // unless a test sets s.agents.
   on('agent.list', () => ({ value: s.agents || [] }))
@@ -1771,6 +1773,23 @@ test('main delegates execution: its direct code edit is refused in the executing
   s.snapshot = { ...s.snapshot, main_delegates: false }
   const allowed = await $.tool.call({ tool: 'Edit', file_path: '/repo/src/app.js', old_string: 'a', new_string: 'b' })
   expect(allowed.deny).toBeUndefined()
+})
+
+test('a host call refused after a router restart re-attaches this CLI once and retries', async ($, on) => {
+  // Betty 2026-12-02: after the router was replaced, the running CLI was no
+  // longer attached, so every host read failed until the CLI restarted.
+  const s = setup(on, { phase: 'executing' })
+  const events: string[] = []
+  s.parallelEvent = args => { events.push(args.event); return { ok: true } }
+  s.parallelStatus = () => ({ version: 1, policy: { enabled: true, paused: false } })
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
+  s.failEvent = 'main_takeover'
+  s.failEventLeft = 1
+  const result = await $.tool.call({ tool: T + 'work_parallel_event', event: 'main_takeover',
+    lease_id: 'lease-1', reason: 'router restarted' })
+  expect(result.deny).toBeUndefined()
+  expect(events).toContain('host_attach')
+  expect(events.filter(e => e === 'main_takeover').length).toBe(1)
 })
 
 test('main takeover: a taken-over item lets main edit code directly until main records it finished', async ($, on) => {
