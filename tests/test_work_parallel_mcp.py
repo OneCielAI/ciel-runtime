@@ -279,6 +279,48 @@ class WorkParallelMCPTests(unittest.TestCase):
                 event="unreported", lease_id=reserved["lease_id"])
             self.assertEqual("unreported", store.read()["leases"][reserved["lease_id"]]["state"])
 
+    def test_main_takeover_retires_the_fork_and_keeps_its_workspace(self):
+        # 2026-12-02: a fork that cannot proceed must not stop the item. Main
+        # takes the item over, keeps the observed workspace, and resumes the
+        # delegation gate only when it records the takeover finished.
+        store, board, config, run = self.env
+        repo = self.tmp_path / "takeover-repo"
+        _git(self.tmp_path, "init", str(repo))
+        _git(repo, "config", "user.name", "fixture")
+        _git(repo, "config", "user.email", "fixture@example.invalid")
+        (repo / "f").write_text("fixture")
+        _git(repo, "add", "f")
+        _git(repo, "commit", "-m", "fixture")
+        from ciel_runtime_support import runtime_paths
+        with patch.object(runtime_paths, "CONFIG_DIR", self.tmp_path / "cfg"):
+            reserved = run("event", {"fork": True, "workspace_repo": str(repo)},
+                           event="reserve", item_id="n1", priority="P1")
+            lease_id = reserved["lease_id"]
+            run("event", {"host_id": "native-worker"}, event="bind", lease_id=lease_id)
+            Path(reserved["workspace"]["path"], "partial.txt").write_text("partial")
+            with self.assertRaisesRegex(WorkParallelError, "main session takeover"):
+                run("event", {"agent_id": "native-worker"}, event="main_takeover",
+                    lease_id=lease_id, reason="fork blocked")
+            taken = run("event", {"internal": True}, event="main_takeover",
+                        lease_id=lease_id, reason="fork blocked on its workspace")
+            self.assertEqual("active", taken["takeover"])
+            self.assertEqual(reserved["workspace"]["path"], taken["workspace"]["path"])
+            self.assertIn("partial.txt", taken["workspace"]["changed_files"])
+            lease = store.read()["leases"][lease_id]
+            self.assertEqual(("unreported", False, "main_takeover"),
+                             (lease["state"], lease["slot"], lease["terminal"]["reason"]))
+            detail = m.coordination(store).detail(taken["receipt_digest"])
+            self.assertEqual(["n1"], detail["remaining"])
+            self.assertIn("Main executes this item directly", detail["next_step"])
+            projection = run("status", {"internal": True})
+            self.assertEqual([{"lease_id": lease_id, "item_id": "n1",
+                               "workspace": reserved["workspace"]["path"]}],
+                             [{key: row[key] for key in ("lease_id", "item_id", "workspace")}
+                              for row in projection["takeovers"]])
+            run("event", {"internal": True}, event="main_takeover_done",
+                lease_id=lease_id, reason="main finished the item")
+            self.assertEqual([], run("status", {"internal": True})["takeovers"])
+
     def test_host_salvage_without_a_workspace_releases_the_slot(self):
         # KOBE 2026-11-20 n964: the session folder is not a git repository, so
         # the fork had no workspace. Its native turn ended failed with no report

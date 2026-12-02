@@ -1075,6 +1075,12 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
             "active_by_priority": active_by_priority(d["leases"]),
             "leases": leases, "lease_counts": state_counts,
             "leases_truncated": len(open_rows) > lease_limit,
+            "takeovers": [{"lease_id": ident, "item_id": lease["item_id"],
+                           "workspace": (lease.get("workspace") or {}).get("path"),
+                           "started_at": (lease.get("terminal") or {}).get("observed_at"),
+                           "reason": (lease.get("terminal") or {}).get("proof")}
+                          for ident, lease in sorted(all_mine.items()) if lease["state"] == "unreported"
+                          and (lease.get("terminal") or {}).get("reason") == "main_takeover"][:8],
             "forks": forks, "coordination": coordination_summary, "review": review_summary,
             "legacy_reviews": _legacy_reviews(d, identity, details),
             "device": _device_projection(d, identity),
@@ -5217,6 +5223,52 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                                            expected_version=cstate["version"])
         return json.dumps({"lease_id": lease["id"], "receipt_digest": receipt, "salvaged": True,
                            **({"workspace_unavailable": True} if unavailable else {})}, ensure_ascii=False)
+    if event in ("main_takeover", "main_takeover_done"):
+        # The person's own request: when a fork cannot proceed, main takes that
+        # item's execution instead of leaving the item stuck. The mod relays
+        # exactly this main request to the host; a fork can never call it.
+        if actor is not None or host.get("internal") is not True:
+            raise WorkParallelError("main session takeover request required")
+        d = store.read()
+        lease = d["leases"].get(args.get("lease_id"))
+        require(lease is not None and lease["scope"] == identity, "takeover lease is not this conversation's")
+        reason = str(args.get("reason") or "")[:2000]
+        require(reason.strip(), "takeover reason required")
+        coord = coordination(store)
+        if event == "main_takeover":
+            run_row = coord.read().get("runs", {}).get(lease["id"]) or {}
+            workspace = None
+            if lease.get("workspace") is not None and run_row.get("generation") is not None:
+                from .work_parallel_workspace import WorkspaceError, salvage_observe
+                try:
+                    observed = salvage_observe(lease["workspace"]["repo"], lease["id"],
+                                               generation=str(run_row["generation"]), terminal=True,
+                                               slot=False, config_dir=None)
+                    workspace = {"path": observed["path"], "branch": observed["branch"],
+                                 "head": observed["head"], "dirty": observed["dirty"],
+                                 "changed_files": observed["changed_files"],
+                                 "diff_stat": observed["diff_stat"] or "no tracked diff"}
+                except WorkspaceError:
+                    workspace = None
+            elif lease.get("workspace") is not None:
+                binding = lease["workspace"]
+                workspace = {"path": binding["path"], "branch": binding["branch"],
+                             "head": binding["head"], "dirty": False, "changed_files": [],
+                             "diff_stat": "workspace as recorded; main takes it over"}
+            detail = {"done": [], "remaining": list((run_row.get("assigned_todos") or [lease["item_id"]])[:32]),
+                      "blockers": [reason], "workspace": workspace,
+                      "next_step": "Main executes this item directly in the recorded workspace; "
+                                   "fork delegation is suspended for the item until main records it finished."}
+            cstate = coord.read()
+            _, receipt = coord.persist_receipt(lease["id"], "main_takeover", detail,
+                                               expected_version=cstate["version"])
+            d, _ = store.main_takeover(lease["id"], proof=f"main takeover: {reason}"[:500],
+                                       expected_version=d["version"])
+            return json.dumps({"lease_id": lease["id"], "receipt_digest": receipt,
+                               "takeover": "active", "workspace": workspace}, ensure_ascii=False)
+        d, _ = store.main_takeover_finish(lease["id"], proof=f"main takeover finished: {reason}"[:500],
+                                         expected_version=d["version"])
+        return json.dumps({"lease_id": lease["id"], "takeover": "done"}, ensure_ascii=False)
     if event == "reconcile_orphans":
         if actor is not None:
             raise WorkParallelError("coordinator required")

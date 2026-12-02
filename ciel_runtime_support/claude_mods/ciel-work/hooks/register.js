@@ -512,7 +512,10 @@ function blocked(read, e = null) {
   if (s.phase === 'planning') return T('mod_planning')
   // Main plans and reviews; Work forks execute (user 2026-11-19). Only main's
   // own call is refused, and only while the router says forks can run.
+  // Main took an item over (blocked fork, unusable workspace): its edits are
+  // the work now, so delegation is suspended while any takeover is active.
   if (e && e.agentId === undefined && s.phase === 'executing' && s.main_delegates === true
+      && !(Array.isArray(s.takeovers) && s.takeovers.length)
       && !mainMayWrite(e.file_path ?? e.input?.file_path ?? e.notebook_path ?? e.input?.notebook_path))
     return T('mod_main_delegates')
   return ''
@@ -3414,6 +3417,16 @@ async function parallelToolCall($, e, next) {
     if (e.agentId !== undefined || next.origin?.plugin !== 'engine') return {deny:'Only main can recover a parked Work worker'}
     try { return {result:JSON.stringify(await recoverParkedWorker($, e))} }
     catch (error) { return {deny:String(error?.message || error)} }
+  }
+  if (e.tool === PREFIX+'work_parallel_event' && (e.event === 'main_takeover' || e.event === 'main_takeover_done')) {
+    if (e.agentId !== undefined || next.origin?.plugin !== 'engine') return {deny:'Only main can take over a Work fork'}
+    if (typeof e.lease_id !== 'string' || !e.lease_id || e.lease_id.length > 200) return {deny:'Exact lease_id required'}
+    try {
+      const value = await parallelCall($, 'work_parallel_event',
+        {event:e.event, lease_id:e.lease_id, reason:String(e.reason || 'main takeover')},
+        await hostProcess($, {internal:true}))
+      return {result:JSON.stringify(value)}
+    } catch (error) { return {deny:String(error?.message || error)} }
   }
   if (e.tool === PREFIX+'work_parallel_event' && e.event === 'recover_submitted_review') {
     if (e.agentId !== undefined || next.origin?.plugin !== 'engine') return {deny:'Only main can recover a submitted Work review'}

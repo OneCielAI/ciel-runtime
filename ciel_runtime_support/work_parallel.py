@@ -705,6 +705,37 @@ class WorkParallelStore:
                      evidence=proof, terminal={"reason": "handoff", "observed_at": stamp, "proof": proof})
         return self._change(apply, expected_version)
 
+    def main_takeover(self, ident, *, proof, expected_version, now=None):
+        """Main takes this item's execution: retire the fork lease, keep its workspace.
+
+        The user asked for this path so a blocked or unusable fork does not stop
+        the work: main edits directly and the delegation gate stays suspended for
+        the item until main records it finished. Only a lease that has not
+        produced an artifact can be taken over; a submitted result stays
+        reviewable through the normal review path.
+        """
+        require(text(proof, 500), "main takeover proof required")
+        stamp = time.time() if now is None else now
+        def apply(d):
+            r = self._lease(d, ident)
+            if r["state"] == "unreported" and (r.get("terminal") or {}).get("reason") == "main_takeover":
+                return
+            require(r["state"] in ("reserved", "running", "waiting_input") and r.get("artifact") is None,
+                    "lease cannot be taken over")
+            r.update(state="unreported", slot=False, usage=0, report_hash=None,
+                     idle_proof=proof, evidence=proof,
+                     terminal={"reason": "main_takeover", "observed_at": stamp, "proof": proof})
+        return self._change(apply, expected_version)
+
+    def main_takeover_finish(self, ident, *, proof, expected_version):
+        require(text(proof, 500), "main takeover finish proof required")
+        def apply(d):
+            r = self._lease(d, ident)
+            require(r.get("terminal") is not None and r["terminal"]["reason"] == "main_takeover",
+                    "lease is not a main takeover")
+            r["terminal"] = dict(r["terminal"], reason="main_takeover_done", proof=proof)
+        return self._change(apply, expected_version)
+
     def wait(self, ident, *, proof, expected_version):
         """Release only the execution slot when a bound worker is waiting.
 

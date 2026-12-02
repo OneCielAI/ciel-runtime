@@ -1026,6 +1026,7 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
             # identity reported runtime=codex and no unfinished work).
             state["parallel"] = project(ledger(), identity or "")
             state["parallel"].pop("leases", None)
+            state["takeovers"] = state["parallel"].get("takeovers") or []
             state["active_forks"] = _active_forks_for(doc, identity)
             state["retention"] = retention or retention_status({})
             if args.get("detail") is True:

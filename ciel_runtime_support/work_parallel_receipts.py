@@ -37,7 +37,7 @@ ARCHIVE_SECONDS = 30 * 24 * 60 * 60
 HISTORY_TRIM_TARGET = MAX_BYTES * 3 // 4
 # History this young may still be read by a finalization in progress.
 HISTORY_PROTECT_SECONDS = 24 * 60 * 60
-RECEIPT_KINDS = ("completion", "handoff", "question", "review", "host_salvage")
+RECEIPT_KINDS = ("completion", "handoff", "question", "review", "host_salvage", "main_takeover")
 NATIVE_STATUSES = ("pending", "running", "waiting", "idle", "completed", "failed", "killed", "missing")
 RUN_STATES = ("reserved", "bound", "active", "waiting", "terminal", "handed_off", "superseded")
 RECOVERY_STATES = ("none", "pending", "resuming", "rebound", "replacement", "failed", "salvaged")
@@ -153,7 +153,7 @@ def _validate_detail(kind, body):
             require("evidence_digest" not in row or digest(row["evidence_digest"]), "coverage evidence digest")
         if "workspace" in body:
             _workspace(body["workspace"], optional=True)
-    elif kind in ("handoff", "host_salvage"):
+    elif kind in ("handoff", "host_salvage", "main_takeover"):
         _require_fields(body, "handoff", ("done", "remaining", "blockers", "workspace", "next_step"))
         for field in ("done", "remaining", "blockers"):
             _bounded_strings(body[field], "handoff " + field)
@@ -668,7 +668,7 @@ class WorkCoordinationStore:
             # lease stays parked (waiting_input, slot=False), a late running
             # observation from the question turn must not reopen it to active.
             if kind is not None and kind != "question":
-                run["state"] = "handed_off" if kind in ("handoff", "host_salvage") else "terminal"
+                run["state"] = "handed_off" if kind in ("handoff", "host_salvage", "main_takeover") else "terminal"
                 return run
             if parked_question:
                 run["state"] = "waiting"
@@ -713,7 +713,7 @@ class WorkCoordinationStore:
                                                    "kind": kind, "created_at": stamp}
             run["exit"] = {"kind": kind, "digest": receipt_digest}
             run["state_changed_at"] = stamp
-            if kind in ("handoff", "host_salvage"):
+            if kind in ("handoff", "host_salvage", "main_takeover"):
                 run["state"] = "handed_off"
             elif kind == "question":
                 run["state"] = "waiting"

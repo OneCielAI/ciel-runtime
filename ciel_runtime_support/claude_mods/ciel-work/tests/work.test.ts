@@ -1773,6 +1773,18 @@ test('main delegates execution: its direct code edit is refused in the executing
   expect(allowed.deny).toBeUndefined()
 })
 
+test('main takeover: a taken-over item lets main edit code directly until main records it finished', async ($, on) => {
+  const s = setup(on)
+  s.snapshot = { ...s.snapshot, phase: 'executing', main_delegates: true,
+    takeovers: [{ lease_id: 'lease-1', item_id: 'n3', workspace: '/repo/.claude/worktrees/w' }] }
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
+  const taken = await $.tool.call({ tool: 'Edit', file_path: '/repo/src/app.js', old_string: 'a', new_string: 'b' })
+  expect(taken.deny).toBeUndefined()
+  s.snapshot = { ...s.snapshot, takeovers: [] }
+  const back = await $.tool.call({ tool: 'Edit', file_path: '/repo/src/app.js', old_string: 'a', new_string: 'b' })
+  expect(String(back.deny || '')).toContain('메인은 코드를 직접 수정하지 않습니다')
+})
+
 test('main delegates execution: a file outside the session repository, which no fork can reach, stays writable by main', async ($, on) => {
   // Prody 2026-12-02: main's Edit of a guard file in the home folder (outside the repository whose
   // worktrees the forks get) was refused with "delegate to a fork", and no fork lease could write it.
