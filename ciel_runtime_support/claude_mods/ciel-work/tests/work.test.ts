@@ -1773,6 +1773,33 @@ test('main delegates execution: its direct code edit is refused in the executing
   expect(allowed.deny).toBeUndefined()
 })
 
+test('main delegates execution: a file outside the session repository, which no fork can reach, stays writable by main', async ($, on) => {
+  // Prody 2026-12-02: main's Edit of a guard file in the home folder (outside the repository whose
+  // worktrees the forks get) was refused with "delegate to a fork", and no fork lease could write it.
+  const s = setup(on)
+  let repoRoot: string | null = '/home/prody/work/sgswms'
+  on('session.repo', () => ({ value: repoRoot === null ? null : { root: repoRoot, remote: null } }))
+  s.snapshot = { ...s.snapshot, phase: 'executing', main_delegates: true }
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/home/prody/work/sgswms' })
+  const inside = await $.tool.call({ tool: 'Edit', file_path: '/home/prody/work/sgswms/src/app.py', old_string: 'a', new_string: 'b' })
+  expect(String(inside.deny || '')).toContain('메인은 코드를 직접 수정하지 않습니다')
+  const prefix = await $.tool.call({ tool: 'Edit', file_path: '/home/prody/work/sgswms-old/app.py', old_string: 'a', new_string: 'b' })
+  expect(prefix.deny).toBeUndefined()
+  const guard = await $.tool.call({ tool: 'Edit', file_path: '/home/prody/.local/guards/unanswered_mentions.py', old_string: 'a', new_string: 'b' })
+  expect(guard.deny).toBeUndefined()
+  const relative = await $.tool.call({ tool: 'Edit', file_path: '../.local/guards/unanswered_mentions.py', old_string: 'a', new_string: 'b' })
+  expect(String(relative.deny || '')).toContain('메인은 코드를 직접 수정하지 않습니다')
+  // No repository: forks run without a worktree and can write anywhere, so main still delegates.
+  repoRoot = null
+  const unconfined = await $.tool.call({ tool: 'Edit', file_path: '/home/prody/.local/guards/unanswered_mentions.py', old_string: 'a', new_string: 'b' })
+  expect(String(unconfined.deny || '')).toContain('메인은 코드를 직접 수정하지 않습니다')
+  // Planning still waits for approval everywhere.
+  repoRoot = '/home/prody/work/sgswms'
+  s.snapshot = { ...s.snapshot, phase: 'planning' }
+  const planning = await $.tool.call({ tool: 'Edit', file_path: '/home/prody/.local/guards/unanswered_mentions.py', old_string: 'a', new_string: 'b' })
+  expect(planning.deny).toBeTruthy()
+})
+
 test('pane preserves same-session items and auto-recovers after transient router drop; foreign session stays isolated', async ($, on) => {
   const s = inspection(on); const clock = mock.clock(on)
   s.snapshot.nodes = [

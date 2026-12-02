@@ -486,6 +486,25 @@ function mainMayWrite(path) {
   const value = String(path || '').replace(/\\/g, '/').toLowerCase()
   return /(^|\/)(docs|\.work-evidence|mockups?)\//.test(value) || /\.(md|okf|txt|png|svg)$/.test(value)
 }
+// A file no Work fork of this session can write: an absolute path outside the
+// session repository whose worktrees the forks get (forks write only inside
+// their lease worktree). Delegating it would stall the work, so main may write
+// it (Prody 2026-12-02: a guard file in the home folder outside the repository;
+// main was told to delegate it and no fork lease could reach it). A relative
+// or unnormalizable path, an unknown repository, or no repository at all
+// (forks then run without a worktree and can write anywhere) is not outside.
+async function outsideForkRepository($, e) {
+  const target = planPathKey(e.file_path ?? e.input?.file_path ?? e.notebook_path ?? e.input?.notebook_path)
+  if (target === null) return false
+  let root = null
+  try { root = planPathKey((await $.session.repo())?.root) } catch { return false }
+  if (root === null) return false
+  return target !== root && !target.startsWith(root.endsWith('/') ? root : root + '/')
+}
+async function blockedWrite($, read, e) {
+  const reason = blocked(read, e)
+  return reason === T('mod_main_delegates') && await outsideForkRepository($, e) ? '' : reason
+}
 function blocked(read, e = null) {
   const s = read.s
   if (s?.enabled === false || (!s && !enabled)) return ''
@@ -1757,7 +1776,7 @@ async function workToolCall($, e, next) {
   else if (name && (name !== 'work_node_update' || e.status === 'done' || e.priority !== undefined)) read.s = await refresh($)
   const s = read.s
   if (knownWrite) {
-    const reason = blocked(read, e)
+    const reason = await blockedWrite($, read, e)
     const exactNativePlan = await nativePlanWrite($, e.tool, e, e.agentId)
     if (reason && !exactNativePlan) {
       if (reason === T('mod_planning') && await p0PlanningWriteAuthorized($, e.agentId)) { /* P0 fork write authorized by router. */ }
@@ -1851,7 +1870,7 @@ async function workToolCheck($, e, next) {
   if (!WRITES.has(e.tool)) return next(e)
   if (await nativePlanWrite($, e.tool, e.input, e.agentId)) return next(e)
   const read = await gateRead($)
-  const reason = blocked(read, e)
+  const reason = await blockedWrite($, read, e)
   const planWrite = await nativePlanWrite($, e.tool, e.input, e.agentId)
   if (reason && !planWrite) {
     if (reason === T('mod_planning') && await p0PlanningWriteAuthorized($, e.agentId)) return next(e)

@@ -472,5 +472,333 @@ class CoordinationHistoryBudgetTests(unittest.TestCase):
         self.assertEqual(raw, self.path.read_bytes())
 
 
+class EndedLeaseRunRetentionTests(unittest.TestCase):
+    """Celly 2026-12-02: the sidecar held 2,097,073 of 2,097,152 bytes. Of 638 runs about 600
+    belonged to leases the ledger had already ended (331 handed_off+unreported, 264 +orphaned),
+    yet `_trim_history` treated every key of `runs` as live, so neither those runs nor their
+    receipts were ever evicted and every fork report failed with "coordination byte limit"."""
+
+    TODOS = [("todo-%03d-" % index).ljust(200, "z") for index in range(40)]
+
+    def setUp(self):
+        import time
+        self.now = time.time()
+        self.old = self.now - 5 * 86400
+        self.tmp = TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.path = self.dir / "work-parallel-coordination.json"
+        self.store = WorkCoordinationStore(self.path)
+        self.leases = {}
+        state = self.store.read()
+        state = self.store.reconcile_roots(SCOPE, [{"root_id": "r1", "phase": "executing",
+                                                   "scope_digest": SCOPE_DIGEST}],
+                                          expected_version=state["version"])[0]
+        self.store.record_assignment(SCOPE, "live", manifest(), expected_version=state["version"])
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    canonical = staticmethod(CoordinationHistoryBudgetTests.canonical)
+
+    def lease(self, lease_id, state, *, slot=False, observed_at=None, item_id=None):
+        row = {"id": lease_id, "scope": SCOPE, "item_id": item_id or "item-" + lease_id, "state": state,
+               "slot": slot}
+        if state in ("unreported", "orphaned"):
+            # The ledger records when it observed the end (terminate_unreported/orphan).
+            row["terminal"] = {"reason": state, "proof": "test",
+                               "observed_at": self.old if observed_at is None else observed_at}
+        self.leases[lease_id] = row
+
+    def write_ledger(self):
+        (self.dir / "work-parallel.json").write_text(json.dumps(
+            {"schema": 1, "version": 7, "policy": {}, "leases": self.leases, "launches": []}),
+            encoding="utf-8")
+
+    def add_run(self, state, lease_id, *, run_state, at, receipt_at=None, kind="handoff"):
+        from ciel_runtime_support.work_parallel_receipts import _sha
+        row = json.loads(json.dumps(state["runs"]["live"]))
+        row.update({"lease_id": lease_id, "state": run_state, "reserved_at": at, "state_changed_at": at,
+                    "assigned_todos": self.TODOS, "agent_id": "agent-" + lease_id,
+                    "agent_name": "work-" + lease_id})
+        body = (dict(handoff(), next_step="resume " + lease_id) if kind == "handoff" else
+                {"question": ("q " + lease_id + " ").ljust(1900, "x"), "decision_needed": "pick",
+                 "blocking_todos": []})
+        key = _sha(body)
+        state["details"][key] = {"kind": kind, "body": body}
+        state["receipts"][key] = {"digest": key, "lease_id": lease_id, "kind": kind,
+                                  "created_at": at if receipt_at is None else receipt_at}
+        row["exit"] = {"kind": kind, "digest": key}
+        state["runs"][lease_id] = row
+        return key
+
+    def fill_with_ended_runs(self, state, *, ledger_state="unreported"):
+        """Grow old runs of ended leases (each with its own receipt) up to the byte limit."""
+        from ciel_runtime_support.work_parallel_receipts import MAX_BYTES
+        index = 0
+        while len(self.canonical(state)) < MAX_BYTES - 12_000:
+            lease_id = "ended-%04d" % index
+            self.add_run(state, lease_id, run_state="handed_off", at=self.old + index)
+            self.lease(lease_id, ledger_state)
+            index += 1
+        return index
+
+    def write(self, state):
+        self.path.write_bytes(self.canonical(state))
+        self.write_ledger()
+
+    def next_assignment(self, before):
+        todos = [("todo-%03d-" % index).ljust(200, "z") for index in range(100)]
+        return self.store.record_assignment(SCOPE, "next", dict(manifest(2), assigned_todos=todos),
+                                            expected_version=before["version"])[0]
+
+    def test_ended_lease_runs_yield_to_a_new_write_and_keep_live_young_and_referenced_runs(self):
+        from ciel_runtime_support.work_parallel_receipts import HISTORY_TRIM_TARGET, MAX_BYTES
+        state = json.loads(self.path.read_bytes())
+        self.lease("live", "running", slot=True)
+        # Kept: a lease the ledger has not ended, a slot holder, a young ended run, an ended run
+        # whose receipt is young, and ended runs still named by unfinished sidecar rows.
+        kept = {}
+        for lease_id, ledger_state, slot, at, receipt_at in (
+                ("waiting-input", "waiting_input", False, self.old, None),
+                ("slot-held", "unreported", True, self.old, None),
+                ("young-run", "orphaned", False, self.now - 60, None),
+                ("young-receipt", "orphaned", False, self.old, self.now - 60),
+                ("stranded-open", "unreported", False, self.old, None),
+                ("final-open", "done", False, self.old, None),
+                ("p0-open", "orphaned", False, self.old, None),
+                ("send-open", "orphaned", False, self.old, None),
+                ("recovery-open", "orphaned", False, self.old, None),
+                ("boost-row", "orphaned", False, self.old, None),
+                ("boost-parked", "unreported", False, self.old, None),
+                ("boost-saga", "orphaned", False, self.old, None),
+                ("boost-workspace", "orphaned", False, self.old, None),
+                ("boost-cleanup", "orphaned", False, self.old, None),
+                ("replacement-open", "orphaned", False, self.old, None),
+                ("predecessor-open", "unreported", False, self.old, None),
+                ("same-item", "orphaned", False, self.old, None),
+                ("just-ended", "orphaned", False, self.old, None)):
+            kept[lease_id] = self.add_run(state, lease_id, run_state="handed_off", at=at, receipt_at=receipt_at)
+            self.lease(lease_id, ledger_state, slot=slot)
+        # An old run whose lease the ledger only now observed ended keeps its 24 h.
+        self.lease("just-ended", "orphaned", observed_at=self.now - 60)
+        # An unfinished review of the same item keeps the item's other runs (lineage evidence).
+        self.lease("same-item", "orphaned", item_id="item-shared")
+        (self.dir / "work-parallel-stranded-v1.json").write_text(json.dumps({"rows": {
+            "stranded-open": {"lease_id": "stranded-open", "replacement_lease_id": None, "state": "pending"},
+            "stranded-done": {"lease_id": "ended-0000", "replacement_lease_id": None, "state": "done"}}}),
+            encoding="utf-8")
+        (self.dir / "work-parallel-finalization.json").write_text(json.dumps({"reviews": {
+            "r1": {"lease_id": "final-open", "replacement_lease_id": None, "state": "rework_ready",
+                   "scope": SCOPE, "item_id": "item-final-open"},
+            "r2": {"lease_id": "ended-0001", "replacement_lease_id": None, "state": "finalized",
+                   "scope": SCOPE, "item_id": "item-ended-0001"},
+            "r3": {"lease_id": "elsewhere", "replacement_lease_id": "replacement-open", "state": "deciding",
+                   "scope": SCOPE, "item_id": "item-shared"}}}), encoding="utf-8")
+        (self.dir / "work-parallel-p0.json").write_text(json.dumps({
+            "intents": {"i1": {"lease_id": "p0-open", "predecessor_lease_id": None, "state": "bound"},
+                        "i2": {"lease_id": "p0-new", "predecessor_lease_id": "predecessor-open",
+                               "state": "intent"},
+                        "i3": {"lease_id": "ended-0005", "predecessor_lease_id": None, "state": "terminal"}},
+            "sends": {"s1": {"lease_id": "send-open", "state": "slot_acquired"},
+                      "s2": {"lease_id": "ended-0002", "state": "delivered"}}}), encoding="utf-8")
+        (self.dir / "work-parallel-recovery-v1.json").write_text(json.dumps({"attempts": {
+            "a1": {"lease_id": "recovery-open", "state": "prepared"},
+            "a2": {"lease_id": "ended-0003", "state": "rolled_back"}}}), encoding="utf-8")
+        (self.dir / "work-parallel-wait-boost-v1.json").write_text(json.dumps({
+            "rows": {"b1": {"lease_id": "boost-row", "state": "boosted"},
+                     "b2": {"lease_id": None, "parked_lease_id": "boost-parked", "state": "consuming"},
+                     "b3": {"lease_id": "ended-0004", "parked_lease_id": None, "state": "consumed"}},
+            "bind_sagas": {"g1": {"lease_id": "boost-saga", "state": "done"}},
+            "workspaces": {"w1": {"lease_id": "boost-workspace", "state": "coord_attached"}},
+            "cleanups": {"c1": {"lease_id": "boost-cleanup", "state": "done"}}}), encoding="utf-8")
+        ended = self.fill_with_ended_runs(state)
+        self.write(state)
+        before = self.store.read()
+        self.assertGreater(len(self.canonical(before)) + 20_000, MAX_BYTES)
+
+        after = self.next_assignment(before)
+
+        self.assertIn("next", after["runs"])
+        self.assertIn("live", after["runs"])
+        for lease_id, receipt in kept.items():
+            self.assertIn(lease_id, after["runs"], lease_id)
+            self.assertIn(receipt, after["receipts"], lease_id)
+            self.assertIn(receipt, after["details"], lease_id)
+        self.assertLessEqual(self.path.stat().st_size, HISTORY_TRIM_TARGET)
+        evicted = sorted(key for key in before["runs"] if key not in after["runs"])
+        self.assertTrue(evicted and all(key.startswith("ended-") for key in evicted))
+        # Oldest first: what remains of the ended runs is their newest tail.
+        survivors = sorted(key for key in after["runs"] if key.startswith("ended-"))
+        self.assertEqual(["ended-%04d" % index for index in range(ended - len(survivors), ended)], survivors)
+        # An evicted run takes every receipt/detail it owned; nothing else is orphaned.
+        self.assertFalse(any(row["lease_id"] in evicted for row in after["receipts"].values()))
+        self.assertEqual(set(after["receipts"]), set(after["details"]))
+        self.assertEqual(before["archive_dropped"] + len(evicted), after["archive_dropped"])
+
+    def test_ledger_unreadable_keeps_every_run_and_still_refuses(self):
+        from ciel_runtime_support.work_parallel_receipts import MAX_BYTES
+        state = json.loads(self.path.read_bytes())
+        self.fill_with_ended_runs(state)
+        self.write(state)
+        (self.dir / "work-parallel.json").write_text("{not json", encoding="utf-8")
+        raw = self.path.read_bytes()
+        before = self.store.read()
+        self.assertGreater(len(raw) + 20_000, MAX_BYTES)
+        with self.assertRaisesRegex(WorkParallelError, "coordination byte limit"):
+            self.next_assignment(before)
+        self.assertEqual(raw, self.path.read_bytes())
+
+    def test_unreadable_sidecar_keeps_every_run_and_still_refuses(self):
+        state = json.loads(self.path.read_bytes())
+        self.fill_with_ended_runs(state)
+        self.write(state)
+        (self.dir / "work-parallel-stranded-v1.json").write_text("{broken", encoding="utf-8")
+        raw = self.path.read_bytes()
+        before = self.store.read()
+        with self.assertRaisesRegex(WorkParallelError, "coordination byte limit"):
+            self.next_assignment(before)
+        self.assertEqual(raw, self.path.read_bytes())
+
+    def test_a_lease_the_ledger_has_not_ended_is_never_evicted(self):
+        state = json.loads(self.path.read_bytes())
+        self.fill_with_ended_runs(state, ledger_state="waiting_input")
+        self.write(state)
+        raw = self.path.read_bytes()
+        before = self.store.read()
+        with self.assertRaisesRegex(WorkParallelError, "coordination byte limit"):
+            self.next_assignment(before)
+        self.assertEqual(raw, self.path.read_bytes())
+
+    def test_ledger_can_trim_the_terminal_lease_once_its_run_is_gone(self):
+        from ciel_runtime_support.work_parallel import _protected_terminal_leases
+        state = json.loads(self.path.read_bytes())
+        self.lease("live", "running", slot=True)
+        self.fill_with_ended_runs(state)
+        self.write(state)
+        after = self.next_assignment(self.store.read())
+        evicted = [key for key in self.leases if key.startswith("ended-") and key not in after["runs"]]
+        protected = _protected_terminal_leases(self.dir / "work-parallel.json")
+        self.assertTrue(evicted)
+        self.assertFalse(set(evicted) & protected)
+        self.assertIn("live", protected)
+
+    def assert_refused_unchanged(self):
+        raw = self.path.read_bytes()
+        before = self.store.read()
+        with self.assertRaisesRegex(WorkParallelError, "coordination byte limit"):
+            self.next_assignment(before)
+        self.assertEqual(raw, self.path.read_bytes())
+
+    def test_runs_missing_from_the_ledger_are_kept(self):
+        state = json.loads(self.path.read_bytes())
+        self.fill_with_ended_runs(state)
+        self.write(state)
+        self.leases = {}
+        self.write_ledger()
+        self.assert_refused_unchanged()
+
+    def test_no_ledger_file_evicts_no_run(self):
+        state = json.loads(self.path.read_bytes())
+        self.fill_with_ended_runs(state)
+        self.write(state)
+        (self.dir / "work-parallel.json").unlink()
+        self.assert_refused_unchanged()
+
+    def test_legacy_wait_boost_shape_and_reserved_done_runs(self):
+        state = json.loads(self.path.read_bytes())
+        self.lease("live", "running", slot=True)
+        self.add_run(state, "reserved-done", run_state="reserved", at=self.old - 10)
+        self.lease("reserved-done", "done")
+        self.fill_with_ended_runs(state)
+        self.write(state)
+        # A legacy wait-boost file has only rows/history: absent containers are skipped.
+        (self.dir / "work-parallel-wait-boost-v1.json").write_text(json.dumps(
+            {"schema": 1, "version": 3, "rows": {}, "history": []}), encoding="utf-8")
+        after = self.next_assignment(self.store.read())
+        self.assertNotIn("reserved-done", after["runs"])
+        self.assertIn("next", after["runs"])
+
+    def test_bad_sidecar_does_not_block_a_write_that_archive_trimming_already_fits(self):
+        from ciel_runtime_support.work_parallel_receipts import MAX_BYTES
+        state = json.loads(self.path.read_bytes())
+        index = 0
+        while len(self.canonical(state)) < MAX_BYTES - 12_000:
+            state["archive"].append({"run": dict(state["runs"]["live"], lease_id="arch-%04d" % index,
+                                                 state="terminal", assigned_todos=self.TODOS),
+                                     "summary": {"state": "done", "outcome": "main accepted"},
+                                     "archived_at": self.old + index})
+            index += 1
+        self.write(state)
+        for raw in (b"\xff{", b"[" * 100_000):
+            (self.dir / "work-parallel-stranded-v1.json").write_bytes(raw)
+            before = self.store.read()
+            after = self.next_assignment(before)
+            self.assertIn("next", after["runs"])
+            state = json.loads(self.path.read_bytes())
+            state["runs"].pop("next")
+            while len(self.canonical(state)) < MAX_BYTES - 12_000:
+                state["archive"].append({"run": dict(state["runs"]["live"], lease_id="more-%04d" % index,
+                                                     state="terminal", assigned_todos=self.TODOS),
+                                         "summary": {"state": "done", "outcome": "main accepted"},
+                                         "archived_at": self.old + index})
+                index += 1
+            self.write(state)
+
+    def test_bad_sidecar_bytes_refuse_when_runs_must_go(self):
+        state = json.loads(self.path.read_bytes())
+        self.fill_with_ended_runs(state)
+        self.write(state)
+        for raw in (b"\xff{", b"[" * 100_000):
+            (self.dir / "work-parallel-p0.json").write_bytes(raw)
+            self.assert_refused_unchanged()
+
+    def pad_to(self, state, size):
+        """Pad the protected live run's todo list until the canonical file is exactly ``size`` bytes."""
+        todos = state["runs"]["live"]["assigned_todos"]
+        while True:
+            deficit = size - len(self.canonical(state))
+            if deficit == 0:
+                return
+            if todos and 0 < len(todos[-1]) + deficit <= 200:
+                todos[-1] = "p" * (len(todos[-1]) + deficit)  # changes the size by exactly `deficit`
+            elif deficit > 0:
+                todos.append("p" * min(200, max(1, deficit - 3)))
+            else:
+                self.fail("cannot pad to an exact size")
+
+    def test_a_run_this_write_changes_is_never_evicted(self):
+        from ciel_runtime_support.work_parallel_receipts import MAX_BYTES
+        state = json.loads(self.path.read_bytes())
+        self.lease("live", "running", slot=True)
+        self.fill_with_ended_runs(state)
+        # exit_attempt changes only a counter (no time field); 9 -> 10 adds one byte.
+        state["runs"]["ended-0000"]["exit_attempts"] = 9
+        state["runs"]["live"]["assigned_todos"] = []
+        self.pad_to(state, MAX_BYTES)
+        self.write(state)
+        before = self.store.read()
+        after, attempts = self.store.exit_attempt("ended-0000", expected_version=before["version"])
+        self.assertEqual(10, attempts)
+        self.assertIn("ended-0000", after["runs"])
+        self.assertNotIn("ended-0001", after["runs"])
+
+    def test_celly_shape_completion_receipt_on_a_running_lease_succeeds(self):
+        from ciel_runtime_support.work_parallel_receipts import HISTORY_TRIM_TARGET, MAX_BYTES
+        state = json.loads(self.path.read_bytes())
+        self.lease("live", "running", slot=True)
+        self.fill_with_ended_runs(state)
+        state["runs"]["live"]["assigned_todos"] = []
+        self.pad_to(state, MAX_BYTES - 79)  # Celly: 2,097,073 bytes
+        self.write(state)
+        before = self.store.read()
+        detail = {"summary": "done ".ljust(1500, "s"), "verification": "checked ".ljust(1500, "v"),
+                  "coverage": [{"item_id": "i1", "verified": True}]}
+        after, receipt = self.store.persist_receipt("live", "completion", detail,
+                                                    expected_version=before["version"])
+        self.assertIn(receipt, after["receipts"])
+        self.assertEqual("terminal", after["runs"]["live"]["state"])
+        self.assertLessEqual(self.path.stat().st_size, HISTORY_TRIM_TARGET)
+
+
 if __name__ == "__main__":
     unittest.main()

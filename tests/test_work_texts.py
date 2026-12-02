@@ -155,13 +155,16 @@ class WorkTextsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as raw:
             root = Path(raw)
             before = prompts.mod_overrides(root)
-            self.assertEqual({}, before["texts"])
+            # The turn investigator's instruction request (e235313) always travels in its
+            # effective form: the mod sends it to main when the investigator needs guidance.
+            investigation = {"investigation_instructions": prompts.effective(root, "investigation_instructions")}
+            self.assertEqual(investigation, before["texts"])
             prompts.set_prompt(root, "mod_planning", "계획 승인 전에는 수정하지 않습니다.",
                                prompts.fingerprint(prompts.effective(root, "mod_planning")))
             prompts.set_prompt(root, "gate_recheck", "게이트 규칙", prompts.fingerprint(prompts.effective(root, "gate_recheck")))
             after = prompts.mod_overrides(root)
-            # Only the mod's own texts travel to the mod.
-            self.assertEqual({"mod_planning": "계획 승인 전에는 수정하지 않습니다."}, after["texts"])
+            # Only the mod's own stored texts (plus that request) travel to the mod.
+            self.assertEqual({**investigation, "mod_planning": "계획 승인 전에는 수정하지 않습니다."}, after["texts"])
             self.assertNotEqual(before["fingerprint"], after["fingerprint"])
 
 

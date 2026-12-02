@@ -17,7 +17,9 @@ import uuid
 from pathlib import Path
 
 from .channel_message_repository import exclusive_file_lock
-from .work_parallel import WorkParallelConflict, WorkParallelError, WorkParallelStateUnavailable, digest, integer, number, require, text, unique_object
+from .work_parallel import (MISSING_FILE, TERMINAL_STATES, UNFINISHED_LEASE_REFERENCES, UNFINISHED_REVIEW_ITEMS,
+                            WorkParallelConflict, WorkParallelError, WorkParallelStateUnavailable, digest, integer,
+                            item_key, number, read_raw_json, require, sidecar_lease_refs, text, unique_object)
 
 MAX_BYTES = 2_097_152
 MAX_ROOTS = 2_000
@@ -287,7 +289,62 @@ def validate(state):
     require(integer(state["archive_dropped"]), "archive dropped count")
 
 
-def _trim_history(state, size, *, now):
+def ended_lease_ids(coordination_path, *, cutoff):
+    """Lease IDs whose run is finished history, or None when that cannot be known.
+
+    A lease is ended when the sibling ledger (``work-parallel.json``) holds it
+    in a terminal state without a slot, its recorded terminal observation (when
+    the ledger has one: unreported/orphaned) is older than ``cutoff``, and no
+    unfinished sidecar row (review, stranded result, P0 intent/send, recovery
+    attempt, wait-boost record) still names it. Both files are read raw,
+    without their locks: the coordination lock is held by the caller, and the
+    ledger's own trim reads this file the same way. A terminal ledger state is
+    final; a stranded no-report result that can still resume its lease is an
+    unfinished stranded row and stays named. A run whose lease is missing from
+    the ledger is not counted as ended. Fail closed: an unreadable or malformed
+    ledger or sidecar returns None.
+
+    Any lease of an item that still has an unfinished main review also stays:
+    closing a decided rework can need the successor run of the same item as its
+    last lineage evidence (work_parallel_mcp._closed_rework_already_archived).
+
+    Evicting a run also ends the idempotent replay of its ``host_salvage``
+    receipt (that call then reports the record missing); the mod only salvages
+    running leases, and the run is evicted no earlier than 24 h after the end.
+    The ledger is read before the sidecars: a stranded no-report intent is
+    written before its lease turns terminal.
+    """
+    parent = Path(coordination_path).parent
+    ledger = read_raw_json(parent / "work-parallel.json")
+    if ledger is MISSING_FILE:
+        return set()
+    leases = ledger.get("leases") if type(ledger) is dict else None
+    if type(leases) is not dict or not all(type(row) is dict for row in leases.values()):
+        return None
+    named = sidecar_lease_refs(parent, UNFINISHED_LEASE_REFERENCES)
+    items = sidecar_lease_refs(parent, UNFINISHED_REVIEW_ITEMS)
+    if named is None or items is None:
+        return None
+    ended = set()
+    for key, row in leases.items():
+        if (row.get("state") not in TERMINAL_STATES or row.get("slot") is not False or key in named
+                or item_key(row.get("scope"), row.get("item_id")) in items):
+            continue
+        terminal = row.get("terminal")
+        observed = terminal.get("observed_at") if isinstance(terminal, dict) else None
+        if observed is not None and not (type(observed) in (int, float) and observed < cutoff):
+            continue
+        ended.add(key)
+    return ended
+
+
+def _last_activity(row, receipts):
+    stamps = [row[key] for key in ("reserved_at", "bound_at", "state_changed_at", "native_seen_at")
+              if row[key] is not None]
+    return max(stamps + [receipt["created_at"] for receipt in receipts])
+
+
+def _trim_history(state, size, *, now, ended=None, touched=frozenset()):
     """Evict the oldest finished history until the canonical size reaches HISTORY_TRIM_TARGET.
 
     Celly 2026-11-22: nothing ever removed archive rows below MAX_ARCHIVE or the
@@ -298,6 +355,16 @@ def _trim_history(state, size, *, now):
     HISTORY_PROTECT_SECONDS stay. Evicted archive rows count in archive_dropped,
     the same as the existing count and age bounds. `size` is the caller's
     measured size; the caller measures again after this.
+
+    Celly 2026-12-02: 2,097,073 bytes again, ~600 of 638 runs belonging to
+    leases the ledger had already ended, which the rule above kept as live.
+    When archive rows and orphaned receipts are not enough, ``ended()`` is
+    asked (only then: it reads the ledger and sidecars, see ended_lease_ids;
+    None evicts no run) and the runs of those leases go next, least recently
+    active first, each with every receipt and detail it owns, when the run's
+    last activity and all its receipts are older than HISTORY_PROTECT_SECONDS
+    and this write did not create or change it (``touched``). Each evicted run
+    counts in archive_dropped.
     """
     live = set(state["runs"])
     cutoff = now - HISTORY_PROTECT_SECONDS
@@ -314,11 +381,39 @@ def _trim_history(state, size, *, now):
             archived.add(ref)
             size -= len(_canonical(state["archive"][ref])) + 1
         else:
-            for table in ("receipts", "details"):
-                size -= len(_canonical(ref)) + len(_canonical(state[table].pop(ref))) + 2
+            size = _drop_receipt(state, ref, size)
     if archived:
         state["archive"] = [row for index, row in enumerate(state["archive"]) if index not in archived]
         state["archive_dropped"] += len(archived)
+    if size <= HISTORY_TRIM_TARGET or ended is None:
+        return
+    ended = ended()
+    if not ended:
+        return
+    owned = {}
+    for key, row in state["receipts"].items():
+        owned.setdefault(row["lease_id"], []).append(key)
+    runs = []
+    for lease_id, row in state["runs"].items():
+        if lease_id not in ended or lease_id in touched:
+            continue
+        last = _last_activity(row, [state["receipts"][key] for key in owned.get(lease_id, ())])
+        if last < cutoff:
+            runs.append((last, lease_id))
+    runs.sort()
+    for _, lease_id in runs:
+        if size <= HISTORY_TRIM_TARGET:
+            break
+        size -= len(_canonical(lease_id)) + len(_canonical(state["runs"].pop(lease_id))) + 2
+        for key in owned.get(lease_id, ()):
+            size = _drop_receipt(state, key, size)
+        state["archive_dropped"] += 1
+
+
+def _drop_receipt(state, key, size):
+    for table in ("receipts", "details"):
+        size -= len(_canonical(key)) + len(_canonical(state[table].pop(key))) + 2
+    return size
 
 
 class WorkCoordinationStore:
@@ -369,7 +464,10 @@ class WorkCoordinationStore:
                 validate(state)
                 raw = _canonical(state)
                 if len(raw) > MAX_BYTES:
-                    _trim_history(state, len(raw), now=time.time())
+                    now = time.time()
+                    touched = {key for key, row in state["runs"].items() if before["runs"].get(key) != row}
+                    _trim_history(state, len(raw), now=now, touched=touched,
+                                  ended=lambda: ended_lease_ids(self.path, cutoff=now - HISTORY_PROTECT_SECONDS))
                     validate(state)
                     raw = _canonical(state)
                 require(len(raw) <= MAX_BYTES, "coordination byte limit")

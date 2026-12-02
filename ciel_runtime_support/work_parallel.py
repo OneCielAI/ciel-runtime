@@ -270,42 +270,39 @@ def rework_refusal(d, ident, *, now, excluded_lease_ids=frozenset()):
                             excluded_lease_ids=excluded_lease_ids)[1]
 
 
-def _protected_terminal_leases(ledger_path: Path):
-    """Lease IDs still referenced by sibling sidecars, or None when any sidecar is unreadable.
+MISSING_FILE = object()
 
-    Fail closed: if an existing sidecar cannot be parsed, return None so no
-    terminal lease is trimmed blindly.
+
+def read_raw_json(path: Path):
+    """A sibling store's JSON read without its lock: the document, ``MISSING_FILE``
+    when the file does not exist, or None when it cannot be read or parsed
+    (undecodable bytes and over-deep nesting included)."""
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        return MISSING_FILE
+    except OSError:
+        return None
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (ValueError, RecursionError):
+        return None
+
+
+def sidecar_lease_refs(parent: Path, sources):
+    """Lease IDs named by rows of sibling sidecar files, or None when one is unreadable.
+
+    ``sources`` is ``(filename, container_key, extract)`` where ``extract(key,
+    row)`` yields the lease ids a row still needs. Files are read raw, without
+    their locks, so a caller holding another store's lock never nests locks; an
+    atomic replace means a read sees either the old or the new file. Fail
+    closed: a sidecar that exists but cannot be read or parsed returns None.
     """
-    parent = ledger_path.parent
     protected = set()
-    sources = (
-        ("work-parallel-finalization.json", "reviews",
-         lambda row: (row.get("lease_id"), row.get("replacement_lease_id"))
-         if row.get("state") != "finalized" else ()),
-        ("work-parallel-stranded-v1.json", "rows",
-         lambda row: (row.get("lease_id"), row.get("replacement_lease_id"))
-         if row.get("state") not in ("done", "superseded") else ()),
-        ("work-parallel-coordination.json", "runs",
-         lambda row: (row.get("lease_id"),)),
-        ("work-parallel-p0.json", "intents",
-         lambda row: (row.get("lease_id"), row.get("predecessor_lease_id"))
-         if row.get("state") != "terminal" else ()),
-        ("work-parallel-recovery-v1.json", "attempts",
-         lambda row: (row.get("lease_id"),)
-         if row.get("state") not in ("delivered", "rolled_back") else ()),
-    )
     for filename, container_key, extract in sources:
-        path = parent / filename
-        try:
-            raw = path.read_text(encoding="utf-8")
-        except FileNotFoundError:
+        doc = read_raw_json(parent / filename)
+        if doc is MISSING_FILE:
             continue
-        except OSError:
-            return None
-        try:
-            doc = json.loads(raw)
-        except ValueError:
-            return None
         if type(doc) is not dict:
             return None
         container = doc.get(container_key)
@@ -316,12 +313,67 @@ def _protected_terminal_leases(ledger_path: Path):
         for key, row in container.items():
             if type(row) is not dict:
                 return None
-            if container_key == "runs" and isinstance(key, str):
-                protected.add(key)
-            for ident in extract(row):
+            for ident in extract(key, row):
                 if isinstance(ident, str) and ident:
                     protected.add(ident)
     return protected
+
+
+# Unfinished rows of these sidecars still need their lease (and its coordination run).
+UNFINISHED_LEASE_REFERENCES = (
+    ("work-parallel-finalization.json", "reviews",
+     lambda key, row: (row.get("lease_id"), row.get("replacement_lease_id"))
+     if row.get("state") != "finalized" else ()),
+    ("work-parallel-stranded-v1.json", "rows",
+     lambda key, row: (row.get("lease_id"), row.get("replacement_lease_id"))
+     if row.get("state") not in ("done", "superseded") else ()),
+    ("work-parallel-p0.json", "intents",
+     lambda key, row: (row.get("lease_id"), row.get("predecessor_lease_id"))
+     if row.get("state") != "terminal" else ()),
+    ("work-parallel-p0.json", "sends",
+     lambda key, row: (row.get("lease_id"),)
+     if row.get("state") not in ("delivered", "rolled_back") else ()),
+    ("work-parallel-recovery-v1.json", "attempts",
+     lambda key, row: (row.get("lease_id"),)
+     if row.get("state") not in ("delivered", "rolled_back") else ()),
+    # Wait-boost rows name several leases (lease_id, parked_lease_id,
+    # launch_lease_id, completed_lease_id); every *lease_id field counts.
+    ("work-parallel-wait-boost-v1.json", "rows",
+     lambda key, row: _lease_id_fields(row) if row.get("state") not in ("consumed", "cancelled") else ()),
+    ("work-parallel-wait-boost-v1.json", "bind_sagas", lambda key, row: _lease_id_fields(row)),
+    ("work-parallel-wait-boost-v1.json", "workspaces", lambda key, row: _lease_id_fields(row)),
+    ("work-parallel-wait-boost-v1.json", "cleanups", lambda key, row: _lease_id_fields(row)),
+)
+
+
+def _lease_id_fields(row):
+    return tuple(value for name, value in row.items() if isinstance(name, str) and name.endswith("lease_id"))
+
+
+def item_key(scope, item_id):
+    return str(scope) + "\0" + str(item_id)
+
+
+# Items with an unfinished main review. Closing a decided rework can still need
+# the successor run of the same item as its last lineage evidence once the old
+# archive row and receipt are gone (work_parallel_mcp._closed_rework_already_archived).
+UNFINISHED_REVIEW_ITEMS = (
+    ("work-parallel-finalization.json", "reviews",
+     lambda key, row: (item_key(row.get("scope"), row.get("item_id")),)
+     if row.get("state") != "finalized" else ()),
+)
+
+
+def _protected_terminal_leases(ledger_path: Path):
+    """Lease IDs still referenced by sibling sidecars, or None when any sidecar is unreadable.
+
+    Fail closed: if an existing sidecar cannot be parsed, return None so no
+    terminal lease is trimmed blindly.
+    """
+    return sidecar_lease_refs(ledger_path.parent, UNFINISHED_LEASE_REFERENCES + (
+        ("work-parallel-coordination.json", "runs",
+         lambda key, row: (key, row.get("lease_id"))),
+    ))
 
 
 def _trim_terminal_leases(d, size, *, now, protected):

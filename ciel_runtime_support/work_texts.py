@@ -112,8 +112,8 @@ TEXTS: dict[str, str] = {
     'mod_main_delegates': (
         "Work 실행 단계에서 메인은 코드를 직접 수정하지 않습니다. 실행은 Work 포크의 일입니다. 이 아이템의 leaf note에 관련 코드, 기술 스펙, 분석, "
         "수정·개발 계획, 검수 조건을 적고(work_node_update) 포크가 실행하게 두십시오. 포크 결과는 work_parallel_item_review로 검수합"
-        "니다. 문서(docs/, *.md), 증거(.work-evidence/), 목업은 직접 쓸 수 있습니다. 메인의 직접 수정이 꼭 필요하면 사용자가 Work 설정에"
-        "서 '메인은 실행을 포크에 맡김'을 끄면 됩니다."),
+        "니다. 문서(docs/, *.md), 증거(.work-evidence/), 목업, 그리고 포크가 닿을 수 없는 세션 저장소 밖의 파일은 직접 쓸 수 있습니다. "
+        "메인의 직접 수정이 꼭 필요하면 사용자가 Work 설정에서 '메인은 실행을 포크에 맡김'을 끄면 됩니다."),
     # Auto continue could not read the Work status.
     'mod_stop_unavailable': (
         "Ciel Work auto continue could not read the Work status, so unfinished items were not checked. /work-"
