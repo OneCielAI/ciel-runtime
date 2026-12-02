@@ -433,6 +433,31 @@ class WorkParallelMCPTests(unittest.TestCase):
         self.assertTrue(result["slot_released"])
         self.assertEqual("handoff", m.coordination(store).read()["runs"][ident]["exit"]["kind"])
 
+    def test_handoff_workspace_must_match_whether_the_lease_has_a_binding(self):
+        import copy
+        store, board, config, run = self.env
+        run("configure", {}, changes={"enabled": True})
+        reserved = run("event", {"fork": True}, event="reserve", item_id="n1", priority="P1")
+        ident = reserved["lease_id"]
+        run("event", {"host_id": "agent-1", "agent_name": "work-auto-fixture"}, event="bind", lease_id=ident)
+        class Board:
+            def read(_self): return board
+        snapshot = {"path": "C:/not-assigned", "branch": "work/other", "head": "abc",
+                    "dirty": False, "changed_files": [], "diff_stat": "clean"}
+        detail = {"done": [], "remaining": ["n1"], "blockers": [],
+                  "workspace": snapshot, "next_step": "Requeue"}
+        args = {"lease_id": ident, "event": "handoff", "evidence": "No writes", "detail": detail}
+        before = m.coordination(store).read()
+        with self.assertRaisesRegex(WorkParallelError, "no bound worktree"):
+            m._worker_event(store, Board(), store.read()["leases"][ident], args)
+        bound = copy.deepcopy(store.read()["leases"][ident])
+        bound["workspace"] = {"path": "C:/assigned", "repo": "C:/repo"}
+        args["detail"] = {**detail, "workspace": None}
+        with self.assertRaisesRegex(WorkParallelError, "bound worktree handoff requires"):
+            m._worker_event(store, Board(), bound, args)
+        self.assertEqual(before, m.coordination(store).read())
+        self.assertEqual("running", store.read()["leases"][ident]["state"])
+
     def test_unrelated_board_change_does_not_invalidate_scoped_assignment(self):
         store, board, config, run = self.env
         reserved = run("event", {"fork": True, "dispatch_name": "work-n3"},

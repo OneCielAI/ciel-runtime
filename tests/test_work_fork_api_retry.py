@@ -108,6 +108,31 @@ class WorkForkApiRetryTests(unittest.TestCase):
                     _write_jsonl(path, rows)
                     self.assertIsNone(classify_fork_transcript(path))
 
+    def test_permanent_payment_failure_is_visible_without_retried_or_secret_text(self):
+        from ciel_runtime_support.work_fork_api_retry import classify_fork_transcript
+        with tempfile.TemporaryDirectory() as raw:
+            path = Path(raw) / "agent-payment.jsonl"
+            rows = [{"type": "assistant", "uuid": "step", "timestamp": "2026-12-02T16:40:00Z",
+                     "message": {"content": "normal progress"}},
+                    {"type": "assistant", "uuid": "payment", "isApiErrorMessage": True,
+                     "apiErrorStatus": 402, "apiErrorIsTransient": False, "timestamp": "2026-12-02T16:46:20Z",
+                     "message": {"content": "API Error: 402 upstream payment SECRET-key-value"}}]
+            _write_jsonl(path, rows)
+            self.assertIsNone(classify_fork_transcript(path))
+            info = classify_fork_transcript(path, include_nonretryable=True)
+            self.assertEqual(402, info["status_code"])
+            self.assertFalse(info["retryable"])
+            self.assertFalse(info["automatic_retry"])
+            self.assertEqual("upstream_payment_required", info["reason"])
+            self.assertTrue(info["last_progress_at"])
+            self.assertNotIn("SECRET", json.dumps(info))
+            rows.append({"type": "user", "message": {"content": "retry"}})
+            _write_jsonl(path, rows)
+            self.assertTrue(classify_fork_transcript(path, include_nonretryable=True)["awaiting"])
+            rows.append({"type": "assistant", "uuid": "recovered", "message": {"content": "working again"}})
+            _write_jsonl(path, rows)
+            self.assertIsNone(classify_fork_transcript(path, include_nonretryable=True))
+
     def test_a_retry_message_after_the_error_is_awaiting_not_recovered(self):
         # KOBE n107 2026-11-23: after each host retry message the tail was a user
         # record, so the error vanished and the host logged "recovered" with no
@@ -167,6 +192,13 @@ class WorkForkApiRetryTests(unittest.TestCase):
             self.assertEqual("server_error 503", row["kind"])
             self.assertNotIn("SECRET_BODY", json.dumps(host_view))
             self.assertNotIn("fork_api_errors", model_view)
+            from ciel_runtime_support.work_parallel_mcp import public_projection
+            public = public_projection(host_view, IDENTITY)
+            self.assertEqual("n10", public["fork_api_errors"][lease_id]["item_id"])
+            self.assertEqual(503, public["fork_api_errors"][lease_id]["status_code"])
+            self.assertIn("inspect_model_route", public["fork_api_errors"][lease_id]["alternatives"])
+            self.assertNotIn("error_uuid", public["fork_api_errors"][lease_id])
+            self.assertNotIn("SECRET_BODY", json.dumps(public))
 
 
 if __name__ == "__main__":

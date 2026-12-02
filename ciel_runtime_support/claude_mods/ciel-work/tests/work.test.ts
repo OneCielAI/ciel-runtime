@@ -1894,6 +1894,29 @@ test('fork transient API error holds host_salvage, retries 1m×10 then 10m inter
   expect(salvages.length).toBe(0)
 })
 
+test('fork API failures reach main with status and alternatives once per cause, including permanent 402', async ($, on) => {
+  const s = hints(on); const clock = mock.clock(on); const notices = []
+  on('session.append', async (_, e, next) => { notices.push(e); return next(e) })
+  let error = {agent_id:'api-fork',retryable:false,automatic_retry:false,status_code:402,
+    reason:'upstream_payment_required',kind:'api_error',record_at:1000,last_progress_at:900,last_progress_uuid:'p1'}
+  s.agents = [{id:'api-fork',type:'fork',status:'running',name:'work-auto-api'}]
+  s.parallelStatus = () => ({version:1,policy:{enabled:true,paused:false},leases:{l1:{id:'l1',item_id:'n1558',
+    scope:'claude:session-a',state:'running',slot:true,host_id:'api-fork',agent_name:'work-auto-api',owner_process:'own'}},
+    coordination:{runs:[],receipts:[]},fork_api_errors:{l1:error}})
+  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  await $.turn.start({turnId:'busy-api',text:'working'})
+  await clock.advance(16000)
+  const blocked = () => notices.filter(e => JSON.stringify(e).includes('Work 포크 응답 장애'))
+  expect(blocked().length).toBe(1)
+  expect(JSON.stringify(blocked()[0])).toContain('HTTP=402')
+  expect(JSON.stringify(blocked()[0])).toContain('대안:')
+  await clock.advance(32000)
+  expect(blocked().length).toBe(1)
+  error = {...error,status_code:502,reason:'upstream_unavailable'}
+  await clock.advance(16000)
+  expect(blocked().length).toBe(2)
+})
+
 // Celly n1267 (2026-11-22): the fork's completion receipt was durable, then a
 // background task it owned held it waiting, so no idle row came and its review
 // never opened. The owning host stops it after a minute, once, and asks no one.

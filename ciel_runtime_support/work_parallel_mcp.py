@@ -1235,7 +1235,13 @@ def public_projection(projected, identity):
             "wait_boost": projected.get("wait_boost"),
             "fork_models": projected.get("fork_models"),
             "root_priorities": projected.get("root_priorities", []),
-            "priority_diagnosis": projected.get("priority_diagnosis")}
+            "priority_diagnosis": projected.get("priority_diagnosis"),
+            "fork_api_errors": {lease_id: {
+                "item_id": (projected.get("leases", {}).get(lease_id) or {}).get("item_id"),
+                **{key: row.get(key) for key in ("agent_id", "kind", "status_code", "reason", "record_at",
+                                               "last_progress_at", "retryable", "awaiting", "automatic_retry",
+                                               "alternatives")}}
+                for lease_id, row in (projected.get("fork_api_errors") or {}).items()}}
 
 
 def _wait_lane_order(store, board, identity, rows):

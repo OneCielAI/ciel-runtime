@@ -3,6 +3,7 @@
 export const TEXTS = {
  "mod_direct_fork_reply": "Direct handoff: the side actor did not post an outbound reply or create a new Work item so your running session can handle this message directly. Respond on the source thread if a reply is needed, and incorporate any in-scope detail into your current work. This is not new execution approval and does not change your approved scope.",
  "mod_execute_root_unsupported": "work_execute root_id: 이 세션의 라우터는 아직 줄을 선 목표의 승인을 지원하지 않습니다. 이 라우터는 root_id를 무시하고 활성 목표를 승인하므로 호출을 보내지 않았습니다. 라우터가 다시 시작된 뒤에 승인할 수 있습니다. 지금 work_execute로 승인할 수 있는 것은 활성 목표뿐입니다.",
+ "mod_fork_api_blocked": "Work 포크 응답 장애: item={item}, lease={lease}, agent={agent}. HTTP={status}, 분류={reason}, 오류시각={at}, 마지막 정상진행={progress}, 상태={retry}. 포크가 응답하지 못하므로 보고를 기다리기만 하지 마십시오. 대안: 같은 포크 재시도 상태를 확인하거나 Work 설정의 해당 우선순위 모델과 업스트림 거부 원인을 점검하십시오. 실행을 계속할 수 없으면 원래 산출물·작업폴더를 보존하고 인계/교체 경로를 선택하십시오. 전달 ACK나 재시도 메시지는 정상 응답 증거가 아닙니다. 실제 가능한 조치와 차단 사유를 보드 진행 기록에 남기십시오. 이는 작업 승인·모델 변경 승인·업무 대기 해제를 대신하지 않습니다.",
  "mod_fork_api_retry": "[ciel-runtime 포크 재시도 {attempt}/{max}] 직전 턴이 일시적인 API 오류({kind})로 멈췄습니다. 이미 마친 작업은 반복하지 말고 끊긴 지점부터 이어서 진행한 뒤 완료 시 work_parallel_report로 보고하세요. (lease: {lease}, item: {item})",
  "mod_fork_compact_retry": "[ciel-runtime 포크 재시도 {attempt}/{max}] 직전 턴이 자동 컴팩트 실패로 멈췄습니다. 컴팩트를 다시 진행한 뒤 이미 마친 작업은 반복하지 말고 이어서 진행하세요. (lease: {lease}, item: {item})",
  "mod_fork_gate_missing": "Work fork gate not loaded: parallel execution disabled",

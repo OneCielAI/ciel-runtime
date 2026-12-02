@@ -104,15 +104,16 @@ def _error_uuid(record: dict[str, Any], kind: str) -> str:
     return "syn-" + hashlib.sha256(seed.encode("utf-8")).hexdigest()[:16]
 
 
-def classify_fork_transcript(path: Path) -> dict[str, Any] | None:
-    """Inspect one fork transcript tail; return retryable error metadata or None."""
+def classify_fork_transcript(path: Path, *, include_nonretryable=False) -> dict[str, Any] | None:
+    """Inspect a fork tail. Status views may retain permanent API failures too;
+    retry-only consumers keep their original contract by default."""
     try:
         if path.is_symlink():
             return None
         st = path.stat()
     except OSError:
         return None
-    key = str(path)
+    key = str(path) + (":all-errors" if include_nonretryable else ":retryable")
     stamp = (int(st.st_mtime_ns), int(st.st_size))
     with _CACHE_LOCK:
         cached = _CACHE.get(key)
@@ -126,6 +127,8 @@ def classify_fork_transcript(path: Path) -> dict[str, Any] | None:
         return None
     last_relevant: dict[str, Any] | None = None
     last_progress_uuid = ""
+    last_progress_at = None
+    transient_error = True
     # The newest retryable error with nothing but user records after it: the
     # fork has the host's retry (or another message) and has not answered yet.
     pending_error: tuple[dict[str, Any], str, bool] | None = None
@@ -141,8 +144,12 @@ def classify_fork_transcript(path: Path) -> dict[str, Any] | None:
         last_relevant = row
         if row.get("type") == "assistant":
             classified = _classify_error_record(row)
+            transient_error = classified is not None
+            if include_nonretryable and classified is None and row.get("isApiErrorMessage") is True:
+                classified = ("api_error", False)
             pending_error = (row, *classified) if classified is not None else None
             if row.get("isApiErrorMessage") is not True:
+                last_progress_at = _parse_time(row.get("timestamp"))
                 uid = row.get("uuid")
                 if isinstance(uid, str) and uid.strip():
                     last_progress_uuid = uid.strip()[:64]
@@ -153,7 +160,7 @@ def classify_fork_transcript(path: Path) -> dict[str, Any] | None:
         # not recovery (KOBE n107 2026-11-23 logged "recovered" each time and
         # restarted its 20-attempt chain at 1/20 for over an hour).
         result = {
-            "retryable": last_relevant is record,
+            "retryable": last_relevant is record and transient_error,
             **({} if last_relevant is record else {"awaiting": True}),
             "error_uuid": _error_uuid(record, kind),
             "last_progress_uuid": last_progress_uuid,
@@ -161,6 +168,22 @@ def classify_fork_transcript(path: Path) -> dict[str, Any] | None:
             "compaction": compaction,
             "record_at": _parse_time(record.get("timestamp")),
         }
+        if include_nonretryable:
+            # Never return the provider's raw error text: it can contain headers,
+            # credentials or pasted request content. Extract typed/numeric codes only.
+            status = record.get("apiErrorStatus")
+            if type(status) is not int or not 100 <= status <= 599:
+                match = re.match(r"^API Error:\s*(\d{3})\b", _record_text(record))
+                status = int(match[1]) if match else None
+            result.update(status_code=status, last_progress_at=last_progress_at,
+                          automatic_retry=transient_error,
+                          reason=("upstream_payment_required" if status == 402 else
+                                  "upstream_authentication" if status in (401, 403) else
+                                  "upstream_unavailable" if status in (502, 503, 504) else
+                                  "transient_api_error" if transient_error else "nonretryable_api_error"),
+                          alternatives=(["retry_same_worker", "inspect_model_route", "handoff_or_replace_worker"]
+                                        if transient_error else
+                                        ["inspect_model_route", "resolve_upstream_rejection", "handoff_or_replace_worker"]))
     with _CACHE_LOCK:
         _CACHE[key] = (stamp, result)
         _CACHE.move_to_end(key)
@@ -216,7 +239,7 @@ def inspect_running_forks(leases: dict[str, Any], scope: str, *,
     out: dict[str, dict[str, Any]] = {}
     for lease_id, lease in running.items():
         agent_id = lease["host_id"]
-        info = classify_fork_transcript(directory / f"agent-{agent_id}.jsonl")
+        info = classify_fork_transcript(directory / f"agent-{agent_id}.jsonl", include_nonretryable=True)
         if info is not None:
             out[lease_id] = {"agent_id": agent_id, **info}
     return out

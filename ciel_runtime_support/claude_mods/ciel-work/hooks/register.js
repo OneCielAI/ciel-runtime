@@ -4439,9 +4439,30 @@ function armForkApiRetryTimer($, scope, key, chain, delayMs) {
     armForkApiRetryTimer($, scope, key, chain, forkApiNextDelay(chain.attempts))
   })
 }
+const forkApiMainNotices = new Map()
+function noticeForkApiFailure($, scope, lease, error) {
+  if (!error || error.agent_id !== lease.host_id) return
+  const key = scope + ':' + lease.id
+  const pin = String(error.last_progress_uuid || '') + ':' + String(error.status_code || error.kind)
+  if (forkApiMainNotices.get(key) === pin) return
+  forkApiMainNotices.set(key, pin)
+  const text = T('mod_fork_api_blocked', {item:lease.item_id, lease:lease.id, agent:lease.host_id,
+    status:error.status_code || 'unknown', reason:error.reason || error.kind,
+    at:error.record_at ? new Date(error.record_at * 1000).toISOString() : 'unknown',
+    progress:error.last_progress_at ? new Date(error.last_progress_at * 1000).toISOString() : 'unknown',
+    retry:error.awaiting ? 'awaiting actual assistant response' : error.retryable ? 'automatic retry scheduled' : 'main action required'})
+  void hostNoticeToMain($, text, 'fork-api:' + lease.id + ':' + pin, text)
+    .then(ok => { if (!ok && forkApiMainNotices.get(key) === pin) forkApiMainNotices.delete(key) })
+    .catch(() => { if (forkApiMainNotices.get(key) === pin) forkApiMainNotices.delete(key) })
+}
 function parallelProcessForkApiRetries($, state, scope) {
   const leases = state?.leases || {}
   const errors = state?.fork_api_errors || {}
+  for (const lease of Object.values(leases)) {
+    if (!lease || lease.state !== 'running' || !lease.host_id || !ownLeaseProcess(lease)) continue
+    if (errors[lease.id]) noticeForkApiFailure($, scope, lease, errors[lease.id])
+    else forkApiMainNotices.delete(scope + ':' + lease.id)
+  }
   for (const [key, chain] of [...forkApiRetries]) {
     if (!key.startsWith(scope + ':')) continue
     const lease = leases[chain.leaseId]
