@@ -18,6 +18,28 @@ description: "Investigating Betty's repeated workspace=null reservations. The mo
 All three reserve paths (P0 spawn, direct spawn, worker event reserve) now use it, so a session whose project root
 is not a repository but whose shell sits inside one reserves a confined worktree instead of an unconfined lease.
 
+# Live evidence after the unconfined-handoff fix (00b0368)
+
+- Betty n1970 original lease 1845da2e: zero-write handoff receipt 51970d24… at 16:52:41Z, ledger unreported/slot false,
+  P0 intent terminal. The retirement path now works.
+- Its replacement 66bcab07 was still reserved with workspace=null and parked at 16:54:02Z, confirming that the
+  retirement fix does not by itself make a replacement repository-bound.
+- Prody n1537 original lease 7a7596c9: ledger state `done`, cleanup proof "no workspace: the fork ran without a git
+  worktree", at v2161 after the 00b0368 install and the recorded report. Prody's blocking wait is resolved there.
+
+# Release and installation (2026-12-02 ~17:25Z)
+
+- `65fac65` published as npm beta `0.2.51-beta.20261202-172207.65fac65` (Actions 46933002309 success);
+  tarball SHA-512 `nDfz3NEErWNNqnLCt0GHV56Frfr1yZpwqesno1ET7elg4auwR+riYGqX8KuK723hCt1Y4hPF9gw6RUP9Igo99A==`;
+  the five changed files matched Git bytes.
+- Hash-checked install on all seven roots; official router restarts: Andy 94176→73520, KOBE 12344→10848,
+  Prody 1732→12992, Betty 5400→14152, Poseidon 23436→31088. Celly files installed (register.js `60c26c38c5cd`).
+- The mod fix only loads when the CLI process restarts; Betty and Prody CLIs were restarted through the router's
+  official restart endpoint at 17:30Z and their transcripts resumed at 17:28-17:31Z.
+- Celly's router exited at 17:21:55Z (`launch_phase_end ... result=error error_type=SystemExit`,
+  `launch_lease_release ... not_owned`) and nothing listens on 9385 now; that account's launcher is gone, so Celly cannot
+  be restarted from this session.
+
 # Not yet established
 
 - Why `$.session.repo()` returned no root after the shell directory changed (engine root vs. process cwd semantics documented in the engine type file: `$.session.repo()` uses the session's project root; a shell `cd` does not move it).
