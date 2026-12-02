@@ -1088,6 +1088,8 @@ class WorkHttpController:
             pin = source.get("review_pin")
             if isinstance(pin, str) and re.fullmatch(r"rp1:[0-9a-f]{64}", pin):
                 row["review_pin"] = pin
+            if source.get("rework_limit_reached") is True:
+                row["rework_limit_reached"] = True
             blocked = source.get("blocked")
             if isinstance(blocked, dict) and isinstance(blocked.get("code"), str):
                 # Code only: a stage-failure message can carry host paths.

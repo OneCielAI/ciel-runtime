@@ -2324,6 +2324,7 @@ function parallelReviewView(row, version = null) {
         changed_count:ws.changed_files.length } : {}),
       ...(ws.diff_stat ? { diff_stat:clipped(ws.diff_stat, 1200) } : {}) } : null,
     state:parallelReviewState(row),
+    ...(row?.rework_limit_reached === true ? { rework_limit_reached:true } : {}),
     ...(Number.isInteger(version) ? { expected_finalization_version:version } : {}),
   }
   const pin = Number.isInteger(version) ? reviewPinOf(row) : undefined
@@ -2433,6 +2434,7 @@ async function finishParallelWake($, leaseId, attemptId, text, mode) {
 async function scheduleParallelWake($, source, review, mode) {
   const leaseId = parallelReviewId(source)
   if (!leaseId || parallelWakeFlights.has(leaseId)) return
+  if (source?.rework_limit_reached === true || parallelReviewExhausted(review)) return
   const durable = String(source?.wake?.state || '')
   if (durable && !['pending','failed'].includes(durable)) {
     // Already appended by its attempt: deliver it to a changed conversation
@@ -2575,20 +2577,32 @@ async function stopParallelStatus($) {
 // turn, that row and version is not gated again in this turn; a new version or
 // a new main turn gates it again. Keyed by lease, holding {turn, version}.
 const refusedParallelReviews = new Map()
+const noticedExhaustedReviews = new Set()
 function parallelReviewRowVersion(leaseId) {
   const row = pendingParallelReviews.find(r => r.lease_id === leaseId)
   const version = row?.expected_finalization_version ?? pendingParallelReviewVersion
   return Number.isInteger(version) ? version : null
 }
-function noteRefusedParallelReview(leaseId, requestedVersion) {
+function noteRefusedParallelReview(leaseId, requestedVersion, reason = '') {
   if (typeof leaseId !== 'string' || !leaseId) return
+  const row = pendingParallelReviews.find(r => r.lease_id === leaseId)
   const versions = new Set([parallelReviewRowVersion(leaseId), Number.isInteger(requestedVersion) ? requestedVersion : null]
     .filter(v => v !== null))
+  const pin = row?.expected_review_pin || null
+  const persistent = /rework limit reached/i.test(String(reason || ''))
   refusedParallelReviews.delete(leaseId)
-  refusedParallelReviews.set(leaseId, { turn:mainTurnEpoch, versions })
+  refusedParallelReviews.set(leaseId, { turn:mainTurnEpoch, versions, pin, persistent })
   while (refusedParallelReviews.size > 200) refusedParallelReviews.delete(refusedParallelReviews.keys().next().value)
 }
+function parallelReviewExhausted(row) {
+  if (!row || typeof row !== 'object') return false
+  if (row.rework_limit_reached === true) return true
+  const held = refusedParallelReviews.get(row.lease_id)
+  if (!held || held.persistent !== true) return false
+  return !held.pin || !row.expected_review_pin || held.pin === row.expected_review_pin
+}
 function parallelReviewRefusedNow(row) {
+  if (parallelReviewExhausted(row)) return true
   const held = refusedParallelReviews.get(row.lease_id)
   const version = row.expected_finalization_version ?? pendingParallelReviewVersion
   return !!held && held.turn === mainTurnEpoch && held.versions.has(version)
@@ -2629,6 +2643,7 @@ function remindPendingReviews($) {
   for (const id of [...reviewFirstSeen.keys()]) if (!byId.has(id)) reviewFirstSeen.delete(id)
   noteReviewsSeen(byId.keys(), now)
   const rows = [...byId.values()].filter(row => !sidePromptPending('parallel:' + row.lease_id)
+    && !parallelReviewExhausted(row)
     && now - reviewFirstSeen.get(row.lease_id) >= REVIEW_REMIND_MS)
   if (!rows.length) return
   const key = rows.map(row => row.lease_id).sort().join(',')
@@ -2648,6 +2663,14 @@ function parallelReviewGate(identity, fresh) {
   const rows = waiting.filter(row => !parallelReviewRefusedNow(row))
   if (!rows.length) {
     if (!waiting.length) return null
+    if (waiting.every(parallelReviewExhausted)) {
+      const key = waiting.map(row => String(row.lease_id) + ':' + String(row.expected_review_pin || '')).sort().join(',')
+      if (noticedExhaustedReviews.has(key)) return null
+      noticedExhaustedReviews.add(key)
+      while (noticedExhaustedReviews.size > 200) noticedExhaustedReviews.delete(noticedExhaustedReviews.values().next().value)
+      return { notice: 'Ciel Work: ' + waiting.length + ' result' + (waiting.length === 1 ? '' : 's')
+        + ' reached the rework limit and remain pending review; Stop is not held while rework is exhausted. /work-mode parallel' }
+    }
     return { notice: 'Ciel Work: ' + waiting.length + ' result' + (waiting.length === 1 ? '' : 's')
       + ' still await main review, but this turn\'s decision was refused, so Stop is not held again for '
       + (waiting.length === 1 ? 'it' : 'them') + ' until the review changes or a new turn starts. /work-mode parallel' }
@@ -3393,7 +3416,7 @@ async function parallelToolCall($, e, next) {
       // and is logged once per (lease, finalization version).
       if (mainSide === 'work_parallel_item_review') {
         const refusedLease = args.lease_id ?? args.review_id
-        noteRefusedParallelReview(refusedLease, args.expected_finalization_version)
+        noteRefusedParallelReview(refusedLease, args.expected_finalization_version, error?.message || error)
         if (typeof refusedLease === 'string' && FAILURE_LEASE.test(refusedLease)) {
           const version = Number.isInteger(args.expected_finalization_version) ? args.expected_finalization_version
             : parallelReviewRowVersion(refusedLease)

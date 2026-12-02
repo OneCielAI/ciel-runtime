@@ -970,8 +970,13 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
             raw = raw_reviews[row["lease_id"]]
             row["updated_at"] = raw["updated_at"]
             if raw.get("decision") is None:
+                from .work_parallel import rework_admission
                 from .work_parallel_finalization import review_pin
                 row["review_pin"] = review_pin(raw)
+                code, _ = rework_admission(ledger_now, row["lease_id"], now=time.time(),
+                                           grant=_rework_grant(store, ledger_now, row["lease_id"]))
+                if code == "rework_limit":
+                    row["rework_limit_reached"] = True
             merged.append(row)
         ended = []
         for key in active_side:

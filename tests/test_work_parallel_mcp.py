@@ -450,6 +450,37 @@ class WorkParallelMCPTests(unittest.TestCase):
         self.assertTrue(result["slot_released"])
         self.assertTrue(m._approval_changed(m.coordination(store).read(), board, reserved["lease_id"]))
 
+    def test_pending_review_projection_marks_rework_limit_reached_and_clears_when_raised(self):
+        store, board, config, run = self.env
+        run("configure", {}, changes={"enabled": True, "max_rework": 1, "launches_per_minute": 20})
+        reserved = run("event", {"fork": True}, event="reserve", item_id="n3", priority="P1")
+        ident = reserved["lease_id"]
+        run("event", {"host_id": "agent-1", "agent_name": "work-n3"}, event="bind", lease_id=ident)
+        with patch.object(m, "ledger", return_value=store):
+            class Board:
+                def read(_self): return board
+            m.report({"lease_id": ident, "worker_token": reserved["worker_token"], "event": "result",
+                      "artifact": "b" * 64, "evidence": "gen2",
+                      "detail": {"summary": "gen2", "coverage": [{"item_id": "n3", "verified": False}],
+                                 "verification": "failed Q14"}}, Board(), config)
+        # Mark lease rework=1 (at max_rework=1) and observe idle so the real pending review is published.
+        def bump_rework(doc):
+            doc["leases"][ident]["rework"] = 1
+        store._change(bump_rework, store.read()["version"])
+        run("event", {}, event="native_observation",
+            rows=[{"lease_id": ident, "agent_id": "agent-1", "agent_name": "work-n3", "status": "idle"}],
+            complete=True, expected_evidence_version=m.native_evidence(store).read()["version"])
+        projected = m.project(store, SCOPE, board)
+        rows = projected["review"]["pending"]
+        self.assertEqual(1, len(rows))
+        self.assertEqual("pending", rows[0]["state"])
+        self.assertTrue(rows[0].get("rework_limit_reached"), rows[0])
+        self.assertRegex(rows[0].get("review_pin") or "", r"^rp1:[0-9a-f]{64}$")
+        # Raising max_rework clears rework_limit_reached immediately on next projection.
+        run("configure", {}, changes={"max_rework": 2})
+        projected2 = m.project(store, SCOPE, board)
+        self.assertNotIn("rework_limit_reached", projected2["review"]["pending"][0])
+
     def test_reserve_next_skips_waiting_leaf_and_returns_next_runnable(self):
         store, board, config, run = self.env
         board["nodes"][2]["waiting_on"] = "review"

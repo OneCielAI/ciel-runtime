@@ -2003,3 +2003,64 @@ test('exit-contract salvage never sends a second message that revives a revoked 
   expect(sends.filter(x => x.to === 'fork-salv-1').length).toBe(1)
   expect(s.tools.some(e => e.tool === 'TaskStop' && e.task_id === 'fork-salv-1')).toBe(true)
 })
+
+// Andy 2026-12-02 (n3244 353d1ea7): a failed result at max_rework (2/2) stays
+// pending because main cannot approve it and rework is refused. Stop must not
+// loop across turns or unrelated finalization_version bumps, while normal
+// pending reviews still gate Stop.
+test('rework-limit-exhausted pending review does not loop Stop across turns or version bumps', { timeoutMs: 30000 }, async ($, on) => {
+  const s = hints(on); const clock = mock.clock(on)
+  on('classic.Stop', () => ({}))
+  s.gateReply = () => ({ interval_minutes: 999, queued: false, reason: 'no_gates' })
+  let finVersion = 5448
+  const pin = 'rp1:' + 'a'.repeat(64)
+  let reworkLimitReached = true
+  let extraPending = false
+  const wakes: string[] = []
+  s.parallelEvent = args => {
+    if (args.event === 'review_wake') wakes.push(String(args.lease_id || ''))
+    return { recorded: true }
+  }
+  s.parallelStatus = () => ({
+    version: 11482, active_device: 0, policy: { enabled: true, paused: false, max_rework: 2 },
+    leases: {}, coordination: { runs: [], receipts: [] }, fork_api_errors: {},
+    review: {
+      version: finVersion,
+      pending: [
+        {
+          lease_id: '353d1ea71a275a9bd22d77398f4a60a1', item_id: 'n3244', priority: 'P1',
+          state: 'pending', decision: null, artifact: 'b'.repeat(64), receipt_digest: 'c'.repeat(64),
+          summary: 'Q14 failed', review_pin: pin, wake: { state: 'pending' },
+          ...(reworkLimitReached ? { rework_limit_reached: true } : {}),
+        },
+        ...(extraPending ? [{
+          lease_id: '99999999999999999999999999999999', item_id: 'n3317', priority: 'P1',
+          state: 'pending', decision: null, artifact: 'd'.repeat(64), receipt_digest: 'e'.repeat(64),
+          summary: 'ready for review', review_pin: 'rp1:' + 'f'.repeat(64), wake: { state: 'appended' },
+        }] : []),
+      ],
+    },
+  })
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
+  await clock.advance(1)
+  // Exhausted review does not schedule a review wake or block Stop.
+  expect(wakes).toEqual([])
+  const stop1 = await $.classic.Stop(STOP)
+  expect(stop1.block).toBeUndefined()
+  // Next turn + bumped finalization_version (unrelated review activity): still no Stop block.
+  await $.turn.start({ turnId: 'turn-2', text: 'next' })
+  finVersion = 5457
+  const stop2 = await $.classic.Stop(STOP)
+  expect(stop2.block).toBeUndefined()
+  // Adding a normal pending review still blocks Stop for that normal row only.
+  extraPending = true
+  const stop3 = await $.classic.Stop(STOP)
+  expect(stop3.block).toContain('n3317')
+  expect(stop3.block).not.toContain('n3244')
+  // Once max_rework is raised (rework_limit_reached clears), Stop gates n3244 again.
+  extraPending = false
+  reworkLimitReached = false
+  finVersion = 5460
+  const stop4 = await $.classic.Stop(STOP)
+  expect(stop4.block).toContain('n3244')
+})
