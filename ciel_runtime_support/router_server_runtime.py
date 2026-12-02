@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import socket
 import socketserver
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,8 +18,17 @@ ROUTER_REQUEST_QUEUE_SIZE = 256
 
 def _server_factory_with_backlog(factory: Callable[..., Any], backlog: int = ROUTER_REQUEST_QUEUE_SIZE) -> Callable[..., Any]:
     if isinstance(factory, type) and issubclass(factory, socketserver.TCPServer):
-        if int(getattr(factory, "request_queue_size", 5)) < backlog:
-            return type(f"{factory.__name__}Backlog{backlog}", (factory,), {"request_queue_size": backlog})
+        class RouterTCPServer(factory):
+            request_queue_size = max(int(factory.request_queue_size), backlog)
+
+            def server_bind(self):
+                # Windows SO_REUSEADDR can bind over another listener.
+                if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
+                    self.allow_reuse_address = False
+                    self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+                super().server_bind()
+
+        return RouterTCPServer
     return factory
 
 
@@ -77,8 +87,6 @@ class RouterServerRuntime:
             self.state.ensure_administrative_token()
         if self.state.remote_bridge_enabled(runtime_config):
             self.state.ensure_bridge_token()
-        self.config.pid_path.write_text(str(self.state.current_pid()))
-        self.effects.chmod(self.config.pid_path, 0o600)
         level = self.state.current_log_level()
         source = self._log_level_source()
         self.effects.stderr.write(
@@ -108,8 +116,11 @@ class RouterServerRuntime:
             self.effects.stderr.write(f"{line}\n")
         self.effects.stderr.flush()
         self.effects.start_watchdog(server)
-        self.effects.start_services()
+        pid = str(self.state.current_pid())
+        self.config.pid_path.write_text(pid)
+        self.effects.chmod(self.config.pid_path, 0o600)
         try:
+            self.effects.start_services()
             server.serve_forever()
         finally:
             self.effects.stop_services()

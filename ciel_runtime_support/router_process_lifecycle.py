@@ -219,6 +219,19 @@ def start_router_if_needed(
             state.ensure_port_available("version_mismatch", health)
     else:
         state.ensure_port_available("pre_spawn", None)
+    spawn_router(config=config, identity=identity, spawn=spawn, executable=executable,
+                 entrypoint=entrypoint, log_path=log_path, platform_name=platform_name, log_event=state.log)
+    return True
+
+
+def spawn_router(
+    *, config: RouterProcessConfig, identity: RouterStartupIdentity, spawn: RouterSpawnPorts,
+    executable: str, entrypoint: Path, log_path: Path, platform_name: str,
+    log_event: Callable[[str, str], None],
+    recovery_workspace: str | None = None,
+    ready: Callable[[int], bool] | None = None,
+) -> int:
+    """Start one child without stopping any existing process."""
     config.config_dir.mkdir(parents=True, exist_ok=True)
     command = [executable, str(entrypoint), "serve"]
     kwargs: dict[str, Any] = {}
@@ -228,17 +241,19 @@ def start_router_if_needed(
             kwargs["creationflags"] = flags
     else:
         kwargs["start_new_session"] = True
-    state.log("INFO", f"router_check_state running=False spawn=True base={config.router_base}")
+    log_event("INFO", f"router_check_state running=False spawn=True base={config.router_base}")
     environment = spawn.environment()
     environment["CIEL_RUNTIME_MANAGED_ROUTER"] = "1"
-    environment["CIEL_RUNTIME_ROUTER_OWNER_PID"] = str(spawn.process_id())
-    environment["CIEL_RUNTIME_LAUNCH_CWD"] = str(Path.cwd())
+    environment["CIEL_RUNTIME_ROUTER_OWNER_PID"] = str(spawn.process_id() if recovery_workspace is None else 0)
+    environment["CIEL_RUNTIME_LAUNCH_CWD"] = str(Path.cwd()) if recovery_workspace is None else recovery_workspace
+    if recovery_workspace is not None:
+        kwargs['cwd'] = recovery_workspace
     environment["CIEL_RUNTIME_ROUTER_PORT"] = str(config.router_port)
     provenance = (
         f"version={identity.version} source={identity.source_fingerprint} "
         f"executable={executable} entrypoint={entrypoint} log_path={log_path}"
     )
-    state.log("INFO", f"router_spawn_start base={config.router_base} {provenance}")
+    log_event("INFO", f"router_spawn_start base={config.router_base} {provenance}")
     with log_path.open("ab", buffering=0) as log:
         child = spawn.popen(
             command,
@@ -251,9 +266,15 @@ def start_router_if_needed(
     started_at = spawn.now()
     deadline = started_at + 30
     while spawn.now() < deadline:
-        if spawn.router_up():
-            state.log("INFO", f"router_spawned running=True base={config.router_base} elapsed={spawn.now()-started_at:.1f}s")
-            return True
+        if ready is None:
+            is_ready = spawn.router_up()
+        else:
+            if child.poll() is not None:
+                break
+            is_ready = ready(child.pid)
+        if is_ready:
+            log_event("INFO", f"router_spawned running=True base={config.router_base} elapsed={spawn.now()-started_at:.1f}s")
+            return child.pid
         spawn.sleep(0.5)
     # Observe only the launch-owned handle. Do not read arbitrary router output
     # into the error: logs may contain provider responses or credentials.
@@ -263,7 +284,7 @@ def start_router_if_needed(
         f"state={'child_exited' if returncode is not None else 'health_timeout'} "
         f"elapsed={spawn.now()-started_at:.1f}s {provenance}"
     )
-    state.log("ERROR", f"router_spawn_failed {failure}")
+    log_event("ERROR", f"router_spawn_failed {failure}")
     raise RuntimeError(f"ciel-runtime router did not start ({failure}). See {log_path}")
 
 

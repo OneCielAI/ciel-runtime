@@ -64,6 +64,26 @@ class RouterServerRuntimeTests(unittest.TestCase):
             self.assertIn("bridge-token", events)
             self.assertIn("serve", events)
 
+    def test_bind_failure_preserves_existing_pid_record(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pid_path = root / 'router.pid'
+            pid_path.write_text('42')
+
+            def occupied(_address, _handler):
+                raise OSError('port occupied')
+
+            runtime = RouterServerRuntime(
+                RouterServerConfig(root, pid_path, 8787, 'base', root / 'level', {}, object()),
+                RouterServerStatePorts(dict, lambda: None, lambda _: '127.0.0.1',
+                    lambda: 20, lambda: 43, lambda _: None, lambda _: False,
+                    lambda _: False, lambda: '', lambda: ''),
+                RouterServerEffects(lambda *_: None, io.StringIO(), occupied, lambda _: None, lambda _: []),
+            )
+            with self.assertRaisesRegex(OSError, 'port occupied'):
+                runtime.run()
+            self.assertEqual(pid_path.read_text(), '42')
+
     def test_server_transport_is_configured_before_watchdog_and_services(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

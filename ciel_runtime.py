@@ -3765,7 +3765,8 @@ def cmd_restart_router(args: argparse.Namespace) -> int:
     ports = RestartPorts(router_port_listener_pids, _process_identity,
                          lambda pid: owned_by_registered_launcher(
                              pid, ROUTER_CLIENTS_DIR, ROUTER_PORT, ROUTER_WORKSPACE, _process_command_line),
-                         terminate_generation, router_health, router_health_config_matches_current, router_log)
+                         terminate_generation, router_health, router_health_config_matches_current, router_log,
+                         start=start_recovery_router)
     try:
         result = restart_owned_router(PID_PATH, args.reason, ports)
     except (OSError, RuntimeError) as exc:
@@ -4202,6 +4203,24 @@ def run_prelaunch_menu(passthrough: list[str], skip_menu: bool = False, force_me
         subprocess.call([sys.executable, *sys.argv])
         return PRELAUNCH_CANCEL
     return result
+
+def start_recovery_router() -> int:
+    from ciel_runtime_support.router_process_lifecycle import spawn_router
+
+    def ready(pid: int) -> bool:
+        health = router_health()
+        return bool(health and health.get('pid') == pid and router_health_config_matches_current(health)
+                    and workspace_identity(health.get('workspace')) == ROUTER_WORKSPACE)
+
+    return spawn_router(
+        config=router_process_config(),
+        identity=RouterStartupIdentity(version=VERSION, source_fingerprint=SOURCE_FINGERPRINT),
+        spawn=RouterSpawnPorts(popen=subprocess.Popen, router_up=router_up, now=time.time, sleep=time.sleep,
+                               process_id=os.getpid, environment=os.environ.copy),
+        executable=sys.executable, entrypoint=Path(__file__).resolve(), log_path=LOG_PATH,
+        platform_name=os.name, log_event=router_log, recovery_workspace=ROUTER_WORKSPACE, ready=ready,
+    )
+
 
 def start_router_if_needed(*, replace_active_clients: bool = True) -> bool:
     """Enforce one router and one active runtime per workspace folder."""

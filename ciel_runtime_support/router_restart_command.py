@@ -21,6 +21,7 @@ class RestartPorts:
     health: Callable[[], dict[str, Any] | None]
     matches: Callable[[dict[str, Any] | None], bool]
     log: Callable[[str, str], None]
+    start: Callable[[], int] | None = None
 
 
 def terminate_generation(pid: int, generation: str) -> bool:
@@ -102,11 +103,25 @@ def restart_owned_router(pid_path: Path, reason: str, ports: RestartPorts, *, wa
         def read_pid():
             try:
                 return int(pid_path.read_text(encoding='ascii').strip())
-            except (OSError, ValueError):
+            except (FileNotFoundError, ValueError):
                 return 0
         pid = read_pid()
         generation = ports.identity(pid) if pid > 1 else None
-        if not generation or ports.listeners() != [pid] or not ports.owned(pid):
+        listeners = ports.listeners()
+        if not listeners and ports.start is not None:
+            if generation or ports.health() is not None:
+                raise RuntimeError('router is not confirmed down; no process was signalled')
+            ports.log('WARN', f'router_cold_recovery_requested reason={reason!r}')
+            new_pid = ports.start()
+            health = ports.health()
+            if (type(new_pid) is not int or new_pid <= 1 or not health
+                    or health.get('pid') != new_pid or not ports.matches(health)
+                    or read_pid() != new_pid or ports.listeners() != [new_pid]):
+                raise RuntimeError('router startup health was not confirmed')
+            stamp.write_text(str(time.time()), encoding='ascii')
+            ports.log('INFO', f'router_cold_recovery_ready pid={new_pid}')
+            return {'previous_pid': None, 'pid': new_pid, 'version': health.get('version'), 'started': True}
+        if not generation or listeners != [pid] or not ports.owned(pid):
             raise RuntimeError('managed router ownership could not be verified')
         health = ports.health()
         if health is not None and (not ports.matches(health) or health.get('pid') != pid):
