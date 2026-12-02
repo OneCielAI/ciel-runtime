@@ -157,8 +157,9 @@ def _validate_detail(kind, body):
         _require_fields(body, "handoff", ("done", "remaining", "blockers", "workspace", "next_step"))
         for field in ("done", "remaining", "blockers"):
             _bounded_strings(body[field], "handoff " + field)
-        # A host salvage of a lease reserved without a workspace records None.
-        _workspace(body["workspace"], optional=kind == "host_salvage")
+        # Both a worker handoff and a host salvage can come from an assignment
+        # without a Git worktree. The report boundary checks the lease binding.
+        _workspace(body["workspace"], optional=True)
         _require_text(body["next_step"], "handoff", "next_step")
     elif kind == "question":
         _require_fields(

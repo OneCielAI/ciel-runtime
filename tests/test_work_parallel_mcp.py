@@ -415,6 +415,24 @@ class WorkParallelMCPTests(unittest.TestCase):
                     "plan_version": 7, "artifact": "a" * 64, "evidence": "replay"},
                     Board(), config)
 
+    def test_unconfined_worker_can_handoff_without_a_workspace(self):
+        store, board, config, run = self.env
+        run("configure", {}, changes={"enabled": True})
+        reserved = run("event", {"fork": True}, event="reserve", item_id="n1", priority="P1")
+        ident = reserved["lease_id"]
+        run("event", {"host_id": "agent-1", "agent_name": "work-auto-fixture"}, event="bind", lease_id=ident)
+        class Board:
+            def read(_self): return board
+        detail = {"done": [], "remaining": ["n1"], "blockers": ["No repository workspace was assigned"],
+                  "workspace": None, "next_step": "Requeue in the corrected repository"}
+        with patch.object(m, "ledger", return_value=store):
+            result = json.loads(m.report({"lease_id": ident, "worker_token": reserved["worker_token"],
+                "event": "handoff", "evidence": "Zero-write handoff for repository reassignment",
+                "detail": detail}, Board(), config))
+        self.assertEqual("unreported", result["state"])
+        self.assertTrue(result["slot_released"])
+        self.assertEqual("handoff", m.coordination(store).read()["runs"][ident]["exit"]["kind"])
+
     def test_unrelated_board_change_does_not_invalidate_scoped_assignment(self):
         store, board, config, run = self.env
         reserved = run("event", {"fork": True, "dispatch_name": "work-n3"},

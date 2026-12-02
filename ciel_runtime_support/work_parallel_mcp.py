@@ -1604,6 +1604,10 @@ def _worker_event(store, board_store, lease, args):
             detail = args.get("detail")
             if not isinstance(detail, dict):
                 raise WorkParallelError("structured handoff detail required")
+            if lease.get("workspace") is not None and detail.get("workspace") is None:
+                raise WorkParallelError("bound worktree handoff requires its workspace snapshot")
+            if lease.get("workspace") is None and detail.get("workspace") is not None:
+                raise WorkParallelError("handoff has no bound worktree; set detail.workspace to null")
             cstate = coord.read()
             _, receipt_digest = coord.persist_receipt(lease["id"], "handoff", detail,
                                                       expected_version=cstate["version"])
