@@ -21,11 +21,11 @@ from .work_parallel import (MISSING_FILE, TERMINAL_STATES, UNFINISHED_LEASE_REFE
                             WorkParallelConflict, WorkParallelError, WorkParallelStateUnavailable, digest, integer,
                             item_key, number, read_raw_json, require, sidecar_lease_refs, text, unique_object)
 
-MAX_BYTES = 2_097_152
+MAX_BYTES = 12 * 1024 * 1024
 MAX_ROOTS = 2_000
-MAX_RUNS = 4_000
-MAX_RECEIPTS = 8_000
-MAX_DETAILS = 4_000
+MAX_RUNS = 12_000
+MAX_RECEIPTS = 32_000
+MAX_DETAILS = 16_000
 MAX_ARCHIVE = 1_000
 MAX_DIAGNOSTICS = 200
 MAX_ARRAY = 100
