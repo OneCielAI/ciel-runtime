@@ -3716,6 +3716,30 @@ async function workspaceRepoRoot($, ...hints) {
     workspaceRepoCache.set(dir, root)
     if (root) return root
   }
+  // The session cwd can be a home folder while this conversation's earlier
+  // leases were confined to a repository worktree (Prody 2026-12-02: cwd
+  // prody-ai, every earlier lease under work\sgswms\.claude\worktrees\…).
+  // Reuse that repository: a Work worktree path names it exactly.
+  try {
+    const status = await hostStatus($)
+    for (const lease of Object.values(status?.leases || {})) {
+      const path = lease?.workspace?.path
+      if (typeof path !== 'string' || !path) continue
+      const matched = /^(.*?)[\\/]\.claude[\\/]worktrees[\\/]/i.exec(path)
+      if (!matched) continue
+      const candidate = matched[1]
+      const key = 'repo:' + candidate
+      let root = workspaceRepoCache.has(key) ? workspaceRepoCache.get(key) : undefined
+      if (root === undefined) {
+        try {
+          const r = await $.process.run(['git', '-C', candidate, 'rev-parse', '--show-toplevel'], { timeoutMs: 15000 })
+          root = r?.exitCode === 0 && typeof r.stdout === 'string' && r.stdout.trim() ? r.stdout.trim() : null
+        } catch { root = null }
+        workspaceRepoCache.set(key, root)
+      }
+      if (root) return root
+    }
+  } catch {}
   return null
 }
 async function parallelP0Spawn($) {
