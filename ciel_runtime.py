@@ -4284,7 +4284,7 @@ def previous_launch_state_for_cwd(cwd_key: str) -> dict[str, Any]: return launch
 def last_launch_runtime() -> str: return project_last_launch_runtime(launch_state_repository(), current_launch_cwd_key())
 def record_launch_state_for_cwd(cwd_key: str, provider: str, mode: str, model: str) -> None: launch_state_repository().record(cwd_key, provider, mode, model)
 
-def launch_grok(passthrough=None, *, skip_menu=True, force_menu=False, update_check=True, self_update_check=True):
+def launch_grok(passthrough=None):
     return _launch_grok(passthrough, find_executable=find_executable, load_config=load_config, get_current_provider=get_current_provider,
                         provider_primary_api_key=provider_primary_api_key, has_passthrough_option=has_passthrough_option,
                         materialize_runtime_command=materialize_runtime_command, record_launch_state_for_cwd=record_launch_state_for_cwd,

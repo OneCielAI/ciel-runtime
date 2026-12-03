@@ -37,7 +37,7 @@ def migrate_on_start(config_dir, router_log) -> None:
     """Move this workspace's Work ledger to SQLite before the router starts."""
     try:
         status = WorkParallelStore(Path(config_dir) / "work-parallel.json").migrate_storage()
-        if status not in ("absent", "already"):
+        if status != "already":
             router_log("INFO", f"work_ledger_migrated storage=sqlite status={status}")
     except (OSError, ValueError) as exc:
         router_log("ERROR", f"work_ledger_migration_failed error={type(exc).__name__}: {exc}")

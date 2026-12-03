@@ -857,13 +857,7 @@ def dispatch_cli(argv: list[str], services: CliServices) -> int:
             self_update_check=self_update_check,
         )
     if runtime == "grok":
-        return launch_grok(
-            passthrough,
-            skip_menu=skip_menu,
-            force_menu=force_menu,
-            update_check=update_check,
-            self_update_check=self_update_check,
-        )
+        return launch_grok(passthrough)
     if runtime == "zcode":
         return launch_zcode(
             passthrough,
