@@ -5,6 +5,7 @@ import copy
 import hashlib
 import json
 import sqlite3
+import stat
 import time
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -22,7 +23,8 @@ def _encode(value):
 
 class SqliteStateBackend:
     def __init__(self, json_path: Path, *, validate=None, terminal_states=()):
-        self.json_path = Path(json_path).resolve()
+        json_path = Path(json_path)
+        self.json_path = json_path.parent.resolve() / json_path.name
         self.db_path = sqlite_path_for(self.json_path)
         self.validate = validate
         self.terminal_states = terminal_states
@@ -85,7 +87,7 @@ class SqliteStateBackend:
         db.execute('INSERT INTO legacy_import(digest,source,status,deferred,observed_at) VALUES(?,?,?,?,?)',
                    (self._legacy_digest(source), _encode(source), status, _encode(deferred), time.time()))
 
-    def _reconcile_legacy(self, db, source):
+    def _reconcile_legacy(self, db, source, *, current):
         table = db.execute("SELECT 1 FROM sqlite_master WHERE name='legacy_import' AND type='table'").fetchone()
         prior = db.execute('SELECT digest,source FROM legacy_import ORDER BY seq DESC LIMIT 1').fetchone() if table else None
         if prior and prior[0] == self._legacy_digest(source):
@@ -95,7 +97,6 @@ class SqliteStateBackend:
                 self._record_source(db, None, 'baseline', [])
             # An absent file does not reset the last known source baseline.
             return 'already'
-        current = self._load(db)
         previous = json.loads(prior[1]) if prior else None
         base = previous['leases'] if previous else {}
         incoming = source['leases']
@@ -148,17 +149,34 @@ class SqliteStateBackend:
     def _migrate_once(self, load_legacy) -> str:
         from .durable_file_lock import exclusive_file_lock
 
-        # Always take SQLite before the legacy lock. The latter protects the
-        # source snapshot through commit, not later writes by older binaries.
+        # Keep the legacy writer lock through commit and retirement. A crash
+        # between them leaves the source for an idempotent retry at next start.
         with self._transaction(write=True) as db, exclusive_file_lock(self.json_path):
+            try:
+                original = self.json_path.lstat()
+            except FileNotFoundError:
+                original = None
+            if original is not None and (not stat.S_ISREG(original.st_mode)
+                    or getattr(original, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+                raise WorkParallelStateUnavailable('legacy Work ledger must be a regular file')
             if self._initialized(db):
-                if db.execute('SELECT 1 FROM ledger WHERE id=1').fetchone() is None:
-                    raise WorkParallelStateUnavailable('Work SQLite ledger metadata missing')
-                source = load_legacy() if self.json_path.exists() else None
-                status = self._reconcile_legacy(db, source)
+                current = self._load(db)
+                source = load_legacy() if original is not None else None
+                status = self._reconcile_legacy(db, source, current=current)
             else:
                 status = self._initialize(db, load_legacy)
             db.commit()
+            if original is not None:
+                if db.execute('PRAGMA quick_check').fetchall() != [('ok',)]:
+                    raise WorkParallelStateUnavailable('SQLite verification failed; legacy Work ledger retained')
+                try:
+                    observed = self.json_path.lstat()
+                except FileNotFoundError:
+                    return status
+                fields = ('st_dev', 'st_ino', 'st_mode', 'st_size', 'st_mtime_ns', 'st_ctime_ns')
+                if any(getattr(original, k) != getattr(observed, k) for k in fields):
+                    raise WorkParallelConflict('legacy Work ledger changed during import; retry')
+                self.json_path.unlink()
             return status
 
     def _load(self, db):

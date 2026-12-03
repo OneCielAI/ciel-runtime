@@ -37,7 +37,7 @@ class SqliteMigrationTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
 
-    def test_legacy_json_is_migrated_once_and_kept(self):
+    def test_legacy_json_is_migrated_once_then_removed(self):
         path = self.root / "parallel.json"
         row = _lease("a")
         doc = _doc({"a": row}, version=7)
@@ -48,9 +48,9 @@ class SqliteMigrationTests(unittest.TestCase):
         self.assertEqual("already", store.migrate_storage())
         self.assertEqual(7, store.read()["version"])
         self.assertIn("a", store.read()["leases"])
-        original = path.read_bytes()
+        self.assertFalse(path.exists())
         store.bind("a", "host-1", expected_version=7)
-        self.assertEqual(original, path.read_bytes())
+        self.assertFalse(path.exists())
         self.assertEqual("running", WorkParallelStore(path).read()["leases"]["a"]["state"])
 
     def test_later_legacy_import_preserves_live_leases_and_archived_ids(self):
@@ -74,14 +74,13 @@ class SqliteMigrationTests(unittest.TestCase):
         source['leases']['new'] = dict(ended, id='new', item_id='n2')
         source['version'] += 1
         path.write_text(json.dumps(source), encoding='utf-8')
-        original = path.read_bytes()
         reopened = WorkParallelStore(path)
         self.assertEqual('reimported', reopened.migrate_storage())
         state = reopened.read()
         self.assertEqual(10, state['version'])
         self.assertEqual({'active', 'new'}, set(state['leases']))
         self.assertEqual('sqlite-worker', state['leases']['active']['host_id'])
-        self.assertEqual(original, path.read_bytes())
+        self.assertFalse(path.exists())
         self.assertEqual('already', reopened.migrate_storage())
         with closing(sqlite3.connect(sqlite_path_for(path))) as db:
             raw, deferred = db.execute('SELECT source,deferred FROM legacy_import ORDER BY seq DESC').fetchone()
@@ -129,6 +128,22 @@ class SqliteMigrationTests(unittest.TestCase):
             statuses = list(pool.map(launch, range(20)))
         self.assertEqual(1, statuses.count("migrated"))
         self.assertEqual(19, statuses.count("already"))
+
+    def test_removal_failure_keeps_valid_sqlite_and_retries_without_reimport(self):
+        from unittest.mock import patch
+
+        path = self.root / 'parallel.json'
+        doc = _doc({'a': _lease('a')}, version=7)
+        path.write_text(json.dumps(doc), encoding='utf-8')
+        store = WorkParallelStore(path)
+        with patch.object(Path, 'unlink', side_effect=PermissionError('fixture')):
+            with self.assertRaises(PermissionError):
+                store.migrate_storage()
+        self.assertTrue(path.is_file())
+        self.assertEqual(doc, store.read())
+        self.assertEqual('already', store.migrate_storage())
+        self.assertFalse(path.exists())
+        self.assertEqual(doc, store.read())
 
     def test_unreadable_json_is_left_untouched(self):
         path = self.root / "parallel.json"

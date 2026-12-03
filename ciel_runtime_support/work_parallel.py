@@ -408,7 +408,8 @@ class WorkParallelStore:
     version. Terminal history is retained; admission fails closed at the bound.
     """
     def __init__(self, path: Path):
-        self.path = Path(path).resolve()
+        path = Path(path)
+        self.path = path.parent.resolve() / path.name
         self._lock = threading.RLock()
 
     def _read(self):
