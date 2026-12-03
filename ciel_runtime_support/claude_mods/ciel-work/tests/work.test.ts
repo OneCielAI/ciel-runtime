@@ -436,12 +436,18 @@ function continuing(on, extra = {}) {
   return s
 }
 test('identical blockers survive unrelated version changes without repeated reassessment', async ($, on) => {
-  const s = continuing(on, { discovery: { enabled: false }, continuation: { actionable: 0, next: null,
+  const s = continuing(on, { discovery: { enabled: true, instruction: 'Find independent work' }, continuation: { actionable: 0, next: null,
     waiting: [{ id: 'n586', waiting_on: 'connector' }], blocked: 0 } })
-  let running = 1
-  s.parallelStatus = () => ({ ...HOST_REPLIES.work_parallel_status, forks: { available: true, confirmed_count: running } })
+  let forks: Record<string, unknown> = { available: true, confirmed_count: 1 }
+  s.parallelStatus = () => ({ ...HOST_REPLIES.work_parallel_status, forks })
   expect((await $.classic.Stop(STOP)).block).toBeUndefined()
-  running = 0
+  forks = { available: true, confirmed_count: 0, waiting: [{ native: { status: 'running' } }] }
+  expect((await $.classic.Stop(STOP)).block).toBeUndefined()
+  forks = { available: true, confirmed_count: 0, reservation: [{ item_id: 'n586' }] }
+  expect((await $.classic.Stop(STOP)).block).toBeUndefined()
+  forks = { available: false, confirmed_count: 0 }
+  expect((await $.classic.Stop(STOP)).block).toBeUndefined()
+  forks = { available: true, confirmed_count: 0, waiting: [{ native: { status: 'idle' } }] }
   expect((await $.classic.Stop(STOP)).block).toContain('newest authoritative evidence')
   s.snapshot.version++
   expect((await $.classic.Stop(STOP)).block).toBeUndefined()

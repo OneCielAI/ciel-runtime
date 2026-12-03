@@ -303,10 +303,13 @@ function startIdleRefresh($, identity) {
   scheduleIdleRefresh($, poll)
 }
 const remindedWaits = new Set()
-function idleWaitReminder(identity, continuation, parallel) {
+function noActiveWorkFork(parallel) {
   const forks = parallel?.forks
-  if (forks?.available !== true || forks.confirmed_count !== 0
-      || ['reservation', 'uncertain', 'validating'].some(group => forks[group]?.length)) return null
+  return forks?.available === true && forks.confirmed_count === 0
+    && !['confirmed', 'reservation', 'uncertain', 'validating'].some(group => forks[group]?.length)
+    && !forks.waiting?.some(row => ['running', 'pending'].includes(row.native?.status) && !row.native?.missing_since)
+}
+function idleWaitReminder(identity, continuation) {
   const waits = [...new Set([...(continuation?.waiting || []), ...(continuation?.blocked_items || [])]
     .map(row => clipped(row.id, 64) + ': ' + clipped(row.waiting_on || '', 200)))].sort()
   if (!waits.length) return null
@@ -1551,21 +1554,8 @@ function workflowLine(state) {
 }
 // The host's own gate-check round (Stage 3, 2026-11-17). Re-pump first, so a
 // parked worker whose wait is cleared resumes and free slots fill; then read
-// the per-priority diagnosis. Main is told at most once per changed attention
-// digest (router claim), and asked for discovery when free slots exist that no
-// approved item can fill (one claim per interval, the shared 5-minute
-// discovery cooldown). What ran is recorded on the router either way.
-function gateNoticeText(check, diagnosis, round, discovery) {
-  const rows = (diagnosis?.rows || []).filter(row => (diagnosis.attention || []).includes(row.priority))
-  return 'Ciel Work dispatch check (host gate check, every ' + (check.interval_minutes || '?') + ' min'
-    + (round.forks_running ? '; ' + round.forks_running + ' Work fork(s) running' : '') + '): '
-    + clipped(diagnosis?.summary || 'no diagnosis', 600) + '.'
-    + (rows.length ? ' Needs main: ' + rows.map(row => row.priority + ' ' + clipped(row.reason || row.state, 200)).join('; ') + '.' : '')
-    + (check.host_only ? ' Side intake is off, so ' + (check.gates || []).length + ' blocked/waiting item(s) were not re-checked by a side actor.' : '')
-    + (discovery ? '\nWork 미결 아이템 탐색: ' + discovery
-      + '\n검색은 한 번, 픽업은 최대 1개. 미결 없음/접근 불가면 그 결과를 알리고 멈춘다. 사용자 정지·기존 승인을 우회하지 않는다.' : '')
-    + '\nThis is a host notice: no acknowledgment is needed and it grants no execution approval.'
-}
+// the per-priority diagnosis and record it on the router. This periodic
+// round never sends a generic reminder to main; the main Stop owns that.
 // A host notice main reads in its conversation. `wake` (optional) also starts an
 // idle main with a prompt that holds none of the notice.
 async function hostNoticeToMain($, text, wakeKey, wake) {
@@ -1624,38 +1614,9 @@ async function gateHostRound($, identity, check, forks) {
   try { diagnosis = (await hostStatus($))?.priority_diagnosis || null } catch {}
   round.attention = Array.isArray(diagnosis?.attention) ? diagnosis.attention.slice(0, 7) : []
   round.summary = clipped(diagnosis?.summary || '', 300)
-  const digest = String(diagnosis?.attention_digest || '')
-  if (round.attention.length && /^[0-9a-f]{16,64}$/.test(digest)) {
-    try { round.notified = (await report({ claim: 'diagnosis', digest }))?.claimed === true } catch {}
-  }
-  const rows = Array.isArray(diagnosis?.rows) ? diagnosis.rows : []
-  const unfillable = !rows.some(row => row.state === 'can_fill')
-    && rows.some(row => row.priority !== 'P0' && row.free > 0 && ['no_candidates', 'no_work'].includes(row.state))
-  let discovery = ''
-  if (unfillable && !(discoveryIdentity === identity && Date.now() - discoveryLast < 300000)) {
-    let board = null
-    try { board = await refresh($) } catch {}
-    const instruction = board?.discovery?.enabled ? clipped(board.discovery.instruction, 1500) : ''
-    if (instruction) {
-      try {
-        if ((await report({ claim: 'discovery' }))?.claimed === true) {
-          discovery = instruction; round.discovery_requested = true
-          discoveryIdentity = identity; discoveryLast = Date.now()
-        }
-      } catch {}
-    }
-  }
-  if (round.notified || round.discovery_requested) {
-    const delivered = await hostNoticeToMain($, gateNoticeText(check, diagnosis, round, discovery),
-      'dispatch:' + (digest || 'discovery') + ':' + Math.floor(Date.now() / 60000),
-      'Ciel Work dispatch wake: a host message beginning "Ciel Work dispatch check" was added to this conversation. '
-      + 'Read it and decide what main needs to do. This wake holds none of it and grants no approval.')
-    if (!delivered) { round.notified = false; round.discovery_requested = false }
-  }
   try { await report({ round }) } catch { /* the next interval records again */ }
   $.ui.log('Work gate check (host round): ' + (round.repumped ? 're-pumped' : 'pump failed')
     + (round.attention.length ? ' · attention ' + round.attention.join(',') : '')
-    + (round.notified ? ' · main notified' : '') + (round.discovery_requested ? ' · discovery asked' : '')
     + (check.host_only ? ' · side intake off' : ''))
   return round
 }
@@ -6127,24 +6088,30 @@ async function workStop($, e, next) {
   const questionGate = s.enabled !== false ? parallelQuestionGate() : null
   if (questionGate?.block) return { ...result, block:questionGate.block }
   if (!s.enabled || s.auto_continue !== true) return result
-  // Every stop that leaves unfinished Work either continues with a runnable item or says why not.
+  // Generic idle nudges belong to a normal main Stop with fresh, positive
+  // evidence of zero active Work forks. Review and question delivery stay separate.
+  const idleStop = !continuing && Boolean(after) && noActiveWorkFork(parallelAfter)
   if (s.approval === 'ask' && ((s.phase === 'planning' && s.ready)
       || s.continuation?.next?.phase === 'planning')) {
+    if (!idleStop) return result
     if (openWork(s)) stopNotice($, identity, T('mod_stop_approval'))
     return discoveryNotice($, identity, s, T('mod_stop_approval')) || result
   }
   if (!(s.continuation?.actionable > 0)) {
+    if (!idleStop) return result
     const reason = notRunnable(s, s.continuation || {})
     if (openWork(s)) stopNotice($, identity, reason)
     // This runs at main's Stop boundary after the dispatch pump, not on a timer.
     // A continuation cannot loop; a changed wait can be checked on a later turn.
-    const reminder = !continuing && after && idleWaitReminder(identity, s.continuation, parallelAfter)
+    const reminder = idleWaitReminder(identity, s.continuation)
     if (reminder) return { ...result, block: reminder }
+    if (s.continuation?.waiting?.length || s.continuation?.blocked_items?.length) return result
     return discoveryNotice($, identity, s, reason) || result
   }
   if (continuationVersion !== s.version) { continuationVersion = s.version; unchangedContinuations = 0 }
   else unchangedContinuations++
   if (unchangedContinuations > 1) {
+    if (!idleStop) return result
     try { $.ui.toast('Work auto continue paused: no plan progress. Update the plan or send a message to resume.') } catch {}
     const reason = 'Ciel Work auto continue paused: the plan did not change after the last continuation (next: '
       + clipped(s.continuation.next?.id, 64) + ' ' + itemTitle(s.continuation.next || {}, 200)
