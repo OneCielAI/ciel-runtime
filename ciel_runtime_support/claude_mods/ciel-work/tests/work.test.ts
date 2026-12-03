@@ -1792,6 +1792,32 @@ test('a host call refused after a router restart re-attaches this CLI once and r
   expect(events.filter(e => e === 'main_takeover').length).toBe(1)
 })
 
+test('main can message a running fork while automatic dispatch is paused', async ($, on) => {
+  const s = setup(on, { phase: 'planning' })
+  s.agents = [{ id: 'live-fork', name: 'work-auto-live', status: 'running', type: 'fork' }]
+  s.parallelStatus = () => ({ version: 1, policy: { enabled: true, paused: true }, leases: {
+    l1: { id: 'l1', item_id: 'n1', state: 'running', slot: true, host_id: 'live-fork', agent_name: 'work-auto-live' },
+  } })
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
+  const result = await $.tool.call({ tool: 'SendMessage', to: 'live-fork', message: 'Report current status' })
+  expect(result.deny).toBeUndefined()
+  expect(s.tools.some(row => row.tool === 'SendMessage')).toBe(true)
+  expect(s.hostCalls.some(row => ['reacquire', 'recovery_prepare'].includes(row.args?.event))).toBe(false)
+})
+
+test('ledger takeover forwards the exact main reservation and reason', async ($, on) => {
+  const s = setup(on, { phase: 'executing' })
+  s.parallelEvent = args => ({ released: args.event === 'ledger_takeover' })
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
+  const result = await $.tool.call({ tool: T + 'work_parallel_event', event: 'ledger_takeover',
+    lease_id: 'lease-1', reason: 'recover stranded reservation' })
+  expect(result.deny).toBeUndefined()
+  const call = s.hostCalls.find(row => row.args?.event === 'ledger_takeover')
+  expect(call?.args.lease_id).toBe('lease-1')
+  expect(call?.args.reason).toBe('recover stranded reservation')
+  expect(call?.args._host.internal).toBe(true)
+})
+
 test('main takeover: a taken-over item lets main edit code directly until main records it finished', async ($, on) => {
   const s = setup(on)
   s.snapshot = { ...s.snapshot, phase: 'executing', main_delegates: true,

@@ -3441,12 +3441,14 @@ async function parallelToolCall($, e, next) {
     try { return {result:JSON.stringify(await recoverParkedWorker($, e))} }
     catch (error) { return {deny:String(error?.message || error)} }
   }
-  if (e.tool === PREFIX+'work_parallel_event' && (e.event === 'main_takeover' || e.event === 'main_takeover_done')) {
-    if (e.agentId !== undefined || next.origin?.plugin !== 'engine') return {deny:'Only main can take over a Work fork'}
+  if (e.tool === PREFIX+'work_parallel_event' && ['main_takeover', 'main_takeover_done', 'ledger_takeover', 'fork_diagnose'].includes(e.event)) {
+    if (e.agentId !== undefined || next.origin?.plugin !== 'engine') return {deny:'This Work operation requires the main session'}
     if (typeof e.lease_id !== 'string' || !e.lease_id || e.lease_id.length > 200) return {deny:'Exact lease_id required'}
     try {
-      const value = await parallelCall($, 'work_parallel_event',
-        {event:e.event, lease_id:e.lease_id, reason:String(e.reason || 'main takeover')},
+      const args = {event:e.event, lease_id:e.lease_id}
+      if (e.event === 'ledger_takeover') args.reason = e.reason
+      else if (e.event !== 'fork_diagnose') args.reason = String(e.reason || 'main takeover')
+      const value = await parallelCall($, 'work_parallel_event', args,
         await hostProcess($, {internal:true}))
       return {result:JSON.stringify(value)}
     } catch (error) { return {deny:String(error?.message || error)} }
@@ -3499,6 +3501,11 @@ async function parallelToolCall($, e, next) {
     const lease = gate.lease
     const state = gate.state
     if (lease) {
+      // A message to the exact running fork is communication, not a resume.
+      // Do not mint resume authorization: if it stops before delivery, the
+      // deferred native spawn still has to pass the normal resume path.
+      if (coordinator && lease.state === 'running' && lease.slot
+          && gate.t?.listed?.id === lease.host_id && gate.t.listed.status === 'running') return next(e)
       if (state.policy.paused) return { deny: 'Work parallel is paused; its workers cannot resume.' }
       let scope = 'unavailable', board
       const target = () => 'Work item ' + clipped(lease.item_id, 64) + ' (lease ' + clipped(lease.id, 64)
@@ -4032,6 +4039,11 @@ async function parallelAgentSpawn($, e, next) {
         && e.parentAgentId === undefined && !e.name) return next(e)
     return { deny:'Work workflow fork authorization did not match its pending host record.' }
   }
+  // A fresh manual fork is not a Work-board dispatch. Leave its native
+  // permissions intact and never borrow the reserved Work fork namespace.
+  if (next.origin?.plugin === 'engine' && e.parentAgentId === undefined
+      && e.fork === true && !e.resume && !parallelPending.has(e.name)
+      && !workForkName(e.name) && !/^work-p0-|^work-wait-boost-/.test(e.name || '')) return next(e)
   try {
     let s
     try { s = await hostStatus($) }
@@ -4543,7 +4555,9 @@ function parallelProcessForkApiRetries($, state, scope) {
   const leases = state?.leases || {}
   const errors = state?.fork_api_errors || {}
   for (const lease of Object.values(leases)) {
-    if (!lease || lease.state !== 'running' || !lease.host_id || !ownLeaseProcess(lease)) continue
+    // Reporting an observed failure does not require the local native handle.
+    // The retry path below still requires that handle's owning process.
+    if (!lease || lease.state !== 'running' || !lease.host_id) continue
     if (errors[lease.id]) noticeForkApiFailure($, scope, lease, errors[lease.id])
     else forkApiMainNotices.delete(scope + ':' + lease.id)
   }
@@ -6122,8 +6136,24 @@ async function workStop($, e, next) {
     + (unchangedContinuations === 1 ? '. This is the last continuation without a plan update.' : '') }
 }
 
+const nativeForkResumesInFlight = new Set()
+async function guardNativeForkResume($, e, next) {
+  const id = e.fork === true ? e.resume?.agentId : null
+  if (!id) return parallelAgentSpawn($, e, next)
+  const key = (await sessionId($)) + ':' + id
+  if (nativeForkResumesInFlight.has(key)) return { deny: 'This fork is already being resumed.' }
+  nativeForkResumesInFlight.add(key)
+  try {
+    let agents = []
+    try { agents = await listNativeAgents($) } catch { /* No positive duplicate evidence. */ }
+    if (agents.some(agent => agent.id === id && ['pending', 'running'].includes(agent.status)))
+      return { deny: 'This fork is already running or queued.' }
+    return await parallelAgentSpawn($, e, next)
+  } finally { nativeForkResumesInFlight.delete(key) }
+}
+
 export function register(on) {
-  on('agent.spawn', async ($, e, next) => parallelAgentSpawn($, e, next))
+  on('agent.spawn', async ($, e, next) => guardNativeForkResume($, e, next))
   on('session.append', async ($, e, next) => {
     const result = await next(e)
     sideAppendStored(e,result)

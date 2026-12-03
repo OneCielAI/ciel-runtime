@@ -316,7 +316,16 @@ def ended_lease_ids(coordination_path, *, cutoff):
     written before its lease turns terminal.
     """
     parent = Path(coordination_path).parent
-    ledger = read_raw_json(parent / "work-parallel.json")
+    ledger_path = parent / "work-parallel.json"
+    from .work_parallel_sqlite import SqliteStateBackend, sqlite_path_for
+
+    if sqlite_path_for(ledger_path).exists():
+        try:
+            ledger = SqliteStateBackend(ledger_path).read()
+        except (OSError, ValueError):
+            return None
+    else:
+        ledger = read_raw_json(ledger_path)
     if ledger is MISSING_FILE:
         return set()
     leases = ledger.get("leases") if type(ledger) is dict else None
@@ -332,7 +341,12 @@ def ended_lease_ids(coordination_path, *, cutoff):
                 or item_key(row.get("scope"), row.get("item_id")) in items):
             continue
         terminal = row.get("terminal")
-        observed = terminal.get("observed_at") if isinstance(terminal, dict) else None
+        if terminal is not None and not isinstance(terminal, dict):
+            return None
+        terminal = terminal or {}
+        if terminal.get("reason") == "main_takeover":
+            continue
+        observed = terminal.get("observed_at")
         if observed is not None and not (type(observed) in (int, float) and observed < cutoff):
             continue
         ended.add(key)
@@ -345,7 +359,8 @@ def _last_activity(row, receipts):
     return max(stamps + [receipt["created_at"] for receipt in receipts])
 
 
-def _trim_history(state, size, *, now, ended=None, touched=frozenset()):
+def _trim_history(state, size, *, now, ended=None, touched=frozenset(), target=None,
+                  retention_seconds=None):
     """Evict the oldest finished history until the canonical size reaches HISTORY_TRIM_TARGET.
 
     Celly 2026-11-22: nothing ever removed archive rows below MAX_ARCHIVE or the
@@ -367,8 +382,9 @@ def _trim_history(state, size, *, now, ended=None, touched=frozenset()):
     and this write did not create or change it (``touched``). Each evicted run
     counts in archive_dropped.
     """
+    target = HISTORY_TRIM_TARGET if target is None else target
     live = set(state["runs"])
-    cutoff = now - HISTORY_PROTECT_SECONDS
+    cutoff = now - (HISTORY_PROTECT_SECONDS if retention_seconds is None else retention_seconds)
     queue = [(row["archived_at"], 0, index) for index, row in enumerate(state["archive"])
              if row["archived_at"] < cutoff]
     queue += [(row["created_at"], 1, key) for key, row in state["receipts"].items()
@@ -376,7 +392,7 @@ def _trim_history(state, size, *, now, ended=None, touched=frozenset()):
     queue.sort()
     archived = set()
     for _, kind, ref in queue:
-        if size <= HISTORY_TRIM_TARGET:
+        if size <= target:
             break
         if kind == 0:
             archived.add(ref)
@@ -386,7 +402,7 @@ def _trim_history(state, size, *, now, ended=None, touched=frozenset()):
     if archived:
         state["archive"] = [row for index, row in enumerate(state["archive"]) if index not in archived]
         state["archive_dropped"] += len(archived)
-    if size <= HISTORY_TRIM_TARGET or ended is None:
+    if size <= target or ended is None:
         return
     ended = ended()
     if not ended:
@@ -403,7 +419,7 @@ def _trim_history(state, size, *, now, ended=None, touched=frozenset()):
             runs.append((last, lease_id))
     runs.sort()
     for _, lease_id in runs:
-        if size <= HISTORY_TRIM_TARGET:
+        if size <= target:
             break
         size -= len(_canonical(lease_id)) + len(_canonical(state["runs"].pop(lease_id))) + 2
         for key in owned.get(lease_id, ()):
@@ -491,6 +507,15 @@ class WorkCoordinationStore:
                     tmp.unlink(missing_ok=True)
                 PARALLEL_JSON_CACHE.put(self.path, state, committed=True)
             return copy.deepcopy(state), copy.deepcopy(result)
+
+    def expire_history(self, *, now, expected_version):
+        """Prune expired coordination records before pruning their ledger rows."""
+        def apply(state):
+            before = state['archive_dropped']
+            _trim_history(state, len(_canonical(state)), now=now, target=0, retention_seconds=ARCHIVE_SECONDS,
+                          ended=lambda: ended_lease_ids(self.path, cutoff=now - ARCHIVE_SECONDS))
+            return state['archive_dropped'] - before
+        return self._change(apply, expected_version)[1]
 
     def reconcile_roots(self, scope, roots, *, expected_version):
         require(text(scope, 200) and type(roots) is list and len(roots) <= MAX_ROOTS, "root reconciliation")

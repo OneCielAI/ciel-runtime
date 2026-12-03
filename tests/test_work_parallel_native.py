@@ -337,7 +337,8 @@ class SplitReportTests(unittest.TestCase):
                 self.assertEqual([], [r for r in coord["receipts"].values() if r["lease_id"] == a])
         lease = self.env.store.read()["leases"][a]
         self.assertEqual(("running", True), (lease["state"], lease["slot"]))
-        self.env.report(a, event="handoff", detail=HANDOFF, evidence="handed off: E2E remains")
+        self.env.report(a, event="handoff", detail={**HANDOFF, "workspace": None},
+                        evidence="handed off: E2E remains")
         lease = self.env.store.read()["leases"][a]
         self.assertEqual(("unreported", False), (lease["state"], lease["slot"]))
 

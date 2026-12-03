@@ -118,6 +118,7 @@ class LeaseFreeResolutionTests(Isolated):
         script = str(ROOT / "ciel_runtime.py")
         for argv, takes in ((["x/ciel_runtime.py", "work", "status"], False),
                             ([script, "session-api-key", "list"], False),
+                            ([script, "migrate-work-ledger"], False),
                             ([script, "status"], False),
                             ([script, "cli"], True), ([script, "launch"], True), ([script, "serve"], True),
                             ([script, "test"], True), ([script, "bridge", "serve"], True),

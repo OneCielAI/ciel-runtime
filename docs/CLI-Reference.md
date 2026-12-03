@@ -87,6 +87,16 @@ ciel-runtimectl restart-router --reason "Work MCP not responding"
 
 대상 워크스페이스의 샌드박스 실행 계정에서 호출합니다. 실행 중인 라우터는 등록된 런처의 소유권이 확인될 때만 교체합니다. 리스너와 health 응답이 없고 기록된 프로세스가 살아 있지 않으면, 다른 프로세스에 종료 신호를 보내지 않고 새 라우터를 시작합니다(`started: true`). 새 PID와 health 응답을 확인한 뒤 성공을 반환합니다. 클라이언트가 없는 라우터에는 기존 유휴 종료 정책이 적용됩니다. 이 명령은 Claude 세션을 재시작하거나 다른 계정의 ACL을 바꾸지 않습니다. Work MCP 및 포크 재개 여부는 별도로 확인합니다.
 
+### Work 실행 원장 이관 (`theta`)
+
+`theta` 라우터는 첫 시작에 `work-parallel.json`을 `work-parallel.db`로 이관합니다. 기존 JSON은 그대로 보존하지만, 이관 이후 최신 상태는 SQLite에만 기록됩니다. 같은 프로필에 구버전 라우터를 함께 실행하거나, SQLite 변경분을 이전하지 않은 채 구버전으로 돌아가지 마십시오. 보드 아이템과 조정·검수 기록은 이 변경으로 SQLite에 이관되지 않습니다.
+
+```bash
+ciel-runtimectl migrate-work-ledger
+```
+
+수동 이관도 같은 경로를 사용합니다. 명령은 `migrated`, `created`, `already` 중 하나와 리스 수 및 원장 버전을 반환합니다. 메인은 `work_parallel_event`의 `fork_diagnose`로 포크를 깨우지 않고 진단하거나, `ledger_takeover`에 정확한 `lease_id`와 `reason`을 넘겨 같은 대화의 미바인딩 예약을 해제할 수 있습니다. `ledger_takeover`는 다른 메인 세션으로 원장을 이전하지 않습니다.
+
 ### Work · SSE 설정
 
 ```bash

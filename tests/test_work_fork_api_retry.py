@@ -200,6 +200,16 @@ class WorkForkApiRetryTests(unittest.TestCase):
             self.assertNotIn("error_uuid", public["fork_api_errors"][lease_id])
             self.assertNotIn("SECRET_BODY", json.dumps(public))
 
+            from ciel_runtime_support.work_fork_api_retry import inspect_running_forks
+
+            ended = pstore.read()['leases'][lease_id]
+            ended['state'] = 'unreported'
+            options = {'claude_config_dir': claude_cfg, 'cwd': workspace}
+            self.assertEqual({}, inspect_running_forks({lease_id: ended}, IDENTITY, **options))
+            diagnosed = inspect_running_forks({lease_id: ended}, IDENTITY, include_ended=True, **options)
+            self.assertEqual(503, diagnosed[lease_id]['status_code'])
+            self.assertNotIn('SECRET_BODY', json.dumps(diagnosed))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -559,6 +559,23 @@ class EndedLeaseRunRetentionTests(unittest.TestCase):
         self.path.write_bytes(self.canonical(state))
         self.write_ledger()
 
+    def test_periodic_retention_prunes_old_ended_runs_below_byte_limit(self):
+        state = self.store.read()
+        self.old = self.now - 40 * 86400
+        digest = self.add_run(state, "expired", run_state="handed_off", at=self.old)
+        self.lease("expired", "unreported")
+        self.add_run(state, "recent", run_state="handed_off", at=self.now - 2 * 86400)
+        self.lease("recent", "unreported")
+        self.add_run(state, "running", run_state="active", at=self.old)
+        self.lease("running", "running", slot=True)
+        self.write(state)
+
+        self.assertEqual(1, self.store.expire_history(now=self.now, expected_version=state["version"]))
+        after = self.store.read()
+        self.assertEqual({"live", "recent", "running"}, set(after["runs"]))
+        self.assertNotIn(digest, after["receipts"])
+        self.assertNotIn(digest, after["details"])
+
     def next_assignment(self, before):
         todos = [("todo-%03d-" % index).ljust(200, "z") for index in range(100)]
         return self.store.record_assignment(SCOPE, "next", dict(manifest(2), assigned_todos=todos),

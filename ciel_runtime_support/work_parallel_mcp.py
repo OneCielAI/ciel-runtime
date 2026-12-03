@@ -54,6 +54,7 @@ def schemas():
         "attempt_id": {"type": "string"}, "dispatch_name": {"type": "string"},
         "generation": {"type": "integer", "minimum": 1}, "agent_id": {"type": "string"},
         "state": {"type": "string"}, "proof": {"type": "string"},
+        "reason": {"type": "string", "maxLength": 2000},
         "names": {"type": "array", "maxItems": 64,
                   "items": {"type": "string", "maxLength": 200}},
         "ids": {"type": "array", "maxItems": 64,
@@ -73,7 +74,7 @@ def schemas():
         "work_parallel_status": "Show Work 병렬 실행 settings, device capacity and this conversation's leases. Read before changing limits.",
         "work_parallel_configure": "On the user's natural-language request, persist Work 병렬 실행 limits (concurrent fork sessions per priority, launch rate, rework limit) or pause. This never limits registering or queueing Work items. Pass changes and expected_version from work_parallel_status. Does not approve a plan.",
         "work_parallel_run": "Dispatch an approved Work item: the packaged host starts the fork itself and returns the started lease/agent. You do not call the Agent tool or supply a name for this dispatch. Requires item_id, priority, role and expected_version. Codex is unsupported until its native adapter passes capability tests.",
-        "work_parallel_event": "Coordinator lifecycle and authenticated host observations for Work forks. Main in Claude can request recover_submitted_review with the exact lease_id; the local host verifies native termination before publishing review. To answer/resume an existing parked question, use event=recover_parked_worker, lease_id, generation and detail_digest from its current question receipt, plus evidence containing main's answer (1-2000 chars). Without evidence only a verified cleared board wait may resume. The owning Claude host checks approval, waits, capacity and the exact original fork; no replacement is launched. delivered means message delivery only, not verified execution. Workers report through work_parallel_report.",
+        "work_parallel_event": "Coordinator lifecycle and authenticated host observations for Work forks. Main in Claude can request recover_submitted_review with the exact lease_id; the local host verifies native termination before publishing review. To answer/resume an existing parked question, use event=recover_parked_worker, lease_id, generation and detail_digest from its current question receipt, plus evidence containing main's answer (1-2000 chars). Without evidence only a verified cleared board wait may resume. The owning Claude host checks approval, waits, capacity and the exact original fork; no replacement is launched. delivered means message delivery only, not verified execution. Main may release an unbound reservation in its own conversation with event=ledger_takeover, the exact lease_id and a reason (1–400 chars). For an existing fork use main_takeover instead. Neither operation grants plan approval. Main can inspect one fork without resuming it using event=fork_diagnose and its exact lease_id. Workers report through work_parallel_report.",
         "work_parallel_report": "Worker-only question/completion/handoff report. Requires the exact lease_id and one-use worker_token. Completion needs artifact+evidence; handoff needs a host-stored detail_digest. A question that waits outside the original fork must use detail.waiting_on (one normalized line, max 120) with detail.release_hint {condition, lookup} where lookup is the read-only task/message/file/CI/deadline evidence to verify. Pairless or malformed question_wait is refused before parking; never pass item_id, answer, approval, or execution authorization. A plain question may omit the release pair; external instruction is not approval. A successful report releases the fork slot; no session_id or host token.",
         "work_parallel_item_review": "Main-session only decision for a bounded pending completed item. Requires lease_id, decision (approve|rework), decision_id, evidence and expected_finalization_version. The host authenticates main; workers and forks are denied. Rework returns a host dispatch intent and never exposes a worker token to main.",
     }
@@ -193,8 +194,6 @@ def _recovery_attempt_view(row, *, include_receipt=False):
 
 def _verified_recovery_context(store, identity, board_store, host, args, *, require_prepare_slot=True):
     """Fresh exact recovery facts; no learner fields are authoritative here."""
-    from .work_parallel_attachments import OTHER_LIVE
-
     lease_id = args.get("lease_id")
     detail_digest = args.get("detail_digest")
     generation = args.get("generation")
@@ -203,11 +202,9 @@ def _verified_recovery_context(store, identity, board_store, host, args, *, requ
             "exact lease, generation and question digest required")
     require(answer is None or (text(answer, 2000) and answer.strip()),
             "recovery answer must be 1-2000 characters without NUL")
-    ledger_version = store.read()["version"]
-    if ledger_version != args.get("expected_version"):
-        raise WorkParallelConflict("state changed; reread")
     current = store.read()
-    require(current["version"] == args.get("expected_version"), "state changed; reread")
+    if current["version"] != args.get("expected_version"):
+        raise WorkParallelConflict("state changed; reread")
     lease = current["leases"].get(lease_id)
     board = _board_or_none(board_store)
     require(board is not None, "Work board unavailable for recovery")
@@ -222,14 +219,6 @@ def _verified_recovery_context(store, identity, board_store, host, args, *, requ
         raise WorkParallelError("P0 reacquire uses its existing durable child; durable recovery is unavailable for this lease")
     wait_cleared = parked_wait_cleared(board, lease["item_id"], p0_authorized=p0_intent is not None)
     wait_name_seen = bool(_parked_wait_marks(store, board, {lease_id: lease["item_id"]}))
-    owner = _restart_owner_class(store, lease_id, host.get("launch_nonce"))
-    if owner == OTHER_LIVE:
-        _record_owner_wait(store, identity, lease_id, "owner_live", host.get("launch_nonce"))
-        raise WorkParallelError("Another live Work host owns this worker; waiting for that host")
-    # ``unknown`` never authorizes a first repair. ``earlier_child`` is the
-    # projected spelling of this launcher's own worker on restart paths.
-    if owner not in ("own", "earlier_child", "gone"):
-        raise WorkParallelError("current Work host ownership required; no durable recovery was started")
     if not current["policy"].get("enabled") or current["policy"].get("paused"):
         raise WorkParallelError("Work parallel is off or paused; recovery is blocked")
     require(_root_approved(store, board, lease) and wait_cleared,
@@ -326,7 +315,6 @@ def _prepare_recovery_attempt(store, identity, board_store, host, args):
                 and current["state"] in ("waiting_input", "running")
                 and run is not None and run["generation"] == generation
                 and run["exit"] == {"kind": "question", "digest": detail_digest}
-                and _restart_owner_class(store, lease_id, host.get("launch_nonce")) in ("own", "earlier_child", "gone")
                 and board is not None and parked_wait_cleared(board, current["item_id"])
                 and store.read()["policy"]["enabled"] and not store.read()["policy"]["paused"],
                 "Work recovery context changed; existing attempt retained")
@@ -1872,8 +1860,12 @@ def _release_failed_reservation(store, ident, p0_intent, *,
         def release():
             current = store.read()
             lease = current["leases"].get(ident)
-            if lease is not None and lease["state"] == "reserved" and lease["host_id"] is None:
+            if lease is None:
+                return
+            if lease["state"] == "reserved" and lease["host_id"] is None:
                 store.release_unbound(ident, proof=reason, expected_version=current["version"])
+            elif preserve_on_lease_failure:
+                raise WorkParallelConflict("reservation bound before release")
         _retry_conflict(release)
     except Exception:  # noqa: BLE001
         left.append("lease")
@@ -3993,6 +3985,9 @@ def _release_stale_unbound_reservations(store, identity, *, host=None, observed_
                                    (host or {}).get("launch_nonce"))
     for lease in candidates:
         lease_id = lease["id"]
+        # Absence from a local agent list is not proof that another launcher
+        # has no in-flight spawn. This is evidence for automatic cleanup, not
+        # an authorization rule for a main session requesting an explicit action.
         if lease.get("owner") is not None and owner_classes.get(lease_id) in ("other_live", "unknown"):
             continue
         dispatch_name = lease.get("dispatch_name")
@@ -4128,13 +4123,9 @@ def _restart_submitted_terminal(store, identity, lease_id, generation, receipt_d
             or (side is not None and (side["decision_id"] is not None or side["state"] == "done"))):
         exact_run()
         return {**result, "review_pending": False}
-    # R2 B2: every exact fact above is checked first (each refusal writes
-    # nothing). A fork that another live Work host owns is never observed
-    # terminal from this list. An unknown owner (no attach record: a legacy,
-    # pre-deploy or unattached attempt; a new-build lease is always attached)
-    # keeps the pre-B2 behaviour (lead ruling D): refusing it left the
-    # submitted result with no resolving path.
     exact_run()
+    # A process-local list cannot prove that a fork on another live process
+    # has stopped, even when both processes control the same Work scope.
     from .work_parallel_attachments import OTHER_LIVE
     if _restart_owner_class(store, lease_id, caller_nonce) == OTHER_LIVE:
         _record_owner_wait(store, identity, lease_id, "owner_live", caller_nonce)
@@ -4198,9 +4189,9 @@ def _rework_review_for(store, lease):
 def _owner_classes(store, lease_ids, caller_nonce, *, identity_now=None):
     """{lease_id: owner class} relative to the caller, reading each store once.
 
-    A rework/recovery replacement names its exact spawning process: the launch
-    attempt's nonce, when that attempt is bound to the lease's fork. Any other
-    lease is owned by the launcher recorded at reservation.
+    A Work scope identifies the conversation; this classification describes
+    native process evidence. In particular, a process-local agent list cannot
+    establish the absence of a fork hosted by another live process.
     """
     leases = store.read()["leases"]
     side = attachments(store)
@@ -4547,8 +4538,10 @@ def run(name, args, board_store, identity, config, save_config, log=None):
         attempt_receipt = args.get("attempt_receipt")
         require(isinstance(attempt_receipt, str) and hmac.compare_digest(attempt_receipt, row["attempt_receipt"]),
                 "exact private Work recovery receipt required")
-        require(_restart_owner_class(store, lease_id, host.get("launch_nonce")) in ("own", "earlier_child", "gone"),
-                "current Work host ownership required")
+        # Ownership is the conversation; a resumed process repairs its own
+        # conversation's parked worker without a process-identity gate.
+        require(lease_now["scope"] == identity if (lease_now := store.read()["leases"].get(lease_id)) else False,
+                "worker lease does not belong to this conversation")
         if event == "recovery_slot_acquired":
             ledger_after = args.get("recovery_ledger_after_version")
             current = store.read()
@@ -5223,6 +5216,43 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                                            expected_version=cstate["version"])
         return json.dumps({"lease_id": lease["id"], "receipt_digest": receipt, "salvaged": True,
                            **({"workspace_unavailable": True} if unavailable else {})}, ensure_ascii=False)
+    if event == "fork_diagnose":
+        require(actor is None and _internal_host(host), "main session fork diagnosis required")
+        lease_id = args.get("lease_id")
+        require(text(lease_id, 200), "exact lease_id required")
+        lease = store.read()["leases"].get(lease_id)
+        require(lease is not None and lease["scope"] == identity, "unknown fork in this conversation")
+        from .work_fork_api_retry import inspect_running_forks
+
+        run = coordination(store).read()["runs"].get(lease_id, {})
+        error = inspect_running_forks({lease_id: lease}, identity, include_ended=True).get(lease_id)
+        result = {"lease_id": lease_id, "item_id": lease["item_id"], "agent_id": lease.get("host_id"),
+                  "state": lease["state"], "native_status": run.get("native_status"),
+                  "native_seen_at": run.get("native_seen_at"),
+                  "exit_kind": (run.get("exit") or {}).get("kind"),
+                  "terminal_reason": (lease.get("terminal") or {}).get("reason"),
+                  "api_error": None}
+        if error is not None:
+            result["api_error"] = {key: error.get(key) for key in (
+                "kind", "status_code", "reason", "last_progress_at", "record_at", "retryable", "alternatives")}
+        return json.dumps(result, ensure_ascii=False)
+    if event == "ledger_takeover":
+        require(actor is None and _internal_host(host), "main session ledger takeover required")
+        require(text(args.get("reason"), 400) and args["reason"].strip(), "takeover reason required")
+        current = store.read()
+        lease = current["leases"].get(args.get("lease_id"))
+        require(lease is not None and lease["scope"] == identity, "takeover lease is not this conversation's")
+        require(lease["state"] == "reserved" and lease["host_id"] is None,
+                "only an unbound reservation can be released here; use main_takeover for a fork")
+        with _p0_launch_lock(store):
+            intent = p0_state(store).approval_intent(lease["id"], scope=identity, item_id=lease["item_id"])
+            require(intent is None or intent["state"] == "reserved",
+                    "reservation already has a P0 launch in progress or on record")
+            pending = _release_failed_reservation(store, lease["id"], intent,
+                                                  reason="main ledger recovery: " + args["reason"],
+                                                  preserve_on_lease_failure=True)
+        released = lease["id"] not in store.read()["leases"]
+        return json.dumps({"lease_id": lease["id"], "released": released, "pending": pending})
     if event in ("main_takeover", "main_takeover_done"):
         # The person's own request: when a fork cannot proceed, main takes that
         # item's execution instead of leaving the item stuck. The mod relays

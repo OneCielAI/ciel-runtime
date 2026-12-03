@@ -1180,7 +1180,10 @@ class WorkHttpController:
         # Every file a /parallel field is read from: the frozen ledger,
         # native evidence, coordination and finalization, plus the stranded-v1,
         # review-delivery and failure-log sidecars.
-        return (path, path.with_name("work-parallel-native.json"),
+        from .work_parallel_sqlite import sqlite_path_for
+
+        db = sqlite_path_for(path)
+        return (path, db, db.with_name(db.name + '-wal'), path.with_name("work-parallel-native.json"),
                 path.with_name("work-parallel-coordination.json"),
                 path.with_name("work-parallel-finalization.json"),
                 path.with_name("work-parallel-stranded-v1.json"),

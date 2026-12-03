@@ -88,15 +88,17 @@ def _ledger_lease_states(ledger_path):
     """{lease id: state} from the execution ledger, or None when unreadable.
 
     None keeps eviction to cancelled rows only; it never authorizes anything.
-    The ledger is written by atomic replace, so one read is one committed
-    snapshot; reading the file here keeps work_parallel_p0 free of an import
-    of work_parallel (which imports this module).
+    Read a committed SQLite snapshot after import, not the frozen JSON backup.
     """
     from .work_parallel_primitives import PARALLEL_JSON_CACHE
+    from .work_parallel_sqlite import SqliteStateBackend, sqlite_path_for
     path = Path(ledger_path)
     try:
-        cached, _ = PARALLEL_JSON_CACHE.get(path)
-        leases = (cached if cached is not None else json.loads(path.read_text(encoding="utf-8")))["leases"]
+        if sqlite_path_for(path).exists():
+            leases = SqliteStateBackend(path).read()["leases"]
+        else:
+            cached, _ = PARALLEL_JSON_CACHE.get(path)
+            leases = (cached if cached is not None else json.loads(path.read_text(encoding="utf-8")))["leases"]
         if type(leases) is not dict:
             return None
     except (OSError, ValueError, KeyError, TypeError):

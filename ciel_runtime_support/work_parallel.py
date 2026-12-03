@@ -376,21 +376,25 @@ def _protected_terminal_leases(ledger_path: Path):
     ))
 
 
-def _trim_terminal_leases(d, size, *, now, protected):
-    """Remove oldest unprotected terminal leases until size reaches 75% of MAX_BYTES."""
-    target = MAX_BYTES * 3 // 4
-    cutoff = now - TERMINAL_PROTECT_SECONDS
-    leases = d["leases"]
+def _terminal_candidates(leases, *, cutoff, protected):
     queue = []
     for key, row in leases.items():
         if row["state"] not in TERMINAL_STATES or row.get("slot") or key in protected:
             continue
-        terminal = row.get("terminal")
-        stamp = (terminal.get("observed_at") if isinstance(terminal, dict) else None) or row.get("created_at") or 0
+        terminal = row.get("terminal") or {}
+        if terminal.get("reason") == "main_takeover":
+            continue
+        stamp = terminal.get("observed_at") or row.get("created_at") or 0
         if stamp < cutoff:
             queue.append((stamp, key))
-    queue.sort()
-    for _, key in queue:
+    return sorted(queue)
+
+
+def _trim_terminal_leases(d, size, *, now, protected):
+    """Remove oldest unprotected terminal leases until size reaches 75% of MAX_BYTES."""
+    target = MAX_BYTES * 3 // 4
+    leases = d["leases"]
+    for _, key in _terminal_candidates(leases, cutoff=now - TERMINAL_PROTECT_SECONDS, protected=protected):
         if size <= target:
             break
         removed = leases.pop(key)
@@ -425,7 +429,17 @@ class WorkParallelStore:
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError) as e:
             raise WorkParallelStateUnavailable("corrupt parallel state; writes blocked") from e
 
+    def _backend(self):
+        backend = getattr(self, "_sqlite", None)
+        if backend is None:
+            from .work_parallel_sqlite import SqliteStateBackend
+            backend = self._sqlite = SqliteStateBackend(self.path)
+        return backend
+
     def read(self):
+        from .work_parallel_sqlite import sqlite_path_for
+        if sqlite_path_for(self.path).exists():
+            return self._backend().read()
         from .work_parallel_primitives import PARALLEL_JSON_CACHE
         cached, stat_key = PARALLEL_JSON_CACHE.get(self.path)
         if cached is not None:
@@ -438,9 +452,25 @@ class WorkParallelStore:
             return state
 
     def _change(self, fn, version):
-        from .work_parallel_primitives import PARALLEL_JSON_CACHE
+        # Only a ledger already moved to SQLite writes through it. A legacy
+        # JSON ledger keeps its format until the launch-time migration runs
+        # (migrate_storage), so a half-upgraded fleet never mixes backends.
+        from .work_parallel_sqlite import sqlite_path_for
+        if sqlite_path_for(self.path).exists():
+            # The workspace was migrated (install or first launch): SQLite is
+            # authoritative from now on.
+            return self._backend().change(fn, version)
+        return self._change_json(fn, version)
+
+    def _change_json(self, fn, version):
         require(integer(version), "expected_version required")
+        from .work_parallel_sqlite import sqlite_path_for
+
         with self._lock, exclusive_file_lock(self.path):
+            # Migration takes this same lock. Recheck after acquiring it so a
+            # writer queued behind the import cannot update the frozen source.
+            if sqlite_path_for(self.path).exists():
+                raise WorkParallelConflict("Work ledger migrated; reread and retry")
             before = self._read()
             if before["version"] != version:
                 raise WorkParallelConflict("state changed; reread")
@@ -473,8 +503,44 @@ class WorkParallelStore:
                             time.sleep(.002)
                 finally:
                     tmp.unlink(missing_ok=True)
-                PARALLEL_JSON_CACHE.put(self.path, d, committed=True)
+                from .work_parallel_primitives import PARALLEL_JSON_CACHE as _cache
+                _cache.put(self.path, d, committed=True)
             return copy.deepcopy(d), copy.deepcopy(result)
+
+    def migrate_storage(self) -> str:
+        """Move this workspace's ledger to SQLite now (idempotent)."""
+        return self._backend().migrate_from_json()
+
+    def expire_terminal_history(self, *, now, expected_version):
+        """Delete old, unreferenced terminal rows from the migrated ledger."""
+        from .work_parallel_sqlite import sqlite_path_for
+
+        if not sqlite_path_for(self.path).exists():
+            return 0
+
+        def apply(doc):
+            protected = _protected_terminal_leases(self.path)
+            items = sidecar_lease_refs(self.path.parent, UNFINISHED_REVIEW_ITEMS)
+            if protected is None or items is None:
+                return 0
+            leases = doc['leases']
+            candidates = _terminal_candidates(leases, cutoff=now - 30 * TERMINAL_PROTECT_SECONDS,
+                                              protected=protected)
+            removed = 0
+            for _, key in candidates:
+                row = leases[key]
+                # Legacy done rows have no recorded completion time; item
+                # creation time alone cannot prove that the result is old.
+                if not (row.get('terminal') or {}).get('observed_at'):
+                    continue
+                if item_key(row['scope'], row['item_id']) not in items:
+                    del leases[key]
+                    removed += 1
+                    if removed == 256:
+                        break
+            return removed
+
+        return self._change(apply, expected_version)[1]
 
     def configure(self, changes, *, capability_ready, expected_version):
         """Enable only after explicit host capability gating. Pause retains leases."""
@@ -550,7 +616,9 @@ class WorkParallelStore:
                 if any(a["scope"] == scope and a["item_id"] == r["item_id"]
                        and ((a["role"] in ("worker", "resume") and r["role"] in ("worker", "resume"))
                             or a["role"] == r["role"])
-                       and a["state"] in ACTIVE_STATES for a in d["leases"].values()):
+                       and (a["state"] in ACTIVE_STATES
+                            or (a.get("terminal") or {}).get("reason") == "main_takeover")
+                       for a in d["leases"].values()):
                     # Worker and resume are one execution family. The submitted
                     # predecessor stays the duplicate fence until rework commits.
                     continue
@@ -583,7 +651,9 @@ class WorkParallelStore:
         def apply(d):
             r = self._lease(d, ident)
             require(r["state"] == "reserved" and r["slot"] and r["host_id"] is None, "not bindable")
-            require(not any(a["slot"] and a["host_id"] == host_id for a in d["leases"].values()), "host already bound")
+            require(not any(a["state"] in ACTIVE_STATES and a["host_id"] == host_id
+                            for a in d["leases"].values()),
+                    "host already bound")
             r.update(host_id=host_id, state="running")
             if agent_name is not None:
                 r["agent_name"] = agent_name
@@ -736,7 +806,8 @@ class WorkParallelStore:
             r = self._lease(d, ident)
             require(r.get("terminal") is not None and r["terminal"]["reason"] == "main_takeover",
                     "lease is not a main takeover")
-            r["terminal"] = dict(r["terminal"], reason="main_takeover_done", proof=proof)
+            r["terminal"] = dict(r["terminal"], reason="main_takeover_done", proof=proof,
+                                 observed_at=time.time())
         return self._change(apply, expected_version)
 
     def wait(self, ident, *, proof, expected_version):

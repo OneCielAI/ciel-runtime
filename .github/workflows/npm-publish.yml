@@ -2,7 +2,7 @@ name: Publish to npm
 
 on:
   push:
-    branches: [main, nightly, beta]
+    branches: [main, nightly, beta, theta]
   # Manual publish for the branch's tip; it runs the same release gates.
   workflow_dispatch:
 
@@ -100,7 +100,7 @@ jobs:
         run: |
           ref="${GITHUB_REF_NAME:-}"
           case "${ref}" in
-            nightly|beta)
+            nightly|beta|theta)
               echo "tag=${ref}" >> "$GITHUB_OUTPUT"
               echo "kind=${ref}" >> "$GITHUB_OUTPUT" ;;
             main)
@@ -111,7 +111,7 @@ jobs:
           echo "Channel for ref ${ref}: tag=$(grep '^tag=' "$GITHUB_OUTPUT" | tail -n1)"
 
       - name: Compute and apply prerelease version
-        if: steps.channel.outputs.kind == 'nightly' || steps.channel.outputs.kind == 'beta'
+        if: steps.channel.outputs.kind == 'nightly' || steps.channel.outputs.kind == 'beta' || steps.channel.outputs.kind == 'theta'
         id: version
         shell: bash
         run: |
@@ -164,7 +164,7 @@ jobs:
             echo "Tarball is not available yet; retry ${attempt}/${max_attempts}..."
             sleep 10
           done
-          if [[ "${tag}" == "nightly" || "${tag}" == "beta" ]]; then
+          if [[ "${tag}" == "nightly" || "${tag}" == "beta" || "${tag}" == "theta" ]]; then
             echo "Published ${tag} tarball is unavailable; restoring only this channel's installable version."
             mapfile -t versions < <(npm view "${pkg}" versions --json | node -e "const fs=require('fs');const cur=process.argv[1],tag=process.argv[2];const versions=JSON.parse(fs.readFileSync(0,'utf8')); for (const v of versions.filter(v => v !== cur && v.includes('-'+tag+'.')).reverse()) console.log(v);" "${version}" "${tag}")
             for previous in "${versions[@]}"; do

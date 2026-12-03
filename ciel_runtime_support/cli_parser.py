@@ -42,6 +42,7 @@ class CliParserRuntime:
     restart_session: CliHandler = lambda _args: None
     remote_provision: CliHandler = lambda _args: None
     restart_router: CliHandler = lambda _args: 1
+    migrate_work_ledger: CliHandler = lambda _args: 1
 
 
 @dataclass(frozen=True)
@@ -194,6 +195,8 @@ def build_cli_parser(services: CliParserServices) -> argparse.ArgumentParser:
     restart_router = commands.add_parser("restart-router", help="Restart only this workspace's managed router")
     restart_router.add_argument("--reason", required=True)
     restart_router.set_defaults(func=lambda args: sys.exit(services.runtime.restart_router(args)))
+    migrate_ledger = commands.add_parser("migrate-work-ledger", help="Move this workspace's Work ledger JSON to SQLite")
+    migrate_ledger.set_defaults(func=lambda args: sys.exit(services.runtime.migrate_work_ledger(args)))
     _add_optional_value_command(commands, "language", services.settings.language)
     _add_optional_value_command(commands, "web-search", services.settings.web_search)
     _add_optional_value_command(commands, "web-fetch", services.settings.web_fetch)

@@ -2972,7 +2972,9 @@ def router_request_body_policy() -> RouterRequestBodyPolicy:
     return _ROUTER_REQUEST_BODY_POLICY
 def _router_server_context() -> RouterServerContext:
     usage_services = UsageRuntimeServices(USAGE_LEDGER, USAGE_API_KEYS, UsagePushDeliveryService(USAGE_LEDGER, load_config, os.environ, router_log), CONFIG_DIR, WORKSPACE_STATE_DIR, ROUTER_WORKSPACE_ID, USAGE_EVENTS_PATH, router_log)
-    start_router_services, stop_router_services = WorkRetentionService(WORKSPACE_STATE_DIR, load_config, router_log).bind_lifecycle(
+    start_router_services, stop_router_services = WorkRetentionService(
+        WORKSPACE_STATE_DIR, load_config, router_log, expire_ledger=expire_work_ledger_history,
+    ).bind_lifecycle(
         lambda: (external_event_receiver_service().start(), _TELEMETRY_LOG_RUNTIME.start(), usage_services.start(), session_backup_service.start_router_scheduler(CONFIG_DIR, os.environ, HOME, CLI_ASSET_HOME, router_log), company_prompt_reload.start_router_listener(load_config, WORKSPACE_STATE_DIR, Path(ROUTER_WORKSPACE), lambda reason: runtime_session_restart_service().queue(source=company_prompt_reload.COMPANY_PROMPT_RESTART_SOURCE, reason=reason, wait_turn=True), router_log, restart_active=lambda: runtime_session_restart_service().restart_in_progress()), agent_runtime_event_push.start_router_pusher(ROUTER_WORKSPACE_ID, lambda: agent_runtime_event_push.runtime_event_endpoints(load_config(), external_event_receiver_service().receiver_configs(), external_event_receiver_service().vault.load), router_log), fork_turn_watch.start_router_watch(CONFIG_DIR, _RUNTIME_COMPACTION, runtime_input_gateway, router_log)),  # Walkie 48926: turn ends pushed to Walkie
         lambda: (fork_turn_watch.stop_router_watch(), company_prompt_reload.stop_router_listener(), agent_runtime_event_push.stop_router_pusher(), session_backup_service.stop_router_scheduler(), usage_services.stop(), _TELEMETRY_LOG_RUNTIME.stop(), external_event_receiver_service().stop()))
     provider_files = ProviderFilesProxy(
@@ -3008,7 +3010,7 @@ def _router_server_context() -> RouterServerContext:
         router_server_runtime.RouterServerEffects(os.chmod, sys.stderr, ThreadingHTTPServer, start_managed_router_lifetime_watchdog,  # RouterServerRuntime raises the listen backlog to ROUTER_REQUEST_QUEUE_SIZE
                                                   lambda bind_host: configure_requested_web_endpoints(ROUTER_PORT, ROUTER_HOST, bind_host,
                                                                                                        config=load_config()),
-                                                   configure_router_server_transport, lambda: (_SESSION_API_KEYS.attach_markers(), start_router_services())[-1], stop_router_services, lambda path: fault_log.enable(path, "router")),
+                                                   configure_router_server_transport, lambda: (_SESSION_API_KEYS.attach_markers(), migrate_work_ledger_storage(), start_router_services())[-1], stop_router_services, lambda path: fault_log.enable(path, "router")),
     )
     return RouterServerContext(
         health=RouterHealthPresentationPorts(VERSION, SOURCE_FINGERPRINT, RouterHealthRuntimePorts(os.getpid, active_router_client_pids), getpass.getuser, HOME, ROUTER_INSTANCE_DIR, ROUTER_WORKSPACE, ROUTER_PORT, ROUTER_INSTANCE_ID, current_alias),
@@ -3754,6 +3756,23 @@ def cmd_stop(_: argparse.Namespace) -> None:
     stopped = stop_ncp_proxy(quiet=True) or stopped
     print("ciel-runtime managed services stopped" if stopped else "ciel-runtime managed services were not running")
 
+def cmd_migrate_work_ledger(args: argparse.Namespace) -> int:
+    """Move this workspace's Work ledger JSON to SQLite (idempotent)."""
+    if _unisolated_test_process():
+        print('ciel-runtimectl migrate-work-ledger: test isolation required', file=sys.stderr)
+        return 1
+    try:
+        from ciel_runtime_support.work_parallel import WorkParallelStore
+        store = WorkParallelStore(Path(CONFIG_DIR) / "work-parallel.json")
+        status = store.migrate_storage()
+        doc = store.read()
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f'ciel-runtimectl migrate-work-ledger: {exc}', file=sys.stderr)
+        return 1
+    print(json.dumps({"status": status, "leases": len(doc["leases"]), "version": doc["version"]}))
+    return 0
+
+
 def cmd_restart_router(args: argparse.Namespace) -> int:
     from ciel_runtime_support.router_restart_command import (
         RestartPorts, owned_by_registered_launcher, restart_owned_router, terminate_generation,
@@ -3794,7 +3813,32 @@ def router_listener_reachable() -> bool:
         return False
     return managed_pid > 0 and managed_pid in router_port_listener_pids()
 def router_client_supervisor() -> RouterClientSupervisor: return RouterClientSupervisor(ROUTER_BASE, RouterClientSupervisorPorts(router_health=router_health, listener_reachable=router_listener_reachable, health_matches_current=router_health_matches_current, health_config_matches_current=router_health_config_matches_current, health_summary=router_health_summary, start_router=start_router_if_needed, log=router_log, process_alive=lambda: pid_file_process_alive(PID_PATH)))
-def ensure_managed_router_running_for_client() -> bool: return router_client_supervisor().ensure_running()
+def expire_work_ledger_history(now: float) -> int:
+    from ciel_runtime_support.work_parallel import WorkParallelStore
+    from ciel_runtime_support.work_parallel_receipts import coordination
+    from ciel_runtime_support.work_parallel_sqlite import sqlite_path_for
+
+    store = WorkParallelStore(Path(CONFIG_DIR) / 'work-parallel.json')
+    if not sqlite_path_for(store.path).exists():
+        return 0
+    receipts = coordination(store)
+    receipts.expire_history(now=now, expected_version=receipts.read()['version'])
+    return store.expire_terminal_history(now=now, expected_version=store.read()['version'])
+
+
+def migrate_work_ledger_storage() -> None:
+    """Move this workspace's Work ledger to SQLite before the router starts."""
+    try:
+        from ciel_runtime_support.work_parallel import WorkParallelStore
+        status = WorkParallelStore(Path(CONFIG_DIR) / "work-parallel.json").migrate_storage()
+        if status not in ("absent", "already"):
+            router_log("INFO", f"work_ledger_migrated storage=sqlite status={status}")
+    except (OSError, ValueError) as exc:
+        router_log("ERROR", f"work_ledger_migration_failed error={type(exc).__name__}: {exc}")
+
+
+def ensure_managed_router_running_for_client() -> bool:
+    return router_client_supervisor().ensure_running()
 def start_router_client_supervisor(stop_event: threading.Event) -> threading.Thread: return router_client_supervisor().start(stop_event)
 file_size_or_zero = RoutedLaunchDiagnostics.file_size
 _read_text_file_from_offset = RoutedLaunchDiagnostics.read_from_offset
@@ -4980,14 +5024,14 @@ def cli_services() -> cli_dispatch.CliServices:
         provider_commands=cli_dispatch.CliProviderCommands(cmd_advisor_model, cmd_api_key, cmd_base_url, cmd_language, cmd_log_level, cmd_model,
                                                            cmd_models, cmd_provider, cmd_provider_options, cmd_set_api_key),
         special_commands=cli_dispatch.CliSpecialCommands(cmd_ollama_catalog, cmd_ollama_native, cmd_ollama_options, cmd_web_fetch, cmd_web_search),
-        operations=cli_dispatch.CliOperations(cmd_status, cmd_stop, cmd_test, cmd_remote_bridge, runtime_session_restart_service().command, cmd_restart_router),
+        operations=cli_dispatch.CliOperations(cmd_status, cmd_stop, cmd_test, cmd_remote_bridge, runtime_session_restart_service().command, cmd_restart_router, cmd_migrate_work_ledger),
         configuration=cli_dispatch.CliConfiguration(apply_auto_llm_options_config, apply_headless_env_config, set_advisor_model_config,
                                                     set_log_level_config, cmd_set_api_keys),
     ).services()
 def cli_parser_services() -> cli_parser.CliParserServices:
     return cli_assembly.CliParserAssembly(
             launch=cli_parser.CliParserLaunch(cmd_cli, cmd_launch, cmd_launch_codex, cmd_launch_codex_app_server, cmd_launch_agy, serve, cmd_remote_bridge, cmd_launch_grok, cmd_launch_zcode, cmd_launch_muse),
-            runtime=cli_parser.CliParserRuntime(cmd_version, cmd_status, cmd_env, cmd_stop, cmd_test, runtime_session_restart_service().command, remote_provision_command(load_config, save_config, remote_provisioner), cmd_restart_router),
+            runtime=cli_parser.CliParserRuntime(cmd_version, cmd_status, cmd_env, cmd_stop, cmd_test, runtime_session_restart_service().command, remote_provision_command(load_config, save_config, remote_provisioner), cmd_restart_router, cmd_migrate_work_ledger),
             settings=cli_parser.CliParserSettings(cmd_language, cmd_web_search, cmd_web_fetch, cmd_log_level, *event_settings_cli.handlers(event_settings_cli.EventSettingsCliPorts(load_config, save_config, external_event_receiver_service, lambda: set_remote_instruction_config('sync', ''), sync_all_remote_memories, print, lambda: USAGE_API_KEYS))),
             provider=cli_parser.CliParserProvider(cmd_ollama_native, cmd_ollama_options, cmd_provider_options, cmd_ollama_catalog, cmd_provider,
                                                   cmd_api_key, cmd_set_api_key, cmd_set_api_keys, cmd_base_url, {"copilot": cmd_copilot_oauth, "zai": cmd_zai_oauth}),

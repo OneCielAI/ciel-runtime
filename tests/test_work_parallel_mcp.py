@@ -112,6 +112,25 @@ def _git(cwd, *args):
     ).stdout.strip()
 
 
+def _write_doc(store, doc):
+    """Replace a fixture ledger; a migrated store writes through its backend."""
+    backend = getattr(store, "_sqlite", None)
+    if backend is None:
+        store.path.write_text(json.dumps(doc), encoding="utf-8")
+        return
+    def apply(d):
+        current = d["version"]
+        d.clear()
+        d.update(doc)
+        d["version"] = current
+    backend.change(apply, backend.read()["version"])
+
+
+def _read_doc(store):
+    if getattr(store, "_sqlite", None) is not None:
+        return store.read()
+    return json.loads(store.path.read_text(encoding="utf-8"))
+
 def _legacy_reviewer(store, item_id, host_id, *, plan_version=7, ident="legacy-reviewer"):
     """A submitted reviewer row exactly as 4eebfdc/5c91ea8 builds persisted it.
 
@@ -126,7 +145,11 @@ def _legacy_reviewer(store, item_id, host_id, *, plan_version=7, ident="legacy-r
         "evidence": "independent findings", "idle_proof": "independent findings",
         "cleanup_proof": None, "report_hash": None,
     }
-    store.path.write_text(json.dumps(doc), encoding="utf-8")
+    # Fixtures keep a JSON ledger on disk; a migrated one writes through SQLite.
+    if getattr(store, "_sqlite", None) is not None:
+        store._sqlite.change(lambda d: d["leases"].__setitem__(ident, doc["leases"][ident]), doc["version"])
+    else:
+        store.path.write_text(json.dumps(doc), encoding="utf-8")
     return ident
 
 
@@ -278,6 +301,44 @@ class WorkParallelMCPTests(unittest.TestCase):
             run("event", {"proof": "salvage " + salvaged["receipt_digest"]},
                 event="unreported", lease_id=reserved["lease_id"])
             self.assertEqual("unreported", store.read()["leases"][reserved["lease_id"]]["state"])
+
+    def test_fork_diagnosis_is_read_only_and_exposes_only_error_summary(self):
+        store, _, _, run = self.env
+        ident = launch(self.env)
+        before = store.read()
+        coord_before = m.coordination(store).read()
+        diagnostic = {'status_code': 402, 'reason': 'upstream_payment_required', 'private': 'omit'}
+        with patch('ciel_runtime_support.work_fork_api_retry.inspect_running_forks',
+                   return_value={ident: diagnostic}):
+            result = run('event', {'internal': True}, event='fork_diagnose', lease_id=ident)
+        self.assertEqual('running', result['state'])
+        self.assertEqual(402, result['api_error']['status_code'])
+        self.assertNotIn('private', result['api_error'])
+        self.assertEqual(before, store.read())
+        self.assertEqual(coord_before, m.coordination(store).read())
+
+    def test_ledger_takeover_releases_exact_unbound_reservation(self):
+        store, _, _, run = self.env
+        store.migrate_storage()
+        reserved = run('event', {'fork': True}, event='reserve', item_id='n1', priority='P1')
+        ident = reserved['lease_id']
+        for host in ({}, {'internal': True, 'agent_id': 'worker'}):
+            with self.assertRaisesRegex(WorkParallelError, 'main session ledger takeover'):
+                run('event', host, event='ledger_takeover', lease_id=ident, reason='fixture')
+        with patch.object(m, 'ledger', return_value=store):
+            with self.assertRaisesRegex(WorkParallelError, "not this conversation's"):
+                m.run('work_parallel_event', {'event': 'ledger_takeover', 'lease_id': ident,
+                      'reason': 'fixture', '_host': {'token': SECRET, 'internal': True}},
+                      None, 'claude:other', self.env[2], None)
+        self.assertIn(ident, store.read()['leases'])
+        with patch.object(m.p0_state(store).__class__, 'approval_intent', return_value={'state': 'spawning'}):
+            with self.assertRaisesRegex(WorkParallelError, 'P0 launch in progress'):
+                run('event', {'internal': True}, event='ledger_takeover', lease_id=ident, reason='fixture')
+        self.assertIn(ident, store.read()['leases'])
+        taken = run('event', {'internal': True}, event='ledger_takeover', lease_id=ident, reason='fixture')
+        self.assertEqual({'lease_id': ident, 'released': True, 'pending': []}, taken)
+        self.assertNotIn(ident, store.read()['leases'])
+        self.assertNotIn(ident, m.coordination(store).read()['runs'])
 
     def test_main_takeover_retires_the_fork_and_keeps_its_workspace(self):
         # 2026-12-02: a fork that cannot proceed must not stop the item. Main
@@ -827,9 +888,9 @@ class WorkParallelMCPTests(unittest.TestCase):
             plan_version=7, evidence="need input")
         run("event", {"proof": "native host status: waiting"}, event="wait", lease_id=ident)
         # Simulate a lease whose previous launcher process has exited (dead owner).
-        raw = json.loads(s.path.read_text(encoding="utf-8"))
+        raw = _read_doc(s)
         raw["leases"][ident]["owner"] = {"session_pid": 99999999, "identity": "dead-birth-id"}
-        s.path.write_text(json.dumps(raw), encoding="utf-8")
+        _write_doc(s, raw)
         from ciel_runtime_support.work_parallel_primitives import PARALLEL_JSON_CACHE
         PARALLEL_JSON_CACHE._entries.clear()
         with patch.object(m, "process_identity", side_effect=lambda pid: "live-birth-id" if pid == os.getpid() else ""):
@@ -1342,7 +1403,7 @@ class WorkParallelMCPTests(unittest.TestCase):
         for index in range(200):
             ident = f"old-{index}"
             doc["leases"][ident] = {**template, "id": ident, "host_id": f"agent-{index}"}
-        store.path.write_text(json.dumps(doc), encoding="utf-8")
+        _write_doc(store, doc)
         value = run("status")
         encoded = json.dumps(value, ensure_ascii=False)
         self.assertLess(len(encoded), 12_000)

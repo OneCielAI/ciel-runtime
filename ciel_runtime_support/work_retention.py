@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 import re
 import threading
+import time
 from typing import Any, Callable
 
 from .work_plan_store import WorkPlanStore
@@ -23,11 +24,14 @@ def retention_status(config: dict[str, Any]) -> dict[str, Any]:
 
 class WorkRetentionService:
     def __init__(self, state_dir: Path, load_config: Callable[[], dict[str, Any]],
-                 log: Callable[[str, str], Any], *, interval: float = 60.0) -> None:
+                 log: Callable[[str, str], Any], *, interval: float = 60.0,
+                 expire_ledger: Callable[[float], int] | None = None) -> None:
         self.root = Path(state_dir) / "work-sessions"
         self.load_config = load_config
         self.log = log
         self.interval = max(1.0, interval)
+        self.expire_ledger = expire_ledger
+        self._next_ledger_sweep = 0.0
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -70,6 +74,13 @@ class WorkRetentionService:
             while not self._stop.is_set():
                 try:
                     self.sweep()
+                    now = time.monotonic()
+                    if self.expire_ledger is not None and now >= self._next_ledger_sweep:
+                        self._next_ledger_sweep = now + 3600
+                        if retention_enabled(self.load_config()):
+                            removed = self.expire_ledger(time.time())
+                            if removed:
+                                self.log("INFO", f"work_ledger_history_expired leases={removed}")
                 except Exception as error:
                     self.log("WARN", f"work_retention_failed error={type(error).__name__}")
                 self._stop.wait(self.interval)

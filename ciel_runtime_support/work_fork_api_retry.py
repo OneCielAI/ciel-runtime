@@ -216,8 +216,9 @@ def _subagents_for(session_id: str, leases: dict[str, Any], *,
 
 def inspect_running_forks(leases: dict[str, Any], scope: str, *,
                           claude_config_dir: str | Path | None = None,
-                          cwd: str | Path | None = None) -> dict[str, dict[str, Any]]:
-    """Map running Work lease_id -> payload-free retryable API error info."""
+                          cwd: str | Path | None = None,
+                          include_ended: bool = False) -> dict[str, dict[str, Any]]:
+    """Map lease IDs to payload-free API error info; ended rows are opt-in."""
     if not isinstance(leases, dict) or not isinstance(scope, str) or not scope.startswith("claude:"):
         return {}
     session_id = scope.split(":", 1)[1]
@@ -227,7 +228,7 @@ def inspect_running_forks(leases: dict[str, Any], scope: str, *,
         lease_id: lease for lease_id, lease in leases.items()
         if isinstance(lease, dict)
         and lease.get("scope") == scope
-        and lease.get("state") == "running"
+        and (include_ended or lease.get("state") == "running")
         and isinstance(lease.get("host_id"), str)
         and _AGENT_ID.fullmatch(lease["host_id"])
     }
