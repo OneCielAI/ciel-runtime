@@ -438,11 +438,16 @@ function continuing(on, extra = {}) {
 test('identical blockers survive unrelated version changes without repeated reassessment', async ($, on) => {
   const s = continuing(on, { discovery: { enabled: false }, continuation: { actionable: 0, next: null,
     waiting: [{ id: 'n586', waiting_on: 'connector' }], blocked: 0 } })
+  let running = 1
+  s.parallelStatus = () => ({ ...HOST_REPLIES.work_parallel_status, forks: { available: true, confirmed_count: running } })
   expect((await $.classic.Stop(STOP)).block).toBeUndefined()
+  running = 0
+  expect((await $.classic.Stop(STOP)).block).toContain('newest authoritative evidence')
   s.snapshot.version++
   expect((await $.classic.Stop(STOP)).block).toBeUndefined()
   s.snapshot.continuation.waiting[0].waiting_on = 'changed dependency'
-  expect((await $.classic.Stop(STOP)).block).toBeUndefined()
+  expect((await $.classic.Stop({ ...STOP, stop_hook_active: true })).block).toBeUndefined()
+  expect((await $.classic.Stop(STOP)).block).toContain('changed dependency')
 })
 test('background work does not suppress one bounded wait reassessment', async ($, on) => {
   continuing(on, { discovery: { enabled: false }, continuation: { actionable: 0, next: null,

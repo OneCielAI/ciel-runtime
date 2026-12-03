@@ -227,3 +227,28 @@ def held_out(rows: list[dict[str, Any]], holds: Mapping[str, int], counts: Mappi
             continue
         kept.append(row)
     return kept, sorted(set(held))
+
+
+def hold_for_reworks(store, identity, rows, excluded_lease_ids, *, read_reviews, approval_error, grant):
+    """Keep the next compatible automatic slot for admitted rework."""
+    import time
+    from .work_parallel import active_by_priority, rework_admission
+    current = store.read()
+    excluded = excluded_lease_ids
+    counts = active_by_priority(current["leases"], excluded_lease_ids=excluded)
+    holds = {}
+    for review in read_reviews():
+        if (review["scope"] != identity or review["decision"] != "rework"
+                or review["state"] not in ("awaiting_capacity", "deciding")
+                or (review["state"] == "deciding" and review["blocked"] is not None)
+                or review["replacement_lease_id"] in current["leases"]):
+            continue
+        old = current["leases"].get(review["lease_id"])
+        if old is None or approval_error(old):
+            continue
+        code, _ = rework_admission(current, old["id"], now=time.time(),
+                                   excluded_lease_ids=excluded,
+                                   grant=grant(current, old["id"]))
+        if not code:
+            holds[old["priority"]] = holds.get(old["priority"], 0) + 1
+    return held_out(rows, holds, counts, current["policy"]["priority_limits"])

@@ -302,6 +302,19 @@ function startIdleRefresh($, identity) {
   idleRefresh = poll
   scheduleIdleRefresh($, poll)
 }
+const remindedWaits = new Set()
+function idleWaitReminder(identity, continuation, parallel) {
+  const forks = parallel?.forks
+  if (forks?.available !== true || forks.confirmed_count !== 0
+      || ['reservation', 'uncertain', 'validating'].some(group => forks[group]?.length)) return null
+  const waits = [...new Set([...(continuation?.waiting || []), ...(continuation?.blocked_items || [])]
+    .map(row => clipped(row.id, 64) + ': ' + clipped(row.waiting_on || '', 200)))].sort()
+  if (!waits.length) return null
+  const key = JSON.stringify([identity, waits])
+  if (remindedWaits.has(key)) return null
+  remember(remindedWaits, key)
+  return T('mod_stop_recheck_waits', { waits: clipped(waits.join('; '), 1200) })
+}
 // A wait is preserved: discovery only asks for independent, scoped candidates.
 function discoveryNotice($, identity, s, reason) {
   if (!s.discovery?.enabled) return null
@@ -6123,9 +6136,10 @@ async function workStop($, e, next) {
   if (!(s.continuation?.actionable > 0)) {
     const reason = notRunnable(s, s.continuation || {})
     if (openWork(s)) stopNotice($, identity, reason)
-    // Waiting and blocked records are not executable work. Explain locally,
-    // but never manufacture a model turn just to repeat their prerequisites.
-    // Only explicitly enabled, rate-limited discovery may request new work.
+    // This runs at main's Stop boundary after the dispatch pump, not on a timer.
+    // A continuation cannot loop; a changed wait can be checked on a later turn.
+    const reminder = !continuing && after && idleWaitReminder(identity, s.continuation, parallelAfter)
+    if (reminder) return { ...result, block: reminder }
     return discoveryNotice($, identity, s, reason) || result
   }
   if (continuationVersion !== s.version) { continuationVersion = s.version; unchangedContinuations = 0 }

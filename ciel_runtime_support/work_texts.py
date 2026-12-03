@@ -129,6 +129,13 @@ TEXTS: dict[str, str] = {
     'mod_stop_approval': (
         "Ciel Work stopped: the plan is ready and waits for your approval before execution. Ask the model to "
         "execute it (you approve in the Work dialog) or request changes. /work-mode tree"),
+    'mod_stop_recheck_waits': (
+        "No Work fork is active after dispatch. Recheck these waits once before stopping: {waits}. "
+        "Use the newest authoritative evidence available (linked thread, PR or CI status, result receipt, or local records). "
+        "If evidence proves a dependency is satisfied, clear that exact wait. If only a later step depends on it, "
+        "separate the already-approved independent step and leave the true dependency on the later step. "
+        "Preserve unverified waits and approval boundaries. Do not duplicate active work or restart a blocked operation. "
+        "If nothing can move, report the exact missing signal and stop without polling."),
     # Wake prompt after a workflow host message.
     # Wake prompt for an idle main after the side actor's escalation notice
     # (ask_main, a complaint included); {id} is the event ref, {source} its source line.
