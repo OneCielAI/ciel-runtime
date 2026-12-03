@@ -1,0 +1,869 @@
+[
+ {
+  "at": 1796284754.4376404,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284765.1459463,
+  "tool": "Bash",
+  "kind": "fork",
+  "title": "\uc694\uad6c\uc0ac\ud56d \ud655\uc815",
+  "lease": "fafecb12c4b84148b0b32b66ed224bac",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "",
+  "tag": "shell"
+ },
+ {
+  "at": 1796284766.8797433,
+  "tool": "Bash",
+  "kind": "fork",
+  "title": "\uace0\uac1d\u00b7\uba54\ub274 \uc870\uc0ac",
+  "lease": "352e706316854ff4b9cb6310d22bb41a",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "",
+  "tag": "shell"
+ },
+ {
+  "at": 1796284768.239064,
+  "tool": "Bash",
+  "kind": "fork",
+  "title": "\uc8fc\ubb38 \ud750\ub984 \uc124\uacc4",
+  "lease": "c9fecb11467f40719a6f0a55eda5d48d",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "",
+  "tag": "shell"
+ },
+ {
+  "at": 1796284770.2785358,
+  "tool": "Bash",
+  "kind": "fork",
+  "title": "\uba54\ub274\u00b7\uc7a5\ubc14\uad6c\ub2c8",
+  "lease": "e8406636d632416c9ba4e6019007a500",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "",
+  "tag": "shell"
+ },
+ {
+  "kind": "fork",
+  "title": "\uc8fc\ubb38 \uc811\uc218",
+  "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+  "tag": "injected-503",
+  "at": 1796284772.1375692
+ },
+ {
+  "kind": "fork",
+  "title": "\uc8fc\ubb38 \uc811\uc218",
+  "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+  "tag": "injected-503",
+  "at": 1796284772.8456016
+ },
+ {
+  "kind": "fork",
+  "title": "\uc8fc\ubb38 \uc811\uc218",
+  "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+  "tag": "injected-503",
+  "at": 1796284774.0373547
+ },
+ {
+  "at": 1796284775.1531959,
+  "tool": "Bash",
+  "kind": "fork",
+  "title": "\uc815\uc0c1\u00b7\uc624\ub958 \uc2dc\ub098\ub9ac\uc624",
+  "lease": "29340adfba634f95a72dfe21cd7cc07f",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "",
+  "tag": "shell"
+ },
+ {
+  "kind": "fork",
+  "title": "\uc8fc\ubb38 \uc811\uc218",
+  "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+  "tag": "injected-503",
+  "at": 1796284776.5232344
+ },
+ {
+  "kind": "fork",
+  "title": "\uc8fc\ubb38 \uc811\uc218",
+  "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+  "tag": "injected-503",
+  "at": 1796284780.662085
+ },
+ {
+  "at": 1796284786.3732498,
+  "tool": "mcp__ciel-runtime-router__work_parallel_report",
+  "kind": "fork",
+  "title": "\uc694\uad6c\uc0ac\ud56d \ud655\uc815",
+  "lease": "fafecb12c4b84148b0b32b66ed224bac",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "TICK-DONE RUN",
+  "tag": "completion"
+ },
+ {
+  "at": 1796284787.5320191,
+  "tool": null,
+  "kind": "fork",
+  "title": "\uc694\uad6c\uc0ac\ud56d \ud655\uc815",
+  "lease": "fafecb12c4b84148b0b32b66ed224bac",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "ERROR Work SQLite ledger unavailable",
+  "tag": "fork-end"
+ },
+ {
+  "at": 1796284787.7202954,
+  "tool": null,
+  "kind": "fork",
+  "title": "\uc694\uad6c\uc0ac\ud56d \ud655\uc815",
+  "lease": "fafecb12c4b84148b0b32b66ed224bac",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "ERROR Work SQLite ledger unavailable",
+  "tag": "fork-end"
+ },
+ {
+  "at": 1796284788.331116,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "kind": "fork",
+  "title": "\uc8fc\ubb38 \uc811\uc218",
+  "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+  "tag": "injected-503",
+  "at": 1796284789.6123445
+ },
+ {
+  "at": 1796284796.6696854,
+  "tool": "Bash",
+  "kind": "fork",
+  "title": "\uace0\uac1d\u00b7\uba54\ub274 \uc870\uc0ac",
+  "lease": "352e706316854ff4b9cb6310d22bb41a",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "",
+  "tag": "shell"
+ },
+ {
+  "at": 1796284798.06012,
+  "tool": "Bash",
+  "kind": "fork",
+  "title": "\uc8fc\ubb38 \ud750\ub984 \uc124\uacc4",
+  "lease": "c9fecb11467f40719a6f0a55eda5d48d",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "",
+  "tag": "shell"
+ },
+ {
+  "at": 1796284799.8394697,
+  "tool": "Bash",
+  "kind": "fork",
+  "title": "\uba54\ub274\u00b7\uc7a5\ubc14\uad6c\ub2c8",
+  "lease": "e8406636d632416c9ba4e6019007a500",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "",
+  "tag": "shell"
+ },
+ {
+  "at": 1796284803.729641,
+  "tool": "Bash",
+  "kind": "fork",
+  "title": "\uc815\uc0c1\u00b7\uc624\ub958 \uc2dc\ub098\ub9ac\uc624",
+  "lease": "29340adfba634f95a72dfe21cd7cc07f",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "",
+  "tag": "shell"
+ },
+ {
+  "kind": "fork",
+  "title": "\uc8fc\ubb38 \uc811\uc218",
+  "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+  "tag": "injected-503",
+  "at": 1796284808.935883
+ },
+ {
+  "at": 1796284813.2354898,
+  "tool": "mcp__ciel-runtime-router__work_parallel_report",
+  "kind": "fork",
+  "title": "\uace0\uac1d\u00b7\uba54\ub274 \uc870\uc0ac",
+  "lease": "352e706316854ff4b9cb6310d22bb41a",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "TICK-DONE RUN",
+  "tag": "question"
+ },
+ {
+  "at": 1796284813.4341516,
+  "tool": null,
+  "kind": "fork",
+  "title": "\uace0\uac1d\u00b7\uba54\ub274 \uc870\uc0ac",
+  "lease": "352e706316854ff4b9cb6310d22bb41a",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "{\"lease_id\": \"352e706316854ff4b9cb6310d22bb41a\", \"version\": 21, \"item_id\": \"n4\", \"state\": \"waiting_input\", \"slot_released\": true, \"receipt_digest\": \"26512d768f3781a3c0c251f0102ecefd00f75bbd1c52b5b9709510f22f83ba6b\"}",
+  "tag": "fork-end"
+ },
+ {
+  "at": 1796284814.9732285,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284815.059495,
+  "tool": "Bash",
+  "kind": "fork",
+  "title": "\ub370\uc774\ud130 \uc124\uacc4",
+  "lease": "f485d037d9d64720ab7a260a0dc39e4c",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "Fork started \u2014 that fork is you.",
+  "tag": "shell"
+ },
+ {
+  "at": 1796284817.4172807,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284817.8193018,
+  "tool": "Bash",
+  "kind": "fork",
+  "title": "\ubaa8\ubc14\uc77c\u00b7\uc811\uadfc\uc131",
+  "lease": "0a2e7d2ed023489b93ea83df94be2c4d",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "Fork started \u2014 that fork is you.",
+  "tag": "shell"
+ },
+ {
+  "at": 1796284819.5324028,
+  "tool": "Bash",
+  "kind": "fork",
+  "title": "\uc6b4\uc601\u00b7\uc778\uc218\uc778\uacc4",
+  "lease": "f08512dfd18f4fca9684090ad749d5bd",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "Fork started \u2014 that fork is you.",
+  "tag": "shell"
+ },
+ {
+  "at": 1796284844.9439688,
+  "tool": "Bash",
+  "kind": "fork",
+  "title": "\ub370\uc774\ud130 \uc124\uacc4",
+  "lease": "f485d037d9d64720ab7a260a0dc39e4c",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "Fork started \u2014 that fork is you.",
+  "tag": "shell"
+ },
+ {
+  "at": 1796284847.6828206,
+  "tool": "Bash",
+  "kind": "fork",
+  "title": "\ubaa8\ubc14\uc77c\u00b7\uc811\uadfc\uc131",
+  "lease": "0a2e7d2ed023489b93ea83df94be2c4d",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "Fork started \u2014 that fork is you.",
+  "tag": "shell"
+ },
+ {
+  "at": 1796284848.4432948,
+  "tool": "Bash",
+  "kind": "fork",
+  "title": "\uc8fc\ubb38 \uc811\uc218",
+  "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "",
+  "tag": "shell"
+ },
+ {
+  "at": 1796284849.4931757,
+  "tool": "Bash",
+  "kind": "fork",
+  "title": "\uc6b4\uc601\u00b7\uc778\uc218\uc778\uacc4",
+  "lease": "f08512dfd18f4fca9684090ad749d5bd",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "Fork started \u2014 that fork is you.",
+  "tag": "shell"
+ },
+ {
+  "at": 1796284850.0255554,
+  "tool": "Bash",
+  "kind": "fork",
+  "title": "\uc8fc\ubb38 \uc811\uc218",
+  "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "",
+  "tag": "shell"
+ },
+ {
+  "at": 1796284874.8869996,
+  "tool": "mcp__ciel-runtime-router__work_parallel_report",
+  "kind": "fork",
+  "title": "\uc8fc\ubb38 \ud750\ub984 \uc124\uacc4",
+  "lease": "c9fecb11467f40719a6f0a55eda5d48d",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "TICK-DONE RUN",
+  "tag": "completion"
+ },
+ {
+  "at": 1796284875.0853188,
+  "tool": null,
+  "kind": "fork",
+  "title": "\uc8fc\ubb38 \ud750\ub984 \uc124\uacc4",
+  "lease": "c9fecb11467f40719a6f0a55eda5d48d",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "{\"lease_id\": \"c9fecb11467f40719a6f0a55eda5d48d\", \"version\": 32, \"item_id\": \"n5\", \"state\": \"submitted\", \"slot_released\": true}",
+  "tag": "fork-end"
+ },
+ {
+  "at": 1796284876.6253881,
+  "tool": "mcp__ciel-runtime-router__work_parallel_report",
+  "kind": "fork",
+  "title": "\uba54\ub274\u00b7\uc7a5\ubc14\uad6c\ub2c8",
+  "lease": "e8406636d632416c9ba4e6019007a500",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "TICK-DONE RUN",
+  "tag": "completion"
+ },
+ {
+  "at": 1796284876.8066297,
+  "tool": null,
+  "kind": "fork",
+  "title": "\uba54\ub274\u00b7\uc7a5\ubc14\uad6c\ub2c8",
+  "lease": "e8406636d632416c9ba4e6019007a500",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "{\"lease_id\": \"e8406636d632416c9ba4e6019007a500\", \"version\": 35, \"item_id\": \"n8\", \"state\": \"submitted\", \"slot_released\": true}",
+  "tag": "fork-end"
+ },
+ {
+  "at": 1796284880.3304708,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284880.56273,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284880.7860937,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284881.0399497,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284881.3449235,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284881.5850945,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284881.87183,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284882.1166947,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284882.3623137,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284882.8739145,
+  "tool": "mcp__ciel-runtime-router__work_parallel_report",
+  "kind": "fork",
+  "title": "\uc815\uc0c1\u00b7\uc624\ub958 \uc2dc\ub098\ub9ac\uc624",
+  "lease": "29340adfba634f95a72dfe21cd7cc07f",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "TICK-DONE RUN",
+  "tag": "completion"
+ },
+ {
+  "at": 1796284883.0495775,
+  "tool": null,
+  "kind": "fork",
+  "title": "\uc815\uc0c1\u00b7\uc624\ub958 \uc2dc\ub098\ub9ac\uc624",
+  "lease": "29340adfba634f95a72dfe21cd7cc07f",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "{\"lease_id\": \"29340adfba634f95a72dfe21cd7cc07f\", \"version\": 38, \"item_id\": \"n11\", \"state\": \"submitted\", \"slot_released\": true}",
+  "tag": "fork-end"
+ },
+ {
+  "at": 1796284883.3576407,
+  "tool": "Bash",
+  "kind": "fork",
+  "title": "\uc694\uad6c\uc0ac\ud56d \ud655\uc815",
+  "lease": "7272a480cc9a472cb71785f57eeaf156",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "Fork started \u2014 that fork is you.",
+  "tag": "shell"
+ },
+ {
+  "at": 1796284884.7844775,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284885.0522723,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284885.3279867,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284885.5796556,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284885.8397267,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284886.1056445,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284886.3988514,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284886.6325095,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284886.8695257,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284896.5082936,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284897.150044,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284897.6771662,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284898.2499871,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284899.8439724,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284900.4046881,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284900.9922874,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284901.500009,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284902.0514846,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284903.9689093,
+  "tool": "mcp__ciel-runtime-router__work_parallel_report",
+  "kind": "fork",
+  "title": "\uc694\uad6c\uc0ac\ud56d \ud655\uc815",
+  "lease": "7272a480cc9a472cb71785f57eeaf156",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "TICK-DONE RUN",
+  "tag": "completion"
+ },
+ {
+  "at": 1796284904.122397,
+  "tool": null,
+  "kind": "fork",
+  "title": "\uc694\uad6c\uc0ac\ud56d \ud655\uc815",
+  "lease": "7272a480cc9a472cb71785f57eeaf156",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "ERROR Work SQLite ledger unavailable",
+  "tag": "fork-end"
+ },
+ {
+  "at": 1796284904.292608,
+  "tool": null,
+  "kind": "fork",
+  "title": "\uc694\uad6c\uc0ac\ud56d \ud655\uc815",
+  "lease": "7272a480cc9a472cb71785f57eeaf156",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "ERROR Work SQLite ledger unavailable",
+  "tag": "fork-end"
+ },
+ {
+  "at": 1796284905.3269656,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284905.5426497,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284922.870064,
+  "tool": "mcp__ciel-runtime-router__work_parallel_report",
+  "kind": "fork",
+  "title": "\ub370\uc774\ud130 \uc124\uacc4",
+  "lease": "f485d037d9d64720ab7a260a0dc39e4c",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "TICK-DONE RUN",
+  "tag": "completion"
+ },
+ {
+  "at": 1796284923.0135767,
+  "tool": null,
+  "kind": "fork",
+  "title": "\ub370\uc774\ud130 \uc124\uacc4",
+  "lease": "f485d037d9d64720ab7a260a0dc39e4c",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "ERROR Work SQLite ledger unavailable",
+  "tag": "fork-end"
+ },
+ {
+  "at": 1796284924.1907532,
+  "tool": "mcp__ciel-runtime-router__work_parallel_report",
+  "kind": "fork",
+  "title": "\ubaa8\ubc14\uc77c\u00b7\uc811\uadfc\uc131",
+  "lease": "0a2e7d2ed023489b93ea83df94be2c4d",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "TICK-DONE RUN",
+  "tag": "completion"
+ },
+ {
+  "at": 1796284924.3616965,
+  "tool": null,
+  "kind": "fork",
+  "title": "\ubaa8\ubc14\uc77c\u00b7\uc811\uadfc\uc131",
+  "lease": "0a2e7d2ed023489b93ea83df94be2c4d",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "ERROR Work SQLite ledger unavailable",
+  "tag": "fork-end"
+ },
+ {
+  "at": 1796284925.9241276,
+  "tool": "mcp__ciel-runtime-router__work_parallel_report",
+  "kind": "fork",
+  "title": "\uc6b4\uc601\u00b7\uc778\uc218\uc778\uacc4",
+  "lease": "f08512dfd18f4fca9684090ad749d5bd",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "TICK-DONE RUN",
+  "tag": "completion"
+ },
+ {
+  "at": 1796284926.0894146,
+  "tool": null,
+  "kind": "fork",
+  "title": "\uc6b4\uc601\u00b7\uc778\uc218\uc778\uacc4",
+  "lease": "f08512dfd18f4fca9684090ad749d5bd",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "ERROR Work SQLite ledger unavailable",
+  "tag": "fork-end"
+ },
+ {
+  "at": 1796284944.2156484,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284944.5694604,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284944.8417737,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284945.083963,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284945.3970098,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284946.670772,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284948.2330222,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284948.8084908,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284950.4247074,
+  "tool": null,
+  "kind": "main",
+  "tag": "main-text",
+  "p0_notices": [],
+  "parked_notices": [],
+  "fork_starting": false
+ },
+ {
+  "at": 1796284954.8360996,
+  "tool": "mcp__ciel-runtime-router__work_parallel_report",
+  "kind": "fork",
+  "title": "\uc8fc\ubb38 \uc811\uc218",
+  "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "TICK-DONE RUN",
+  "tag": "completion"
+ },
+ {
+  "at": 1796284955.0177932,
+  "tool": null,
+  "kind": "fork",
+  "title": "\uc8fc\ubb38 \uc811\uc218",
+  "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+  "resumed": false,
+  "history_kept": false,
+  "last_result": "{\"lease_id\": \"390d3b5f4a0a4cdba32057651fdcb4c2\", \"version\": 42, \"item_id\": \"n9\", \"state\": \"submitted\", \"slot_released\": true}",
+  "tag": "fork-end"
+ }
+]

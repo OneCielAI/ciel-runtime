@@ -1,0 +1,91 @@
+{
+ "scenario": "fill",
+ "limits": {
+  "P1": 3,
+  "P2": 2,
+  "P3": 1,
+  "P4": 1,
+  "P5": 1
+ },
+ "model": "local stub; no real provider or key",
+ "fault_view": null,
+ "fault_requests": [
+  {
+   "kind": "fork",
+   "title": "주문 접수",
+   "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+   "tag": "injected-503",
+   "at": 1796284772.1375692
+  },
+  {
+   "kind": "fork",
+   "title": "주문 접수",
+   "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+   "tag": "injected-503",
+   "at": 1796284772.8456016
+  },
+  {
+   "kind": "fork",
+   "title": "주문 접수",
+   "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+   "tag": "injected-503",
+   "at": 1796284774.0373547
+  },
+  {
+   "kind": "fork",
+   "title": "주문 접수",
+   "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+   "tag": "injected-503",
+   "at": 1796284776.5232344
+  },
+  {
+   "kind": "fork",
+   "title": "주문 접수",
+   "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+   "tag": "injected-503",
+   "at": 1796284780.662085
+  },
+  {
+   "kind": "fork",
+   "title": "주문 접수",
+   "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+   "tag": "injected-503",
+   "at": 1796284789.6123445
+  },
+  {
+   "kind": "fork",
+   "title": "주문 접수",
+   "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+   "tag": "injected-503",
+   "at": 1796284808.935883
+  },
+  {
+   "at": 1796284848.4432948,
+   "tool": "Bash",
+   "kind": "fork",
+   "title": "주문 접수",
+   "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+   "resumed": false,
+   "history_kept": false,
+   "last_result": "",
+   "tag": "shell"
+  },
+  {
+   "at": 1796284850.0255554,
+   "tool": "Bash",
+   "kind": "fork",
+   "title": "주문 접수",
+   "lease": "390d3b5f4a0a4cdba32057651fdcb4c2",
+   "resumed": false,
+   "history_kept": false,
+   "last_result": "",
+   "tag": "shell"
+  }
+ ],
+ "fault_completion": true,
+ "fault_same_lease": true,
+ "passed": false,
+ "owned_killed_at_end": 0,
+ "owned_survivors": 0,
+ "scratch_removed": true
+}
