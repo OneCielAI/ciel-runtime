@@ -827,7 +827,7 @@ const scenarios = {
     outcome.firstSend=(state.sent||[]).length
     outcome.failedAfterFirst=(state.failed||[]).length
     // The same resume for an id the host never spawned stays refused.
-    outcome.foreign=await resumeVia('someone-else',description)
+    outcome.foreign=await resumeVia('someone-else','Side SSE '+id.slice(0,12))
     // Run any delayed retry, so a refusal that only shows up later is caught.
     for (const t of timers.splice(0)) if (t.delay===1500) await t.callback()
     outcome.sends=(state.sent||[]).length
@@ -2675,6 +2675,7 @@ const scenarios = {
         policy:{enabled:true,paused:false,priority_limits:{P1:5,P2:3,P3:1,P4:1,P5:1}}, leases,
         coordination:{runs:[{lease_id:'L1',exit:null}],receipts:[]} })
       if (tool === 'work_parallel_event') {
+        if (args.event === 'reserve_next') return { isError:true, ...text('no eligible candidate') }
         calls.push(args.event)
         if (args.event === 'host_salvage') return text({ receipt_digest:'a'.repeat(64), salvaged:true })
         if (args.event === 'unreported') { leases.L1.state='unreported'; leases.L1.slot=false; return text({state:'unreported'}) }
@@ -2711,6 +2712,7 @@ const scenarios = {
         policy:{enabled:true,paused:false,priority_limits:{P1:5,P2:3,P3:1,P4:1,P5:1}}, leases,
         coordination:{runs:[{lease_id:'L1',exit:null}],receipts:[]} })
       if (tool === 'work_parallel_event') {
+        if (args.event === 'reserve_next') return { isError:true, ...text('no eligible candidate') }
         calls.push(args.event)
         if (args.event === 'host_salvage') return text({ receipt_digest:'a'.repeat(64), salvaged:true })
         if (args.event === 'unreported') { leases.L1.state='unreported'; leases.L1.slot=false; return text({state:'unreported'}) }
@@ -2749,6 +2751,7 @@ const scenarios = {
         policy:{enabled:true,paused:false,priority_limits:{P1:5,P2:3,P3:1,P4:1,P5:1}}, leases,
         coordination:{runs:[{lease_id:'L1',exit:null}],receipts:[]} })
       if (tool === 'work_parallel_event') {
+        if (args.event === 'reserve_next') return { isError:true, ...text('no eligible candidate') }
         calls.push(args.event)
         if (args.event === 'host_salvage') return text({ receipt_digest:'a'.repeat(64), salvaged:true })
         if (args.event === 'unreported') { leases.L1.state='unreported'; leases.L1.slot=false; return text({state:'unreported'}) }
@@ -2833,6 +2836,7 @@ const scenarios = {
         coordination:{runs:[{lease_id:'L1',exit:{kind:'question',digest:'b'.repeat(64)}}],
           receipts:[{lease_id:'L1',kind:'question',digest:'b'.repeat(64)}]} })
       if (tool === 'work_parallel_event') {
+        if (args.event === 'reserve_next') return { isError:true, ...text('no eligible candidate') }
         calls.push(args.event)
         if (args.event === 'host_salvage') return text({ receipt_digest:'a'.repeat(64), salvaged:true })
         if (args.event === 'unreported') { leases.L1.state='unreported'; leases.L1.slot=false; return text({state:'unreported'}) }
@@ -2865,6 +2869,7 @@ const scenarios = {
         policy:{enabled:true,paused:false,priority_limits:{P1:5,P2:3,P3:1,P4:1,P5:1}}, leases,
         coordination:{runs:[{lease_id:'L1',exit:null}],receipts:[]} })
       if (tool === 'work_parallel_event') {
+        if (args.event === 'reserve_next') return { isError:true, ...text('no eligible candidate') }
         calls.push(args.event)
         if (args.event === 'host_salvage') return text({ receipt_digest:'a'.repeat(64), salvaged:true })
         if (args.event === 'unreported') { leases.L1.state='unreported'; leases.L1.slot=false; return text({state:'unreported'}) }

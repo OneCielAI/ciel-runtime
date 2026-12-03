@@ -258,7 +258,7 @@ async function start(kind, { busy = false, interactive = true } = {}) {
       }) },
     ui: { invalidate() {}, toast() {}, log() {}, open: async () => {}, close: async () => {},
       ask: async (question, choices) => { native.asks.push({ question, choices }); return native.answers.shift() ?? 'Approve' } },
-    clock: { after(delay, callback) {
+    clock: { now: async () => Date.now() + (native.clockOffsetMs ?? 0), after(delay, callback) {
       if (!native.captureTimers) return { cancel() {} }
       // Which mod function armed it (the first register.js / side-intake.js frame).
       const frame = String(new Error().stack || '').split('\n').slice(2)
@@ -1254,6 +1254,7 @@ try {
     native.agents.find(row => row.id === agent).status = 'completed'
     await hooks['turn.complete']($, { agentId: agent, reason: 'answer' }, async e => e); await quiet()
     await snap('after the first native turn end')
+    native.clockOffsetMs = 30000
     await hooks['turn.complete']($, { agentId: agent, reason: 'answer' }, async e => e); await quiet()
     await snap('after the second native turn end')
     await turnComplete()
@@ -2376,6 +2377,7 @@ try {
     native.agents.find(row => row.id === agent).status = 'completed'
     await hooks['turn.complete']($, { agentId: agent, reason: 'answer' }, async e => e); await quiet()
     await hooks['turn.complete']($, { agentId: agent, reason: 'answer' }, async e => e); await quiet()
+    native.clockOffsetMs = 30000
     await turnComplete()
     const status = () => rpc('tool', { tool:'work_parallel_status', args:{ session_id:'claude:S1', _host:{ token:init.token } } })
     out.before = { stranded: (await rpc('inspect')).stranded?.rows?.[lease_id] ?? null,

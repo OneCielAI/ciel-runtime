@@ -9,6 +9,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from ciel_runtime_support.side_intake_inbox import SideIntakeInbox
 from ciel_runtime_support.side_intake_processing import claim, finish, supersede_unclaimed
@@ -33,14 +34,20 @@ def walkie_event(message, text):
 
 
 class SideQueueStarvationTests(unittest.TestCase):
-    def test_a_gate_recheck_is_claimed_before_p1_events(self):
+    def test_fresh_side_events_are_claimed_in_arrival_order_regardless_of_work_priority(self):
         with tempfile.TemporaryDirectory() as raw:
             root = Path(raw)
             inbox = SideIntakeInbox(root, IDENTITY)
+            expected = []
             for n in range(5):
-                inbox.receive(walkie(str(100 + n), 1), 'echo:%d' % n, route={'source_kind': 'external_event'})
-            gate = inbox.receive('gate text', 'gate-check:x', route={'source_kind': 'gate_check'})['receipt_id']
-            self.assertEqual(gate, claim(root, IDENTITY, 'side-1')['receipt_id'])
+                with patch('ciel_runtime_support.side_intake_inbox.time.time', return_value=100 + n):
+                    row = inbox.receive(walkie(str(100 + n), 1), f'echo:{n}', route={'source_kind': 'external_event'})
+                expected.append(row['receipt_id'])
+            with patch('ciel_runtime_support.side_intake_inbox.time.time', return_value=105):
+                row = inbox.receive('gate text', 'gate-check:x', route={'source_kind': 'gate_check'})
+            expected.append(row['receipt_id'])
+            actual = [claim(root, IDENTITY, f'side-{n}', now=110)['receipt_id'] for n in range(len(expected))]
+            self.assertEqual(expected, actual)
 
     def test_an_unclaimed_round_is_superseded_and_a_leased_one_is_kept(self):
         with tempfile.TemporaryDirectory() as raw:
@@ -198,7 +205,7 @@ class BlockerCheckActorTests(unittest.TestCase):
             self.assertNotIn(name, text)
             self.assertNotIn(name, prompts.effective(Path(raw), 'gate_recheck'))
         source = SIDE_JS.read_text(encoding='utf-8')
-        self.assertIn("event.route?.source_kind === 'gate_check' && typeof settings.gate_instruction === 'string'", source)
+        self.assertIn("instruction:['gate_check','turn_investigation'].includes(event.route?.source_kind) && typeof settings.gate_instruction === 'string'", source)
 
 
 if __name__ == '__main__':
