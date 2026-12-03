@@ -197,10 +197,8 @@ class ChannelMcpToolsTests(unittest.TestCase):
         schema = next(tool for tool in channel_mcp_tool_schemas() if tool["name"] == "send_message")["inputSchema"]
 
         self.assertEqual(["channel"], schema["required"])
-        self.assertEqual(
-            [{"required": ["message"]}, {"required": ["response"]}],
-            schema["anyOf"],
-        )
+        # Claude Code skips a tool whose input schema has top-level anyOf.
+        self.assertFalse({"anyOf", "oneOf", "allOf"} & schema.keys())
         self.assertEqual(
             {"spoken", "overview", "details"},
             set(schema["properties"]["response"]["properties"]),

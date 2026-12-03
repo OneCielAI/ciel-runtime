@@ -176,11 +176,9 @@ def _session_tool_schemas() -> list[dict[str, Any]]:
                     },
                     "kind": {"type": "string", "description": "Optional message kind, for example 'reply' or 'status'."},
                 },
+                # Claude Code drops MCP tools with top-level anyOf; _send_message
+                # rejects a call without message or a non-empty response.
                 "required": ["channel"],
-                "anyOf": [
-                    {"required": ["message"]},
-                    {"required": ["response"]},
-                ],
             },
         },
         {

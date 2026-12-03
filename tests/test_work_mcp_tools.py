@@ -73,6 +73,13 @@ class WorkMcpToolsTests(unittest.TestCase):
         parallel = json.loads(result["text"])["parallel"]
         self.assertEqual("claude", parallel["runtime"])
 
+    def test_node_update_schema_is_visible_to_claude_code(self):
+        schema = next(tool['inputSchema'] for tool in m.work_tool_schemas()
+                      if tool['name'] == 'work_node_update')
+        self.assertFalse({'anyOf', 'oneOf', 'allOf'} & schema.keys())
+        self.assertEqual(['id'], schema['required'])
+        self.assertEqual('boolean', schema['properties']['clear_wait']['type'])
+
     def test_update_with_only_id_and_version_is_rejected_without_mutation(self):
         doc = self.plan()
         result = self.call('work_node_update', id='n3', expected_version=doc['version'])
@@ -128,9 +135,6 @@ class WorkMcpToolsTests(unittest.TestCase):
         self.assertTrue(conflict['error'])
         self.assertIn('conflicts', conflict['text'])
         self.assertTrue(self.call('work_node_update', id='n3', clear_wait='yes')['error'])
-        schema = next(t for t in m.work_tool_schemas() if t['name'] == 'work_node_update')['inputSchema']
-        self.assertEqual('boolean', schema['properties']['clear_wait']['type'])
-        self.assertIn({'required': ['clear_wait']}, schema['anyOf'])
 
     def test_update_evidence_explicitly_reports_wait_not_cleared(self):
         self.plan()

@@ -199,8 +199,9 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
                     "evidence": {"type": "string"},
                     "expected_version": _EXPECTED_VERSION,
                 },
+                # Claude Code drops MCP tools with top-level anyOf. The handler
+                # still rejects requests without a mutation before writing.
                 "required": ["id"],
-                "anyOf": [{"required": [key]} for key in ('status', 'title', 'note', 'progress', 'ref', 'waiting_on', 'release_hint', 'clear_wait', 'priority', 'evidence')],
             },
         },
         {
