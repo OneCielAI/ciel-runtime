@@ -3441,12 +3441,16 @@ async function parallelToolCall($, e, next) {
     try { return {result:JSON.stringify(await recoverParkedWorker($, e))} }
     catch (error) { return {deny:String(error?.message || error)} }
   }
-  if (e.tool === PREFIX+'work_parallel_event' && ['main_takeover', 'main_takeover_done', 'ledger_takeover', 'fork_diagnose'].includes(e.event)) {
+  if (e.tool === PREFIX+'work_parallel_event' && ['main_takeover', 'main_takeover_done', 'ledger_takeover', 'fork_diagnose', 'worktree_refs_update'].includes(e.event)) {
     if (e.agentId !== undefined || next.origin?.plugin !== 'engine') return {deny:'This Work operation requires the main session'}
     if (typeof e.lease_id !== 'string' || !e.lease_id || e.lease_id.length > 200) return {deny:'Exact lease_id required'}
     try {
       const args = {event:e.event, lease_id:e.lease_id}
-      if (e.event === 'ledger_takeover') args.reason = e.reason
+      if (e.event === 'worktree_refs_update') {
+        args.expected_version = e.expected_version
+        args.add_refs = e.add_refs ?? []
+        args.remove_refs = e.remove_refs ?? []
+      } else if (e.event === 'ledger_takeover') args.reason = e.reason
       else if (e.event !== 'fork_diagnose') args.reason = String(e.reason || 'main takeover')
       const value = await parallelCall($, 'work_parallel_event', args,
         await hostProcess($, {internal:true}))

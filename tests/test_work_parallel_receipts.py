@@ -575,6 +575,10 @@ class EndedLeaseRunRetentionTests(unittest.TestCase):
         self.assertEqual({"live", "recent", "running"}, set(after["runs"]))
         self.assertNotIn(digest, after["receipts"])
         self.assertNotIn(digest, after["details"])
+        snapshot = self.store.path.parent / 'work-coordination-history' / f"{state['version']}.json"
+        archived = json.loads(snapshot.read_bytes())
+        self.assertEqual(state['runs']['expired'], archived['runs']['expired'])
+        self.assertEqual(state['details'][digest], archived['details'][digest])
 
     def next_assignment(self, before):
         todos = [("todo-%03d-" % index).ljust(200, "z") for index in range(100)]

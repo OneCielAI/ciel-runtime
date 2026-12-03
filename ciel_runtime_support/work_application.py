@@ -695,13 +695,13 @@ class WorkApplication:
 
 def openapi_document() -> dict[str, Any]:
     """Small transport-independent OpenAPI description for the v1 surface."""
-    reads = ("board", "state", "queue", "runtime", "settings", "parallel", "side", "audit",
-             "openapi", "events")
+    reads = ("board", "state", "queue", "runtime", "settings", "parallel", "side", "audit", "ledger-history",
+             "openapi", "events", "worktree-refs")
     commands = ("plan-set", "node-add", "node-update", "node-remove", "active-select",
                 "execute", "replan", "sibling-reorder", "queue-position", "focus", "urgent",
                 "settings-update", "parallel-configure", "parallel-orphans-preview",
                 "parallel-orphans-apply", "parallel-orphans-reconcile", "parallel-item-review",
-                "parallel-launch-resolve",
+                "parallel-launch-resolve", "ledger-archive-preview", "ledger-archive-apply", "worktree-refs-update",
                 "parallel-legacy-accept", "side-review", "side-handoff", "side-reply-retry", "side-wake-retry",
                 "side-notice-retry", "side-reappend-retry", "review-reappend-retry", "side-drain",
                 "side-discard-failed", "operation-reconcile", "operation-release")
@@ -825,6 +825,13 @@ def _obj(required, **properties):
 # Request bodies of the operator commands. Each expected version names the
 # store the command writes; only side-review and side-handoff pin the board.
 OPERATOR_BODIES: dict[str, Any] = {
+    "ledger-archive-preview": _obj(("lease_id",), lease_id=_LEASE),
+    "ledger-archive-apply": _obj(("lease_id", "expected_version", "confirmed"), lease_id=_LEASE,
+                                 expected_version=_VERSION, confirmed=_CONFIRMED),
+    "worktree-refs-update": _obj(("lease_id", "expected_version"), lease_id=_LEASE,
+                                expected_version=_VERSION,
+                                add_refs={"type": "array", "maxItems": 32, "items": {"type": "string"}},
+                                remove_refs={"type": "array", "maxItems": 32, "items": {"type": "string"}}),
     "settings-update": {
         **_obj(("key", "value", "expected_settings_fingerprint"), key={"type": "string"}, value={},
                expected_settings_fingerprint={"type": "string", "pattern": "^[0-9a-f]{64}$", "description":

@@ -512,8 +512,43 @@ class WorkParallelStore:
         """Move this workspace's ledger to SQLite now (idempotent)."""
         return self._backend().migrate_from_json(self._read)
 
+    def archived_leases(self, *, scope, item_id=None, lease_id=None, limit=100):
+        from .work_parallel_sqlite import sqlite_path_for
+
+        if not sqlite_path_for(self.path).is_file():
+            return []
+        return self._backend().archived_leases(scope=scope, item_id=item_id, lease_id=lease_id, limit=limit)
+
+    def archive_terminal_lease(self, scope, lease_id, *, expected_version, preview=False):
+        from .work_parallel_sqlite import sqlite_path_for
+
+        require(sqlite_path_for(self.path).is_file(), 'SQLite ledger required for archival')
+
+        def check(doc):
+            row = self._lease(doc, lease_id)
+            require(row['scope'] == scope, 'lease does not belong to this conversation')
+            protected = _protected_terminal_leases(self.path)
+            items = sidecar_lease_refs(self.path.parent, UNFINISHED_REVIEW_ITEMS)
+            require(protected is not None and items is not None, 'history dependencies unavailable')
+            require(row['state'] in TERMINAL_STATES and not row['slot'] and lease_id not in protected
+                    and (row.get('terminal') or {}).get('reason') != 'main_takeover'
+                    and item_key(scope, row['item_id']) not in items, 'lease is still active or needed for recovery')
+            return {'lease_id': lease_id, 'item_id': row['item_id'], 'state': row['state']}
+
+        if preview:
+            doc = self._backend().read()
+            return {**check(doc), 'version': doc['version']}
+
+        def apply(doc):
+            result = check(doc)
+            del doc['leases'][lease_id]
+            return result
+
+        doc, result = self._backend().change(apply, expected_version)
+        return {**result, 'version': doc['version'], 'archived': True}
+
     def expire_terminal_history(self, *, now, expected_version):
-        """Delete old, unreferenced terminal rows from the migrated ledger."""
+        """Archive old, unreferenced terminal rows outside the live ledger."""
         from .work_parallel_sqlite import sqlite_path_for
 
         if not sqlite_path_for(self.path).exists():

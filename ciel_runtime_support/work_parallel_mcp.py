@@ -2507,6 +2507,9 @@ def _roll_forward_stages(store, board_store, identity, host, lease_id):
                                     expected_version=current["version"])
             fstate, row = mark("lease")
         if not row["stages"]["archive"]:
+            from .work_history_assets import preserve_approved_transcript
+
+            preserve_approved_transcript(store, lease_id)
             archived_rework = decision == "close" and _closed_rework_already_archived(
                 coord.read(), store.read()["leases"].get(lease_id), row)
             if not archived_rework:
@@ -4468,6 +4471,15 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                                            expected_version=cstate["version"])
         return json.dumps({"lease_id": lease["id"], "receipt_digest": receipt, "salvaged": True,
                            **({"workspace_unavailable": True} if unavailable else {})}, ensure_ascii=False)
+    if event == "worktree_refs_update":
+        from .work_ledger_runtime import worktree_refs
+
+        require(actor is None and _internal_host(host), "main session worktree references required")
+        require(integer(args.get("expected_version")), "expected worktree references version required")
+        return json.dumps(worktree_refs(store, identity, args.get("lease_id"),
+                                        expected_version=args["expected_version"],
+                                        add=args.get("add_refs", []), remove=args.get("remove_refs", [])),
+                          ensure_ascii=False)
     if event == "fork_diagnose":
         require(actor is None and _internal_host(host), "main session fork diagnosis required")
         lease_id = args.get("lease_id")
@@ -4827,7 +4839,8 @@ def run(name, args, board_store, identity, config, save_config, log=None):
             # Removal needs a verified remote push of HEAD or the user's explicit approval of
             # this exact path; approval comes only from the host's own prompt, never model args.
             def cleanup_action():
-                return _remove_workspace(args["workspace"], lease, host, args.get("remote_ref", ""))
+                return _remove_workspace(args["workspace"], lease, host, args.get("remote_ref", ""),
+                                         config_dir=store.path.parent)
         cleanup_proof = args.get("cleanup_proof")
         if event == "done" and cleanup_proof is None and str(lease.get("evidence") or "").startswith('{"status": "removed"'):
             cleanup_proof = lease["evidence"]

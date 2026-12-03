@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import sqlite3
 import time
@@ -67,8 +68,70 @@ class SqliteStateBackend:
         if db.execute('SELECT 1 FROM leases LIMIT 1').fetchone() is not None:
             raise WorkParallelStateUnavailable('Work SQLite ledger metadata missing')
         source_exists = self.json_path.exists()
-        self._save(db, {}, load_legacy())
+        source = load_legacy()
+        self._save(db, {}, source)
+        self._record_source(db, source if source_exists else None, 'migrated' if source_exists else 'created', [])
         return 'migrated' if source_exists else 'created'
+
+    @staticmethod
+    def _legacy_digest(source):
+        return hashlib.sha256(json.dumps(source, sort_keys=True, ensure_ascii=False,
+                                         allow_nan=False).encode('utf-8')).hexdigest()
+
+    def _record_source(self, db, source, status, deferred):
+        db.execute('CREATE TABLE IF NOT EXISTS legacy_import (seq INTEGER PRIMARY KEY, '
+                   'digest TEXT NOT NULL, source TEXT NOT NULL, status TEXT NOT NULL, '
+                   'deferred TEXT NOT NULL, observed_at REAL NOT NULL)')
+        db.execute('INSERT INTO legacy_import(digest,source,status,deferred,observed_at) VALUES(?,?,?,?,?)',
+                   (self._legacy_digest(source), _encode(source), status, _encode(deferred), time.time()))
+
+    def _reconcile_legacy(self, db, source):
+        table = db.execute("SELECT 1 FROM sqlite_master WHERE name='legacy_import' AND type='table'").fetchone()
+        prior = db.execute('SELECT digest,source FROM legacy_import ORDER BY seq DESC LIMIT 1').fetchone() if table else None
+        if prior and prior[0] == self._legacy_digest(source):
+            return 'already'
+        if source is None:
+            if not prior:
+                self._record_source(db, None, 'baseline', [])
+            # An absent file does not reset the last known source baseline.
+            return 'already'
+        current = self._load(db)
+        previous = json.loads(prior[1]) if prior else None
+        base = previous['leases'] if previous else {}
+        incoming = source['leases']
+        merged = copy.deepcopy(current)
+        deferred = []
+        archive_exists = db.execute("SELECT 1 FROM sqlite_master WHERE name='leases_archive' AND type='table'").fetchone()
+        for key in sorted(base.keys() | incoming.keys()):
+            old, new, live = base.get(key), incoming.get(key), current['leases'].get(key)
+            if new == live or (prior and new == old):
+                continue
+            archived = archive_exists and db.execute('SELECT 1 FROM leases_archive WHERE id=?', (key,)).fetchone()
+            if (prior and not archived and live == old and new is not None
+                    and new['state'] in self.terminal_states and new['slot'] is False
+                    and (new.get('terminal') or {}).get('reason') != 'main_takeover'
+                    and (old is None or (old.get('terminal') or {}).get('reason') != 'main_takeover')
+                    and (old is None or (old['state'] in self.terminal_states
+                                         and old['scope'] == new['scope']
+                                         and old['item_id'] == new['item_id']))):
+                merged['leases'][key] = new
+            else:
+                deferred.append(key)
+        if merged != current:
+            merged['version'] += 1
+            if self.validate:
+                try:
+                    self.validate(merged)
+                except ValueError:
+                    deferred.extend(key for key, value in merged['leases'].items()
+                                    if current['leases'].get(key) != value)
+                    merged = current
+            if merged is not current:
+                self._save(db, current['leases'], merged)
+        status = ('baseline' if not prior else 'reimported' if merged != current
+                  else 'deferred' if deferred else 'observed')
+        self._record_source(db, source, status, deferred)
+        return status
 
     def migrate_from_json(self, load_legacy) -> str:
         # SQLite can return BUSY immediately while changing journal mode,
@@ -85,26 +148,18 @@ class SqliteStateBackend:
     def _migrate_once(self, load_legacy) -> str:
         from .durable_file_lock import exclusive_file_lock
 
-        # Hold the legacy writer lock through COMMIT. A racing legacy write
-        # must land before the import or see the SQLite database and retry.
-        if self.db_path.exists():
-            with self._transaction() as db:
-                if self._initialized(db):
-                    if db.execute('SELECT 1 FROM ledger WHERE id=1').fetchone() is None:
-                        raise WorkParallelStateUnavailable('Work SQLite ledger metadata missing')
-                    return 'already'
-        with self._transaction(write=True) as db:
-            # Concurrent importers wait on SQLite, not the Windows file lock.
-            # Only the importer needs that lock, and it must hold it through
-            # commit. Legacy writers do not enter SQLite under this lock.
+        # Always take SQLite before the legacy lock. The latter protects the
+        # source snapshot through commit, not later writes by older binaries.
+        with self._transaction(write=True) as db, exclusive_file_lock(self.json_path):
             if self._initialized(db):
                 if db.execute('SELECT 1 FROM ledger WHERE id=1').fetchone() is None:
                     raise WorkParallelStateUnavailable('Work SQLite ledger metadata missing')
-                return 'already'
-            with exclusive_file_lock(self.json_path):
+                source = load_legacy() if self.json_path.exists() else None
+                status = self._reconcile_legacy(db, source)
+            else:
                 status = self._initialize(db, load_legacy)
-                db.commit()
-                return status
+            db.commit()
+            return status
 
     def _load(self, db):
         row = db.execute('SELECT metadata FROM ledger WHERE id=1').fetchone()
@@ -120,10 +175,19 @@ class SqliteStateBackend:
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError) as exc:
             raise WorkParallelStateUnavailable('Work SQLite ledger contains invalid data') from exc
 
-    @staticmethod
-    def _save(db, old_leases, doc):
+    def _save(self, db, old_leases, doc):
         leases = doc['leases']
-        db.executemany('DELETE FROM leases WHERE id=?', ((key,) for key in old_leases.keys() - leases.keys()))
+        removed = old_leases.keys() - leases.keys()
+        archived = [key for key in removed if old_leases[key]['state'] in self.terminal_states]
+        if archived:
+            db.execute('CREATE TABLE IF NOT EXISTS leases_archive (id TEXT PRIMARY KEY, scope TEXT NOT NULL, '
+                       'item_id TEXT NOT NULL, archived_at REAL NOT NULL, body TEXT NOT NULL)')
+            db.execute('CREATE INDEX IF NOT EXISTS leases_archive_item ON leases_archive(scope,item_id,archived_at)')
+            stamp = time.time()
+            db.executemany('INSERT INTO leases_archive VALUES(?,?,?,?,?)',
+                           ((key, old_leases[key]['scope'], old_leases[key]['item_id'], stamp,
+                             _encode(old_leases[key])) for key in archived))
+        db.executemany('DELETE FROM leases WHERE id=?', ((key,) for key in removed))
         db.executemany(
             'INSERT INTO leases VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET '
             'scope=excluded.scope,item_id=excluded.item_id,state=excluded.state,body=excluded.body',
@@ -138,6 +202,27 @@ class SqliteStateBackend:
             if not self._initialized(db):
                 raise WorkParallelStateUnavailable('Work SQLite import not committed; retry migration')
             return self._load(db)
+
+    def archived_leases(self, *, scope, item_id=None, lease_id=None, limit=100):
+        """Read the archive for one conversation; never joined into admission."""
+        require(isinstance(scope, str) and bool(scope), 'archive scope required')
+        require(integer(limit, 1, 256), 'archive limit must be 1–256')
+        with self._transaction() as db:
+            table = db.execute("SELECT 1 FROM sqlite_master WHERE name='leases_archive' AND type='table'").fetchone()
+            if not table:
+                return []
+            where = 'scope=?'
+            args = [scope]
+            if item_id is not None:
+                where += ' AND item_id=?'
+                args.append(item_id)
+            if lease_id is not None:
+                where += ' AND id=?'
+                args.append(lease_id)
+            rows = db.execute('SELECT archived_at,body FROM leases_archive WHERE ' + where +
+                              ' ORDER BY archived_at DESC,id LIMIT ?', (*args, limit))
+            return [{'archived_at': stamp, 'lease': json.loads(body, object_pairs_hook=unique_object)}
+                    for stamp, body in rows]
 
     def change(self, fn, version):
         require(integer(version), 'expected_version required')

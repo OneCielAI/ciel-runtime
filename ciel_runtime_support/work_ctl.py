@@ -29,9 +29,9 @@ COMMANDS = "/ca/work/api/v1/commands/"
 # Exit codes: 0 done, 1 refused or failed, 3 needs --confirm (nothing changed).
 EXIT_REFUSED, EXIT_CONFIRM = 1, 3
 
-READS = ("item", "sessions", "reviews", "launches", "capacity", "receipts", "receipt", "handoffs", "notices",
+READS = ("item", "ledger-history", "ledger-assets", "worktree-refs", "sessions", "reviews", "launches", "capacity", "receipts", "receipt", "handoffs", "notices",
          "review-delivery", "audit", "orphan-preview", "workflow", "workflow-prompts", "workflow-metrics")
-WRITES = ("alias-add", "alias-remove", "review-approve", "review-rework", "launch-resolve", "legacy-accept", "orphan-release", "orphan-reconcile",
+WRITES = ("ledger-archive-preview", "ledger-archive-apply", "worktree-ref-add", "worktree-ref-remove", "alias-add", "alias-remove", "review-approve", "review-rework", "launch-resolve", "legacy-accept", "orphan-release", "orphan-reconcile",
           "wake-retry", "reappend-retry", "review-reappend-retry", "notice-retry", "reply-retry",
           "side-review-ok", "side-review-corrected", "handoff-ack", "side-drain", "side-discard-failed",
           "operation-reconcile", "operation-release", "execute", "priority",
@@ -361,6 +361,20 @@ class WorkCtl:
 
     # -- views ---------------------------------------------------------------
     def view(self, action: str, session: str, target: str | None) -> dict[str, Any]:
+        if action == "ledger-assets":
+            from .work_ledger_runtime import local_history_assets
+            from .work_parallel_mcp import ledger
+
+            try:
+                return local_history_assets(ledger(), session, target)
+            except (OSError, ValueError) as error:
+                raise CtlError(str(error)) from error
+        if action == "ledger-history":
+            return self.get(session, "/ca/work/api/v1/ledger-history", item_id=target or "")
+        if action == "worktree-refs":
+            if not target:
+                raise CtlError("work worktree-refs requires an exact lease ID")
+            return self.get(session, "/ca/work/api/v1/worktree-refs", lease_id=target)
         if action == "item":
             from .work_plan_tree import resolve_item_id
             board = self.get(session, "/ca/work/api/v1/board")
@@ -457,6 +471,21 @@ class WorkCtl:
                 raise CtlError(CONFIRM_TEXT[kind].format(**fields) + " Re-run with --confirm.",
                                code="confirmation_required", exit_code=EXIT_CONFIRM, payload={"would": preview})
 
+        if action in ("ledger-archive-preview", "ledger-archive-apply"):
+            if not target:
+                raise CtlError("an exact lease ID is required")
+            body = {"lease_id": target}
+            if action == "ledger-archive-apply":
+                if not confirm or args.expected_version is None:
+                    raise CtlError("ledger-archive-apply requires --confirm and --expected-version from preview")
+                body.update(confirmed=True, expected_version=args.expected_version)
+            return self.post(session, action, body, op)
+        if action in ("worktree-ref-add", "worktree-ref-remove"):
+            if not target or not value or args.expected_version is None:
+                raise CtlError("work worktree-ref-add|worktree-ref-remove LEASE REFS requires --expected-version")
+            field = "add_refs" if action == "worktree-ref-add" else "remove_refs"
+            return self.post(session, "worktree-refs-update", {"lease_id": target, field: value.split(","),
+                             "expected_version": args.expected_version}, op)
         if action in ("alias-add", "alias-remove"):
             if not target or not value or args.expected_version is None:
                 raise CtlError("work alias-add|alias-remove ITEM ALIASES requires --expected-version")

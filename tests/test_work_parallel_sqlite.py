@@ -53,6 +53,63 @@ class SqliteMigrationTests(unittest.TestCase):
         self.assertEqual(original, path.read_bytes())
         self.assertEqual("running", WorkParallelStore(path).read()["leases"]["a"]["state"])
 
+    def test_later_legacy_import_preserves_live_leases_and_archived_ids(self):
+        from contextlib import closing
+        import sqlite3
+
+        path = self.root / 'parallel.json'
+        stamp = 4_000_000
+        ended = _lease('ended', state='unreported', slot=False)
+        ended.update(usage=0, terminal=dict(reason='handoff', observed_at=1_000_000, proof='fixture'))
+        source = _doc({'ended': ended, 'active': _lease('active')}, version=7)
+        path.write_text(json.dumps(source), encoding='utf-8')
+        store = WorkParallelStore(path)
+        self.assertEqual('migrated', store.migrate_storage())
+        self.assertEqual(1, store.expire_terminal_history(now=stamp, expected_version=7))
+        self.assertEqual([], store._backend().archived_leases(scope='other'))
+        self.assertEqual(ended, store._backend().archived_leases(scope='scope', item_id='n1')[0]['lease'])
+        store.bind('active', 'sqlite-worker', expected_version=8)
+        source['leases']['active']['evidence'] = 'legacy change'
+        ended['evidence'] = 'legacy archived change'
+        source['leases']['new'] = dict(ended, id='new', item_id='n2')
+        source['version'] += 1
+        path.write_text(json.dumps(source), encoding='utf-8')
+        original = path.read_bytes()
+        reopened = WorkParallelStore(path)
+        self.assertEqual('reimported', reopened.migrate_storage())
+        state = reopened.read()
+        self.assertEqual(10, state['version'])
+        self.assertEqual({'active', 'new'}, set(state['leases']))
+        self.assertEqual('sqlite-worker', state['leases']['active']['host_id'])
+        self.assertEqual(original, path.read_bytes())
+        self.assertEqual('already', reopened.migrate_storage())
+        with closing(sqlite3.connect(sqlite_path_for(path))) as db:
+            raw, deferred = db.execute('SELECT source,deferred FROM legacy_import ORDER BY seq DESC').fetchone()
+            self.assertEqual(source, json.loads(raw))
+            self.assertEqual(['active', 'ended'], json.loads(deferred))
+
+    def test_manual_archive_is_scoped_versioned_and_non_destructive(self):
+        path = self.root / 'parallel.json'
+        row = _lease('finished', state='unreported', slot=False)
+        row.update(usage=0, terminal=dict(reason='unreported', observed_at=10, proof='fixture'))
+        path.write_text(json.dumps(_doc({'finished': row, 'active': _lease('active')}, version=7)), encoding='utf-8')
+        store = WorkParallelStore(path)
+        store.migrate_storage()
+        with self.assertRaises(WorkParallelError):
+            store.archive_terminal_lease('other', 'finished', expected_version=None, preview=True)
+        with self.assertRaises(WorkParallelError):
+            store.archive_terminal_lease('scope', 'active', expected_version=None, preview=True)
+        preview = store.archive_terminal_lease('scope', 'finished', expected_version=None, preview=True)
+        self.assertEqual(7, preview['version'])
+        self.assertEqual(2, len(store.read()['leases']))
+        with self.assertRaises(WorkParallelConflict):
+            store.archive_terminal_lease('scope', 'finished', expected_version=6)
+        self.assertTrue(store.archive_terminal_lease('scope', 'finished', expected_version=preview['version'])['archived'])
+        reopened = WorkParallelStore(path)
+        self.assertEqual({'active'}, set(reopened.read()['leases']))
+        self.assertEqual(row, reopened.archived_leases(scope='scope', lease_id='finished')[0]['lease'])
+        self.assertEqual([], reopened.archived_leases(scope='other', lease_id='finished'))
+
     def test_concurrent_first_run_imports_once(self):
         from threading import Barrier
 

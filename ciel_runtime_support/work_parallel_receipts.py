@@ -488,6 +488,12 @@ class WorkCoordinationStore:
                     validate(state)
                     raw = _canonical(state)
                 require(len(raw) <= MAX_BYTES, "coordination byte limit")
+                if state['archive_dropped'] > before['archive_dropped']:
+                    # Keep the last committed source before publishing a pruning write.
+                    from .durable_json_file import save
+                    snapshot = self.path.parent / 'work-coordination-history' / f"{before['version']}.json"
+                    if not snapshot.exists():
+                        save(snapshot, before)
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 tmp = self.path.with_name(self.path.name + "." + uuid.uuid4().hex + ".tmp")
                 try:

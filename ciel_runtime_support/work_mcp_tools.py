@@ -110,7 +110,9 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
             ),
             "inputSchema": {"type": "object", "properties": {
                 "format": {"type": "string", "enum": ["text", "json"]},
-                "projection": {"type": "string", "enum": ["phase"], "description": "Host only: phase returns enabled, version and phase alone."},
+                "projection": {"type": "string", "enum": ["phase", "ledger-history", "worktree-refs"],
+                               "description": "phase: host-only phase status; ledger-history: archived leases; worktree-refs: related IDs by exact lease_id."},
+                "lease_id": {"type": "string", "description": "Exact lease ID filter for ledger-history."},
                 "detail": {"type": "boolean", "description": "Include selected-goal nodes with notes and evidence for read-only inspection."},
                 "root_id": {"type": "string", "description": "Read only this exact goal; does not select it or change execution."},
                 "item_id": {"type": "string", "description": "Read one canonical Work ID or alias, without selecting it."},
@@ -923,7 +925,8 @@ def dispatch_work_tool(
             # model-facing Work tools expose the same bounded error contract.
             raise tree.WorkPlanError(str(error)) from None
         if (name == 'work_status' and args.get('format') == 'json'
-                and not args.get('root_id') and args.get('projection') != 'phase'):
+                and not args.get('root_id') and not args.get('item_id')
+                and args.get('projection') not in ('phase', 'ledger-history', 'worktree-refs')):
             from .side_intake_inbox import SideIntakeInbox
             state = json.loads(output)
             try:
@@ -986,6 +989,15 @@ def _active_forks_for(doc: dict[str, Any], identity: str | None) -> list[dict[st
 def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bool, *, auto_continue: bool = True, retention: dict[str, Any] | None = None, config: dict[str, Any] | None = None, log: Callable[[str, str], Any] | None = None, identity: str | None = None, state_dir: Path | None = None) -> str:
     expected = _expected_version(args)
     if name == "work_status":
+        if args.get('projection') == 'worktree-refs':
+            from .work_ledger_runtime import worktree_refs
+            from .work_parallel_mcp import ledger
+            return json.dumps(worktree_refs(ledger(), identity, args.get('lease_id')), ensure_ascii=False)
+        if args.get('projection') == 'ledger-history':
+            from .work_ledger_runtime import archived_lease_view
+            from .work_parallel_mcp import ledger
+            return json.dumps(archived_lease_view(ledger(), identity, item_id=args.get('item_id'),
+                                                 lease_id=args.get('lease_id')), ensure_ascii=False)
         doc = store.read_snapshot()
         if args.get("item_id") is not None:
             ident = tree.resolve_item_id(doc, args['item_id'])

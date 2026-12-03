@@ -172,6 +172,13 @@ ciel-runtimectl work operation-release OPERATION --session S --confirm [--expect
 ciel-runtimectl work item ITEM_OR_ALIAS --session S --json
 ciel-runtimectl work alias-add ITEM_OR_ALIAS pricing,review --session S --expected-version N
 ciel-runtimectl work alias-remove ITEM_OR_ALIAS review --session S --expected-version N
+ciel-runtimectl work ledger-history [ITEM_ID] --session S --json
+ciel-runtimectl work ledger-assets LEASE_ID --session S --json
+ciel-runtimectl work ledger-archive-preview LEASE_ID --session S --json
+ciel-runtimectl work ledger-archive-apply LEASE_ID --session S --expected-version N --confirm
+ciel-runtimectl work worktree-refs LEASE_ID --session S --json
+ciel-runtimectl work worktree-ref-add LEASE_ID order-41,thread-92 --session S --expected-version N
+ciel-runtimectl work worktree-ref-remove LEASE_ID order-41 --session S --expected-version N
 ciel-runtimectl work execute [ROOT] --session S --confirm [--expected-version N]   # ROOT: 줄을 선 목표 하나만 승인
 ciel-runtimectl work workflow [ROOT] --session S        # 승인 워크플로우: 단계·담당·차단 사유·제안서·승인·QA·재작업·메인 할 일
 ciel-runtimectl work workflow-prompts|workflow-metrics --session S

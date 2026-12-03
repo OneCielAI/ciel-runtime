@@ -24,6 +24,64 @@ def cli_migrate(config_dir, *, unisolated) -> int:
     return 0
 
 
+def archived_lease_view(store, identity, *, item_id=None, lease_id=None, limit=50):
+    """Bounded history metadata for an authenticated conversation."""
+    if not identity:
+        raise ValueError('current conversation identity required')
+    from .work_history_assets import asset_directory
+    from .work_parallel_workspace import WorkspaceError, _plain
+
+    rows = store.archived_leases(scope=identity, item_id=item_id, lease_id=lease_id, limit=limit)
+    items = []
+    for row in rows:
+        lease = row['lease']
+        try:
+            directory = asset_directory(store.path.parent, lease)
+            assets = {kind: _plain(directory / filename).is_file() for kind, filename in (
+                ('worktree_bundle', 'worktree.bundle'), ('transcript_copy', 'transcript.jsonl'))}
+        except (OSError, WorkspaceError):
+            assets = {'worktree_bundle': False, 'transcript_copy': False}
+        items.append({'archived_at': row['archived_at'], 'assets': assets,
+                      **{key: lease.get(key) for key in ('id', 'item_id', 'priority', 'state', 'created_at', 'artifact')}})
+    return {'session_id': identity, 'items': items}
+
+
+def _scoped_lease(store, identity, lease_id, *, include_archived):
+    if not identity or not isinstance(lease_id, str) or not 1 <= len(lease_id) <= 200:
+        raise ValueError('exact conversation and lease ID required')
+    lease = store.read()['leases'].get(lease_id)
+    if lease is None and include_archived:
+        archived = store.archived_leases(scope=identity, lease_id=lease_id, limit=1)
+        lease = archived[0]['lease'] if archived else None
+    if not lease or lease['scope'] != identity:
+        raise ValueError('lease not found in this conversation')
+    return lease
+
+
+def local_history_assets(store, identity, lease_id):
+    """Resolve backing files for local CLI access, not for browser or model output."""
+    from .work_history_assets import asset_directory
+    from .work_parallel_workspace import _plain
+
+    lease = _scoped_lease(store, identity, lease_id, include_archived=True)
+    directory = asset_directory(store.path.parent, lease)
+    paths = {kind: _plain(directory / filename) for kind, filename in (
+        ('worktree_bundle', 'worktree.bundle'), ('transcript_copy', 'transcript.jsonl'))}
+    return {'lease_id': lease_id, 'item_id': lease['item_id'], 'assets': {
+        kind: str(path) if path.is_file() else None for kind, path in paths.items()}}
+
+
+def worktree_refs(store, identity, lease_id, **changes):
+    """Resolve the worktree from a scoped lease, never from a caller path."""
+    from .work_parallel_workspace import workspace_references
+
+    lease = _scoped_lease(store, identity, lease_id, include_archived=not changes)
+    if not lease.get('workspace'):
+        raise ValueError('no verified worktree binding for this conversation and lease')
+    return {'lease_id': lease_id, **workspace_references(lease['workspace']['repo'], lease_id,
+                                                         config_dir=store.path.parent, **changes)}
+
+
 def expire(config_dir, now: float) -> int:
     store = WorkParallelStore(Path(config_dir) / 'work-parallel.json')
     if not sqlite_path_for(store.path).exists():

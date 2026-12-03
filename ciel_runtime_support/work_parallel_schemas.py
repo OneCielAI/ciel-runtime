@@ -22,6 +22,8 @@ def schemas():
         "plan_version": {"type": "integer", "minimum": 0},
         "cleanup_proof": {"type": "string"},
         "workspace": {"type": "string"}, "remote_ref": {"type": "string"},
+        "add_refs": {"type": "array", "maxItems": 32, "items": {"type": "string", "maxLength": 64}},
+        "remove_refs": {"type": "array", "maxItems": 32, "items": {"type": "string", "maxLength": 64}},
         "detail_digest": {"type": "string"}, "detail": {"type": "object"},
         "related_lease_id": {"type": "string"},
         "worker_token": {"type": "string"}, "operation": {"type": "string"},

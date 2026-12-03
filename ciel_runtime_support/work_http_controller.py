@@ -104,7 +104,8 @@ class WorkHttpController:
         v1 = ("/ca/work/api/v1/board", "/ca/work/api/v1/state", "/ca/work/api/v1/queue",
               "/ca/work/api/v1/runtime", "/ca/work/api/v1/openapi", "/ca/work/api/v1/events",
               "/ca/work/api/v1/settings", "/ca/work/api/v1/parallel", "/ca/work/api/v1/side",
-              "/ca/work/api/v1/side/receipt", "/ca/work/api/v1/audit")
+              "/ca/work/api/v1/side/receipt", "/ca/work/api/v1/audit", "/ca/work/api/v1/ledger-history",
+              "/ca/work/api/v1/worktree-refs")
         from .work_workflow_http import PATHS as WORKFLOW_PATHS
         if path not in (*legacy, *v1, *WORKFLOW_PATHS):
             return False
@@ -140,6 +141,30 @@ class WorkHttpController:
             elif path == "/ca/work/api/v1/settings":
                 self.services.write_json(handler, {"ok": True, "schema_version": 1, "session_id": identity,
                     **live_settings(self.services.load_config(), {}, None)})
+            elif path == "/ca/work/api/v1/worktree-refs":
+                from .work_ledger_runtime import worktree_refs
+                if self.services.parallel_store is None:
+                    raise tree.WorkPlanError("Work ledger unavailable")
+                try:
+                    refs = worktree_refs(self.services.parallel_store(), identity,
+                                         self._single_query(query, "lease_id", ""))
+                except ValueError as exc:
+                    raise tree.WorkPlanError(str(exc)) from exc
+                self.services.write_json(handler, {"ok": True, **refs})
+            elif path == "/ca/work/api/v1/ledger-history":
+                from .work_ledger_runtime import archived_lease_view
+                if self.services.parallel_store is None:
+                    raise tree.WorkPlanError("Work ledger unavailable")
+                limit = self._single_query(query, "limit", "50")
+                if limit not in {str(n) for n in range(1, 257)}:
+                    raise tree.WorkPlanError("ledger history limit must be 1–256")
+                try:
+                    history = archived_lease_view(self.services.parallel_store(), identity,
+                        item_id=self._single_query(query, "item_id", "") or None,
+                        lease_id=self._single_query(query, "lease_id", "") or None, limit=int(limit))
+                except ValueError as exc:
+                    raise tree.WorkPlanError(str(exc)) from exc
+                self.services.write_json(handler, {"ok": True, "schema_version": 1, **history})
             elif path == "/ca/work/api/v1/parallel":
                 document = application.document()
                 self.services.write_json(handler, {"ok": True, "schema_version": 2,
@@ -383,7 +408,7 @@ class WorkHttpController:
             "sibling_reorder", "queue_position", "focus", "urgent")}
         operator_actions = {"/ca/work/api/v1/commands/" + name.replace("_", "-"): name for name in (
             "settings_update", "parallel_configure", "parallel_orphans_preview", "parallel_orphans_apply",
-            "parallel_orphans_reconcile",
+            "parallel_orphans_reconcile", "worktree_refs_update", "ledger_archive_preview", "ledger_archive_apply",
             "parallel_item_review", "parallel_launch_resolve", "parallel_legacy_accept",
             "side_review", "side_handoff", "side_reply_retry",
             "side_wake_retry", "side_notice_retry", "side_reappend_retry", "review_reappend_retry", "side_drain",
@@ -506,7 +531,7 @@ class WorkHttpController:
         return True
 
     # Reads have no effect to audit or replay.
-    OPERATOR_READS = frozenset(("parallel_orphans_preview", "side_drain"))
+    OPERATOR_READS = frozenset(("parallel_orphans_preview", "side_drain", "ledger_archive_preview"))
     # A person's resolution of one outcome-unknown receipt (work_operation_reconcile).
     OPERATOR_RESOLUTIONS = frozenset(("operation_reconcile", "operation_release"))
 
@@ -698,6 +723,28 @@ class WorkHttpController:
         if action.startswith("workflow_"):
             from .work_workflow_http import effect as workflow_effect
             return workflow_effect(self, identity, action, body, source)
+        if action in ('ledger_archive_preview', 'ledger_archive_apply'):
+            if self.services.parallel_store is None:
+                raise tree.WorkPlanError('Work ledger unavailable')
+            lease = body.get('lease_id')
+            if not isinstance(lease, str) or not 1 <= len(lease) <= 200:
+                raise tree.WorkPlanError('exact lease ID required')
+            preview = action == 'ledger_archive_preview'
+            version = body.get('expected_version')
+            if not preview and (body.get('confirmed') is not True or type(version) is not int or version < 0):
+                raise tree.WorkPlanError('confirmation and preview version required')
+            return self.services.parallel_store().archive_terminal_lease(
+                identity, lease, expected_version=version, preview=preview)
+        if action == "worktree_refs_update":
+            from .work_ledger_runtime import worktree_refs
+            if self.services.parallel_store is None:
+                raise tree.WorkPlanError("Work ledger unavailable")
+            expected = body.get('expected_version')
+            if type(expected) is not int or expected < 0:
+                raise tree.WorkPlanError('expected_version is required')
+            return worktree_refs(self.services.parallel_store(), identity, body.get('lease_id'),
+                                 expected_version=expected, add=body.get('add_refs', []),
+                                 remove=body.get('remove_refs', []))
         if action == "settings_update":
             if self.services.save_config is None:
                 raise tree.WorkPlanError("Work settings are read-only")

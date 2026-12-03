@@ -26,7 +26,7 @@ def _git(repo: Path, *args: str, trust=()) -> str:
 
 def cleanup_worktree(repo: Path, target: Path, *, owned_root: Path,
                      expected_head: str, active: bool, approved_target: str | None = None,
-                     remote: str = "origin", remote_ref: str = "", trust=()) -> dict:
+                     remote: str = "origin", remote_ref: str = "", trust=(), preserve=None) -> dict:
     """Approval binds to exact resolved path; never force-remove dirty worktrees.
 
     Call only with the coordinator's ownership registry and host lifecycle facts.
@@ -71,7 +71,9 @@ def cleanup_worktree(repo: Path, target: Path, *, owned_root: Path,
                 raise ValueError("worktree deletion needs verified remote push or explicit user approval for this path; remote push could not be verified")
     if not pushed and not approved:
         raise ValueError("worktree deletion needs verified remote push or explicit user approval for this path")
-    # Recheck after network access before mutation; no --force and no git clean.
+    if preserve is not None:
+        preserve(head)
+    # Recheck after network and archival work before mutation; no force removal.
     if (_git(target, "rev-parse", "HEAD", trust=trust)
             != head or _git(target, "status", "--porcelain", "--untracked-files=all", "--ignored", trust=trust)):
         raise ValueError("worktree changed during cleanup verification")

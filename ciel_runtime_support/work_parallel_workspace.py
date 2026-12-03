@@ -407,6 +407,44 @@ def observe(repo, lease_id, *, config_dir=None):
     with exclusive_file_lock(manifest):
         return _verify(_load(manifest, repo, lease_id, key))
 
+def workspace_references(repo, lease_id, *, config_dir=None, expected_version=None, add=(), remove=()):
+    """Search labels for the verified worktree, independent of its lease generation."""
+    from .work_plan_tree import _refs
+
+    repo, key, manifest = _identity(repo, lease_id, config_dir)
+    adding = _refs([] if add == () else add)
+    removing = set(_refs([] if remove == () else remove))
+    edit = bool(adding or removing) or expected_version is not None
+    with exclusive_file_lock(manifest):
+        owned = _load(manifest, repo, lease_id, key)
+        if edit:
+            _verify(_owned(owned))
+        owner = owned.get('ownership_lease_id', lease_id)
+        path = manifest.with_name(_lease_key(repo, owner) + '.refs.json')
+        with exclusive_file_lock(path):
+            try:
+                with _plain(path).open('rb') as stream:
+                    saved = stream.read(65537)
+                if len(saved) > 65536:
+                    raise WorkspaceError('worktree references too large')
+                state = json.loads(saved)
+            except FileNotFoundError:
+                state = {'version': 0, 'refs': []}
+            if (not isinstance(state, dict) or set(state) != {'version', 'refs'}
+                    or type(state['version']) is not int or state['version'] < 0
+                    or _refs(state['refs']) != state['refs']):
+                raise WorkspaceError('invalid worktree references')
+            if not edit:
+                return state
+            if type(expected_version) is not int or expected_version != state['version']:
+                raise WorkspaceError('worktree references changed; reread and retry')
+            refs = _refs([ref for ref in state['refs'] if ref not in removing] + adding)
+            if refs != state['refs']:
+                state = {'version': state['version'] + 1, 'refs': refs}
+                _save(path, state)
+            return state
+
+
 def _status_names(raw, *, legacy=False):
     """Bounded names and row count from NUL-separated ``status --porcelain=v1``.
 
@@ -981,7 +1019,7 @@ def _cleanup_content_baselines(repo, record, key, manifest, config_dir):
 
 
 def remove(repo, lease_id, *, host_id, active, idle_proof, expected_head,
-           approved_target=None, remote="origin", remote_ref="", config_dir=None):
+           approved_target=None, remote="origin", remote_ref="", config_dir=None, preserve=None):
     """Exact ownership + idle lease + reviewed HEAD + pushed OR user approval.
     active/idle_proof come from bound lease; approved_target must be explicit user
     approval for this exact path. Dirty/ignored block. Branch/tombstone retained.
@@ -1003,7 +1041,8 @@ def remove(repo, lease_id, *, host_id, active, idle_proof, expected_head,
             result = cleanup_worktree(repo, Path(r["path"]), owned_root=repo / ".claude" / "worktrees",
                                       expected_head=expected_head, active=False,
                                       approved_target=approved_target, remote=remote, remote_ref=remote_ref,
-                                      trust=trusted_roots(repo) + trusted_roots(Path(r["path"])))
+                                      trust=trusted_roots(repo) + trusted_roots(Path(r["path"])),
+                                      preserve=preserve)
         except ValueError as exc:
             raise WorkspaceError(str(exc)) from exc
         r.update(status="removed", removal=result)

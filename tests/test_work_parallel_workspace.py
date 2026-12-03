@@ -51,6 +51,48 @@ class WorkspaceTests(unittest.TestCase):
         self.assertTrue(self.target.is_relative_to(self.repo / ".claude" / "worktrees"))
         self.assertEqual((self.target / "file").read_text(), "initial")
 
+    def test_worktree_refs_are_versioned_and_survive_verified_removal(self):
+        def refs(**changes):
+            return ws.workspace_references(self.repo, self.lease, config_dir=self.config, **changes)
+
+        self.assertEqual({'version': 0, 'refs': []}, refs())
+        self.assertEqual({'version': 1, 'refs': ['order-41', 'thread-92']},
+                         refs(add=['order-41', 'thread-92'], expected_version=0))
+        with self.assertRaisesRegex(ws.WorkspaceError, 'changed'):
+            refs(remove=['order-41'], expected_version=0)
+        self.assertEqual({'version': 2, 'refs': ['thread-92']},
+                         refs(remove=['order-41'], expected_version=1))
+        self.idle()
+        self.remove(approved_target=str(self.target))
+        self.assertEqual({'version': 2, 'refs': ['thread-92']}, refs())
+        with self.assertRaises(ws.WorkspaceError):
+            refs(add=['late'], expected_version=2)
+
+    def test_cleanup_preserves_restorable_bundle_and_bound_transcript(self):
+        from ciel_runtime_support.fork_turn_watch import subagents_dir
+        from ciel_runtime_support.work_history_assets import preserve_worktree, preserve_transcript
+
+        self.idle()
+        cfg = self.root / 'claude'
+        scope = {'runtime': 'claude', 'session_id': 'session1', 'cwd': self.repo, 'claude_config_dir': cfg}
+        transcript = subagents_dir(cfg, self.repo, 'session1') / 'agent-host-1.jsonl'
+        transcript.parent.mkdir(parents=True)
+        transcript.write_bytes(b'{"type":"assistant"}\n')
+        archive = self.root / 'archive'
+
+        def preserve(head):
+            preserve_worktree(self.repo, self.r['branch'], head, archive)
+            preserve_transcript({'scope': 'claude:session1', 'host_id': 'host-1'}, archive, claude_scope=scope)
+
+        self.remove(approved_target=str(self.target), preserve=preserve)
+        self.assertFalse(self.target.exists())
+        self.assertEqual(transcript.read_bytes(), (archive / 'transcript.jsonl').read_bytes())
+        restore = self.root / 'restored'
+        self.git(self.root, 'init', str(restore))
+        self.git(restore, 'fetch', str(archive / 'worktree.bundle'), 'refs/heads/' + self.r['branch'])
+        self.assertEqual(self.r['head'], self.git(restore, 'rev-parse', 'FETCH_HEAD'))
+        self.assertEqual('initial', self.git(restore, 'show', 'FETCH_HEAD:file'))
+
     def test_exact_repo_and_lease_identity(self):
         with self.assertRaises(ws.WorkspaceError):
             ws.observe(self.repo, "other", config_dir=self.config)

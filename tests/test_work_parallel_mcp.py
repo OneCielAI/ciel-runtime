@@ -1254,12 +1254,25 @@ class WorkParallelMCPTests(unittest.TestCase):
         assert target.exists() and s.read()["leases"][ident]["state"] == "accepted"
 
 
+    def _bind_cleanup_transcript(self, repo):
+        from ciel_runtime_support.fork_turn_watch import subagents_dir
+
+        scope = {'runtime': 'claude', 'session_id': 'test', 'cwd': repo,
+                 'claude_config_dir': self.tmp_path / 'claude-fixture'}
+        transcript = subagents_dir(scope['claude_config_dir'], repo, 'test') / 'agent-agent-1.jsonl'
+        transcript.parent.mkdir(parents=True, exist_ok=True)
+        transcript.write_bytes(b'{"type":"assistant"}\n')
+        binding = patch('ciel_runtime_support.work_fork_api_retry._active_claude_scope', return_value=scope)
+        binding.start()
+        self.addCleanup(binding.stop)
+
     def test_cleanup_removes_pushed_worktree_and_proves_absence(self):
         env = self.env
         tmp_path = self.tmp_path
         s, b, c, run = env
         ident, repo, target = _accepted_worker(env, tmp_path)
         _git(repo, "push", "origin", "w1")
+        self._bind_cleanup_transcript(repo)
         run(
             "event",
             _workspace_host(ident, target),
@@ -1289,6 +1302,7 @@ class WorkParallelMCPTests(unittest.TestCase):
         tmp_path = self.tmp_path
         s, b, c, run = env
         ident, repo, target = _accepted_worker(env, tmp_path)
+        self._bind_cleanup_transcript(repo)
         run(
             "event",
             {**_workspace_host(ident, target), "approved_target": str(target)},
@@ -1302,6 +1316,17 @@ class WorkParallelMCPTests(unittest.TestCase):
         assert not target.exists()
         assert '"explicit_user_approval": true' in s.read()["leases"][ident]["evidence"]
 
+
+    def test_cleanup_retains_worktree_without_bound_transcript(self):
+        ident, _, target = _accepted_worker(self.env, self.tmp_path)
+        store, _, _, run = self.env
+        with patch('ciel_runtime_support.work_fork_api_retry._active_claude_scope', return_value={}):
+            with self.assertRaisesRegex(ValueError, 'verified transcript archive unavailable'):
+                run('event', {**_workspace_host(ident, target), 'approved_target': str(target)},
+                    event='cleanup', lease_id=ident, workspace=str(target), plan_version=7,
+                    artifact='a' * 64, evidence='cleanup fixture')
+        self.assertTrue(target.is_dir())
+        self.assertEqual('accepted', store.read()['leases'][ident]['state'])
 
     def test_invalid_cleanup_never_removes_worktree_1(self):
         env = self.env
