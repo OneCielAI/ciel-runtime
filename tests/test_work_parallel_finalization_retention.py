@@ -100,7 +100,10 @@ class FinalizationRetentionTests(unittest.TestCase):
         rows = self.near_cap(protect_recent=2)
         store = self.store()
         version = store.read()["version"]
-        store.pending(facts("new-lease", filler=3900), expected_version=version)
+        # Pin the cap above the fixture but below its next write; row size and
+        # serialized timestamp widths otherwise make crossing it nondeterministic.
+        with patch.object(fin, "MAX_BYTES", self.path.stat().st_size + 1):
+            store.pending(facts("new-lease", filler=3900), expected_version=version)
         state = store.read()
         self.assertIn("new-lease", state["reviews"])
         raw = self.path.read_bytes()
@@ -142,7 +145,8 @@ class FinalizationRetentionTests(unittest.TestCase):
             "stranded-src": {"lease_id": "stranded-src", "state": "recovered", "replacement_lease_id": oldest}}}),
             encoding="utf-8")
         store = self.store()
-        store.pending(facts("new-lease", filler=3900), expected_version=store.read()["version"])
+        with patch.object(fin, "MAX_BYTES", self.path.stat().st_size + 1):
+            store.pending(facts("new-lease", filler=3900), expected_version=store.read()["version"])
         state = store.read()
         self.assertIn(oldest, state["reviews"])
         self.assertNotIn(rows[1]["lease_id"], state["reviews"])
