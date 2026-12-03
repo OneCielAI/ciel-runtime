@@ -896,13 +896,8 @@ class WorkModWriteGateTests(unittest.TestCase):
                 # Decided before any Work ledger read; nothing reached a native spawn.
                 self.assertEqual(0, attempts['sideReads'])
                 self.assertEqual([], result['reached'])
-                # Unrelated spawns keep today's behavior.
-                if policy == 'off':
-                    self.assertEqual({'passed': 'ordinary-fork'}, result['unrelated'])
-                elif policy == 'on':
-                    self.assertIn('no pending work_parallel_run dispatch', result['unrelated']['deny'])
-                else:
-                    self.assertIn('parallel ledger unavailable', result['unrelated']['deny'])
+                # Ordinary manual forks are not Work-board dispatches.
+                self.assertEqual({'passed': 'ordinary-fork'}, result['unrelated'])
 
     @unittest.skip('retired 2026-11-18 (user): Stop never injects a message into main; the side checks at turn end instead')
     def test_time_limit_handoff_keeps_bounded_deadline_and_evidence(self):
