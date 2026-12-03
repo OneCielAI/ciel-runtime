@@ -99,12 +99,12 @@ function priorityColor(value) {
   return value === 'P0' || value === 'P1' ? C.red : value === 'P2' ? C.yellow : value === 'P3' ? C.violet : C.dim
 }
 
-// A row whose Work fork is running now breathes (user 2026-11-26): its mark
-// turns through a half-circle sweep while the row's shade rises and falls, so
-// the item a fork is executing is told apart from the static rows around it.
-// The beat and the fittest scroll live in this instance's own state, so two
-// panes never share a frame, and the module keeps no state between calls.
-const FORK_MARK = '◐◓◑◒'
+// Use full circles in a fixed three-cell field so the animation cannot
+// look like a clipped icon and does not move the title while it pulses.
+const FORK_MARK = ['[●]', '[◉]', '[◎]', '[◉]']
+function workStatusMark(node, running, hasChildFork, uncertain, frame) {
+  return running ? FORK_MARK[frame] : ' ' + (hasChildFork ? '◉' : uncertain ? '?' : statusGlyph(node.status, node.waiting_on)) + ' '
+}
 const LIVE_SHADE = ['#12301f', '#17402a', '#1d4f33', '#17402a']
 const FRAME_MS = 500
 
@@ -176,7 +176,7 @@ export default function Observatory(props, surface) {
       surface.post({ action: props.tab === 'work' ? 'work' : 'receipt', id: rows[selected].id })
   })
 
-  const hitStart = props.tab === 'side' ? 9 + Math.min(3, (props.actors || []).length) : 7
+  const hitRows = new Map()
   surface.onPointer(event => {
     if (event.type !== 'down' || event.button !== 'left') return
     // Header hit targets keep the graphical surface mouse-navigable without
@@ -187,8 +187,8 @@ export default function Observatory(props, surface) {
       else surface.post({ action: 'tab', tab: 'settings' })
       return
     }
-    const index = scroll + event.y - hitStart
-    if (index >= 0 && index < rows.length) setSelection(index)
+    const hit = hitRows.get(event.y)
+    if (hit && event.x >= hit.left && event.x < hit.right) setSelection(hit.index)
   })
 
   const line = (key, value, color = C.text, extra = {}) => Text({ key, wrap: 'truncate-end', color, ...extra,
@@ -249,8 +249,11 @@ export default function Observatory(props, surface) {
   const failure = props.parallel?.failure
   if (failure) children.push(line('fork-failure', '  ✗ ' + (failure.count > 1 ? '×' + failure.count + ' ' : '')
     + failure.message, C.red))
-  for (const [index, review] of (props.parallel?.reviews || []).slice(0, 2).entries())
+  const reviews = props.parallel?.reviews || []
+  for (const [index, review] of reviews.slice(0, 2).entries())
     children.push(line('review-' + index, '  ◆ ' + [review.status, review.item, review.title].filter(Boolean).join(' · '), C.yellow))
+  if (reviews.length > 2)
+    children.push(line('review-more', '  ◆ +' + (reviews.length - 2) + ' more · /work-mode parallel', C.yellow))
   const confirmedList = Array.isArray(props.parallel?.confirmed) ? props.parallel.confirmed : []
   const maxForkLines = Math.max(3, Math.min(8, height - 16))
   for (const [index, fork] of confirmedList.slice(0, maxForkLines).entries()) {
@@ -281,20 +284,21 @@ export default function Observatory(props, surface) {
     const workPage = workRows.slice(scroll, scroll + bodyRows)
     for (const [offset, node] of workPage.entries()) {
       const index = scroll + offset
+      if (props.tab === 'work') hitRows.set(headerLines + 1 + offset, {index, left: 0, right: workWidth})
       const selectedRow = props.tab === 'work' && index === selected
       const indent = '  '.repeat(Math.min(3, node.depth || 0))
       // An item a Work fork is running now (or an ancestor goal whose child runs in a fork).
       const running = node.fork === true
       const hasChildFork = !running && Number(node.forkChildren) > 0
       const uncertainRow = !running && !hasChildFork && node.forkGroup === 'uncertain'
-      const glyph = running ? FORK_MARK.charAt(frame) : hasChildFork ? '◉' : uncertainRow ? '?' : statusGlyph(node.status, node.waiting_on)
+      const glyph = workStatusMark(node, running, hasChildFork, uncertainRow, frame)
       const left = (selectedRow ? '▸ ' : '  ') + indent + glyph + ' '
       const priority = node.priority || ''
       const count = node.total ? node.done + '/' + node.total : ''
       const tag = running ? ' ●포크실행' : hasChildFork ? ' ●포크×' + node.forkChildren : uncertainRow ? ' ?미확인' : ''
       const room = Math.max(4, workWidth - cells(left) - (priority ? 4 : 0) - cells(count) - cells(tag) - 1)
-      workChildren.push(Box({ key: 'wide-work-' + node.id, height: 1, overflow: 'hidden',
-        flexDirection: 'row', backgroundColor: selectedRow ? C.selected : running ? LIVE_SHADE[frame] : hasChildFork ? '#0f241b' : undefined, children: [
+      workChildren.push(Box({ key: 'wide-work-' + offset, height: 1, flexShrink: 0, overflow: 'hidden',
+        flexDirection: 'row', backgroundColor: selectedRow ? C.selected : running ? LIVE_SHADE[frame] : hasChildFork ? '#0f241b' : C.panel, children: [
           Text({ color: running || hasChildFork ? C.green : uncertainRow ? C.red : statusColor(node.status), weight: running || hasChildFork ? 'bold' : undefined, children: left }),
           ...(priority ? [Text({ color: priorityColor(priority), weight: 'bold', children: priority + ' ' })] : []),
           Text({ color: running ? C.green : selectedRow ? C.cyan : C.text, weight: running ? 'bold' : undefined,
@@ -303,14 +307,14 @@ export default function Observatory(props, surface) {
           Text({ color: C.dim, children: count }),
         ] }))
     }
-    while (workChildren.length < bodyRows + 1) workChildren.push(Text({ key: 'work-space-' + workChildren.length, children: ' ' }))
+    while (workChildren.length < bodyRows + 1) workChildren.push(boxLine('wide-work-' + (workChildren.length - 1), [Text({children: ' '.repeat(workWidth)})], {backgroundColor: C.panel}))
 
     const counts = { received: 0, processing: 0, answered: 0, work: 0, failed: 0 }
     for (const receipt of sideRows) counts[stage(receipt)] = (counts[stage(receipt)] || 0) + 1
     // The bordered column draws inside its border and left padding. Text wraps by
     // default, so a row clipped to the outer width wrapped and pushed later rows out
     // (real console, 51-cell dock: summaries and "No active side fork" vanished).
-    const inner = Math.max(8, sideWidth - 2)
+    const inner = Math.max(0, sideWidth - 2)
     const innerRows = Math.max(3, bodyRows - 1)
     // Rows are keyed by position and padded to the full width on a solid background.
     // Content-keyed rows (actor or receipt ids) left a retired row's cells painted in
@@ -338,9 +342,13 @@ export default function Observatory(props, surface) {
       const head = (selectedRow ? '▸' : ' ') + (receipt.priority || '--') + ' ' + stageMark(stage(receipt)) + ' '
       const [first, rest] = take(receiptText(receipt), Math.max(4, inner - cells(head)))
       const background = selectedRow ? C.selected : undefined
+      if (props.tab === 'side') hitRows.set(headerLines + 1 + specs.length, {index, left: workWidth, right: width})
       specs.push({ value: head + first, color: stageColor(stage(receipt)), background })
       // The second line only when the text continues: no blank rows between receipts.
-      if (rest.trim()) specs.push({ value: '     ' + clip(rest, Math.max(4, inner - 5)), color: C.dim, background })
+      if (rest.trim()) {
+        if (props.tab === 'side' && specs.length < innerRows) hitRows.set(headerLines + 1 + specs.length, {index, left: workWidth, right: width})
+        specs.push({ value: '     ' + clip(rest, Math.max(4, inner - 5)), color: C.dim, background })
+      }
     }
     while (specs.length < innerRows) specs.push({ value: ' ', color: C.dim })
     const sideChildren = specs.slice(0, innerRows).map((spec, index) => Box({ key: 'side-row-' + index, height: 1,
@@ -392,9 +400,11 @@ export default function Observatory(props, surface) {
     const visible = Math.max(3, height - 13 - actors.length - (sideRows[selected]?.bounded ? 1 : 0))
     const page = sideRows.slice(scroll, scroll + visible)
     children.push(line('receipt-head', 'RECEIPTS · ↑↓ MOVE · ENTER INSPECT', C.dim))
+    const rowStart = children.length
     for (const [offset, receipt] of page.entries()) {
       const index = scroll + offset
       const selectedRow = index === selected
+      hitRows.set(rowStart + offset, {index, left: 0, right: width})
       const value = (selectedRow ? '▸ ' : '  ') + pad(receipt.priority || '--', 3) + ' '
         + pad(stage(receipt), 10) + ' ' + clip(receipt.summary, Math.max(0, width - 19))
       children.push(boxLine('receipt-' + receipt.id, [Text({ color: stageColor(stage(receipt)), children: clip(value, width) })],
@@ -416,14 +426,16 @@ export default function Observatory(props, surface) {
     ], { justifyContent: 'space-between' }))
     const visible = Math.max(3, height - headerLines - 6)
     const page = workRows.slice(scroll, scroll + visible)
+    const rowStart = children.length
     for (const [offset, node] of page.entries()) {
       const index = scroll + offset
       const selectedRow = index === selected
+      hitRows.set(rowStart + offset, {index, left: 0, right: width})
       const indent = '  '.repeat(Math.min(4, node.depth || 0))
       const running = node.fork === true
       const hasChildFork = !running && Number(node.forkChildren) > 0
       const uncertainRow = !running && !hasChildFork && node.forkGroup === 'uncertain'
-      const glyph = running ? FORK_MARK.charAt(frame) : hasChildFork ? '◉' : uncertainRow ? '?' : statusGlyph(node.status, node.waiting_on)
+      const glyph = workStatusMark(node, running, hasChildFork, uncertainRow, frame)
       const left = (selectedRow ? '▸ ' : '  ') + indent + glyph + ' '
       const priority = node.priority || ''
       const tag = running ? ' 포크' : hasChildFork ? ' 포크×' + node.forkChildren : uncertainRow ? ' ?미확인' : ''

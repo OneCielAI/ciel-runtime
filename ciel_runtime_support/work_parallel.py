@@ -87,7 +87,7 @@ def default_policy():
     # it no longer gates anything.
     return dict(enabled=True, paused=False, priority_limits=dict(DEFAULT_PRIORITY_LIMITS),
                 thresholds=dict(P2=1.0, P3=1.0, P4=1.0, P5=1.0), launches_per_minute=4,
-                max_rework=2, discovery_text=DEFAULT_DISCOVERY_TEXT, test_override=True)
+                max_rework=-1, discovery_text=DEFAULT_DISCOVERY_TEXT, test_override=True)
 
 def migrate_policy(p):
     """A ledger written before per-priority limits keeps its leases; its single
@@ -156,7 +156,7 @@ def validate_policy(p):
     limits = p["priority_limits"]
     require(type(limits) is dict and set(limits) == set(PRIORITIES)
             and all(integer(limits[k], 1, MAX_PRIORITY_LIMIT) for k in PRIORITIES), "priority limits")
-    require(integer(p["launches_per_minute"], 1, 60) and integer(p["max_rework"], 0, 10), "policy rate/rework")
+    require(integer(p["launches_per_minute"], 1, 60) and integer(p["max_rework"], -1, 10), "policy rate/rework")
     require(text(p["discovery_text"]), "discovery text")
     t = p["thresholds"]
     require(fields(t, "P2 P3 P4 P5") and all(number(v) for v in t.values()), "threshold values")
@@ -193,7 +193,7 @@ def validate(d):
         require(r["priority"] in ("P1", "P2", "P3", "P4", "P5") and number(r["created_at"], 1e15), "priority/time")
         require(r["role"] in ("worker", "reviewer", "resume") and r["mode"] in ("fork", "fresh"), "role/mode")
         require(r["priority"] != "P1" or r["mode"] == "fork", "P1 must fork")
-        require(integer(r["plan_version"]) and r["state"] in STATES and integer(r["rework"], 0, 10), "lifecycle")
+        require(integer(r["plan_version"]) and r["state"] in STATES and integer(r["rework"]), "lifecycle")
         require(r["host_id"] is None or text(r["host_id"], 200), "host")
         require(type(r["slot"]) is bool and number(r["usage"]), "slot/usage")
         require(r["artifact"] is None or digest(r["artifact"]), "artifact")
@@ -247,7 +247,7 @@ def rework_admission(d, ident, *, now, excluded_lease_ids=frozenset(), grant=0,
     p = d["policy"]
     # grant: reworks an approval-workflow escalation granted past the limit
     # (main chose another model; work_rework_grants sidecar, 0 otherwise).
-    if old["rework"] >= p["max_rework"] + grant:
+    if p["max_rework"] >= 0 and old["rework"] >= p["max_rework"] + grant:
         return "rework_limit", (f"rework limit reached ({old['rework']}/{p['max_rework']}); "
                                 "result remains pending review")
     if not p["enabled"] or p["paused"]:
@@ -1278,7 +1278,7 @@ class WorkParallelStore:
                 raise WorkParallelConflict("stale artifact")
             if target == "running" and r["state"] in ("verifying", "reviewing"):
                 from .work_rework_grants import grant as rework_grant
-                require(r["rework"] < d["policy"]["max_rework"] + rework_grant(self.path, r["scope"], r["item_id"]),
+                require(d["policy"]["max_rework"] < 0 or r["rework"] < d["policy"]["max_rework"] + rework_grant(self.path, r["scope"], r["item_id"]),
                         "rework limit")
                 r.update(rework=r["rework"] + 1, artifact=None)
             if target == "done":

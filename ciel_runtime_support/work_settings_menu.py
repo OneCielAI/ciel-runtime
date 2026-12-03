@@ -20,7 +20,7 @@ NUMBER_RANGES = {**_PARALLEL_RANGES, **{_SIDE_PREFIX + name: bounds for name, bo
 NUMBER_PRESETS = {
     **{f'work_parallel_p{n}_limit': (1, 2, 3, 4, 5, 8, 10, 16) for n in range(1, 6)},
     'work_parallel_launches_per_minute': (1, 2, 4, 8, 16, 30, 60),
-    'work_parallel_max_rework': (0, 1, 2, 3, 5, 10),
+    'work_parallel_max_rework': (-1, 0, 1, 2, 3, 5, 10),
     'work_side_intake_max_active': (1, 2, 3, 4, 5, 8, 16),
     'work_side_intake_aging_seconds': (10, 30, 60, 120, 300, 600),
     'work_gate_check_minutes': (0, 1, 2, 5, 10, 15, 30, 60),
@@ -156,7 +156,7 @@ DESCRIPTIONS = {
     'work_parallel_launches_per_minute': ('Worker launch rate per minute; queued requests remain stored.', '분당 작업자 시작 횟수입니다. 대기 요청은 저장된 상태를 유지합니다.', '1分あたりのワーカー起動数です。キュー済み要求は保存されたままです。', '每分钟启动工作器的速率；排队请求会继续保存。'),
     'work_parallel_orphans': ('Slots held by leases whose owning session is gone. Each choice releases one lease from the preview shown now: Release for an owner process verified gone, Legacy for a lease from an older build without an owner record (choose it only after confirming that session is shut down). If anything changed since the preview, nothing is released. Live or unknown owners are never released; the Work item stays queued.', '소유 세션이 사라진 lease가 잡고 있는 슬롯입니다. 각 선택지는 지금 표시된 미리보기의 lease 하나만 해제합니다. Release는 소유 프로세스 종료가 확인된 lease, Legacy는 소유 기록이 없는 이전 빌드의 lease입니다(그 세션이 종료된 것을 확인한 뒤에만 선택). 미리보기 이후 바뀐 것이 있으면 아무것도 해제하지 않습니다. 살아 있거나 확인할 수 없는 소유자는 해제하지 않으며 Work 아이템은 큐에 남습니다.', '所有セッションが消えた lease が保持するスロットです。各選択肢は今表示しているプレビューの lease を一つだけ解放します。Release は所有プロセスの終了が確認された lease、Legacy は所有記録のない旧ビルドの lease です（そのセッションの終了を確認してから選択）。プレビュー後に変化があれば何も解放しません。生存中または不明な所有者は解放せず、Work 項目はキューに残ります。', '所属会话已不存在的 lease 占用的槽位。每个选项只释放当前预览中的一个 lease：Release 用于已确认所属进程结束的 lease，Legacy 用于没有所属记录的旧版本 lease（仅在确认该会话已关闭后选择）。若预览之后有任何变化，则不释放任何内容。存活或无法确认的所属者不会被释放，Work 项目仍在队列中。'),
     '__info__': ('Read only. The router watches every native fork of each session and tells main once when all of their turns have ended. Counts per state, last notice time and its key; no fork content.', '읽기 전용입니다. 라우터가 각 세션의 모든 네이티브 포크를 감시하고, 모든 포크의 턴이 끝나면 메인에 한 번 알립니다. 상태별 개수, 마지막 알림 시각과 키만 표시하며 포크 내용은 없습니다.', '読み取り専用です。ルーターは各セッションの全ネイティブフォークを監視し、全ターンが終わるとメインに一度通知します。状態別の件数、最終通知時刻とキーのみで、フォーク内容は含みません。', '只读。路由器监视每个会话的所有原生分支，所有分支回合结束时通知主会话一次。仅显示各状态数量、最近通知时间及其键，不含分支内容。'),
-    'work_parallel_max_rework': ('Automatic rework attempts before review is required.', '검토가 필요해지기 전 자동 재처리 시도 횟수입니다.', 'レビューが必要になるまでの自動再処理回数です。', '需要审核前允许的自动返工次数。'),
+    'work_parallel_max_rework': ('Rework decisions per item (-1: unlimited).', '항목별 리워크 결정 횟수입니다(-1: 무제한).', 'レビューが必要になるまでの自動再処理回数です。', '需要审核前允许的自动返工次数。'),
     'work_discovery_enabled': ('Look for outstanding work when execution slots are available.', '실행 슬롯에 여유가 생기면 미결 작업을 탐색합니다.', '実行枠が空いたとき未処理の作業を検索します。', '有可用执行名额时查找未完成任务。'),
     'work_discovery_test_default_override': ('Use the default discovery instruction instead of custom text.', '사용자 지정 문구 대신 기본 작업 탐색 지시를 사용합니다.', 'カスタム文ではなく既定の検索指示を使用します。', '使用默认查找指令而不是自定义文本。'),
     'work_discovery_instruction': ('Instruction used to discover outstanding requests; not approval to execute.', '미결 요청 탐색에 사용할 지시입니다. 실행 승인이 아닙니다.', '未処理要求の検索に使う指示であり、実行承認ではありません。', '用于查找未完成请求的指令；不是执行审批。'),

@@ -2825,7 +2825,7 @@ function parallelStatusText(state, scope) {
     'Policy: ' + (p.enabled ? 'enabled' : 'disabled') + (p.paused ? ' · paused' : '')
       + ' · ledger v' + String(state?.version ?? '?')
       + ' · launches/min ' + String(p.launches_per_minute ?? '?')
-      + ' · max rework ' + String(p.max_rework ?? '?')]
+      + ' · max rework ' + (p.max_rework === -1 ? 'unlimited' : String(p.max_rework ?? '?'))]
   // Per priority: limit, use, runnable items and why the rest wait (Stage 3,
   // 2026-11-17). The same router rows as web, REST and ctl.
   for (const line of priorityDiagnosisLines(state)) lines.push(line)
@@ -4834,6 +4834,14 @@ function parallelIdleSignature(state) {
       row?.blocked?.code, row?.wake?.state, row?.launch?.state, row?.replacement_lease_id]),
   })
 }
+function reviewsInDecisionOrder(state) {
+  // A decision acknowledges the wake; later admission retries update the row,
+  // not the acknowledged wake timestamp.
+  return [...parallelReviews(state)].sort((a, b) =>
+    (a.decision_at ?? a.wake?.updated_at ?? 0) - (b.decision_at ?? b.wake?.updated_at ?? 0)
+    || String(parallelReviewId(a)).localeCompare(String(parallelReviewId(b))))
+}
+
 async function parallelRollForward($, state) {
   let advanced = 0
   // A review whose Work item main already completed or removed on the board
@@ -4850,7 +4858,7 @@ async function parallelRollForward($, state) {
       if (!/unsupported parallel event/.test(detail)) rememberParallelFailure('review-close-resolved', detail)
     }
   }
-  for (const row of parallelReviews(state).filter(item => parallelRollForwardDue(item, state))) {
+  for (const row of reviewsInDecisionOrder(state).filter(item => parallelRollForwardDue(item, state))) {
     try {
       const missingReplacement = parallelReviewState(row) === 'rework_ready'
         && typeof row.replacement_lease_id === 'string' && !state?.leases?.[row.replacement_lease_id]
@@ -5167,7 +5175,7 @@ async function parallelStartRework($, state, dispatch = true, listed = pumpAgent
   const scope = await sessionId($)
   let agents = null
   let launches = null
-  for (const review of parallelReviews(state)) {
+  for (const review of reviewsInDecisionOrder(state)) {
     if (parallelReviewState(review) !== 'rework_ready' || review.decision !== 'rework') continue
     const leaseId = review.replacement_lease_id
     const lease = typeof leaseId === 'string' ? state.leases?.[leaseId] : null

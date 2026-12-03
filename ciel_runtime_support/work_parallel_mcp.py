@@ -1229,6 +1229,32 @@ def _reserve_assignment(store, board_store, identity, host, version, *, item_id=
                     if not _stranded_item_pending(store, identity, row["item_id"])]
             if not rows:
                 raise WorkParallelError("no eligible candidate")
+            # Do not let a normal automatic reservation take the last slot
+            # an accepted, admissible rework is waiting to claim in this scope.
+            from .work_parallel import active_by_priority, rework_admission
+            from .work_wait_schedule import held_out
+            current = store.read()
+            excluded = p0.active_lease_ids()
+            counts = active_by_priority(current["leases"], excluded_lease_ids=excluded)
+            holds = {}
+            for review in finalization(store).read()["reviews"].values():
+                if (review["scope"] != identity or review["decision"] != "rework"
+                        or review["state"] not in ("awaiting_capacity", "deciding")
+                        or (review["state"] == "deciding" and review["blocked"] is not None)
+                        or review["replacement_lease_id"] in current["leases"]):
+                    continue
+                old = current["leases"].get(review["lease_id"])
+                if old is None or _resume_approval_error(store, board, old):
+                    continue
+                code, _ = rework_admission(current, old["id"], now=time.time(),
+                                           excluded_lease_ids=excluded,
+                                           grant=_rework_grant(store, current, old["id"]))
+                if not code:
+                    holds[old["priority"]] = holds.get(old["priority"], 0) + 1
+            rows, held_rework = held_out(rows, holds, counts, current["policy"]["priority_limits"])
+            if not rows:
+                raise WorkParallelError("no eligible candidate: next " + "/".join(held_rework)
+                                        + " slot held for accepted rework")
             rows, held = _wait_lane_order(store, board, identity, rows)
             if not rows:
                 raise WorkParallelError(

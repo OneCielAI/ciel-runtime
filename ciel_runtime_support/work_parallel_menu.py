@@ -16,7 +16,7 @@ BOOLEAN_KEYS = ("work_parallel_enabled", "work_parallel_paused", "work_discovery
 # The inclusive ranges work_parallel.validate_policy accepts (the store stays
 # the authority; these only phrase the hint and refuse before a write).
 RANGES = {**{key: (1, MAX_PRIORITY_LIMIT) for key in PRIORITY_KEYS},
-          "work_parallel_launches_per_minute": (1, 60), "work_parallel_max_rework": (0, 10)}
+          "work_parallel_launches_per_minute": (1, 60), "work_parallel_max_rework": (-1, 10)}
 UNREADABLE = "unreadable"
 
 
@@ -163,6 +163,7 @@ def rows(config, language=None):
     for key, entry in values(config, language).items():
         value = entry["value"]
         text = (UNREADABLE if entry.get("status") == UNREADABLE else
+                "unlimited" if key == "work_parallel_max_rework" and value == -1 else
                 str(value).lower() if isinstance(value, bool) else str(value))
         shown.append((menu_text(key, language), key, text))
     return shown

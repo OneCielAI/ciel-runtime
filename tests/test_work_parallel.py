@@ -46,7 +46,7 @@ class WorkParallelTests(unittest.TestCase):
         assert p["enabled"] and p["test_override"]
         assert p["priority_limits"] == dict(P1=5, P2=3, P3=1, P4=1, P5=1)
         assert "max_active" not in p and "p1_reserved" not in p
-        assert p["max_rework"] == 2 and p["launches_per_minute"] == 4
+        assert p["max_rework"] == -1 and p["launches_per_minute"] == 4
         assert p["thresholds"] == dict(P2=1.0, P3=1.0, P4=1.0, P5=1.0)
         assert "미결 아이템" in p["discovery_text"]
         with self.assertRaises(WorkParallelError):
@@ -258,6 +258,7 @@ class WorkParallelTests(unittest.TestCase):
         store = self.store
         ident = reserve(store)
         call(store, "bind", ident, "host")
+        call(store, "configure", {"max_rework": 2}, capability_ready=True)
         for _ in range(2):
             transition(store, ident, "submitted")
             transition(store, ident, "verifying")
@@ -268,6 +269,16 @@ class WorkParallelTests(unittest.TestCase):
             transition(store, ident, "running")
         assert store.read()["leases"][ident]["rework"] == 2
 
+
+    def test_unlimited_rework_persists_beyond_old_counter_validation(self):
+        store = self.store
+        ident = reserve(store)
+        call(store, "bind", ident, "host")
+        for _ in range(12):
+            transition(store, ident, "submitted")
+            transition(store, ident, "verifying")
+            transition(store, ident, "running")
+        assert WorkParallelStore(store.path).read()["leases"][ident]["rework"] == 12
 
     def test_rate_clock(self):
         store = self.store

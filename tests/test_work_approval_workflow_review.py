@@ -217,6 +217,7 @@ class WorkflowReviewTests(unittest.TestCase):
         self.assertEqual(1.0, metrics["final_pass_rate"])
 
     def test_ac8_rework_limit_escalates_and_main_chooses_another_model(self):
+        self.store.configure({"max_rework": 2}, capability_ready=True, expected_version=self.store.read()["version"])
         reserve, workspace = self.started()
         lease = reserve["lease_id"]
         self.report(lease, reserve["worker_token"], reserve["plan_version"], workspace)
@@ -248,7 +249,7 @@ class WorkflowReviewTests(unittest.TestCase):
         lease = reserve["lease_id"]
         self.report(lease, reserve["worker_token"], reserve["plan_version"], workspace)
         self.idle(lease)
-        self.store.update_policy = None
+        self.store.configure({"max_rework": 2}, capability_ready=True, expected_version=self.store.read()["version"])
         current = lease
         for index, worker in enumerate(("worker-2", "worker-3"), 1):
             current, dispatched = self.rework(current, "r%d" % index, worker)

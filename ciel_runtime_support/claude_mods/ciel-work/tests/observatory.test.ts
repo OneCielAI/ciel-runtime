@@ -440,9 +440,30 @@ test('the item list animates the row whose fork is running now and holds the res
   const changed = before.map((line, index) => line === after[index] ? -1 : index).filter(index => index >= 0)
   // Exactly the running item's mark moves between frames ...
   expect(changed).toHaveLength(1)
-  expect('◐◓◑◒').toContain(after[changed[0]].trim())
+  expect(['[●]', '[◉]', '[◎]']).toContain(after[changed[0]].trim())
   // ... and its row still reads as the executing fork.
   expect(after.join('\n')).toContain('●포크실행')
+  await ui.unmount()
+})
+
+test('pointer selects the displayed Work row after the live header and a resize', async ($, on) => {
+  forkPane($, on, true)
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
+  await $.command.run({ command: 'work-mode', args: 'view all' })
+  await new Promise(resolve => setTimeout(resolve, 40))
+  const ui = await $.ui.mount(pane('terminal', 110) as any)
+  const click = (x, y) => ui.pointer({ type: 'down', x, y, button: 'left', in: 'obs-graphic' })
+  await ui.resize({ columns: 110, rows: 36, in: 'obs-graphic' })
+  const text = async () => (await ui.findAll({ type: 'Text', in: 'obs-graphic' })).map(x => x.text).join('\n')
+  expect(await text()).toContain('Docs')
+  await click(5, 10)
+  expect(await text()).toContain('INSPECTOR WORK b ')
+  await click(90, 9)
+  expect(await text()).toContain('INSPECTOR WORK b ')
+  await ui.resize({ columns: 42, rows: 36, in: 'obs-graphic' })
+  expect(await text()).toContain('Cache')
+  await click(5, 9)
+  expect(await text()).toContain('INSPECTOR WORK a ')
   await ui.unmount()
 })
 

@@ -644,7 +644,7 @@ def review(doc: dict[str, Any], root_id: str, item_id: str, lease_id: str, decis
         entry["rework"] = {"failed_qa": list(dict.fromkeys(failed_qa)),
                            **{key: _text(packet.get(key), "rework." + key, limit=4000)
                               for key in ("observed", "fix", "evidence_required")}}
-        if int(step.get("reworks") or 0) >= max_rework and not step.get("extra_rework"):
+        if max_rework >= 0 and int(step.get("reworks") or 0) >= max_rework and not step.get("extra_rework"):
             step["state"] = "escalated"
             step.setdefault("reviews", []).append({**entry, "decision": "escalated"})
             row["escalation"] = {"item_id": item_id, "lease_id": lease_id, "at": stamp,

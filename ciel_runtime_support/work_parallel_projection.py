@@ -437,6 +437,8 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
             row["stages"] = None if row["decision"] is None else row["stages"]
             # Main sees only durable wake and launch state, never host attempt,
             # agent identity, dispatch name, proof or capability.
+            if row.get("decision") == "rework" and row["wake"]["state"] == "acknowledged":
+                row["decision_at"] = row["wake"]["updated_at"]
             row["wake"] = {"state": row["wake"]["state"], "attempts": row["wake"]["attempts"]}
             launch_view = {"state": row["launch"]["state"], "attempt": row["launch"]["attempt"]}
             if row["launch"]["launch_ref"] is not None:
