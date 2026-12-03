@@ -148,6 +148,8 @@ class ReworkFixture(unittest.TestCase):
         git(self.repo, "commit", "-m", "base")
         self.board = Board(self.tmp / "work-plan.json")
         self.store = WorkParallelStore(self.tmp / "work-parallel.json")
+        # This suite also verifies shared finite-policy ledgers with beta readers.
+        self.store.configure({"max_rework": 2}, capability_ready=True, expected_version=self.store.read()["version"])
         self.config = {"work_parallel_host": {"token": SECRET, "capability_ready": True}}
         runtime_patch = patch("ciel_runtime_support.runtime_paths.CONFIG_DIR", self.tmp / "config")
         runtime_patch.start()
@@ -1233,6 +1235,7 @@ class BrokenRetainedWorktreeTests(ReworkFixture):
         first, replacement, token = self.strand(delete_worktree, message)
         self.assert_stranded_before_review(first, replacement, token, message)
         state = self.store.read()
+        state["policy"]["max_rework"] = 2
         state["leases"][replacement]["rework"] = state["policy"]["max_rework"]
         self.store.path.write_text(json.dumps(state), encoding="utf-8")
         recovery, result = self.recover_stranded(replacement)
@@ -1872,6 +1875,7 @@ class BrokenRetainedWorktreeTests(ReworkFixture):
             self.review(replacement, "approve", "approve-2")
         self.assertEqual(before, self.durable_bytes())
         state = self.store.read()
+        state["policy"]["max_rework"] = 2
         state["leases"][replacement]["rework"] = state["policy"]["max_rework"]
         self.store.path.write_text(json.dumps(state), encoding="utf-8")
         recovery, result = self.recover_stranded(replacement, kind="no_report")
@@ -1940,6 +1944,7 @@ class BrokenRetainedWorktreeTests(ReworkFixture):
     def test_positive_control_ordinary_rework_at_max_rework_is_still_refused(self):
         first, worktree = self.submitted()
         state = self.store.read()
+        state["policy"]["max_rework"] = 2
         state["leases"][first]["rework"] = state["policy"]["max_rework"]
         self.store.path.write_text(json.dumps(state), encoding="utf-8")
         with self.assertRaisesRegex(WorkParallelError, "rework limit reached"):
