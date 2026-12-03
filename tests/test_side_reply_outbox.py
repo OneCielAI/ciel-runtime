@@ -45,8 +45,9 @@ class SideReplyTests(unittest.TestCase):
             self.assertNotEqual(out['source_status']['ack_key'], out['source_status']['complete_key'])
             self.assertNotIn('arguments', prepare(root, identity, key))
             self.assertTrue(out['source_status']['send'])
-            mark = lambda state, attempt: record(root, identity, key, state,
-                source_status=True, attempt_id=attempt)
+            def mark(state, attempt):
+                return record(root, identity, key, state, source_status=True, attempt_id=attempt)
+
             mark('uncertain', out['attempt_id'])
             resumed = prepare(root, identity, key, source_status=True)
             self.assertFalse(resumed['source_status']['send'])

@@ -4043,6 +4043,7 @@ async function parallelAgentSpawn($, e, next) {
   // permissions intact and never borrow the reserved Work fork namespace.
   if (next.origin?.plugin === 'engine' && e.parentAgentId === undefined
       && e.fork === true && !e.resume && !parallelPending.has(e.name)
+      && !/^(?:Work n\d+\b|P0 work\b)/i.test(e.description || '')
       && !workForkName(e.name) && !/^work-p0-|^work-wait-boost-/.test(e.name || '')) return next(e)
   try {
     let s

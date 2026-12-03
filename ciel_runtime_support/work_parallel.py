@@ -433,7 +433,8 @@ class WorkParallelStore:
         backend = getattr(self, "_sqlite", None)
         if backend is None:
             from .work_parallel_sqlite import SqliteStateBackend
-            backend = self._sqlite = SqliteStateBackend(self.path)
+            backend = self._sqlite = SqliteStateBackend(
+                self.path, validate=validate, terminal_states=TERMINAL_STATES)
         return backend
 
     def read(self):
@@ -509,7 +510,7 @@ class WorkParallelStore:
 
     def migrate_storage(self) -> str:
         """Move this workspace's ledger to SQLite now (idempotent)."""
-        return self._backend().migrate_from_json()
+        return self._backend().migrate_from_json(self._read)
 
     def expire_terminal_history(self, *, now, expected_version):
         """Delete old, unreferenced terminal rows from the migrated ledger."""

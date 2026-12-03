@@ -9,7 +9,6 @@ keep a partial approval from releasing a wait.
 """
 from __future__ import annotations
 
-import re
 import unittest
 from pathlib import Path
 

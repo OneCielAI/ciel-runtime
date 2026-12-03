@@ -20,9 +20,11 @@ def _encode(value):
 
 
 class SqliteStateBackend:
-    def __init__(self, json_path: Path):
+    def __init__(self, json_path: Path, *, validate=None, terminal_states=()):
         self.json_path = Path(json_path).resolve()
         self.db_path = sqlite_path_for(self.json_path)
+        self.validate = validate
+        self.terminal_states = terminal_states
 
     @contextmanager
     def _transaction(self, *, write=False):
@@ -56,9 +58,7 @@ class SqliteStateBackend:
     def _initialized(db) -> bool:
         return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ledger'").fetchone() is not None
 
-    def _initialize(self, db):
-        from .work_parallel import WorkParallelStore
-
+    def _initialize(self, db, load_legacy):
         db.execute('CREATE TABLE IF NOT EXISTS ledger (id INTEGER PRIMARY KEY CHECK(id=1), metadata TEXT NOT NULL)')
         db.execute('CREATE TABLE IF NOT EXISTS leases (id TEXT PRIMARY KEY, scope TEXT NOT NULL, item_id TEXT NOT NULL, state TEXT NOT NULL, body TEXT NOT NULL)')
         db.execute('CREATE INDEX IF NOT EXISTS leases_item ON leases(scope,item_id,state)')
@@ -67,11 +67,22 @@ class SqliteStateBackend:
         if db.execute('SELECT 1 FROM leases LIMIT 1').fetchone() is not None:
             raise WorkParallelStateUnavailable('Work SQLite ledger metadata missing')
         source_exists = self.json_path.exists()
-        doc = WorkParallelStore(self.json_path)._read()
-        self._save(db, {}, doc)
+        self._save(db, {}, load_legacy())
         return 'migrated' if source_exists else 'created'
 
-    def migrate_from_json(self) -> str:
+    def migrate_from_json(self, load_legacy) -> str:
+        # SQLite can return BUSY immediately while changing journal mode,
+        # before the BEGIN IMMEDIATE busy timeout applies.
+        deadline = time.monotonic() + 5
+        while True:
+            try:
+                return self._migrate_once(load_legacy)
+            except WorkParallelConflict:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.02)
+
+    def _migrate_once(self, load_legacy) -> str:
         from .durable_file_lock import exclusive_file_lock
 
         # Hold the legacy writer lock through COMMIT. A racing legacy write
@@ -91,22 +102,20 @@ class SqliteStateBackend:
                     raise WorkParallelStateUnavailable('Work SQLite ledger metadata missing')
                 return 'already'
             with exclusive_file_lock(self.json_path):
-                status = self._initialize(db)
+                status = self._initialize(db, load_legacy)
                 db.commit()
                 return status
 
-    @staticmethod
-    def _load(db):
+    def _load(self, db):
         row = db.execute('SELECT metadata FROM ledger WHERE id=1').fetchone()
         if row is None:
             raise WorkParallelStateUnavailable('Work SQLite ledger metadata missing')
         try:
-            from .work_parallel import validate
-
             doc = json.loads(row[0], object_pairs_hook=unique_object)
             doc['leases'] = {ident: json.loads(body, object_pairs_hook=unique_object)
                              for ident, body in db.execute('SELECT id,body FROM leases')}
-            validate(doc)
+            if self.validate is not None:
+                self.validate(doc)
             return doc
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError) as exc:
             raise WorkParallelStateUnavailable('Work SQLite ledger contains invalid data') from exc
@@ -131,8 +140,6 @@ class SqliteStateBackend:
             return self._load(db)
 
     def change(self, fn, version):
-        from .work_parallel import TERMINAL_STATES, validate
-
         require(integer(version), 'expected_version required')
         with self._transaction(write=True) as db:
             if not self._initialized(db):
@@ -143,13 +150,15 @@ class SqliteStateBackend:
             doc = copy.deepcopy(before)
             result = fn(doc)
             if doc != before:
+                terminal_states = frozenset(self.terminal_states)
                 for key, row in doc['leases'].items():
                     previous = before['leases'].get(key, {})
-                    if (row['state'] in TERMINAL_STATES and previous.get('state') not in TERMINAL_STATES
+                    if (row['state'] in terminal_states and previous.get('state') not in terminal_states
                             and not row.get('terminal')):
                         row['terminal'] = {'reason': row['state'], 'observed_at': time.time(),
                                            'proof': row.get('cleanup_proof') or 'terminal transition'}
                 doc['version'] += 1
-                validate(doc)
+                if self.validate is not None:
+                    self.validate(doc)
                 self._save(db, before['leases'], doc)
             return doc, result

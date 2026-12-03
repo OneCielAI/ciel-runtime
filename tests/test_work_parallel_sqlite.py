@@ -224,7 +224,7 @@ class SqliteBackendDoc(unittest.TestCase):
     def test_backend_rejects_a_version_mismatch(self):
         with TemporaryDirectory() as directory:
             backend = SqliteStateBackend(Path(directory) / "parallel.json")
-            backend.migrate_from_json()
+            backend.migrate_from_json(lambda: _doc(version=0))
             with self.assertRaises(WorkParallelConflict):
                 backend.change(lambda d: None, 99)
 
