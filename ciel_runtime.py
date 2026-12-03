@@ -259,6 +259,8 @@ from ciel_runtime_support.prompt_compaction import compact_responses_input_for_b
 from ciel_runtime_support.prompt_injection import append_anthropic_system_texts as project_append_anthropic_system_texts
 from ciel_runtime_support.prompt_injection import normalize_anthropic_system_role_messages as project_normalize_anthropic_system_role_messages
 from ciel_runtime_support.prompt_injection import normalize_anthropic_system_role_messages_by_strategy as project_normalize_anthropic_system_role_messages_by_strategy
+from ciel_runtime_support import work_ledger_runtime
+from ciel_runtime_support.grok_launch import launch as _launch_grok
 from ciel_runtime_support.remote_instructions import RemoteInstructionResult, RemoteInstructionSynchronizer, SynchronizedLaunch
 from ciel_runtime_support.remote_instructions import held_company_prompt, instruction_runtime, panel_rows as project_remote_instruction_panel_rows
 from ciel_runtime_support.remote_memory import RemoteMemoryResult, RemoteMemorySynchronizer, current_memory_prompt as project_current_memory_prompt, project_current_pointer_logged, inject_current_memory_prompt as project_inject_current_memory_prompt, move_memory_pointer_to_system_end as project_move_memory_pointer_to_system_end, sync_all_memory_pointers as project_sync_all_memory_pointers, sync_instruction_with_memory_pointer as project_sync_instruction_with_memory_pointer, sync_launch_assets as project_sync_launch_assets, without_memory_pointer as project_without_memory_pointer
@@ -3756,22 +3758,7 @@ def cmd_stop(_: argparse.Namespace) -> None:
     stopped = stop_ncp_proxy(quiet=True) or stopped
     print("ciel-runtime managed services stopped" if stopped else "ciel-runtime managed services were not running")
 
-def cmd_migrate_work_ledger(args: argparse.Namespace) -> int:
-    """Move this workspace's Work ledger JSON to SQLite (idempotent)."""
-    if _unisolated_test_process():
-        print('ciel-runtimectl migrate-work-ledger: test isolation required', file=sys.stderr)
-        return 1
-    try:
-        from ciel_runtime_support.work_parallel import WorkParallelStore
-        store = WorkParallelStore(Path(CONFIG_DIR) / "work-parallel.json")
-        status = store.migrate_storage()
-        doc = store.read()
-    except (OSError, RuntimeError, ValueError) as exc:
-        print(f'ciel-runtimectl migrate-work-ledger: {exc}', file=sys.stderr)
-        return 1
-    print(json.dumps({"status": status, "leases": len(doc["leases"]), "version": doc["version"]}))
-    return 0
-
+def cmd_migrate_work_ledger(args: argparse.Namespace) -> int: return work_ledger_runtime.cli_migrate(CONFIG_DIR, unisolated=_unisolated_test_process())
 
 def cmd_restart_router(args: argparse.Namespace) -> int:
     from ciel_runtime_support.router_restart_command import (
@@ -3813,29 +3800,8 @@ def router_listener_reachable() -> bool:
         return False
     return managed_pid > 0 and managed_pid in router_port_listener_pids()
 def router_client_supervisor() -> RouterClientSupervisor: return RouterClientSupervisor(ROUTER_BASE, RouterClientSupervisorPorts(router_health=router_health, listener_reachable=router_listener_reachable, health_matches_current=router_health_matches_current, health_config_matches_current=router_health_config_matches_current, health_summary=router_health_summary, start_router=start_router_if_needed, log=router_log, process_alive=lambda: pid_file_process_alive(PID_PATH)))
-def expire_work_ledger_history(now: float) -> int:
-    from ciel_runtime_support.work_parallel import WorkParallelStore
-    from ciel_runtime_support.work_parallel_receipts import coordination
-    from ciel_runtime_support.work_parallel_sqlite import sqlite_path_for
-
-    store = WorkParallelStore(Path(CONFIG_DIR) / 'work-parallel.json')
-    if not sqlite_path_for(store.path).exists():
-        return 0
-    receipts = coordination(store)
-    receipts.expire_history(now=now, expected_version=receipts.read()['version'])
-    return store.expire_terminal_history(now=now, expected_version=store.read()['version'])
-
-
-def migrate_work_ledger_storage() -> None:
-    """Move this workspace's Work ledger to SQLite before the router starts."""
-    try:
-        from ciel_runtime_support.work_parallel import WorkParallelStore
-        status = WorkParallelStore(Path(CONFIG_DIR) / "work-parallel.json").migrate_storage()
-        if status not in ("absent", "already"):
-            router_log("INFO", f"work_ledger_migrated storage=sqlite status={status}")
-    except (OSError, ValueError) as exc:
-        router_log("ERROR", f"work_ledger_migration_failed error={type(exc).__name__}: {exc}")
-
+def expire_work_ledger_history(now: float) -> int: return work_ledger_runtime.expire(CONFIG_DIR, now)
+def migrate_work_ledger_storage() -> None: work_ledger_runtime.migrate_on_start(CONFIG_DIR, router_log)
 
 def ensure_managed_router_running_for_client() -> bool:
     return router_client_supervisor().ensure_running()
@@ -4318,63 +4284,11 @@ def previous_launch_state_for_cwd(cwd_key: str) -> dict[str, Any]: return launch
 def last_launch_runtime() -> str: return project_last_launch_runtime(launch_state_repository(), current_launch_cwd_key())
 def record_launch_state_for_cwd(cwd_key: str, provider: str, mode: str, model: str) -> None: launch_state_repository().record(cwd_key, provider, mode, model)
 
-def launch_grok(
-    passthrough: list[str] | None = None,
-    *,
-    skip_menu: bool = True,
-    force_menu: bool = False,
-    update_check: bool = True,
-    self_update_check: bool = True,
-) -> int:
-    """Launch the official Grok Build client without mutating its user config."""
-
-    del skip_menu, force_menu, update_check, self_update_check
-    argv = list(passthrough or [])
-    executable = find_executable("grok")
-    if not executable:
-        print(
-            "Grok Build CLI is not installed. Install it with: "
-            "irm https://x.ai/cli/install.ps1 | iex",
-            flush=True,
-        )
-        return 127
-    cfg = load_config()
-    provider, pcfg = get_current_provider(cfg)
-    env = os.environ.copy()
-    options: dict[str, Any] = {}
-    model = ""
-    if provider == "xai":
-        model = str(pcfg.get("current_model") or "").strip()
-        key = str(provider_primary_api_key(provider, pcfg) or "").strip()
-        if key:
-            env["XAI_API_KEY"] = key
-        if model and not has_passthrough_option(argv, "-m", "--model"):
-            options["model"] = model
-        effort = str(pcfg.get("effort_level") or "").strip()
-        if effort and not has_passthrough_option(argv, "--reasoning-effort", "--effort"):
-            options["reasoning_effort"] = effort
-    command, child_env = materialize_runtime_command(
-        "grok",
-        str(executable),
-        env,
-        provider,
-        pcfg,
-        mode="native",
-        protocol="openai_responses",
-        cwd=Path.cwd(),
-        passthrough=argv,
-        options=options,
-    )
-    non_session_commands = {
-        "--version", "-v", "version", "models", "inspect", "completions",
-        "login", "logout", "setup", "update", "export", "import", "sessions",
-        "mcp", "memory", "plugin", "trace", "worktree", "wrap",
-    }
-    if not argv or argv[0] not in non_session_commands:
-        record_launch_state_for_cwd(
-            current_launch_cwd_key(), provider, "grok-native", model
-        )
-    return subprocess.call(command, env=child_env)
+def launch_grok(passthrough=None, *, skip_menu=True, force_menu=False, update_check=True, self_update_check=True):
+    return _launch_grok(passthrough, find_executable=find_executable, load_config=load_config, get_current_provider=get_current_provider,
+                        provider_primary_api_key=provider_primary_api_key, has_passthrough_option=has_passthrough_option,
+                        materialize_runtime_command=materialize_runtime_command, record_launch_state_for_cwd=record_launch_state_for_cwd,
+                        current_launch_cwd_key=current_launch_cwd_key, spawn=subprocess.call)
 
 def should_fork_native_session_after_mode_switch( provider: str, pcfg: dict[str, Any], use_native_anthropic: bool, passthrough: list[str], cwd_key: str, ) -> tuple[bool, str]:
     return project_should_fork_native_session(
