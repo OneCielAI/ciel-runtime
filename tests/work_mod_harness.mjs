@@ -3342,12 +3342,12 @@ const scenarios = {
       A:{id:'A',item_id:'n-other',role:'worker',state:'running',slot:true},
       B:{id:'B',item_id:'n-terminal',role:'worker',state:'unreported',slot:false},
     }
-    const {$}=host(async(tool)=>tool==='work_parallel_status'
+    const {$}=host(async(tool,args)=>args?.item_id==='child-review' ? text({version:1,node:{id:'n42'}}) : tool==='work_parallel_status'
       ? text({version:1,policy:{enabled:true},leases,coordination:{runs:[],receipts:[]}})
       : text(snapshot()))
-    const unrelated=await handlers['tool.call']($,{tool:'mcp__ciel-runtime-router__work_node_update',id:'n-target',status:'done'},next({ran:true}))
-    leases.C={id:'C',item_id:'n-child',role:'worker',state:'running',slot:true}
-    const blocked=await handlers['tool.call']($,{tool:'mcp__ciel-runtime-router__work_node_update',id:'n-child',status:'done'},next({ran:true}))
+    const unrelated=await handlers['tool.call']($,{tool:'mcp__ciel-runtime-router__work_node_update',id:'n41',status:'done'},next({ran:true}))
+    leases.C={id:'C',item_id:'n42',role:'worker',state:'running',slot:true}
+    const blocked=await handlers['tool.call']($,{tool:'mcp__ciel-runtime-router__work_node_update',id:'child-review',status:'done'},next({ran:true}))
     return {unrelated:verdict(unrelated),blocked:verdict(blocked)}
   },
   async 'parallel-complete-off'() {

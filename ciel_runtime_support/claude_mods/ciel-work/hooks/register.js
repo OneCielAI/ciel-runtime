@@ -3636,6 +3636,21 @@ async function parallelToolCall($, e, next) {
   // next.origin, so neither the model nor a fork can claim this origin; only
   // these read-only tools pass with their _host intact.
   if (next.origin?.plugin === 'ciel-work-gate' && (name === 'work_parallel_status' || name === 'work_status')) return next(e)
+  // Resolve a user-facing alias before the completion and approval gates.
+  const targetField = name === 'work_node_update' && (e.status === 'done' || e.priority !== undefined) ? 'id'
+    : ['work_execute', 'work_plan_set'].includes(name) ? 'root_id' : null
+  const target = targetField && e[targetField]
+  if (typeof target === 'string' && target && !/^n[0-9]+$/.test(target)) {
+    try {
+      const identity = await sessionId($)
+      const found = parseJson(await readWorkMcp($, 'work_status', {format:'json', item_id:target, session_id:identity}), 'Work alias lookup')
+      if (!/^n[0-9]+$/.test(found?.node?.id || '') || !Number.isSafeInteger(found.version)
+          || (e.expected_version !== undefined && e.expected_version !== found.version)) {
+        return {deny:'Work item changed or alias is unavailable; read Work status again.'}
+      }
+      e = {...e, [targetField]:found.node.id, expected_version:found.version}
+    } catch { return {deny:'Work alias could not be resolved; read Work status again.'} }
+  }
   if (name === 'work_node_update' && e.status === 'done') {
     try {
       const s = await hostStatus($)

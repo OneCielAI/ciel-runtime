@@ -97,6 +97,23 @@ class PriorityCtl(Isolated):
         self.assertEqual("P0", p0_store(self.store).effective_priority(A, root_row))
 
 
+class AliasCtl(Isolated):
+    def test_item_and_alias_actions_use_the_rest_board(self):
+        board = self.board(A)
+        root = board.read()["active_root"]
+        code, output, error = self.cli(ns("alias-add", root, "pickup,Review", session=A,
+                                          expected_version=board.read()["version"], operation_id="b" * 32))
+        self.assertEqual((0, ""), (code, error))
+        code, output, error = self.cli(ns("item", "PICKUP", session=A))
+        self.assertEqual((0, ""), (code, error))
+        self.assertEqual((root, ["pickup", "Review"]),
+                         (json.loads(output[-1])["node"]["id"], json.loads(output[-1])["node"]["aliases"]))
+        code, output, error = self.cli(ns("alias-remove", "pickup", "review", session=A,
+                                          expected_version=board.read()["version"], operation_id="c" * 32))
+        self.assertEqual((0, ""), (code, error))
+        self.assertEqual(["pickup"], next(node for node in board.read()["nodes"] if node["id"] == root)["aliases"])
+
+
 class Gap3UnreadableLedger(Isolated):
     def unreadable(self):
         broken = patch.object(self.store, "read", side_effect=OSError("ledger unreadable"))

@@ -29,9 +29,9 @@ COMMANDS = "/ca/work/api/v1/commands/"
 # Exit codes: 0 done, 1 refused or failed, 3 needs --confirm (nothing changed).
 EXIT_REFUSED, EXIT_CONFIRM = 1, 3
 
-READS = ("sessions", "reviews", "launches", "capacity", "receipts", "receipt", "handoffs", "notices",
+READS = ("item", "sessions", "reviews", "launches", "capacity", "receipts", "receipt", "handoffs", "notices",
          "review-delivery", "audit", "orphan-preview", "workflow", "workflow-prompts", "workflow-metrics")
-WRITES = ("review-approve", "review-rework", "launch-resolve", "legacy-accept", "orphan-release", "orphan-reconcile",
+WRITES = ("alias-add", "alias-remove", "review-approve", "review-rework", "launch-resolve", "legacy-accept", "orphan-release", "orphan-reconcile",
           "wake-retry", "reappend-retry", "review-reappend-retry", "notice-retry", "reply-retry",
           "side-review-ok", "side-review-corrected", "handoff-ack", "side-drain", "side-discard-failed",
           "operation-reconcile", "operation-release", "execute", "priority",
@@ -361,6 +361,15 @@ class WorkCtl:
 
     # -- views ---------------------------------------------------------------
     def view(self, action: str, session: str, target: str | None) -> dict[str, Any]:
+        if action == "item":
+            from .work_plan_tree import resolve_item_id
+            board = self.get(session, "/ca/work/api/v1/board")
+            nodes = board.get("nodes") or []
+            ident = resolve_item_id({"nodes": nodes}, target)
+            row = next((n for n in nodes if n.get("id") == ident), None)
+            if row is None:
+                raise CtlError("unknown Work item")
+            return {"node": row, "version": board["version"]}
         if action in ("reviews", "launches", "capacity"):
             parallel = self.get(session, "/ca/work/api/v1/parallel")
             if action == "launches":
@@ -448,6 +457,12 @@ class WorkCtl:
                 raise CtlError(CONFIRM_TEXT[kind].format(**fields) + " Re-run with --confirm.",
                                code="confirmation_required", exit_code=EXIT_CONFIRM, payload={"would": preview})
 
+        if action in ("alias-add", "alias-remove"):
+            if not target or not value or args.expected_version is None:
+                raise CtlError("work alias-add|alias-remove ITEM ALIASES requires --expected-version")
+            field = "add_aliases" if action == "alias-add" else "remove_aliases"
+            return self.post(session, "node-update", {"id": target, field: value.split(","),
+                             "expected_version": args.expected_version}, op)
         if action == "priority":
             if not target or value not in ("P0", "", "P1", "P2", "P3", "P4", "P5"):
                 raise CtlError("work priority ROOT P0|P1|P2|P3|P4|P5 --session S --expected-version N")
@@ -594,8 +609,11 @@ class WorkCtl:
             root = state.get("active_root") or {}
             if target:
                 board = self.get(session, "/ca/work/api/v1/board")
+                from .work_plan_tree import resolve_item_id
+                target = resolve_item_id({"nodes": board.get("nodes") or []}, target)
                 root = self._one([n for n in board.get("nodes") or [] if n.get("parent_id") is None],
                                  "id", target, "goal")
+                state = board
             body = {"expected_version": (args.expected_version if args.expected_version is not None
                                          else state.get("version", 0)),
                     "user_confirmed": True, **({"root_id": root.get("id")} if target else {})}

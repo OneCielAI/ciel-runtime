@@ -410,8 +410,8 @@ class WorkHttpController:
                 return True
             action = actions[path]
             allowed = {"session_id", "expected_version"}
-            allowed |= ({"parent_id", "title", "note", "children", "ref", "refs", "waiting_on", "release_hint"} if action == "add" else
-                        {"id", "refs", "release_hint", *NODE_FIELDS} if action == "update" else
+            allowed |= ({"parent_id", "title", "note", "children", "ref", "refs", "aliases", "waiting_on", "release_hint"} if action == "add" else
+                        {"id", "refs", "release_hint", *tree.ALIAS_UPDATE_FIELDS, *NODE_FIELDS} if action == "update" else
                         {"id", "position", "user_requested"} if action == "reorder" else {"id"})
             if set(body) - allowed:
                 raise tree.WorkPlanError("unsupported mutation fields")
@@ -433,16 +433,17 @@ class WorkHttpController:
             def mutate(doc: dict[str, Any]) -> Any:
                 if action == "add":
                     return tree.add_subtree(doc, body.get("parent_id"), {
-                        k: body[k] for k in ("title", "note", "children", "ref", "refs", "waiting_on", "release_hint") if k in body})
-                if not any(n["id"] == body["id"] for n in doc["nodes"]):
+                        k: body[k] for k in ("title", "note", "children", "ref", "refs", "aliases", "waiting_on", "release_hint") if k in body})
+                node_id = tree.resolve_item_id(doc, body["id"])
+                if not any(n["id"] == node_id for n in doc["nodes"]):
                     raise KeyError("unknown_node")
                 if action == "update":
-                    if not (set(body) & (NODE_FIELDS | {"refs", "release_hint"})):
+                    if not (set(body) & (NODE_FIELDS | {"refs", "release_hint"} | tree.ALIAS_UPDATE_FIELDS)):
                         raise tree.WorkPlanError("at least one editable field is required")
-                    return tree.update_node(doc, body["id"], **{k: body[k] for k in (*NODE_FIELDS, "refs", "release_hint") if k in body})
+                    return tree.update_node(doc, node_id, **{k: body[k] for k in (*NODE_FIELDS, "refs", "release_hint", *tree.ALIAS_UPDATE_FIELDS) if k in body})
                 if action == "remove":
-                    return tree.remove_node(doc, body["id"])
-                return tree.reorder_node(doc, body["id"], body.get("position"),
+                    return tree.remove_node(doc, node_id)
+                return tree.reorder_node(doc, node_id, body.get("position"),
                                          user_requested=body.get("user_requested") is True)
 
             doc, _ = self._store(identity).transaction(mutate, expected_version=version)

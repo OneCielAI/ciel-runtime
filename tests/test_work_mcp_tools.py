@@ -530,6 +530,24 @@ class WorkContinuationMcpTests(unittest.TestCase):
         self.assertEqual((persisted["nodes"][0]["ref"], persisted["nodes"][0]["waiting_on"]), ("", ""))
         self.assertEqual(persisted, self.store.read())
 
+    def test_aliases_resolve_with_cas_without_changing_approval(self):
+        doc = self.plan()
+        self.assertFalse(self.call('work_execute', expected_version=doc['version'])['error'])
+        result = self.call('work_node_update', id='n3', add_aliases=['pricing', 'review', 'PRICING'], refs=['external'])
+        self.assertFalse(result['error'], result)
+        current = WorkPlanStore(self.store.path).read()
+        item = json.loads(self.call('work_status', item_id='PRICING')['text'])['node']
+        self.assertEqual(('n3', ['pricing', 'review'], ['external']), (item['id'], item['aliases'], item['refs']))
+        for options in ({'id': 'n4', 'add_aliases': ['PRICING']}, {'id': 'n4', 'add_aliases': ['N99']},
+                        {'id': 'pricing', 'progress': 'wrong', 'expected_version': doc['version']}):
+            self.assertTrue(self.call('work_node_update', **options)['error'])
+            self.assertEqual(current, self.store.read())
+        result = self.call('work_node_update', id='pricing', remove_aliases=['REVIEW'], progress='verified',
+                           expected_version=current['version'])
+        self.assertFalse(result['error'], result)
+        self.assertTrue(self.call('work_status', item_id='review')['error'])
+        self.assertEqual('executing', self.store.read()['phase'])
+
     def test_related_ids_roundtrip_through_plan_add_update(self):
         # User 2026-11-20: main registers every related id with its own tools;
         # the schema offers refs, so a call carrying them must store them.

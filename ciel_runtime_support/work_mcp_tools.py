@@ -26,6 +26,9 @@ _RELEASE_HINT = {"type": "object", "additionalProperties": False,
                      "lookup": {"type": "string", "maxLength": 600},
                      "prompt": {"type": "string", "maxLength": 400}}}
 
+_ALIASES = {"type": "array", "maxItems": tree.MAX_ALIASES,
+            "items": {"type": "string", "maxLength": 64}}
+
 _NODE_SPEC = {
     "type": "object",
     "properties": {
@@ -35,6 +38,7 @@ _NODE_SPEC = {
         "refs": {"type": "array", "maxItems": tree.MAX_REFS,
                  "items": {"type": "string", "maxLength": tree.MAX_REF_CHARS},
                  "description": "Every external id related to this node (target message, thread root, parent, conversation), target first."},
+        "aliases": _ALIASES,
         "waiting_on": {"type": "string", "maxLength": tree.MAX_WAIT_CHARS},
         "release_hint": _RELEASE_HINT,
         "children": {"type": "array", "items": {"type": "object"}},
@@ -109,6 +113,7 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
                 "projection": {"type": "string", "enum": ["phase"], "description": "Host only: phase returns enabled, version and phase alone."},
                 "detail": {"type": "boolean", "description": "Include selected-goal nodes with notes and evidence for read-only inspection."},
                 "root_id": {"type": "string", "description": "Read only this exact goal; does not select it or change execution."},
+                "item_id": {"type": "string", "description": "Read one canonical Work ID or alias, without selecting it."},
                 "all_goals": {"type": "boolean", "description": "List every queued goal (one line each) instead of the first 10."},
             }},
         },
@@ -129,6 +134,7 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
                     "goal": {"type": "string", "description": "The goal title."},
                     "note": {"type": "string"},
                     "ref": _NODE_SPEC["properties"]["ref"], "refs": _NODE_SPEC["properties"]["refs"],
+                    "aliases": _ALIASES,
                     "waiting_on": _NODE_SPEC["properties"]["waiting_on"],
                     "release_hint": _RELEASE_HINT,
                     "priority": _ROOT_PRIORITY,
@@ -157,6 +163,7 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
                     "title": {"type": "string"},
                     "note": {"type": "string"},
                     "ref": _NODE_SPEC["properties"]["ref"], "refs": _NODE_SPEC["properties"]["refs"],
+                    "aliases": _ALIASES,
                     "waiting_on": _NODE_SPEC["properties"]["waiting_on"],
                     "release_hint": _RELEASE_HINT,
                     "priority": _PRIORITY,
@@ -173,6 +180,8 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
                 "Use progress for implementation, CI, review and cleanup narrative; it preserves execution approval. "
                 "Mark a step done only with evidence that it was verified; parents complete automatically. "
                 "Title and note are approved scope: changing either returns only that goal to planning for scope review. "
+                "The id may be an item alias; pass expected_version when using an alias. "
+                "Use aliases to replace, or add_aliases/remove_aliases to edit the list. "
                 "At least one mutation field is REQUIRED; id/expected_version alone is rejected. "
                 "waiting_on sets a dependency; clear_wait=true explicitly clears that node's verified wait without an empty string. "
                 "When recording a block or returning an item to pending, record release_hint with the condition, where to verify it, and an optional tracking hint. "
@@ -191,8 +200,10 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
                     "note": {"type": "string"},
                     "progress": {"type": "string", "description": "Phase-preserving implementation, CI, review or cleanup progress; not approved scope."},
                     "ref": _NODE_SPEC["properties"]["ref"], "refs": _NODE_SPEC["properties"]["refs"],
+                    "aliases": _ALIASES,
                     "waiting_on": _NODE_SPEC["properties"]["waiting_on"],
                     "release_hint": _RELEASE_HINT,
+                    "add_aliases": _ALIASES, "remove_aliases": _ALIASES,
                     "clear_wait": {"type": "boolean", "description": "Explicitly clear this node's verified wait. true is equivalent to waiting_on=\"\"; never inferred from omitted fields."},
                     "priority": _ROOT_PRIORITY,
                     "operation_id": _PRIORITY_OPERATION_ID,
@@ -271,6 +282,7 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
             "inputSchema": {"type": "object", "properties": {
                 "goal": {"type": "string"}, "note": {"type": "string"},
                 "ref": _NODE_SPEC["properties"]["ref"], "refs": _NODE_SPEC["properties"]["refs"],
+                    "aliases": _ALIASES,
                 "children": {"type": "array", "items": _NODE_SPEC},
                 "user_requested": {"type": "boolean"}, "expected_version": _EXPECTED_VERSION,
             }, "required": ["goal", "user_requested"]},
@@ -454,7 +466,7 @@ def dispatch_work_tool(
                 # A new P0 goal: an ordinary P1 create, then existing-root P0
                 # activation, through the one application path REST, web and ctl use.
                 from .work_application import WorkApplication
-                fields = {key: payload[key] for key in ("goal", "note", "children", "ref", "waiting_on", "release_hint")
+                fields = {key: payload[key] for key in ("goal", "note", "children", "ref", "refs", "aliases", "waiting_on", "release_hint")
                           if key in payload}
                 done = WorkApplication(scoped).command(
                     "plan_set", {**fields, "priority": "P0", "expected_version": expected}, operation_id,
@@ -472,7 +484,8 @@ def dispatch_work_tool(
             if command == "work_plan_set":
                 spec = {"title": clean.get("goal"), "note": clean.get("note", ""),
                         "children": clean.get("children") or []}
-                spec.update({key: clean[key] for key in ("ref", "waiting_on", "release_hint") if key in clean})
+                spec.update({key: clean[key] for key in ("ref", "refs", "aliases", "waiting_on", "release_hint") if key in clean})
+                root_id = tree.resolve_item_id(scoped.read(), root_id)
                 def mutate(document):
                     return tree.set_plan(document, spec, root_id)
                 def satisfied(document):
@@ -485,6 +498,7 @@ def dispatch_work_tool(
             else:
                 mutable = {"status", "title", "note", "progress", "evidence", "ref", "waiting_on", "release_hint"}
                 supplied = {key: clean[key] for key in mutable if key in clean and clean[key] is not None}
+                root_id = tree.resolve_item_id(scoped.read(), root_id)
                 def mutate(document):
                     return tree.update_node(document, root_id, **supplied)
                 def satisfied(document):
@@ -973,8 +987,14 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
     expected = _expected_version(args)
     if name == "work_status":
         doc = store.read_snapshot()
+        if args.get("item_id") is not None:
+            ident = tree.resolve_item_id(doc, args['item_id'])
+            node = next((n for n in doc['nodes'] if n['id'] == ident), None)
+            if node is None:
+                raise tree.WorkPlanError('unknown Work item')
+            return json.dumps({'version': doc['version'], 'node': node}, ensure_ascii=False)
         if args.get("root_id") is not None:
-            root_id = str(args["root_id"])
+            root_id = tree.resolve_item_id(doc, str(args["root_id"]))
             root = next((n for n in doc["nodes"] if n["id"] == root_id and n["parent_id"] is None), None)
             if root is None:
                 raise tree.WorkPlanError(f"{root_id} is not a goal")
@@ -1043,7 +1063,7 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
         return rendered + ("\n" + "\n".join(fork_lines) if fork_lines else "")
     if name == "work_plan_set":
         spec = {"title": args.get("goal"), "note": args.get("note", ""), "children": args.get("children") or []}
-        spec.update({key: args[key] for key in ("ref", "refs", "waiting_on", "priority", "release_hint") if key in args})
+        spec.update({key: args[key] for key in ("ref", "refs", "aliases", "waiting_on", "priority", "release_hint") if key in args})
         root_id = args.get("root_id")
         if args.get("priority") == "P0":
             raise tree.WorkPlanError("P0 priority is applied by the authenticated Work host")
@@ -1059,8 +1079,7 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
         spec = {"title": args.get("title"), "note": args.get("note", ""), "children": args.get("children") or [],
                 "ref": args.get("ref", ""), "waiting_on": args.get("waiting_on", ""),
                 "release_hint": args.get("release_hint")}
-        if "refs" in args:
-            spec["refs"] = args["refs"]
+        spec.update({key: args[key] for key in ("refs", "aliases") if key in args})
         if not parent and "priority" in args:
             spec["priority"] = args["priority"]
         doc, node = store.transaction(
@@ -1080,7 +1099,7 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
                     raise tree.WorkPlanError('clear_wait=true conflicts with non-empty waiting_on')
                 args = {**args, 'waiting_on': ''}
         node_id = str(args.get("id") or "")
-        mutable = {'status', 'title', 'note', 'progress', 'evidence', 'ref', 'refs', 'waiting_on', 'priority', 'release_hint'}
+        mutable = {'status', 'title', 'note', 'progress', 'evidence', 'ref', 'refs', 'waiting_on', 'priority', 'release_hint', *tree.ALIAS_UPDATE_FIELDS}
         if not any(key in args and args[key] is not None for key in mutable):
             raise tree.WorkPlanError(
                 'NO CHANGE: work_node_update requires at least one mutation field. '
@@ -1092,6 +1111,11 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
         # it already matches current state, accept a future/stale expected
         # version without writing; a genuinely new mutation still uses strict CAS.
         current = store.read()
+        resolved = tree.resolve_item_id(current, node_id)
+        if resolved != node_id:
+            if expected != current['version']:
+                raise tree.WorkPlanError('alias update requires current expected_version; reread Work status')
+            node_id = resolved
         existing = next((node for node in current['nodes'] if node['id'] == node_id), None)
         if existing is None:
             raise tree.WorkPlanError(f'unknown Work item: {node_id}')
@@ -1115,6 +1139,7 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
                     note=args.get("note"), progress=args.get("progress"), evidence=args.get("evidence"),
                     ref=args.get("ref"), refs=args.get("refs"), waiting_on=args.get("waiting_on"),
                     priority=args.get("priority"), release_hint=args.get('release_hint'),
+                    **{key: supplied[key] for key in tree.ALIAS_UPDATE_FIELDS if key in supplied},
                 )
                 # An unfinished executing goal sent back to planning by this edit.
                 back = (goal if was == tree.PHASE_EXECUTING and by_id[goal]["status"] != "done"
@@ -1170,7 +1195,8 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
         return _after(doc, "Work focus updated; focused steps run first and other approved items continue when none can run." if doc.get("focus_ids") else "Work focus cleared; normal priority resumed.")
     if name == "work_urgent":
         spec = {"title": args.get("goal"), "note": args.get("note", ""),
-                "ref": args.get("ref", ""), "children": args.get("children") or []}
+                "ref": args.get("ref", ""), "children": args.get("children") or [],
+                **({"aliases": args["aliases"]} if "aliases" in args else {})}
         doc, root = store.transaction(lambda d: tree.add_urgent(
             d, spec, user_requested=args.get("user_requested") is True), expected_version=expected)
         return _after(doc, f"Urgent goal {root} is active; all other goals are held until it finishes. Review its plan and call work_execute.")
@@ -1189,7 +1215,7 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
 def _execute(store: WorkPlanStore, approval_ask: bool, user_confirmed: bool, *, expected_version: int | None = None,
              root_id: str | None = None) -> str:
     def mutate(doc: dict[str, Any]) -> str:
-        root = root_id or doc.get("active_root")
+        root = tree.resolve_item_id(doc, root_id) or doc.get("active_root")
         ready, reason = tree.readiness(doc, root)
         if not ready:
             raise tree.WorkPlanError(f"The plan is not ready to execute: {reason}.")

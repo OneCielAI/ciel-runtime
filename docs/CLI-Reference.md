@@ -169,6 +169,9 @@ ciel-runtimectl work side-discard-failed [CATEGORY] --session S --confirm
 ciel-runtimectl side discard-failed [CATEGORY] --session S --confirm   # 위와 같은 조작
 ciel-runtimectl work operation-reconcile OPERATION --session S --confirm
 ciel-runtimectl work operation-release OPERATION --session S --confirm [--expected-version N]
+ciel-runtimectl work item ITEM_OR_ALIAS --session S --json
+ciel-runtimectl work alias-add ITEM_OR_ALIAS pricing,review --session S --expected-version N
+ciel-runtimectl work alias-remove ITEM_OR_ALIAS review --session S --expected-version N
 ciel-runtimectl work execute [ROOT] --session S --confirm [--expected-version N]   # ROOT: 줄을 선 목표 하나만 승인
 ciel-runtimectl work workflow [ROOT] --session S        # 승인 워크플로우: 단계·담당·차단 사유·제안서·승인·QA·재작업·메인 할 일
 ciel-runtimectl work workflow-prompts|workflow-metrics --session S

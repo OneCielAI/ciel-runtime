@@ -537,6 +537,7 @@ class WorkApplication:
         expected = request.get("expected_version")
         if type(expected) is not int or expected < 0:
             raise tree.WorkPlanError("expected_version must be a nonnegative integer")
+        root_id = tree.resolve_item_id(self.store.read(), root_id)
         clean = {key: value for key, value in request.items()
                  if key not in ("priority", "expected_version")}
         manifest = hashlib.sha256(json.dumps(
@@ -545,7 +546,7 @@ class WorkApplication:
         if command == "plan_set":
             spec = {"title": clean.get("goal"), "note": clean.get("note", ""),
                     "children": clean.get("children") or []}
-            spec.update({key: clean[key] for key in ("ref", "refs", "waiting_on", "release_hint") if key in clean})
+            spec.update({key: clean[key] for key in ("ref", "refs", "aliases", "waiting_on", "release_hint") if key in clean})
             def mutate(document):
                 return tree.set_plan(document, spec, root_id)
             def satisfied(document):
@@ -555,7 +556,7 @@ class WorkApplication:
                 tree.update_node(probe, root_id, priority="P1" if target == "P0" else target)
                 return probe == before
         else:
-            mutable = {"status", "title", "note", "progress", "evidence", "ref", "refs", "waiting_on", "release_hint"}
+            mutable = {"status", "title", "note", "progress", "evidence", "ref", "refs", "waiting_on", "release_hint", *tree.ALIAS_UPDATE_FIELDS}
             supplied = {key: clean[key] for key in mutable if key in clean and clean[key] is not None}
             def mutate(document):
                 return tree.update_node(document, root_id, **supplied)
@@ -587,19 +588,19 @@ class WorkApplication:
 
     def _apply(self, doc: dict[str, Any], command: str, args: dict[str, Any]) -> dict[str, Any]:
         if command == "plan_set":
-            self._only(args, {"expected_version", "goal", "note", "children", "ref", "refs", "waiting_on", "release_hint", "priority", "root_id"})
+            self._only(args, {"expected_version", "goal", "note", "children", "ref", "refs", "aliases", "waiting_on", "release_hint", "priority", "root_id"})
             spec = {"title": args.get("goal"), "note": args.get("note", ""),
                     "children": args.get("children") or []}
-            spec.update({key: args[key] for key in ("ref", "refs", "waiting_on", "release_hint", "priority") if key in args})
+            spec.update({key: args[key] for key in ("ref", "refs", "aliases", "waiting_on", "release_hint", "priority") if key in args})
             root = tree.set_plan(doc, spec, str(args["root_id"]) if args.get("root_id") else None)
             return {"root_id": root, "active_root_id": doc.get("active_root"),
                     "phase": tree.root_phase(doc, root)}
         if command == "node_add":
-            self._only(args, {"expected_version", "parent_id", "title", "note", "children", "ref", "refs", "waiting_on", "release_hint", "priority", "within_scope"})
+            self._only(args, {"expected_version", "parent_id", "title", "note", "children", "ref", "refs", "aliases", "waiting_on", "release_hint", "priority", "within_scope"})
             parent = args.get("parent_id")
             spec = {"title": args.get("title"), "note": args.get("note", ""),
                     "children": args.get("children") or [], "ref": args.get("ref", ""),
-                    "refs": args.get("refs"), "waiting_on": args.get("waiting_on", ""),
+                    "refs": args.get("refs"), "aliases": args.get("aliases"), "waiting_on": args.get("waiting_on", ""),
                     "release_hint": args.get("release_hint")}
             if parent is None and "priority" in args:
                 spec["priority"] = args["priority"]
@@ -607,7 +608,7 @@ class WorkApplication:
                                     within_scope=args.get("within_scope") is True)
             return {"id": node, "active_root_id": doc.get("active_root")}
         if command == "node_update":
-            mutable = {"status", "title", "note", "progress", "evidence", "ref", "refs", "waiting_on", "release_hint", "priority"}
+            mutable = {"status", "title", "note", "progress", "evidence", "ref", "refs", "waiting_on", "release_hint", "priority", *tree.ALIAS_UPDATE_FIELDS}
             self._only(args, {"expected_version", "id", *mutable})
             node_id = self._existing(doc, args)
             supplied = {key: args[key] for key in mutable if key in args}
@@ -623,12 +624,12 @@ class WorkApplication:
                     "active_root_id": doc.get("active_root")}
         if command == "active_select":
             self._only(args, {"expected_version", "root_id", "user_requested"})
-            root = self._id(args, "root_id")
+            root = tree.resolve_item_id(doc, self._id(args, "root_id"))
             tree.select_root(doc, root, user_requested=args.get("user_requested") is True)
             return {"root_id": root, "phase": doc["phase"]}
         if command == "execute":
             self._only(args, {"expected_version", "user_confirmed", "root_id"})
-            root = self._id(args, "root_id") if "root_id" in args else doc.get("active_root")
+            root = tree.resolve_item_id(doc, self._id(args, "root_id")) if "root_id" in args else doc.get("active_root")
             ready, reason = tree.readiness(doc, root)
             if not ready:
                 raise tree.WorkPlanError(f"The plan is not ready to execute: {reason}.")
@@ -656,7 +657,7 @@ class WorkApplication:
             return {"id": node_id, "position": args.get("position")}
         if command == "queue_position":
             self._only(args, {"expected_version", "root_id", "queue_position"})
-            root = self._id(args, "root_id")
+            root = tree.resolve_item_id(doc, self._id(args, "root_id"))
             tree.reorder_queued_root(doc, root, args.get("queue_position"))
             return tree.queue_position(doc, root)
         if command == "focus":
@@ -686,7 +687,7 @@ class WorkApplication:
     @classmethod
     def _existing(cls, doc: dict[str, Any], args: dict[str, Any]) -> str:
         # Same 404 contract as the legacy node routes.
-        node_id = cls._id(args)
+        node_id = tree.resolve_item_id(doc, cls._id(args))
         if not any(node["id"] == node_id for node in doc["nodes"]):
             raise KeyError("unknown_node")
         return node_id

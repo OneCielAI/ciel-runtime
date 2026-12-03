@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy
 import math
+import re
 import time
 from typing import Any
 
@@ -117,6 +118,46 @@ def empty_document() -> dict[str, Any]:
     }
 
 
+MAX_ALIASES = 32
+ALIAS_UPDATE_FIELDS = frozenset({'aliases', 'add_aliases', 'remove_aliases'})
+_ALIAS = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}', re.ASCII)
+
+
+def normalize_aliases(values: Any) -> list[str]:
+    if not isinstance(values, list) or len(values) > MAX_ALIASES:
+        raise WorkPlanError(f'aliases must be a list of up to {MAX_ALIASES} identifiers')
+    out = {}
+    for value in values:
+        if (not isinstance(value, str) or not _ALIAS.fullmatch(value)
+                or re.fullmatch(r'[nN][0-9]+', value)):
+            raise WorkPlanError('invalid Work alias; use 1–64 ASCII letters, digits, hyphens or underscores, not a generated ID')
+        out.setdefault(value.lower(), value)
+    return list(out.values())
+
+
+def resolve_item_id(doc: dict[str, Any], target: Any) -> Any:
+    """Map one exact ID or case-insensitive alias to the generated item ID.
+
+    Unknown values are returned unchanged so each operation keeps its own error.
+    """
+    if not isinstance(target, str):
+        return target
+    if any(node['id'] == target for node in doc['nodes']):
+        return target
+    key = target.lower()
+    return next((node['id'] for node in doc['nodes']
+                 if any(alias.lower() == key for alias in node.get('aliases', []))), target)
+
+
+def _check_aliases(doc, node_id, aliases):
+    wanted = {a.lower() for a in aliases}
+    for node in doc['nodes']:
+        if node['id'].lower() in wanted or (node['id'] != node_id and
+                any(a.lower() in wanted for a in node.get('aliases', []))):
+            raise WorkPlanError('Work alias already belongs to another identifier')
+    return aliases
+
+
 def normalize_document(raw: Any) -> dict[str, Any]:
     """Validate a stored document; raise ``WorkPlanError`` when it is unusable."""
 
@@ -206,6 +247,7 @@ def normalize_document(raw: Any) -> dict[str, Any]:
             # older builds simply drop the extra field and keep reading the board.
             "refs": _refs(item["refs"]) if "refs" in item else (
                 [_line(item.get("ref"), MAX_REF_CHARS)] if _line(item.get("ref"), MAX_REF_CHARS) else []),
+            "aliases": normalize_aliases(item.get("aliases", [])),
             "urgent": item.get("urgent") is True and item.get("parent_id") is None,
             "updated_at": float(item.get("updated_at") or 0.0),
             "created_at": float(item.get("created_at", item.get("updated_at")) or 0.0),
@@ -238,6 +280,12 @@ def normalize_document(raw: Any) -> dict[str, Any]:
         seen.add(node["id"])
         doc["nodes"].append(node)
     by_id = _index(doc)
+    identifiers = {key.lower() for key in by_id}
+    for node in doc["nodes"]:
+        for alias in node['aliases']:
+            if alias.lower() in identifiers:
+                raise WorkPlanError('duplicate stored Work alias')
+            identifiers.add(alias.lower())
     for node in doc["nodes"]:
         if node["parent_id"] is not None and node["parent_id"] not in by_id:
             raise WorkPlanError(f"work plan node {node['id']} has an unknown parent")
@@ -314,14 +362,14 @@ def _insert_root_by_priority(doc: dict[str, Any], node: dict[str, Any]) -> None:
 
 def add_node(doc: dict[str, Any], parent_id: str | None, title: Any, note: Any = "", *, now: float | None = None,
              ref: Any = "", refs: Any = None, waiting_on: Any = "", within_scope: bool = False,
-             priority: Any = "", release_hint: Any = None) -> str:
+             priority: Any = "", release_hint: Any = None, aliases: Any = None) -> str:
     hint = normalize_release_hint(release_hint) if release_hint is not None else None
     stamp = time.time() if now is None else now
     by_id = _index(doc)
     # A new goal waits behind an unfinished active goal instead of taking its place.
     queue_behind = parent_id is None and _open_active_root(doc, by_id) is not None
     if parent_id is not None:
-        parent_id = str(parent_id)
+        parent_id = resolve_item_id(doc, str(parent_id))
         if parent_id not in by_id:
             raise WorkPlanError(f"unknown parent node {parent_id}")
         if _depth(by_id, parent_id) + 1 > MAX_DEPTH:
@@ -334,6 +382,7 @@ def add_node(doc: dict[str, Any], parent_id: str | None, title: Any, note: Any =
     if not clean:
         raise WorkPlanError("node title must not be empty")
     node_id = f"n{doc['next_id']}"
+    aliases = _check_aliases(doc, node_id, normalize_aliases([] if aliases is None else aliases))
     doc["next_id"] += 1
     node = {
         "id": node_id,
@@ -347,6 +396,7 @@ def add_node(doc: dict[str, Any], parent_id: str | None, title: Any, note: Any =
         "ref": _line(ref, MAX_REF_CHARS),
         "refs": _refs(refs) if refs is not None else (
             [_line(ref, MAX_REF_CHARS)] if _line(ref, MAX_REF_CHARS) else []),
+        "aliases": aliases,
         "urgent": False,
         "created_at": stamp,
         "updated_at": stamp,
@@ -382,7 +432,7 @@ def add_subtree(doc: dict[str, Any], parent_id: str | None, spec: Any, *, now: f
         raise WorkPlanError("a plan node must be an object with a title")
     node_id = add_node(doc, parent_id, spec.get("title"), spec.get("note", ""), now=now,
                        ref=spec.get("ref", ""), refs=spec.get("refs"), waiting_on=spec.get("waiting_on", ""), within_scope=within_scope,
-                       priority=spec.get("priority", ""), release_hint=spec.get('release_hint'))
+                       priority=spec.get("priority", ""), release_hint=spec.get('release_hint'), aliases=spec.get('aliases'))
     children = spec.get("children", [])
     if not isinstance(children, list):
         raise WorkPlanError("children must be a list")
@@ -397,7 +447,7 @@ def set_plan(doc: dict[str, Any], spec: Any, root_id: str | None = None, *, now:
     if root_id is None:
         return add_subtree(doc, None, spec, now=now)
     by_id = _index(doc)
-    root_id = str(root_id)
+    root_id = resolve_item_id(doc, str(root_id))
     if root_id not in by_id or by_id[root_id]["parent_id"] is not None:
         raise WorkPlanError(f"{root_id} is not a goal")
     if not isinstance(spec, dict):
@@ -423,6 +473,8 @@ def set_plan(doc: dict[str, Any], spec: Any, root_id: str | None = None, *, now:
         root["refs"] = _refs(spec["refs"])
         if "ref" not in spec and not root.get("ref") and root["refs"]:
             root["ref"] = root["refs"][0]
+    if "aliases" in spec:
+        root["aliases"] = _check_aliases(trial, root_id, normalize_aliases(spec["aliases"]))
     if "priority" in spec:
         if spec["priority"] not in ("", *PRIORITIES):
             raise WorkPlanError("priority must be one of P1, P2, P3, P4, P5")
@@ -462,10 +514,11 @@ def normalize_release_hint(value: Any) -> dict[str, str]:
 def update_node(doc: dict[str, Any], node_id: str, *, status: Any = None, title: Any = None,
                 note: Any = None, progress: Any = None, evidence: Any = None, now: float | None = None,
                 waiting_on: Any = None, ref: Any = None, refs: Any = None, priority: Any = None,
-                release_hint: Any = None) -> dict[str, Any]:
+                release_hint: Any = None, aliases: Any = None, add_aliases: Any = None,
+                remove_aliases: Any = None) -> dict[str, Any]:
     stamp = time.time() if now is None else now
     by_id = _index(doc)
-    node_id = str(node_id)
+    node_id = resolve_item_id(doc, str(node_id))
     if node_id not in by_id:
         raise WorkPlanError(f"unknown node {node_id}")
     node = by_id[node_id]
@@ -514,6 +567,16 @@ def update_node(doc: dict[str, Any], node_id: str, *, status: Any = None, title:
         if priority not in ("", *PRIORITIES):
             raise WorkPlanError("priority must be one of P1, P2, P3, P4, P5")
         candidate["priority"] = priority
+    if any(value is not None for value in (aliases, add_aliases, remove_aliases)):
+        if aliases is not None and (add_aliases is not None or remove_aliases is not None):
+            raise WorkPlanError('use aliases replacement or incremental alias edits, not both')
+        before = normalize_aliases(node.get('aliases', []) if aliases is None else aliases)
+        removed = {alias.lower() for alias in normalize_aliases([] if remove_aliases is None else remove_aliases)}
+        additions = normalize_aliases([] if add_aliases is None else add_aliases)
+        next_aliases = {alias.lower(): alias for alias in before if alias.lower() not in removed}
+        for alias in additions:
+            next_aliases.setdefault(alias.lower(), alias)
+        candidate['aliases'] = _check_aliases(doc, node_id, normalize_aliases(list(next_aliases.values())))
     if candidate == node:
         return node
     scope_changed = (candidate["title"] != node["title"] or candidate["note"] != node["note"]
@@ -557,7 +620,7 @@ def append_refs(doc: dict[str, Any], node_id: str, values: Any) -> list[str]:
     the update that carried it.
     """
     by_id = _index(doc)
-    node_id = str(node_id)
+    node_id = resolve_item_id(doc, str(node_id))
     if node_id not in by_id:
         raise WorkPlanError(f"unknown node {node_id}")
     node = by_id[node_id]
@@ -622,7 +685,7 @@ def expire_completed(doc: dict[str, Any], *, now: float | None = None) -> int:
 
 def remove_node(doc: dict[str, Any], node_id: str) -> int:
     by_id = _index(doc)
-    node_id = str(node_id)
+    node_id = resolve_item_id(doc, str(node_id))
     if node_id not in by_id:
         raise WorkPlanError(f"unknown node {node_id}")
     if set(doc.get("focus_ids", [])) & {n for n, _ in _walk(doc, node_id)}:
@@ -644,7 +707,7 @@ def remove_node(doc: dict[str, Any], node_id: str) -> int:
 
 def select_root(doc: dict[str, Any], root_id: str, *, user_requested: bool = False) -> None:
     by_id = _index(doc)
-    root_id = str(root_id)
+    root_id = resolve_item_id(doc, str(root_id))
     if root_id not in by_id or by_id[root_id]["parent_id"] is not None:
         raise WorkPlanError(f"{root_id} is not a goal")
     if doc.get("active_root") != root_id:
@@ -663,6 +726,7 @@ def reorder_root(doc: dict[str, Any], root_id: str, position: int, *, user_reque
     roots = [node for node in doc["nodes"] if node["parent_id"] is None and node["status"] != "done"]
     active = doc.get("active_root")
     roots.sort(key=lambda node: node["id"] != active)
+    root_id = resolve_item_id(doc, root_id)
     previous = list(roots)
     selected = next((node for node in roots if node["id"] == root_id), None)
     if selected is None:
@@ -691,7 +755,7 @@ def reorder_node(doc: dict[str, Any], node_id: str, position: int, *, user_reque
     """
 
     by_id = _index(doc)
-    node_id = str(node_id)
+    node_id = resolve_item_id(doc, str(node_id))
     if node_id not in by_id:
         raise WorkPlanError(f"unknown node {node_id}")
     selected = by_id[node_id]
@@ -714,6 +778,8 @@ def set_focus(doc: dict[str, Any], node_ids: Any, *, user_requested: bool = Fals
     if not user_requested:
         raise WorkPlanError("changing focus requires an explicit user request (user_requested=true)")
     by_id = _index(doc)
+    if isinstance(node_ids, list) and len(node_ids) <= MAX_FOCUS_BATCH:
+        node_ids = [resolve_item_id(doc, item) for item in node_ids]
     if not isinstance(node_ids, list) or len(node_ids) > MAX_FOCUS_BATCH or any(
         not isinstance(n, str) or n not in by_id for n in node_ids
     ) or len(set(node_ids)) != len(node_ids):
@@ -930,6 +996,7 @@ def _select_refusal(doc: dict[str, Any], root_id: str) -> str:
 def _node_summary(node: dict[str, Any]) -> dict[str, Any]:
     result = {key: node.get(key, "") for key in ("id", "title", "status", "ref", "waiting_on", "urgent")}
     result["refs"] = list(node.get("refs") or [])
+    result["aliases"] = list(node.get("aliases") or [])
     if node.get("parent_id") is None:
         result["phase"] = node.get("phase", PHASE_PLANNING)
         result["priority"] = node.get("priority", "")
@@ -956,7 +1023,7 @@ def attention(doc: dict[str, Any], node_ids: list[str], *, include_self: bool = 
 
 
 def readiness(doc: dict[str, Any], root_id: str | None = None) -> tuple[bool, str]:
-    root = root_id or doc.get("active_root")
+    root = resolve_item_id(doc, root_id) or doc.get("active_root")
     if root is None:
         return False, "no active goal; create one with work_plan_set"
     by_id = _index(doc)
@@ -1175,6 +1242,7 @@ def queued_roots(doc: dict[str, Any]) -> list[dict[str, Any]]:
 def reorder_queued_root(doc: dict[str, Any], root_id: str, position: int) -> None:
     """Move a waiting goal to a 1-based place among queued_roots; the active goal never moves."""
 
+    root_id = resolve_item_id(doc, root_id)
     queued = queued_roots(doc)
     selected = next((node for node in queued if node["id"] == root_id), None)
     if selected is None:
@@ -1193,6 +1261,7 @@ def queue_position(doc: dict[str, Any], node_id: str) -> dict[str, Any]:
     """Where a node's goal stands now: active, queued at N of M, or done."""
 
     by_id = _index(doc)
+    node_id = resolve_item_id(doc, node_id)
     if node_id not in by_id:
         raise WorkPlanError(f"unknown node {node_id}")
     root = _root_of(by_id, node_id)
@@ -1265,6 +1334,8 @@ def _display_title(node: dict[str, Any]) -> str:
     # able to find every message this item is linked to (user 2026-11-20).
     shown = node.get("refs") or ([node["ref"]] if node.get("ref") else [])
     title = f"[ {' · '.join(shown)} ] {node['title']}" if shown else node["title"]
+    if node.get("aliases"):
+        title += " (aliases: " + ", ".join(node["aliases"]) + ")"
     if node.get("urgent"):
         title += " [urgent]"
     if node.get("waiting_on"):
