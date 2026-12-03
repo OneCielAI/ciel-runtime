@@ -21,7 +21,8 @@ from .work_parallel_workspace_cleanup import _remove_workspace
 from .work_parallel_schemas import TOOL_NAMES as TOOL_NAMES, schemas as schemas
 from .work_parallel_projection import (EVIDENCE_GROUPS as EVIDENCE_GROUPS, MODEL_LEASE_LIMIT, MODEL_TEXT_LIMIT,
                                        OWNER_OFFLINE, OWNER_OFFLINE_TEXT, _NO_WORKSPACE_PATH, _clip,
-                                       _host_workspace_path, _item_details, project as _project,
+                                       _host_workspace_path, _item_details, _stranded_view as _stranded_view,
+                                       project as _project,
                                        public_projection as public_projection)
 
 
