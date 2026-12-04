@@ -3485,7 +3485,7 @@ async function parallelToolCall($, e, next) {
     try { return {result:JSON.stringify(await recoverParkedWorker($, e))} }
     catch (error) { return {deny:String(error?.message || error)} }
   }
-  if (e.tool === PREFIX+'work_parallel_event' && ['main_takeover', 'main_takeover_done', 'ledger_takeover', 'fork_diagnose', 'worktree_refs_update'].includes(e.event)) {
+  if (e.tool === PREFIX+'work_parallel_event' && ['main_takeover', 'main_takeover_done', 'ledger_takeover', 'fork_diagnose', 'worktree_refs_update', 'recover_ended_fork'].includes(e.event)) {
     if (e.agentId !== undefined || next.origin?.plugin !== 'engine') return {deny:'This Work operation requires the main session'}
     if (typeof e.lease_id !== 'string' || !e.lease_id || e.lease_id.length > 200) return {deny:'Exact lease_id required'}
     try {
@@ -3496,10 +3496,17 @@ async function parallelToolCall($, e, next) {
         args.remove_refs = e.remove_refs ?? []
       } else if (e.event === 'ledger_takeover') args.reason = e.reason
       else if (e.event !== 'fork_diagnose') args.reason = String(e.reason || 'main takeover')
+      if (e.event === 'recover_ended_fork') args.expected_version = e.expected_version
       const value = await parallelCall($, 'work_parallel_event', args,
         await hostProcess($, {internal:true}))
+      if (e.event === 'recover_ended_fork') await Promise.allSettled([refresh($), hostStatus($)])
       return {result:JSON.stringify(value)}
-    } catch (error) { return {deny:String(error?.message || error)} }
+    } catch (error) {
+      if (e.event === 'recover_ended_fork')
+        return {result:JSON.stringify({state:'not_confirmed', reason:clipped(String(error?.message || error), 400),
+          next:{event:'fork_diagnose', lease_id:e.lease_id}})}
+      return {deny:String(error?.message || error)}
+    }
   }
   if (e.tool === PREFIX+'work_parallel_event' && e.event === 'recover_submitted_review') {
     if (e.agentId !== undefined || next.origin?.plugin !== 'engine') return {deny:'Only main can recover a submitted Work review'}
@@ -6851,6 +6858,7 @@ export function register(on) {
           }).join(' · ')
           return text('LANES: ' + laneLine, { color: lanes.some(l => l.confirmed > 0) ? 'success' : 'subtle' })
         })()] : []),
+        ...(observatoryParallel?.takeovers || []).map(row => text('Main takeover: ' + row.item_id, { color: 'suggestion' })),
         ...(forkGateState.ok === false ? [text(T('mod_fork_gate_missing'), { color: 'error', weight: 'bold' })] : []),
       ] })
 

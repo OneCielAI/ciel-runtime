@@ -324,6 +324,13 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
     except Exception:
         coordination_summary = {"version": None, "assignments": [], "runs": [], "receipts": [],
                                 "pending_questions": [], "truncated": False}
+    from .work_lease_takeover import recovery_action
+    recovery_runs = {row["lease_id"]: row for row in coordination_summary["runs"]}
+    for row in forks["ended"]:
+        lease_id = row["lease_id"]
+        action = recovery_action(d, all_mine[lease_id], recovery_runs.get(lease_id, {}))
+        if action.get("event") == "recover_ended_fork":
+            row["recovery_candidate"] = True
     try:
         reviews_store = finalization(store)
         from .work_parallel_finalization import bound_replacement_ended

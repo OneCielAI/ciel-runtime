@@ -409,7 +409,7 @@ class WorkHttpController:
         operator_actions = {"/ca/work/api/v1/commands/" + name.replace("_", "-"): name for name in (
             "settings_update", "parallel_configure", "parallel_orphans_preview", "parallel_orphans_apply",
             "parallel_orphans_reconcile", "worktree_refs_update", "ledger_archive_preview", "ledger_archive_apply",
-            "parallel_item_review", "parallel_launch_resolve", "parallel_legacy_accept",
+            "parallel_item_review", "parallel_launch_resolve", "parallel_legacy_accept", "parallel_recover_ended",
             "side_review", "side_handoff", "side_reply_retry",
             "side_wake_retry", "side_notice_retry", "side_reappend_retry", "review_reappend_retry", "side_drain",
             "side_discard_failed", "operation_reconcile", "operation_release",
@@ -808,6 +808,15 @@ class WorkHttpController:
             result = reconcile_previewed(self.services.parallel_store(), body.get("preview_digest"))
         elif action == "parallel_item_review":
             result = self._parallel_item_review(identity, body)
+        elif action == "parallel_recover_ended":
+            if self.services.parallel_store is None or body.get("confirmed") is not True:
+                raise tree.WorkPlanError("Confirm recovery of the exact ended Work lease")
+            from .work_lease_takeover import take_over
+            from .work_parallel_receipts import coordination_store
+            store = self.services.parallel_store()
+            result = take_over(store, coordination_store(store), identity, body.get("lease_id"),
+                               body.get("reason"), expected_version=body.get("expected_version"), recovery=True)
+            result.pop("workspace", None)
         elif action == "parallel_launch_resolve":
             result = self._parallel_launch_resolve(identity, body)
         elif action == "parallel_legacy_accept":

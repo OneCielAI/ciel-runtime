@@ -45,6 +45,13 @@ ACTIVE_STATES = frozenset(("reserved", "running", "waiting_input", "submitted", 
 PARKED_STATES = frozenset(("waiting_input", "submitted"))
 
 
+def active_takeover_conflict(document, lease):
+    return any(row["id"] != lease["id"] and row["scope"] == lease["scope"]
+               and row["item_id"] == lease["item_id"]
+               and (row["state"] in ACTIVE_STATES or (row.get("terminal") or {}).get("reason") == "main_takeover")
+               for row in document["leases"].values())
+
+
 def parked(lease):
     """A slot-free lease waiting for an answer or for review."""
     return lease["state"] in PARKED_STATES and not lease.get("slot")
@@ -812,7 +819,7 @@ class WorkParallelStore:
                      evidence=proof, terminal={"reason": "handoff", "observed_at": stamp, "proof": proof})
         return self._change(apply, expected_version)
 
-    def main_takeover(self, ident, *, proof, expected_version, now=None):
+    def main_takeover(self, ident, *, proof, expected_version, now=None, recovery_scope=None):
         """Main takes this item's execution: retire the fork lease, keep its workspace.
 
         The user asked for this path so a blocked or unusable fork does not stop
@@ -827,6 +834,10 @@ class WorkParallelStore:
             r = self._lease(d, ident)
             if r["state"] == "unreported" and (r.get("terminal") or {}).get("reason") == "main_takeover":
                 return
+            if recovery_scope is not None:
+                require(r["scope"] == recovery_scope and r["state"] in ("unreported", "orphaned")
+                        and not r["slot"] and not active_takeover_conflict(d, r),
+                        "recovery target changed; diagnose again")
             # A lease that already ended without a result (handoff/orphan) may be
             # taken over too: the fork is gone but the item is unfinished, and
             # main must be able to continue it (Prody 2026-12-02 n169422).

@@ -4493,13 +4493,15 @@ def run(name, args, board_store, identity, config, save_config, log=None):
         require(actor is None and _internal_host(host), "main session fork diagnosis required")
         lease_id = args.get("lease_id")
         require(text(lease_id, 200), "exact lease_id required")
-        lease = store.read()["leases"].get(lease_id)
+        document = store.read()
+        lease = document["leases"].get(lease_id)
         require(lease is not None and lease["scope"] == identity, "unknown fork in this conversation")
         from .work_fork_api_retry import inspect_running_forks
 
         run = coordination(store).read()["runs"].get(lease_id, {})
         error = inspect_running_forks({lease_id: lease}, identity, include_ended=True).get(lease_id)
-        result = {"lease_id": lease_id, "item_id": lease["item_id"], "agent_id": lease.get("host_id"),
+        from .work_lease_takeover import recovery_action
+        result = {"recovery": recovery_action(document, lease, run),"lease_id": lease_id, "item_id": lease["item_id"], "agent_id": lease.get("host_id"),
                   "state": lease["state"], "native_status": run.get("native_status"),
                   "native_seen_at": run.get("native_seen_at"),
                   "exit_kind": (run.get("exit") or {}).get("kind"),
@@ -4526,7 +4528,7 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                                                   preserve_on_lease_failure=True)
         released = lease["id"] not in store.read()["leases"]
         return json.dumps({"lease_id": lease["id"], "released": released, "pending": pending})
-    if event in ("main_takeover", "main_takeover_done"):
+    if event in ("main_takeover", "main_takeover_done", "recover_ended_fork"):
         # The person's own request: when a fork cannot proceed, main takes that
         # item's execution instead of leaving the item stuck. The mod relays
         # exactly this main request to the host; a fork can never call it.
@@ -4538,37 +4540,10 @@ def run(name, args, board_store, identity, config, save_config, log=None):
         reason = str(args.get("reason") or "")[:2000]
         require(reason.strip(), "takeover reason required")
         coord = coordination(store)
-        if event == "main_takeover":
-            run_row = coord.read().get("runs", {}).get(lease["id"]) or {}
-            workspace = None
-            if lease.get("workspace") is not None and run_row.get("generation") is not None:
-                from .work_parallel_workspace import WorkspaceError, salvage_observe
-                try:
-                    observed = salvage_observe(lease["workspace"]["repo"], lease["id"],
-                                               generation=str(run_row["generation"]), terminal=True,
-                                               slot=False, config_dir=None)
-                    workspace = {"path": observed["path"], "branch": observed["branch"],
-                                 "head": observed["head"], "dirty": observed["dirty"],
-                                 "changed_files": observed["changed_files"],
-                                 "diff_stat": observed["diff_stat"] or "no tracked diff"}
-                except WorkspaceError:
-                    workspace = None
-            elif lease.get("workspace") is not None:
-                binding = lease["workspace"]
-                workspace = {"path": binding["path"], "branch": binding["branch"],
-                             "head": binding["head"], "dirty": False, "changed_files": [],
-                             "diff_stat": "workspace as recorded; main takes it over"}
-            detail = {"done": [], "remaining": list((run_row.get("assigned_todos") or [lease["item_id"]])[:32]),
-                      "blockers": [reason], "workspace": workspace,
-                      "next_step": "Main executes this item directly in the recorded workspace; "
-                                   "fork delegation is suspended for the item until main records it finished."}
-            cstate = coord.read()
-            _, receipt = coord.persist_receipt(lease["id"], "main_takeover", detail,
-                                               expected_version=cstate["version"])
-            d, _ = store.main_takeover(lease["id"], proof=f"main takeover: {reason}"[:500],
-                                       expected_version=d["version"])
-            return json.dumps({"lease_id": lease["id"], "receipt_digest": receipt,
-                               "takeover": "active", "workspace": workspace}, ensure_ascii=False)
+        if event != "main_takeover_done":
+            from .work_lease_takeover import take_over
+            return json.dumps(take_over(store, coord, identity, lease["id"], reason,
+                                        expected_version=args.get("expected_version"), recovery=event == "recover_ended_fork"), ensure_ascii=False)
         d, _ = store.main_takeover_finish(lease["id"], proof=f"main takeover finished: {reason}"[:500],
                                          expected_version=d["version"])
         return json.dumps({"lease_id": lease["id"], "takeover": "done"}, ensure_ascii=False)

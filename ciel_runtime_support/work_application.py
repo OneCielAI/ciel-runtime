@@ -706,7 +706,7 @@ def openapi_document() -> dict[str, Any]:
                 "execute", "replan", "sibling-reorder", "queue-position", "focus", "urgent",
                 "settings-update", "parallel-configure", "parallel-orphans-preview",
                 "parallel-orphans-apply", "parallel-orphans-reconcile", "parallel-item-review",
-                "parallel-launch-resolve", "ledger-archive-preview", "ledger-archive-apply", "worktree-refs-update",
+                "parallel-launch-resolve", "parallel-recover-ended", "ledger-archive-preview", "ledger-archive-apply", "worktree-refs-update",
                 "parallel-legacy-accept", "side-review", "side-handoff", "side-reply-retry", "side-wake-retry",
                 "side-notice-retry", "side-reappend-retry", "review-reappend-retry", "side-drain",
                 "side-discard-failed", "gate-check-run", "operation-reconcile", "operation-release")
@@ -872,6 +872,9 @@ OPERATOR_BODIES: dict[str, Any] = {
                              "The row's review_pin from GET /parallel. When it matches the row, a change to "
                              "another review or to wake bookkeeping does not refuse the decision; without it "
                              "the version rule applies."}),
+    "parallel-recover-ended": _obj(
+        ("lease_id", "expected_version", "reason", "confirmed"), lease_id=_LEASE,
+        expected_version=_VERSION, reason={"type": "string", "minLength": 1, "maxLength": 2000}, confirmed=_CONFIRMED),
     "parallel-launch-resolve": {
         **_obj(("lease_id", "launch_ref", "confirmed"), lease_id=_LEASE, launch_ref=_HEX32,
                confirmed=_CONFIRMED,

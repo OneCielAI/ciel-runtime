@@ -31,7 +31,7 @@ EXIT_REFUSED, EXIT_CONFIRM = 1, 3
 
 READS = ("item", "ledger-history", "ledger-assets", "worktree-refs", "sessions", "reviews", "launches", "capacity", "receipts", "receipt", "handoffs", "notices",
          "review-delivery", "audit", "orphan-preview", "workflow", "workflow-prompts", "workflow-metrics")
-WRITES = ("ledger-archive-preview", "ledger-archive-apply", "worktree-ref-add", "worktree-ref-remove", "alias-add", "alias-remove", "review-approve", "review-rework", "launch-resolve", "legacy-accept", "orphan-release", "orphan-reconcile",
+WRITES = ("ledger-archive-preview", "ledger-archive-apply", "worktree-ref-add", "worktree-ref-remove", "alias-add", "alias-remove", "review-approve", "review-rework", "launch-resolve", "recover-ended", "legacy-accept", "orphan-release", "orphan-reconcile",
           "wake-retry", "reappend-retry", "review-reappend-retry", "notice-retry", "reply-retry",
           "side-review-ok", "side-review-corrected", "handoff-ack", "side-drain", "side-discard-failed",
           "operation-reconcile", "operation-release", "execute", "priority",
@@ -40,6 +40,7 @@ ACTIONS = READS + WRITES
 
 # The exact danger texts the web console shows before the same commands.
 CONFIRM_TEXT = {
+    "recover-ended": "Transfer the ended lease {title} to main without changing approval or waits?",
     "review-approve": "Approve and finalize {title}? The board item is finalized with this result.",
     "launch-resolve": ("Request resolution of the stuck rework launch for {title}? This does not stop or start "
                        "anything by itself: the Work host first checks its native agent list. If the fork is "
@@ -502,6 +503,12 @@ class WorkCtl:
             # The same REST application command used by web; the exact operation
             # id is retained only in this authenticated mutation receipt.
             return self.post(session, "node-update", body, body["operation_id"])
+        if action == "recover-ended":
+            if not target or not value or args.expected_version is None:
+                raise CtlError("work recover-ended LEASE REASON requires --expected-version from work capacity")
+            body = {"lease_id": target, "reason": value, "confirmed": True, "expected_version": args.expected_version}
+            gate(action, body, title=target)
+            return self.post(session, "parallel-recover-ended", body, op)
         if action in ("review-approve", "review-rework", "launch-resolve"):
             view = self.get(session, "/ca/work/api/v1/parallel")
             row = self._one(view.get("parallel_reviews") or [], "lease_id", target, "pending review")

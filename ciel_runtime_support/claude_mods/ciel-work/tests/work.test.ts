@@ -1823,6 +1823,19 @@ test('main can message a running fork while automatic dispatch is paused', async
   expect(s.hostCalls.some(row => ['reacquire', 'recovery_prepare'].includes(row.args?.event))).toBe(false)
 })
 
+test('ended fork recovery forwards the ledger version and reloads the host view', async ($, on) => {
+  const s = setup(on, { phase: 'executing' })
+  s.parallelEvent = () => ({ state: 'main_takeover', version: 8 })
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
+  const result = await $.tool.call({ tool: T + 'work_parallel_event', event: 'recover_ended_fork',
+    lease_id: 'lease-1', expected_version: 7, reason: 'finish unreported work' })
+  expect(result.deny).toBeUndefined()
+  const calls = s.hostCalls
+  const index = calls.findIndex(row => row.args?.event === 'recover_ended_fork')
+  expect(calls[index]?.args.expected_version).toBe(7)
+  expect(calls.slice(index + 1).some(row => row.tool === 'work_parallel_status')).toBe(true)
+})
+
 test('ledger takeover forwards the exact main reservation and reason', async ($, on) => {
   const s = setup(on, { phase: 'executing' })
   s.parallelEvent = args => ({ released: args.event === 'ledger_takeover' })

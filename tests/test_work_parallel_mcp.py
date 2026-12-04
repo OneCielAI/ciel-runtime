@@ -317,6 +317,43 @@ class WorkParallelMCPTests(unittest.TestCase):
         self.assertEqual(before, store.read())
         self.assertEqual(coord_before, m.coordination(store).read())
 
+    def test_agent_recovers_ended_lease_with_pinned_sqlite_version(self):
+        store, board, _, run = self.env
+        store.migrate_storage()
+        ident = launch(self.env)
+        host = {"internal": True}
+        def diagnose():
+            return run("event", host, event="fork_diagnose", lease_id=ident)["recovery"]
+        def recover(version):
+            return run("event", host, event="recover_ended_fork", lease_id=ident,
+                       reason="resume unfinished work", expected_version=version)
+        self.assertEqual("unavailable", diagnose()["state"])
+        with self.assertRaisesRegex(WorkParallelError, "cannot be recovered"):
+            recover(store.read()["version"])
+        coord = m.coordination(store)
+        coord.update_native(ident, "idle", expected_version=coord.read()["version"])
+        salvage = run("event", host, event="host_salvage", lease_id=ident, reason="ended")
+        run("event", {"proof": "salvage " + salvage["receipt_digest"]}, event="unreported", lease_id=ident)
+        import copy
+        before = copy.deepcopy(board)
+        action = diagnose()
+        self.assertEqual("recover_ended_fork", action["event"])
+        self.assertTrue(next(r for r in run("status")["forks"]["ended"] if r["lease_id"] == ident)["recovery_candidate"])
+        from ciel_runtime_support.work_lease_takeover import take_over
+        with self.assertRaisesRegex(WorkParallelError, "not this conversation"):
+            take_over(store, coord, "claude:other", ident, "fixture",
+                      expected_version=action["expected_version"], recovery=True)
+        before_receipts = coord.read()
+        with self.assertRaisesRegex(WorkParallelError, "ledger changed"):
+            recover(action["expected_version"] - 1)
+        self.assertEqual(before_receipts, coord.read())
+        result = recover(action["expected_version"])
+        self.assertEqual("main_takeover", result["state"])
+        self.assertEqual(before, board)
+        self.assertTrue(recover(action["expected_version"])["replayed"])
+        reopened = WorkParallelStore(store.path)
+        self.assertEqual("main_takeover", reopened.read()["leases"][ident]["terminal"]["reason"])
+
     def test_ledger_takeover_releases_exact_unbound_reservation(self):
         store, _, _, run = self.env
         store.migrate_storage()

@@ -146,6 +146,7 @@ superseded·legacy 리뷰·멈춘 rework 시작·불확실한 wake/재추가/알
 ciel-runtimectl work sessions [--json]                 # 신원·마지막 활동·개수만, 내용 없음
 ciel-runtimectl work reviews --session S               # 대기/stranded/superseded/legacy 리뷰, rework 시작, 실패
 ciel-runtimectl work launches --session S              # 리뷰별 rework/복구 시작 상태(launch_ref, 멈춤 여부)
+ciel-runtimectl work recover-ended LEASE "복구 근거" --session S --expected-version N --confirm # N: work capacity의 원장 버전
 ciel-runtimectl work capacity --session S              # 기기 용량·사용 슬롯·정책·포크 그룹 수·fork gate
 ciel-runtimectl work receipts|handoffs|notices|review-delivery|audit --session S
 ciel-runtimectl work receipt RECEIPT --session S
