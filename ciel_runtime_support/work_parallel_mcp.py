@@ -4556,10 +4556,7 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                                                   preserve_on_lease_failure=True)
         released = lease["id"] not in store.read()["leases"]
         return json.dumps({"lease_id": lease["id"], "released": released, "pending": pending})
-    if event in ("main_takeover", "main_takeover_done", "recover_ended_fork"):
-        # The person's own request: when a fork cannot proceed, main takes that
-        # item's execution instead of leaving the item stuck. The mod relays
-        # exactly this main request to the host; a fork can never call it.
+    if event in ("main_takeover", "main_takeover_done", "main_takeover_release", "recover_ended_fork"):
         if actor is not None or host.get("internal") is not True:
             raise WorkParallelError("main session takeover request required")
         d = store.read()
@@ -4568,6 +4565,9 @@ def run(name, args, board_store, identity, config, save_config, log=None):
         reason = str(args.get("reason") or "")[:2000]
         require(reason.strip(), "takeover reason required")
         coord = coordination(store)
+        if event == "main_takeover_release":
+            from .work_lease_takeover import release_to_dispatch
+            return json.dumps(release_to_dispatch(store, lease, reason, version))
         if event != "main_takeover_done":
             from .work_lease_takeover import take_over
             return json.dumps(take_over(store, coord, identity, lease["id"], reason,

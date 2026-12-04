@@ -133,6 +133,28 @@ class MainReviewTests(unittest.TestCase):
         self.assertEqual((path / "f").read_text(), "base")
         self.assertEqual(m.coordination(self.store).read()["runs"][new["lease_id"]]["workspace"]["path"], str(path))
 
+    def test_main_takeover_release_allows_redispatch_without_completion(self):
+        old = self.call("event", {"fork": True, "workspace_repo": str(self.repo)},
+                        event="reserve", item_id=self.board.item)
+        self.call("event", {"host_id": "earlier-fork"}, event="bind", lease_id=old["lease_id"])
+        self.call("event", {"internal": True}, event="main_takeover", lease_id=old["lease_id"], reason="worker unusable")
+        with self.assertRaisesRegex(m.WorkParallelError, "main_takeover_release"):
+            self.call("event", {"fork": True}, event="reserve", item_id=self.board.item)
+        version = self.store.read()["version"]
+        with self.assertRaisesRegex(m.WorkParallelError, "main session"):
+            self.call("event", {"internal": True, "agent_id": "earlier-fork"},
+                      event="main_takeover_release", lease_id=old["lease_id"], reason="return to fork")
+        with self.assertRaises(m.WorkParallelConflict):
+            self.call("event", {"internal": True}, event="main_takeover_release", lease_id=old["lease_id"],
+                      reason="return to fork", expected_version=version - 1)
+        result = self.call("event", {"internal": True}, event="main_takeover_release", lease_id=old["lease_id"],
+                           reason="return to fork", expected_version=version)
+        self.assertFalse(result["completed"])
+        new = self.call("event", {"fork": True}, event="reserve", item_id=self.board.item)
+        self.assertNotEqual(new["lease_id"], old["lease_id"])
+        self.assertTrue(Path(new["workspace"]["path"]).is_dir())
+        self.assertNotEqual("done", next(n for n in self.board.read()["nodes"] if n["id"] == self.board.item)["status"])
+
     def test_prepare_parked_workspace_is_versioned_and_does_not_relocate_fork(self):
         before = self.call("event", {"fork": True, "workspace_repo": str(self.repo)},
                            event="reserve", item_id=self.board.item)

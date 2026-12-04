@@ -680,7 +680,8 @@ class WorkParallelStore:
                 if bypass is None:
                     d["launches"] = history + [stamp]
                 return ident
-            raise WorkParallelError("no eligible candidate")
+            from .work_lease_takeover import dispatch_recovery_error
+            raise WorkParallelError(dispatch_recovery_error(d, candidates, scope))
         return self._change(apply, expected_version)
 
     @staticmethod
@@ -855,6 +856,21 @@ class WorkParallelStore:
             require(r.get("terminal") is not None and r["terminal"]["reason"] == "main_takeover",
                     "lease is not a main takeover")
             r["terminal"] = dict(r["terminal"], reason="main_takeover_done", proof=proof,
+                                 observed_at=time.time())
+        return self._change(apply, expected_version)
+
+    def main_takeover_release(self, ident, *, proof, expected_version):
+        """Return unfinished work to dispatch without claiming completion."""
+        require(text(proof, 500), "main takeover release proof required")
+        def apply(d):
+            r = self._lease(d, ident)
+            terminal = r.get("terminal") or {}
+            if terminal.get("reason") == "main_takeover_released":
+                return
+            require(r["state"] == "unreported" and not r["slot"]
+                    and r.get("artifact") is None and terminal.get("reason") == "main_takeover",
+                    "lease is not an active main takeover; run fork_diagnose")
+            r["terminal"] = dict(terminal, reason="main_takeover_released", proof=proof,
                                  observed_at=time.time())
         return self._change(apply, expected_version)
 

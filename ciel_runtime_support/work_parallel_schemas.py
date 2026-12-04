@@ -67,7 +67,9 @@ def schemas():
     descriptions["work_parallel_event"] += (
         " For a parked fork without a workspace, use the prepare_parked_workspace call returned by "
         "fork_diagnose. It verifies and prepares the exact lease's Git worktree without changing the "
-        "fork's cwd, attaching the lease, clearing a wait, or resuming execution."
+        "fork's cwd, attaching the lease, clearing a wait, or resuming execution. "
+        "To return an unfinished main takeover to fork dispatch, call main_takeover_release with "
+        "lease_id, reason and expected_version from fork_diagnose. This does not mark work done or clear board waits."
     )
     discovery_item_schema = {
         "type": "object",
