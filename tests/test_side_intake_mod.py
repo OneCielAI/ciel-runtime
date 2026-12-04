@@ -1136,6 +1136,12 @@ class SideModTests(unittest.TestCase):
         self.assertTrue(any('nobody has sent input since' in text for text in row['logs']))
         self.assertEqual(2,sum('Side actors resumed' in text for text in row['logs']))
 
+    def test_fresh_checker_and_external_side_have_distinct_visible_types(self):
+        row=self.run_harness('side_stop_hold_harness.mjs','labels')
+        self.assertEqual([],row['fails'])
+        self.assertEqual(['ciel-work:gate-checker-fresh','ciel-work:side-fresh',
+                          'ciel-work:gate-checker-fresh'],[s['type'] for s in row['spawned']])
+
     def test_fresh_mode_does_not_reserve_side_slots(self):
         row=self.run_harness('side_stop_hold_harness.mjs','fresh')
         self.assertEqual([],row['fails'])

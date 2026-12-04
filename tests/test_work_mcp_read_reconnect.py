@@ -79,6 +79,31 @@ await jobs[2]()
 assert.equal(crossed,0)
 ''')
 
+    def test_returned_transport_errors_recover_without_replaying_mutations(self):
+        self.run_script('''
+import assert from 'node:assert/strict'
+import {readWorkMcp,callWorkMcp,resetWorkMcpRecovery} from './side-intake.js'
+resetWorkMcpRecovery()
+const failed={isError:true,content:[{type:'text',text:'MCP server disconnected: connection closed'}]}
+const ok={content:[{type:'text',text:'{"enabled":true}'}]}
+let calls=0,connects=0
+const jobs=[]
+const $={session:{id:async()=> 'returned'},clock:{after:(_,fn)=>jobs.push(fn)},mcp:{
+ call:async()=>++calls===1?failed:ok,connect:async()=>{connects++;return {isConnected:true}}
+}}
+assert.equal(await readWorkMcp($,'work_status',{session_id:'claude:returned'}),ok)
+assert.deepEqual([calls,connects],[2,1])
+let writes=0
+$.mcp.call=async()=>{writes++;return failed}
+await assert.rejects(callWorkMcp($,'work_node_update',{session_id:'claude:returned'}))
+assert.equal(writes,1)
+assert.equal(jobs.length,1)
+const auth={isError:true,content:[{type:'text',text:'401 unauthorized connection closed'}]}
+$.mcp.call=async()=>auth
+assert.equal(await readWorkMcp($,'work_status',{session_id:'claude:returned'}),auth)
+assert.equal(jobs.length,1)
+''')
+
     def run_script(self, script):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)

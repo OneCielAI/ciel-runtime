@@ -4415,7 +4415,7 @@ function scheduleNativeObservation($, expectedIdentity = null) {
 }
 function sideOwned(row) {
   return row?.type === 'ciel-work:side-intake' || row?.type === 'ciel-work:side-fresh'
-    || /^side-intake-/.test(String(row?.name || ''))
+    || row?.type === 'ciel-work:gate-checker-fresh' || /^side-intake-/.test(String(row?.name || ''))
 }
 async function parallelHydrate($) {
   const scope = await sessionId($)
@@ -6582,6 +6582,11 @@ export function register(on) {
   on('ui.render', { component: 'AgentRow' }, ($, e, next) => {
     if (!enabled || e.props.isHidden || e.props.body !== undefined) return next(e)
     const agent = e.props
+    const side = sideActors(cachedSession).find(row => row.id === agent.id)
+    if (side) {
+      const role = ['gate_check','turn_investigation'].includes(side.source_kind) ? 'gate-checker' : 'side'
+      return next({ ...e, props: { ...agent, body: role + ' [' + side.receipt_id.slice(0,12) + '] - ' + (agent.label || '') } })
+    }
     const lease = Object.values(observatoryParallel?.leases || {}).find(row => row.host_id === agent.id)
     const assignment = lease && { ...lease, ...parallelPending.get(agent.name) }
       || parallelPending.get(agent.name)

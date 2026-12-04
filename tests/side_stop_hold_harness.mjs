@@ -14,6 +14,11 @@ const event=(ch,priority)=>({receipt_id:ch.repeat(64),generation:('2'+ch).repeat
  route:{},...(priority ? {source_priority:priority} : {})})
 // The router keeps an unspawned claim: its lease lapses and the same host gets it back.
 const queue=[event('a','P3'),event('b','P1'),event('c','P0')]
+if(scenario==='labels') {
+ queue[0].route={source_kind:'turn_investigation'}
+ queue[1].route={source_kind:'external_event'}
+ queue[2].route={source_kind:'gate_check'}
+}
 const calls=[],spawns=[],timers=[],logs=[]
 const hostStore=new Map()
 const $={
@@ -26,7 +31,7 @@ const $={
    const index=args.urgent_only ? queue.findIndex(e=>e.source_priority==='P0'||e.source_priority==='P1') : (queue.length ? 0 : -1)
    const claim=index>=0 ? {...queue[index],lease_until:Date.now()/1000+120,
      workload:{version,truncated:false,active_root:'n1',queue_order:[],nodes:[]}} : null
-   value={claim,settings:{model:'inherit',max_active:2,session:scenario==='fresh' ? 'fresh' : 'fork'},handoff_replies:[]}
+   value={claim,settings:{model:'inherit',max_active:2,session:['fresh','labels'].includes(scenario) ? 'fresh' : 'fork'},handoff_replies:[]}
   }
   if(name==='work_side_renew') value={lease_until:Date.now()/1000+120}
   if(name==='work_side_fail'){const i=queue.findIndex(e=>e.receipt_id===args._host.receipt_id);if(i>=0) queue.splice(i,1)

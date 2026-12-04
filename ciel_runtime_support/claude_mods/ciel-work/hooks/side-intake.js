@@ -33,7 +33,8 @@ export function sideReceipts(identity) { return [...(displayedReceipts.get(ident
 export function sideActors(identity) {
   return [...actors.values()].filter(actor => actor.identity === identity && actor.current && !actor.retired)
     .map(actor => ({ id: actor.id, receipt_id: actor.current.receipt_id, model: actor.model || 'inherit',
-      reserved: false, lease_until: actor.current.lease_until }))
+      reserved: false, lease_until: actor.current.lease_until,
+      source_kind: actor.current.route?.source_kind || 'external_event' }))
 }
 export function sideMcpParity() { return {...mcpParity} }
 async function recoverReply($,identity,event) {
@@ -131,9 +132,20 @@ function queueNativeReconnect($, identity) {
     } catch { /* Conversation ended; no recovery crosses the identity boundary. */ }
   })
 }
+function checkedWorkMcpResult(result) {
+  // Native MCP can return a transport failure as isError rather than throw.
+  // Keep application/authorization failures as results; only transport errors
+  // enter the same bounded recovery path as thrown connection failures.
+  if (result?.isError) {
+    const message = (result.content || []).filter(row => row.type === 'text').map(row => row.text).join('\n')
+    if (TRANSIENT_MCP_ERROR.test(message) && !/unauthori[sz]ed|forbidden|permission denied|401|403/i.test(message))
+      throw new Error(message)
+  }
+  return result
+}
 export async function callWorkMcp($, name, args) {
   if (retryableWorkReads.has(name)) return readWorkMcp($, name, args)
-  try { return await $.mcp.call('ciel-runtime-router', name, args) }
+  try { return checkedWorkMcpResult(await $.mcp.call('ciel-runtime-router', name, args)) }
   catch (error) {
     await recoverWorkMcpFailure($, error, args.session_id)
     // An interrupted mutation has an unknown outcome. Reconnect, never replay it.
@@ -144,7 +156,7 @@ export async function readWorkMcp($, name, args) {
   if (!retryableWorkReads.has(name)) throw new Error('Not a retryable Work read')
   let server = 'ciel-runtime-router'
   for (let attempt = 0; ; attempt++) {
-    try { return await $.mcp.call(server, name, args) }
+    try { return checkedWorkMcpResult(await $.mcp.call(server, name, args)) }
     catch (error) {
       const message = String(error?.message || '')
       if (/unauthori[sz]ed|forbidden|permission denied|401|403/i.test(message)
@@ -666,18 +678,23 @@ function trackRetiredSide(id) {
 // (older builds) are still stopped on reload.
 const FRESH_SIDE_NAME = 'side-fresh'
 const FRESH_SIDE_TYPE = 'ciel-work:' + FRESH_SIDE_NAME
-let freshRegistered = false
+const FRESH_CHECKER_NAME = 'gate-checker-fresh'
+const FRESH_CHECKER_TYPE = 'ciel-work:' + FRESH_CHECKER_NAME
+const freshRegistered = new Set()
 // Registers the fresh side type once per module load with main's own system
 // prompt (prompt.compose, every section joined) and no tool list, so it has
 // every tool the session has, its MCP servers included. False: not available.
-async function freshSideType($) {
-  if (freshRegistered) return true
+async function freshSideType($, checker = false) {
+  const name = checker ? FRESH_CHECKER_NAME : FRESH_SIDE_NAME
+  if (freshRegistered.has(name)) return true
   try {
     const composed = await $.prompt.compose()
     const prompt = (composed?.sections || []).map(section => section.text).filter(Boolean).join('\n\n')
     if (!prompt) return false
-    await $.agent.register({ name:FRESH_SIDE_NAME, description:'Ciel Work side actor: one external event, empty conversation', prompt })
-    freshRegistered = true
+    await $.agent.register({ name, description:checker
+      ? 'Ciel Work gate checker: one gate or turn investigation, empty conversation'
+      : 'Ciel Work side actor: one external event, empty conversation', prompt })
+    freshRegistered.add(name)
     return true
   } catch { return false }
 }
@@ -686,7 +703,8 @@ function ownedSide(actor) {
   // plugin ownership plus the exact side description (they are unnamed; an
   // older named side fork is still recognized). Work forks are "Work ...".
   if (actor?.type === 'ciel-work:side-intake') return true
-  if (actor?.type === FRESH_SIDE_TYPE) return /^Side SSE [0-9a-f]{12}( main-model)?$/.test(String(actor.description || ''))
+  if (actor?.type === FRESH_SIDE_TYPE || actor?.type === FRESH_CHECKER_TYPE)
+    return /^Side SSE [0-9a-f]{12}( main-model)?$/.test(String(actor.description || ''))
   return actor?.spawnedBy === 'ciel-work' && actor.type === 'fork'
     && /^Side SSE [0-9a-f]{12}( main-model)?$/.test(String(actor.description || ''))
     && (actor.name === undefined || actor.name === null || /^side-intake-[0-9a-f]{16}$/.test(String(actor.name)))
@@ -2094,7 +2112,9 @@ export async function pollSide($, identity) {
     // included), registered as this plugin's agent type. "fork" (default)
     // inherits main's whole conversation. A failed registration keeps fork.
     const gateCheck = event.route?.source_kind === 'gate_check'
-    const agentType = (gateCheck || settings.session === 'fresh') && await freshSideType($) ? FRESH_SIDE_TYPE : 'fork'
+    const checker = ['gate_check','turn_investigation'].includes(event.route?.source_kind)
+    const agentType = (gateCheck || settings.session === 'fresh') && await freshSideType($, checker)
+      ? (checker ? FRESH_CHECKER_TYPE : FRESH_SIDE_TYPE) : 'fork'
     if (gateCheck && agentType === 'fork') throw new Error('Fresh gate-check actor unavailable; no fork fallback')
     const mainTranscript = await mainTranscriptPath($)
     // Waiting items this event concerns (Andy 2026-11-27 #162105): named in the
