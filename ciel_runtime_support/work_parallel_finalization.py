@@ -489,6 +489,28 @@ class WorkParallelFinalizationStore:
             return row
         return self._change(apply, expected_version)
 
+    def refresh_workspace(self, facts, *, expected_pin, expected_version):
+        """Replace only an undecided observation; never authorize a decision."""
+        _workspace(facts.get("workspace"))
+        require(facts.get("workspace") is not None, "review workspace required")
+        immutable = ("scope", "item_id", "root_id", "priority", "plan_version", "generation",
+                     "artifact", "completion_receipt", "fingerprint", "summary", "coverage", "verification")
+        def apply(state):
+            prior = state["reviews"].get(facts["lease_id"])
+            require(prior is not None and prior["state"] == "pending" and prior["decision"] is None,
+                    "review is not undecided")
+            if review_pin(prior) != expected_pin:
+                raise WorkParallelConflict("review changed; reread")
+            require(all(prior[key] == facts[key] for key in immutable), "completion review facts changed")
+            old, new = prior["workspace"], facts["workspace"]
+            require(old is not None and all(old[k] == new[k] for k in ("repo", "path", "branch")),
+                    "review workspace binding changed")
+            if not _same_snapshot(old, new):
+                prior["workspace"] = copy.deepcopy(new)
+                prior["updated_at"] = time.time()
+            return prior
+        return self._change(apply, expected_version)
+
     def remove_undecided(self, lease_id, *, row_digest, expected_version):
         """Remove one exact undecided row; the sidecar holds the authoritative audit.
 

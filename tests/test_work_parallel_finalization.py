@@ -547,7 +547,8 @@ class MainReviewTests(unittest.TestCase):
                 version = self.pending_version()
                 pattern = mutate(reserve["lease_id"], workspace)
                 for decision in ("approve", "rework"):
-                    with self.assertRaisesRegex(WorkParallelError, pattern):
+                    refusal = pattern if label == "artifact" else "review changed; reread|Work finalization changed; reread"
+                    with self.assertRaisesRegex(WorkParallelError, refusal):
                         self.call("item_review", {}, lease_id=reserve["lease_id"], decision=decision,
                                   decision_id="d-" + decision, evidence="e",
                                   expected_finalization_version=version)

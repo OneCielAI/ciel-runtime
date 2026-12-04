@@ -25,11 +25,9 @@ from .work_parallel_projection import (EVIDENCE_GROUPS as EVIDENCE_GROUPS, MODEL
                                        project as _project,
                                        public_projection as public_projection)
 
-
 def ledger():
     from .runtime_paths import CONFIG_DIR
     return WorkParallelStore(Path(CONFIG_DIR) / "work-parallel.json")
-
 
 def native_evidence(store=None):
     """The native fork evidence file beside the given (or device) ledger."""
@@ -37,30 +35,25 @@ def native_evidence(store=None):
     base = store.path if store is not None else Path(ledger().path)
     return NativeForkEvidence(base.with_name("work-parallel-native.json"))
 
-
 def attachments(store=None):
     """Cross-process Work host ownership, in a sidecar 57dbfb3 never names."""
     from .work_parallel_attachments import WorkParallelAttachments
     return WorkParallelAttachments.beside((store or ledger()).path)
-
 
 def coordination(store=None):
     """Host-owned assignment/receipt state kept out of the legacy lease schema."""
     from .work_parallel_receipts import coordination_store
     return coordination_store(store or ledger())
 
-
 def finalization(store=None):
     """Main-review journal kept outside the old-reader execution ledger."""
     from .work_parallel_finalization import finalization_store
     return finalization_store(store or ledger())
 
-
 def stranded(store=None):
     """Stranded-result journal that builds through 57dbfb3 never read."""
     from .work_parallel_stranded import stranded_store
     return stranded_store(store or ledger())
-
 
 def p0_state(store=None):
     """P0 root/launch state ignored by builds through 57dbfb3."""
@@ -1621,6 +1614,13 @@ def _revalidate_review(store, board_store, row, decision=None):
         _record_unavailable_review(store, row["scope"], lease, reason, legacy_row=row)
         return "stranded"
     if observed["snapshot_digest"] != row["workspace"]["snapshot_digest"]:
+        if row.get("decision") is None and row.get("state") == "pending":
+            # A new snapshot requires main to reread; this never approves.
+            from .work_parallel_finalization import review_pin
+            reviews, facts = finalization(store), _review_facts(store, row["scope"], lease)
+            _finalization_write(reviews, lambda version: reviews.refresh_workspace(
+                facts, expected_pin=review_pin(row), expected_version=version))
+            raise WorkParallelConflict("review changed; reread (workspace re-projected to the current tree)")
         raise WorkParallelError("stale workspace: HEAD or tree changed since review projection")
 
 

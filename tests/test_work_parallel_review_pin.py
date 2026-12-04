@@ -109,15 +109,54 @@ class ReviewPinTests(ReviewPinHelpers, unittest.TestCase):
 
     # Fresh facts still refuse ----------------------------------------------
 
-    def test_a_changed_workspace_head_is_refused_even_with_a_matching_pin(self):
+    def test_a_changed_undecided_workspace_is_reprojected_and_needs_its_new_pin(self):
         lease_id, workspace = self.published()
-        pin = self.pending()[lease_id]["review_pin"]
+        old_pin = self.pending()[lease_id]["review_pin"]
+        old_snapshot = self.review_row(lease_id)["workspace"]["snapshot_digest"]
         (workspace / "late.txt").write_text("changed after review")
         fin.git(workspace, "add", "late.txt")
         fin.git(workspace, "commit", "-m", "late change")
-        with self.assertRaisesRegex(WorkParallelError, "stale workspace"):
-            self.decide(lease_id, "approve", self.pending_version(), pin=pin)
-        self.assertIsNone(self.review_row(lease_id)["decision"])
+        with self.assertRaisesRegex(WorkParallelConflict, "workspace re-projected"):
+            self.decide(lease_id, "approve", self.pending_version(), pin=old_pin)
+        row = self.review_row(lease_id)
+        self.assertIsNone(row["decision"])
+        self.assertNotEqual(old_snapshot, row["workspace"]["snapshot_digest"])
+        new_pin = self.pending()[lease_id]["review_pin"]
+        self.assertNotEqual(old_pin, new_pin)
+        with self.assertRaisesRegex(WorkParallelConflict, "review changed; reread"):
+            self.decide(lease_id, "approve", self.pending_version(), pin=old_pin)
+        result = self.decide(lease_id, "approve", self.pending_version(), pin=new_pin)
+        self.assertEqual(("approve", "finalized"), (result["decision"], result["state"]))
+
+    def test_workspace_refresh_refuses_changed_identity_or_binding(self):
+        lease_id, _ = self.published()
+        row = self.review_row(lease_id)
+        pin = self.pending()[lease_id]["review_pin"]
+        journal = self.journal()
+        facts = {key: row[key] for key in ("lease_id", "scope", "item_id", "root_id", "priority", "plan_version",
+                                           "generation", "artifact", "completion_receipt", "fingerprint",
+                                           "summary", "coverage", "verification", "workspace")}
+        changed = {**facts, "summary": "different result"}
+        with self.assertRaisesRegex(WorkParallelError, "completion review facts changed"):
+            journal.refresh_workspace(changed, expected_pin=pin, expected_version=journal.read()["version"])
+        moved = {**facts, "workspace": {**facts["workspace"], "branch": "other"}}
+        with self.assertRaisesRegex(WorkParallelError, "review workspace binding changed"):
+            journal.refresh_workspace(moved, expected_pin=pin, expected_version=journal.read()["version"])
+        self.assertEqual(row, self.review_row(lease_id))
+
+    def test_workspace_refresh_is_noop_when_unchanged_and_refuses_decided_row(self):
+        lease_id, _ = self.published()
+        journal = self.journal()
+        row = self.review_row(lease_id)
+        pin = self.pending()[lease_id]["review_pin"]
+        before = journal.read()
+        journal.refresh_workspace(row, expected_pin=pin, expected_version=before["version"])
+        self.assertEqual(before, journal.read())
+        self.decide(lease_id, "approve", self.pending_version(), pin=pin)
+        decided = journal.read()
+        with self.assertRaisesRegex(WorkParallelError, "review is not undecided"):
+            journal.refresh_workspace(row, expected_pin=pin, expected_version=decided["version"])
+        self.assertEqual(decided, journal.read())
 
     def test_a_different_decision_already_durable_is_refused(self):
         lease_id, _ = self.published()
