@@ -89,6 +89,26 @@ class SideEventCapacityTests(unittest.TestCase):
                    {'action': 'answer', 'summary': 'ok', 'reply': 'ok'})
             self.assertEqual(original, SideIntakeInbox(state, 'claude:capacity')._load(receipt['receipt_id'])['text'])
 
+    def test_checker_claims_skip_second_checker_without_blocking_sse(self):
+        with tempfile.TemporaryDirectory() as raw:
+            state = Path(raw)
+            inbox = SideIntakeInbox(state, 'claude:checkers')
+            first = inbox.receive('gate 1', 'gate-check:1', route={'source_kind': 'gate_check'})
+            second = inbox.receive('investigation 2', 'turn-investigation:2', route={'source_kind': 'turn_investigation'})
+            ordinary = inbox.receive('hello', 'sse:3', route={'source_kind': 'walkie'})
+            c1 = claim(state, 'claude:checkers', 'owner-1', now=1000.0)
+            self.assertEqual(first['receipt_id'], c1['receipt_id'])
+            c2 = claim(state, 'claude:checkers', 'owner-1', now=1001.0)
+            self.assertEqual(ordinary['receipt_id'], c2['receipt_id'])
+            self.assertIsNone(claim(state, 'claude:checkers', 'owner-1', now=1002.0))
+            reclaimed = claim(state, 'claude:checkers', 'owner-1', now=1121.0)
+            self.assertEqual(first['receipt_id'], reclaimed['receipt_id'])
+            self.assertEqual(c1['generation'], reclaimed['generation'])
+            finish(state, 'claude:checkers', first['receipt_id'], c1['generation'],
+                   {'action': 'answer', 'summary': 'done', 'reply': 'done'}, now=1002.0)
+            c3 = claim(state, 'claude:checkers', 'owner-1', now=1003.0)
+            self.assertEqual(second['receipt_id'], c3['receipt_id'])
+
     def test_direct_inbox_rejects_one_character_over_without_raw_fallback(self):
         with tempfile.TemporaryDirectory() as raw:
             inbox = SideIntakeInbox(Path(raw), 'claude:capacity')

@@ -85,8 +85,18 @@ def _fingerprint_matches(stored, current):
     return stored == current
 
 
-def claim(state_dir, session_id, owner, *, now=None, lease_seconds=120, aging_seconds=60,
-          model_fingerprint=None, urgent_only=False, workflow_events=False, eligible=None):
+def claim(state_dir, session_id, owner, **options):
+    inbox = SideIntakeInbox(state_dir, session_id)
+    with exclusive_file_lock(inbox.directory / 'checker-admission.json'):
+        return _claim(state_dir, session_id, owner, **options)
+
+
+def _checker(row):
+    return (row.get('route') or {}).get('source_kind') in ('gate_check', 'turn_investigation')
+
+
+def _claim(state_dir, session_id, owner, *, now=None, lease_seconds=120, aging_seconds=60,
+           model_fingerprint=None, urgent_only=False, workflow_events=False, eligible=None):
     if not isinstance(owner, str) or not owner or len(owner) > 200:
         raise WorkPlanError('side claim owner required')
     if type(lease_seconds) is not int or not 1 <= lease_seconds <= 3600:
@@ -106,6 +116,18 @@ def claim(state_dir, session_id, owner, *, now=None, lease_seconds=120, aging_se
             inbox._save_file(cursor_path, {'after': rows[-1]['receipt_id'] if len(rows) == 100 else ''})
             for row in rows if eligible is None else ():
                 inbox._index_priority(row['receipt_id'], row)
+    checker_path = inbox.directory / 'checker-active.json'
+    holder_id = (inbox._read_file(checker_path) or {}).get('receipt_id')
+    loaded = inbox._load(holder_id) if holder_id else None
+    holder = dict(loaded, receipt_id=holder_id) if loaded else None
+    if (not holder or holder.get('stage') != 'received' or not holder.get('processing')
+            or (holder.get('side_failure') or {}).get('quarantined') or not _checker(holder)):
+        holder = next((row for row in rows if _checker(row) and row.get('processing')
+                       and not (row.get('side_failure') or {}).get('quarantined')), None)
+    if holder:
+        inbox._save_file(checker_path, {'receipt_id': holder['receipt_id']})
+        # Existing checker continues; ordinary SSE receipts remain claimable.
+        rows = [row for row in rows if not _checker(row) or row['receipt_id'] == holder['receipt_id']]
     if eligible is not None:
         rows = [row for row in rows if eligible(row)]
     # Source priority is Work decision metadata, not a Side admission rule.
@@ -178,6 +200,8 @@ def claim(state_dir, session_id, owner, *, now=None, lease_seconds=120, aging_se
                                      'lease_until': stamp + lease_seconds,
                                      'started_at': previous.get('started_at', stamp)}
             inbox._save_file(inbox._event_path('pending', key), current)
+            if _checker(current):
+                inbox._save_file(checker_path, {'receipt_id': key})
             inbox._save_file(lane_path, {'next': 'fresh' if current.get('side_failure') else 'retry'})
             saved = current.get('proposal')
             return {**({'proposal': {name: saved.get(name) for name in ('understanding', 'decision', 'expected_version')}}
