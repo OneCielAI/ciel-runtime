@@ -1003,13 +1003,13 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
             return json.dumps(archived_lease_view(ledger(), identity, item_id=args.get('item_id'),
                                                  lease_id=args.get('lease_id')), ensure_ascii=False)
         doc = store.read_snapshot()
-        if args.get("item_id") is not None:
+        if args.get("item_id") not in (None, ""):
             ident = tree.resolve_item_id(doc, args['item_id'])
             node = next((n for n in doc['nodes'] if n['id'] == ident), None)
             if node is None:
                 raise tree.WorkPlanError('unknown Work item')
             return json.dumps({'version': doc['version'], 'node': node}, ensure_ascii=False)
-        if args.get("root_id") is not None:
+        if args.get("root_id") not in (None, ""):
             root_id = tree.resolve_item_id(doc, str(args["root_id"]))
             root = next((n for n in doc["nodes"] if n["id"] == root_id and n["parent_id"] is None), None)
             if root is None:

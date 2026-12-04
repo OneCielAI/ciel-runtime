@@ -384,6 +384,17 @@ class WorkMcpToolsTests(unittest.TestCase):
         self.assertEqual((snap["active_root"]["title"], snap["phase"]), ("2. next request", "planning"))
         self.assertEqual([q["title"] for q in snap["queue"]], ["3. later request"])
 
+    def test_work_status_ignores_empty_optional_selectors(self):
+        doc = self.plan()
+        listing = self.call("work_status", format="text", projection="phase",
+                            all_goals=True, item_id="", root_id="")
+        self.assertFalse(listing["error"], listing)
+        detail = self.call("work_status", format="json", detail=True,
+                           root_id=doc["active_root"], item_id="")
+        self.assertFalse(detail["error"], detail)
+        self.assertGreater(len(json.loads(detail["text"])["nodes"]), 1)
+        self.assertTrue(self.call("work_status", item_id="missing")["error"])
+
     def test_a_goal_detail_read_carries_notes_and_progress_without_format_json(self):
         # Andy 2026-11-23: side actors were told "root_id=<goal> detail=true";
         # without format=json that read returned the text tree, which has no
