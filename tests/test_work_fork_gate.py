@@ -230,6 +230,9 @@ class WorkForkGateTests(unittest.TestCase):
             self.assertFalse(row["nextCalled"], tool)
         self.assertEqual(0, value["routerCalls"])
 
+    def test_worker_can_send_a_question_to_main(self):
+        self.assertEqual({"main": True, "policy": True, "peerDenied": True}, self.scenario("worker_message_to_main"))
+
     def test_bound_file_writes_are_confined_to_the_lease_worktree(self):
         value = self.scenario("bound_writes_confined")
         for key in ("inside", "insideBackslash", "notebook", "patchInside", "bash", "otherMcp"):

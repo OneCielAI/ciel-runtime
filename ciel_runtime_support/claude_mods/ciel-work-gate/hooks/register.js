@@ -242,8 +242,11 @@ async function decide($, tool, input, agentId, fork) {
   if (tool.startsWith(PREFIX))
     return deny('router', tool.slice(PREFIX.length) + ' is not available to ' + who
       + '; a worker reports only through work_parallel_report with its worker_token.')
-  if (tool === 'SendMessage') return deny('tool', 'SendMessage is not available to ' + who
-    + '. Use work_parallel_report with the original lease_id and worker_token: question for main input, handoff for unfinished work, or completion for a verified result.')
+  if (tool === 'SendMessage') {
+    const recipient = input?.to ?? input?.recipient
+    if (fork.recognized && recipient === 'main') return allow('message-to-main')
+    return deny('tool', 'Work forks can use SendMessage only to main. Use work_parallel_report to record a question, handoff, or verified completion.')
+  }
   const fileWrite = FILE_WRITES.has(tool)
   if (!fileWrite && !SHELLS.has(tool) && !tool.startsWith('mcp__'))
     return deny('tool', tool + ' is not available to ' + who + '.')

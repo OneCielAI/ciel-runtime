@@ -256,6 +256,14 @@ await scenario('denied_router_and_orchestration_tools', async () => {
   }
   return { rows, routerCalls: routerCalls(w).length }
 })
+await scenario('worker_message_to_main', async () => {
+  const gate = await load(); const w = world({ rows: [workRow('f1')], leases: runningLease('f1') })
+  const e = {tool:'SendMessage', tool_use_id:'main-message', agentId:'f1', to:'main', message:'Can you confirm the scope?'}
+  const main = await call(gate, w, e)
+  const policy = await check(gate, w, {tool:e.tool, tool_use_id:e.tool_use_id, agentId:e.agentId, input:{to:e.to,message:e.message}})
+  const peer = await call(gate, w, {...e, tool_use_id:'peer-message', to:'other-fork'})
+  return {main:main.nextCalled, policy:policy.nextCalled, peerDenied:!!peer.result.deny}
+})
 await scenario('bound_writes_confined', async () => {
   const gate = await load(); const w = world({ rows: [workRow('f1')], leases: runningLease('f1') })
   const go = async (i, e) => { const r = await call(gate, w, { tool_use_id: 'c' + i, agentId: 'f1', ...e }); return r.result?.deny ?? 'allowed' }
