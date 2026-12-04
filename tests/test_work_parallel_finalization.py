@@ -134,8 +134,6 @@ class MainReviewTests(unittest.TestCase):
         self.assertEqual(m.coordination(self.store).read()["runs"][new["lease_id"]]["workspace"]["path"], str(path))
 
     def test_prepare_parked_workspace_is_versioned_and_does_not_relocate_fork(self):
-        from ciel_runtime_support.work_parallel_workspace import assignment_repo
-
         before = self.call("event", {"fork": True, "workspace_repo": str(self.repo)},
                            event="reserve", item_id=self.board.item)
         self.call("event", {"host_id": "earlier-fork"}, event="bind", lease_id=before["lease_id"])
