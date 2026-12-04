@@ -42,6 +42,7 @@ class WorkModWriteGateTests(unittest.TestCase):
         shutil.copyfile(w.CLAUDE_MOD_DIR / "hooks" / "register.js", cls.root / "register.js")
         shutil.copyfile(w.CLAUDE_MOD_DIR / "hooks" / "side-intake.js", cls.root / "side-intake.js")
         shutil.copyfile(w.CLAUDE_MOD_DIR / "hooks" / "texts.generated.js", cls.root / "texts.generated.js")
+        shutil.copyfile(w.CLAUDE_MOD_DIR / "hooks" / "mode-health.js", cls.root / "mode-health.js")
         shutil.copyfile(HARNESS, cls.root / HARNESS.name)
 
     @unittest.skip('retired 2026-11-18 (user): Stop never injects a message into main; the side checks at turn end instead')

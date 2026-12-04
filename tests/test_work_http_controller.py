@@ -88,6 +88,18 @@ class WorkHttpTests(unittest.TestCase):
         self.assertEqual("invalid_request", error["error"])
         self.assertFalse(self.state.exists())
 
+    def test_runtime_exposes_cli_observation_without_reading_board(self):
+        from unittest.mock import patch
+        with patch('ciel_runtime_support.work_mode_health.public_view', return_value={
+                'state': 'unavailable', 'reason': 'router-timeout', 'snapshot_available': False,
+                'pane_observed': True}) as view:
+            status, data = self.request('/ca/work/api/v1/runtime?session_id=claude:one')
+        self.assertEqual(200, status)
+        self.assertEqual('unavailable', data['runtime']['work_mode_health']['state'])
+        self.assertEqual('router-timeout', data['runtime']['work_mode_health']['reason'])
+        view.assert_called_once_with(self.state, 'claude:one')
+        self.assertFalse(self.state.exists())
+
     def test_full_tree_mutations_and_conflict(self):
         status, board = self.change("add", title="root", children=[{"title": "phase", "children": [
             {"title": "first"}, {"title": "second"}]}])

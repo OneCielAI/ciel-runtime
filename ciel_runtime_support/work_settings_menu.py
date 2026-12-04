@@ -201,6 +201,19 @@ def description(config, key, value=None):
             raw = 'on' if value else 'off'
         shown = menu_text('state_' + str(raw), language) if str(raw) in ('on', 'off', 'ask', 'auto') else str(raw)
         text += ' ' + VALUE_PREFIX[language].format(value=shown)
+    if key == 'work_mode':
+        try:
+            import json
+            from .runtime_paths import ROUTER_INSTANCE_DIR, WORKSPACE_STATE_DIR
+            from .work_mode_health import public_view
+            scope = json.loads((ROUTER_INSTANCE_DIR / 'compaction-scope.json').read_text(encoding='utf8'))
+            if not isinstance(scope, dict):
+                raise ValueError('invalid runtime scope')
+            identity = str(scope.get('runtime') or '') + ':' + str(scope.get('session_id') or '')
+            health = public_view(WORKSPACE_STATE_DIR, identity)
+            text += ' CLI Work: ' + health['state'] + ' (' + health['reason'] + ').'
+        except (OSError, ValueError):
+            text += ' CLI Work: unknown (not_reported).'
     if key in NUMBER_RANGES:
         low, high = NUMBER_RANGES[key]
         text += ' ' + RANGE_HINT[language].format(low=low, high=high)

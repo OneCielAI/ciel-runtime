@@ -1186,6 +1186,9 @@ class SideModTests(unittest.TestCase):
         row=json.loads(done.stdout)
         self.assertEqual(333,row['nodes'])
         self.assertGreater(row['pageCalls'],1)
+        self.assertGreater(row['pageCount'],4)
+        # Page reads are bounded to four concurrent calls and joined in page order.
+        self.assertEqual(4,row['peakPageReads'])
         self.assertTrue(row['tokenSent'])
         # The native client's oversize text must be a named failure, not a JSON.parse message.
         self.assertIn('work_side_claim: router did not return JSON: Error: result',row['notJson'])

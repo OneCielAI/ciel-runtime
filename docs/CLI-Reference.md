@@ -108,7 +108,20 @@ ciel-runtimectl work set sse_injection_mode btw_with_mcp
 ciel-runtimectl work set work_side_intake_max_active 2
 ciel-runtimectl work set work_side_intake_priority_policy adaptive
 ciel-runtimectl work set work_side_intake_session fresh
+ciel-runtimectl work mode-health --session claude:<uuid> [--json]
 ```
+
+`work mode-health`는 라우터 HTTP 상태가 아니라 현재 CLI의 ciel-work 모드가 직접 남긴
+로컬 관측을 읽는다. 라우터가 응답하지 않아도 동작하며 같은 값이 REST
+`GET /ca/work/api/v1/runtime`의 `runtime.work_mode_health`, 웹 콘솔 Runtime 탭,
+메뉴 `work_mode` 설명에 나온다. `available`은 90초 안의 snapshot 성공과 실제 pane 배치
+(`isPlaced: true`)가 모두 현재 launcher의 최신 attached 프로세스에서 관측된 경우다.
+snapshot만 성공하면 `unknown`이며 `snapshot_available: true`로 따로 표시한다.
+pane 배치도 `pane_observed`, `pane_stage`, `pane_at`으로 구분하며, pane 열기만으로
+snapshot 성공을 대신하지 않는다. 라우터/스냅샷/pane 실패는
+`unavailable`, 미보고·만료·launcher 종료·이전 프로세스 기록은 `unknown`, 꺼진 보드는
+`disabled`다. `last_failure_stage`와 `last_snapshot_success_at`은 각각 따로 유지된다. 이
+값은 실행 권한이나 승인으로 쓰이지 않는다.
 
 초기 메뉴 `Work & SSE settings`, 실행 중 `/work-mode settings`, 웹 콘솔 Settings 탭
 (REST `settings-update`), ctl은 같은 검증기(`work_setting_values`)와 설정 저장소를

@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import { startSide, pollSide, sideSpawnInput, sideTool, completeSide, suppressSide, sideReceipts, sideActors, sideMcpParity, readWorkMcp, callWorkMcp, recoverWorkMcpFailure, resetWorkMcpRecovery, hostJson, eventView, sideMainBusy, sideStopWake, sideRecordStopWake, sideWakeKnown, sidePromptSubmit, sidePromptPending, sidePromptTurnStart, sidePromptTurnComplete, sidePromptReassert, sidePromptRef, sideMainTurnStart, sideMainStep, sideMainFence, sideAppendStored, sideStopNotPresented, sideWakeRead, sideWakeReminded, sideReviewAppended, sideReviewDelivery, sideReviewRecheck, noticeToMain, questionToMain, sideParkedResume, sideThreadReadAfter, sideWorkflowApproved, sideApprovalRead, sidePersonInput } from './side-intake.js'
 import { T, setTextOverrides } from './texts.generated.js'
+import { reportModeHealth } from './mode-health.js'
 
 // Router is authoritative; this cache is display-only and never persisted.
 const detailView = atom({ plugin: 'ciel-work', key: 'detail' }, null)
@@ -432,11 +433,33 @@ function readFailure(stage) {
   return Object.assign(new Error(stage), { stage })
 }
 // One verified snapshot of this conversation's board; failures name the step that failed.
+function observeMode($, identity, stage, snapshot, durationMs, lifecycle = starts) {
+  return reportModeHealth($, identity, stage, snapshot, durationMs,
+    async () => lifecycle === starts && await sessionId($) === identity, () => reworkLaunchNonce($))
+}
+let snapshotObservationEpoch = 0
 async function readSnapshot($, identity) {
+  const started = Date.now()
+  const lifecycle = starts
+  const observation = ++snapshotObservationEpoch
+  const observe = (stage, snapshot) => observation === snapshotObservationEpoch
+    ? observeMode($, identity, stage, snapshot, Date.now()-started, lifecycle) : undefined
+  let timer
+  try {
+    timer = setTimeout(() => { void observe('router-timeout', null) }, 10000)
+    const snapshot = await readSnapshotValue($, identity)
+    void observe(snapshot.enabled === false ? 'disabled' : 'snapshot-ok', snapshot)
+    return snapshot
+  } catch (error) {
+    void observe(error?.stage || 'unknown', null)
+    throw error
+  } finally { clearTimeout(timer) }
+}
+async function readSnapshotValue($, identity) {
   let r
   // _host lets the router page a board snapshot above the native result limit.
   const credential = await hostCredential($)
-  try { r = await readWorkMcp($, 'work_status', { format: 'json', session_id: identity, _host: credential }) }
+  try { r = await readWorkMcp($, 'work_status', { format: 'json', projection:'display', session_id: identity, _host: credential }) }
   catch (error) {
     const message = String(error?.message || '')
     // Report fixed categories only; native errors can contain credentials.
@@ -1241,7 +1264,11 @@ async function openDetails($, id = null, origin = null, focus = true, onlyIfEmpt
     }
   }
   if (await sessionId($) !== identity) return 'unavailable'
-  if (!s) return 'unavailable'
+  if (!s) {
+    // Snapshot failure detail, when there was one, is kept in its own history field.
+    void observeMode($, identity, 'pane-no-snapshot', null, 3500 - Math.max(0, deadline - Date.now()))
+    return 'unavailable'
+  }
   if (!s.enabled) return 'off'
   try {
     const previous = await read($, detailView)
@@ -1272,9 +1299,16 @@ async function openDetails($, id = null, origin = null, focus = true, onlyIfEmpt
   // The parallel, settings and side projections redraw the pane when they land;
   // the command does not wait for them (KOBE: /work-mode view waited 38 s).
   void observatoryRefresh($, identity).catch(() => {})
-  await $.ui.open({ id: PANE, title: 'Work & SSE Observatory',
-    focus, closeOnEscape: true, backgroundColor: '#0b1118', rows: 32, columns: 90 })
-  return 'opened'
+  try {
+    const placed = await $.ui.open({ id: PANE, title: 'Work & SSE Observatory',
+      focus, closeOnEscape: true, backgroundColor: '#0b1118', rows: 32, columns: 90 })
+    // Only the engine's explicit placement proves the pane is drawn now.
+    void observeMode($, identity, placed?.isPlaced === true ? 'pane-opened' : 'pane-unplaced', s)
+    return 'opened'
+  } catch (error) {
+    void observeMode($, identity, 'pane-error', s)
+    throw error
+  }
 }
 // A transcript notice for the person, once per session start; the model never reads it.
 function notice($, ticket) {
@@ -1352,6 +1386,7 @@ async function sessionStartHostCurrent($, ticket, identity) {
 }
 async function sessionStartHost($, ticket, isInteractive, identity) {
   if (!await sessionStartHostCurrent($, ticket, identity)) return
+  if (identity) void observeMode($, identity, 'loaded', null, null, ticket)
   const s = await refresh($)
   if (!await sessionStartHostCurrent($, ticket, identity)) return
   try { await startSide($) } catch { /* Side pane remains empty until the host is available. */ }

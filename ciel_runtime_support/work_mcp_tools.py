@@ -110,8 +110,8 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
             ),
             "inputSchema": {"type": "object", "properties": {
                 "format": {"type": "string", "enum": ["text", "json"]},
-                "projection": {"type": "string", "enum": ["phase", "ledger-history", "worktree-refs"],
-                               "description": "phase: host-only phase status; ledger-history: archived leases; worktree-refs: related IDs by exact lease_id."},
+                "projection": {"type": "string", "enum": ["phase", "display", "ledger-history", "worktree-refs"],
+                               "description": "phase: host-only phase status; display: host board summary; ledger-history: archived leases; worktree-refs: related IDs by exact lease_id."},
                 "lease_id": {"type": "string", "description": "Exact lease ID filter for ledger-history."},
                 "detail": {"type": "boolean", "description": "Include selected-goal nodes with notes and evidence for read-only inspection."},
                 "root_id": {"type": "string", "description": "Read only this exact goal; does not select it or change execution."},
@@ -930,7 +930,7 @@ def dispatch_work_tool(
             raise tree.WorkPlanError(str(error)) from None
         if (name == 'work_status' and args.get('format') == 'json'
                 and not args.get('root_id') and not args.get('item_id')
-                and args.get('projection') not in ('phase', 'ledger-history', 'worktree-refs')):
+                and args.get('projection') not in ('phase', 'display', 'ledger-history', 'worktree-refs')):
             from .side_intake_inbox import SideIntakeInbox
             state = json.loads(output)
             try:
@@ -1032,6 +1032,10 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
             snap = tree.snapshot(doc, approval_ask=approval_ask)
             return json.dumps({"enabled": True, "version": doc["version"], "phase": snap["phase"],
                                "projection": "phase"}, ensure_ascii=False)
+        if args.get("format") == "json" and args.get("projection") == "display":
+            state = tree.snapshot(doc, approval_ask=approval_ask)
+            state.update(auto_continue=auto_continue, projection="display")
+            return json.dumps(state, ensure_ascii=False)
         if args.get("format") == "json":
             state = tree.snapshot(doc, approval_ask=approval_ask)
             state["auto_continue"] = auto_continue

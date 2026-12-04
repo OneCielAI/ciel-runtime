@@ -206,12 +206,16 @@ export async function hostJson($,name,result,identity,token) {
   if (typeof id !== 'string' || !/^[0-9a-f]{64}$/.test(id) || !Number.isInteger(parts) || parts < 1 || parts > 512)
     throw new Error(name+': invalid paged result')
   const pieces = []
-  for (let part = 0; part < parts; part++) {
-    const page = await hostJson($,'work_host_page',
-      await readWorkMcp($,'work_host_page',{id,part,session_id:identity,_host:{token}}),identity,token)
-    if (page?.id !== id || page.part !== part || page.parts !== parts || typeof page.text !== 'string')
-      throw new Error(name+': paged result changed while reading')
-    pieces.push(page.text)
+  for (let first = 0; first < parts; first += 4) {
+    const batch = await Promise.all(Array.from({length:Math.min(4,parts-first)}, async (_, offset) => {
+      const part = first + offset
+      const page = await hostJson($,'work_host_page',
+        await readWorkMcp($,'work_host_page',{id,part,session_id:identity,_host:{token}}),identity,token)
+      if (page?.id !== id || page.part !== part || page.parts !== parts || typeof page.text !== 'string')
+        throw new Error(name+': paged result changed while reading')
+      return page.text
+    }))
+    pieces.push(...batch)
   }
   const whole = pieces.join('')
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(whole)))

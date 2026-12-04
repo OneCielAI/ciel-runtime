@@ -130,6 +130,8 @@ class WorkHttpController:
                 runtime = self.services.runtime_status(identity)
                 runtime["errors"] = self.services.recent_errors(identity)
                 runtime["restart"] = self._restart_status()
+                from .work_mode_health import public_view
+                runtime["work_mode_health"] = public_view(self.services.state_dir, identity)
                 self.services.write_json(handler, {"ok": True, "schema_version": 1, "session_id": identity,
                                                    "runtime": runtime})
             elif path == "/ca/work/api/v1/state":

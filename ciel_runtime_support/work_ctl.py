@@ -29,7 +29,7 @@ COMMANDS = "/ca/work/api/v1/commands/"
 # Exit codes: 0 done, 1 refused or failed, 3 needs --confirm (nothing changed).
 EXIT_REFUSED, EXIT_CONFIRM = 1, 3
 
-READS = ("item", "ledger-history", "ledger-assets", "worktree-refs", "sessions", "reviews", "launches", "capacity", "receipts", "receipt", "handoffs", "notices",
+READS = ("mode-health", "item", "ledger-history", "ledger-assets", "worktree-refs", "sessions", "reviews", "launches", "capacity", "receipts", "receipt", "handoffs", "notices",
          "review-delivery", "audit", "orphan-preview", "workflow", "workflow-prompts", "workflow-metrics")
 WRITES = ("ledger-archive-preview", "ledger-archive-apply", "worktree-ref-add", "worktree-ref-remove", "alias-add", "alias-remove", "review-approve", "review-rework", "launch-resolve", "recover-ended", "legacy-accept", "orphan-release", "orphan-reconcile",
           "wake-retry", "reappend-retry", "review-reappend-retry", "notice-retry", "reply-retry",
@@ -146,12 +146,15 @@ class WorkCtl:
             lambda _identity: [], lambda identity, board: project(ledger(), identity, board),
             self.save_config, ledger, operator_origin=operator_origin()))
 
-    def require_session(self, session: str | None) -> str:
+    def require_session(self, session: str | None, *, observation_only: bool = False) -> str:
         if not session:
             raise CtlError("--session claude:<uuid> is required (list candidates with: work sessions)",
                            code="session_required")
         if IDENTITY.fullmatch(session) is None:
             raise CtlError("--session must be exact claude:<id> or codex:<id>", code="invalid_session")
+        if observation_only:
+            # A missing/unloaded mod has no board. This read cannot create one.
+            return session
         # Refused before anything goes through the controller (its reads and
         # every audit receipt can create files): the conversation must already
         # have a Work board or a side inbox in THIS workspace. A device-ledger
@@ -362,6 +365,9 @@ class WorkCtl:
 
     # -- views ---------------------------------------------------------------
     def view(self, action: str, session: str, target: str | None) -> dict[str, Any]:
+        if action == "mode-health":
+            from .work_mode_health import public_view
+            return {"session_id": session, "work_mode_health": public_view(self.root, session)}
         if action == "ledger-assets":
             from .work_ledger_runtime import local_history_assets
             from .work_parallel_mcp import ledger
@@ -719,6 +725,13 @@ def _count(rows: list[dict[str, Any]], field: str) -> dict[str, int]:
 
 def text_lines(action: str, payload: dict[str, Any]) -> list[str]:
     """Readable text: one line per row; ids are shown in full so they can be pasted."""
+    if action == "mode-health":
+        row = payload.get('work_mode_health') or {}
+        return ["CLI Work: " + str(row.get('state', 'unknown')) + " (" + str(row.get('reason', 'not_reported')) + ")",
+                "snapshot=" + str(row.get('snapshot_available', False)) + " pane=" + str(row.get('pane_observed', False))
+                + " age_seconds=" + str(row.get('age_seconds', 'unknown'))
+                + " launcher=" + str(row.get('launcher_pid', 'unknown')),
+                "last_failure=" + str(row.get('last_failure_stage') or 'none')]
     if action == "sessions":
         return [f"{row.get('session') or 'unresolved ' + row['digest']}  last={_when(row.get('last_activity'))}"
                 + "".join(f"  {key}={row[key]}" for key in ("nodes", "unfinished", "pending_reviews", "receipts")
