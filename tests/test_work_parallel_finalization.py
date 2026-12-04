@@ -119,6 +119,20 @@ class MainReviewTests(unittest.TestCase):
                      self.board, self.config)
         return reserve, workspace, artifact
 
+    def test_dispatch_restores_recorded_repo_when_host_has_no_repo(self):
+        old = self.call("event", {"fork": True, "workspace_repo": str(self.repo)},
+                        event="reserve", item_id=self.board.item)
+        self.call("event", {"host_id": "earlier-fork"}, event="bind", lease_id=old["lease_id"])
+        self.store.orphan_release(old["lease_id"], proof="fixture prior owner absent",
+                                  observation={"owner_state": "dead", "observed_identity": ""},
+                                  expected_version=self.store.read()["version"])
+        new = self.call("event", {"fork": True}, event="reserve", item_id=self.board.item)
+        self.assertEqual(Path(new["workspace"]["repo"]), self.repo.resolve())
+        path = Path(new["workspace"]["path"])
+        self.assertNotEqual(new["workspace"]["path"], old["workspace"]["path"])
+        self.assertEqual((path / "f").read_text(), "base")
+        self.assertEqual(m.coordination(self.store).read()["runs"][new["lease_id"]]["workspace"]["path"], str(path))
+
     def test_completion_report_retries_a_ledger_version_race(self):
         item_id = self.board.item
         reserve = self.call("event", {"fork": True, "workspace_repo": str(self.repo)},

@@ -1215,6 +1215,25 @@ def _close_ended_p0_intents(store, p0, identity, item_id):
             p0.close_lease_intents(row["lease_id"], expected_version=p0.read()["version"])
 
 
+def _assignment_workspace_repo(leases, lease, observed_repo):
+    """Use an unambiguous recorded repository for this exact board item."""
+    import os
+    from pathlib import Path
+    recorded = (lease.get('workspace') or {}).get('repo')
+    if recorded or observed_repo:
+        return recorded or observed_repo
+    repos = {}
+    for old in leases.values():
+        if (old['id'] == lease['id'] or old['item_id'] != lease['item_id']
+                or old['created_at'] != lease['created_at']):
+            continue
+        workspace = old.get('workspace') or {}
+        repo = workspace.get('repo')
+        if isinstance(repo, str) and Path(repo).is_absolute() and workspace.get('lease_id') == old['id']:
+            repos[os.path.normcase(os.path.normpath(repo))] = repo
+    return next(iter(repos.values())) if len(repos) == 1 else None
+
+
 def _reserve_assignment(store, board_store, identity, host, version, *, item_id=None,
                         role="worker", p0_only=False, log=None):
     _repair_no_report_rows(store, identity)
@@ -1382,11 +1401,12 @@ def _reserve_assignment(store, board_store, identity, host, version, *, item_id=
         raise WorkParallelError("coordination persistence failed; reservation released: "
                                 + _clip(type(error).__name__ + ": " + str(error), 300)) from error
     workspace = None
-    if host.get("workspace_repo"):
+    workspace_repo = _assignment_workspace_repo(d["leases"], lease, host.get("workspace_repo"))
+    if workspace_repo:
         from .work_parallel_workspace import DUBIOUS_OWNERSHIP, WorkspaceError, prepare
         prepared = False
         try:
-            workspace = prepare(host["workspace_repo"], ident)
+            workspace = prepare(workspace_repo, ident)
             prepared = True
             # Device-wide files: an unrelated write may move either version
             # between the reads; a conflict is retried, never a failure.
