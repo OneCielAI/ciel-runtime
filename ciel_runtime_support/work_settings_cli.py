@@ -73,7 +73,10 @@ def command(load_config, save_config, output=print, error_output=None):
         if action == 'sessions':
             result = {'ok': True, 'sessions': ctl.sessions()}
         else:
-            session = ctl.require_session(getattr(args, 'session', None), observation_only=action == 'mode-health')
+            requested = getattr(args, 'session', None)
+            # Keep the established one-argument contract for every existing action.
+            session = (ctl.require_session(requested, observation_only=True) if action == 'mode-health'
+                       else ctl.require_session(requested))
             result = (ctl.view(action, session, args.key) if action in READS
                       else ctl.act(action, session, args))
             result = {'ok': True, **result} if 'ok' not in result else result
