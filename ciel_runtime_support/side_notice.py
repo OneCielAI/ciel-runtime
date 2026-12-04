@@ -269,7 +269,7 @@ def retry(inbox, receipt_id, *, attempt_ref=None, revision=None, confirmed=False
         return {'receipt_id': receipt_id, 'protocol': 2, 'state': 'released', 'notice_delivery_uncertain': False}
 
 
-def offered(inbox, limit=8):
+def offered(inbox, limit=8, *, eligible=None):
     """Offer notices not yet issued, or eligible for a fenced re-issue."""
     try:
         listed = (inbox._read_file(inbox.directory / INDEX, 64 * 1024) or {}).get('receipts') or []
@@ -278,7 +278,10 @@ def offered(inbox, limit=8):
     rows = []
     for receipt_id in listed:
         try:
-            notice = (inbox._load(receipt_id) or {}).get(FIELD)
+            row = inbox._load(receipt_id) or {}
+            if eligible and not eligible(row):
+                continue
+            notice = row.get(FIELD)
         except (OSError, WorkPlanError):
             continue
         if isinstance(notice, dict) and notice.get('state') in _REOPEN and notice.get('text'):

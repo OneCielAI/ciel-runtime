@@ -356,7 +356,20 @@ def run(name, args, config, state_dir, identity, store):
     runtime_side = runtime_settings(config)
     if host.get('agent_id') is not None:
         raise WorkPlanError('side coordinator bridge required')
-    if config.get('work_side_intake', {}).get('enabled') is not True:
+    from .work_gate_check import is_gate_receipt
+    gate_only = config.get('work_side_intake', {}).get('enabled') is not True
+    if gate_only and name != 'work_side_claim':
+        if name in ('work_side_understanding', 'work_side_resolve', 'work_side_renew', 'work_side_fail'):
+            receipt = host.get('receipt_id')
+        elif name == 'work_side_wake' and args.get('state') in (
+                'notice_prepare', 'notice_appended', 'notice_failed', 'notice_uncertain'):
+            receipt = args.get('event_id')
+        else:
+            raise WorkPlanError('side processing is disabled')
+        if config.get('work_mode', True) is not True or not is_gate_receipt(
+                SideIntakeInbox(state_dir, identity)._load(receipt)):
+            raise WorkPlanError('side processing is disabled')
+    if gate_only and config.get('work_mode', True) is not True:
         raise WorkPlanError('side processing is disabled')
     if name == 'work_side_fallback':
         from .side_request_outcome import take as take_side_outcome
@@ -546,7 +559,7 @@ def run(name, args, config, state_dir, identity, store):
         import hashlib
         inbox = SideIntakeInbox(state_dir, identity)
         replies = []
-        for key, row in document.get('side_handoffs', {}).items():
+        for key, row in (() if gate_only else document.get('side_handoffs', {}).items()):
             if row.get('state') not in ('acknowledged', 'answered'):
                 continue
             receipt = inbox._load(key)
@@ -571,14 +584,15 @@ def run(name, args, config, state_dir, identity, store):
         active = claim(
             state_dir, identity, args.get('owner'),
             model_fingerprint=NATIVE_SIDE_FINGERPRINTS,
-            workflow_events=_workflow_on(config))
+            workflow_events=not gate_only and _workflow_on(config),
+            eligible=is_gate_receipt if gate_only else None)
         recovered = None
         if active:
             # A board commit can survive a later receipt-write failure. Recover
             # that durable decision, rather than asking AI to decide it again.
             document = store.read_snapshot()
             prior = document.get('side_decisions', {}).get(active['receipt_id'])
-            if prior:
+            if prior and not is_gate_receipt(active):
                 receipt_id = active['receipt_id']
                 result = _settle_side_p0(store, identity, receipt_id, {
                     **prior['result'], 'duplicate': True, 'version': document['version']})
@@ -624,7 +638,7 @@ def run(name, args, config, state_dir, identity, store):
                 # request is settled by host code (work_side_workflow_event),
                 # never by a side model (spec 4.4).
                 from .work_workflow_tools import claim_workflow_event
-                marked = claim_workflow_event(config, document, active.get('text'), store)
+                marked = None if is_gate_receipt(active) else claim_workflow_event(config, document, active.get('text'), store)
                 if marked:
                     active['workflow_event'] = marked
         # Intent may be adopted (same owner) or superseded after its lease;
@@ -671,13 +685,13 @@ def run(name, args, config, state_dir, identity, store):
         # claimed through notice_prepare, so one host appends it to main once.
         from .side_ack_outbox import pending as acks_owed
         return {'claim': active, 'waiting_reason': None, 'recovered_receipt': recovered,
-                'settings': settings, 'handoff_replies': replies, 'main_wakes': main_wakes,
-                'main_notices': side_notice.offered(inbox),
-                'main_forwards': forwards_offered(inbox),
+                'settings': settings, 'handoff_replies': replies, 'main_wakes': [] if gate_only else main_wakes,
+                'main_notices': side_notice.offered(inbox, eligible=is_gate_receipt if gate_only else None),
+                'main_forwards': [] if gate_only else forwards_offered(inbox),
                 # Receipt ACKs still owed, including events that wait for a
                 # slot; the host sends them before and apart from any claim.
-                'pending_acks': acks_owed(state_dir, identity),
-                'wake_protocol': 2, 'pending_replies': pending(state_dir, identity)}
+                'pending_acks': [] if gate_only else acks_owed(state_dir, identity),
+                'wake_protocol': 2, 'pending_replies': [] if gate_only else pending(state_dir, identity)}
     key, generation = host.get('receipt_id'), host.get('generation')
     if name == 'work_side_understanding':
         # Step 2 of an event: persist the actor's proposal (understanding +
@@ -738,10 +752,8 @@ def run(name, args, config, state_dir, identity, store):
             decision = {**{k: v for k, v in decision.items() if k != 'complaint'}, 'ask_main': True}
             args = {**args, 'decision': decision}
         from .side_intake_inbox import source_identity as _resolve_source_identity
-        from .work_gate_check import EVENT_PREFIX as GATE_CHECK_PREFIX
         route = (row or {}).get('route') or {}
-        gate_check = (route.get('source_kind') == 'gate_check'
-                      and str((row or {}).get('event_key') or '').startswith(GATE_CHECK_PREFIX))
+        gate_check = is_gate_receipt(row)
         investigation = route.get('source_kind') == 'turn_investigation'
         if gate_check:
             # Treat the actor output as a report, never as an instruction to

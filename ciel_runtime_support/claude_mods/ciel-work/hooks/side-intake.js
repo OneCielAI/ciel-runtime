@@ -1977,7 +1977,7 @@ export async function pollSide($, identity) {
     }
     // The receipt ACK does not wait for priority, context, compaction or AI.
     // It was normally sent above; this covers an event received meanwhile.
-    await sendOwedAcks($,identity,[event.receipt_id])
+    if (event.route?.source_kind !== 'gate_check') await sendOwedAcks($,identity,[event.receipt_id])
     const settings = answer.settings || {}
     if (event.proposal) {
       // Its model answer survived a restart: commit it, never ask the model again.
@@ -2767,7 +2767,8 @@ async function commitProposal($,actor,event,proposal,sentVia,usage) {
       else fallbackNotice()
     }
     else fallbackNotice()
-    $.clock.after(10, async () => { await recoverReply($,actor.identity,event) })
+    if (event.route?.source_kind !== 'gate_check')
+      $.clock.after(10, async () => { await recoverReply($,actor.identity,event) })
   }
 }
 // A claim that carries a saved proposal: the model already answered before a

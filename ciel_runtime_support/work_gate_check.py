@@ -39,6 +39,7 @@ from typing import Any, Callable, Mapping
 DEFAULT_MINUTES = 10
 RANGE = (1, 1440)
 KEY = "work_gate_check_minutes"
+ENABLED_KEY = "work_gate_check_enabled"
 EVENT_PREFIX = "gate-check:"
 # Every gate is checked each interval (Walkie 2026-11-16, board version 5928:
 # 270 gates; one event of 24 left 246 never checked). Andy 2026-11-18 (user
@@ -87,6 +88,15 @@ def round_rows(rows: list[dict[str, Any]], size: int, offsets: Mapping[str, Any]
     first, next_urgent = take(urgent, "p0", size if not others else max(1, size - min(3, size - 1)))
     second, next_other = take(others, "rest", size - len(first))
     return first + second, {"p0": next_urgent, "rest": next_other}
+
+
+def enabled(config):
+    return (config.get("work_gate_check") or {}).get("enabled", True) is True
+
+
+def is_gate_receipt(row):
+    return ((row or {}).get("route") or {}).get("source_kind") == "gate_check" and str(
+        (row or {}).get("event_key") or "").startswith(EVENT_PREFIX)
 
 
 def minutes(config: Mapping[str, Any]) -> int:
@@ -475,7 +485,7 @@ def tick_rows(config: Mapping[str, Any], doc: Mapping[str, Any], state: Mapping[
     (``work_silent_forks``, kind "silent"; Prody 2026-11-24).
     """
     interval = minutes(config)
-    if interval == 0:
+    if not enabled(config) or interval == 0:
         return None
     rows = gates(doc, priority)
     # At main's turn end the side also looks for other work, gates or not.
@@ -538,8 +548,8 @@ def request_report(identity, doc, config, body, *, receive):
     prompt = body.get("prompt", "")
     if not isinstance(prompt, str) or len(prompt) > 2000 or "\x00" in prompt:
         raise WorkPlanError("gate check prompt must be at most 2000 characters")
-    if config.get("work_mode", True) is not True or (config.get("work_side_intake") or {}).get("enabled") is not True:
-        raise WorkPlanError("Work and side intake must be enabled to run a fresh gate check")
+    if config.get("work_mode", True) is not True:
+        raise WorkPlanError("Work must be enabled to run a fresh gate check")
     rows = gates(doc, effective_priority_for(identity))
     if not rows:
         return {"queued": False, "state": "no_gates"}

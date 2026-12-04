@@ -299,18 +299,20 @@ class GateCheckMcpTests(unittest.TestCase):
         _, wait = self._waiting()
         # KOBE hotfix 2026-11-18 (lead requirement A): main's busy turn no longer
         # defers it (HEAD answered not_idle here); see test_main_busy_no_longer_defers_the_check.
-        # Stage 3 (2026-11-17): side intake off is a host-only round, not a refusal.
         self.config['work_side_intake']['enabled'] = False
-        off = self.check()
-        self.assertEqual(('side_intake_off', True, True, [wait]),
-                         (off['reason'], off['host_only'], off['host_due'], off['gates']))
+        self.config['work_gate_check'] = {'minutes': 1, 'enabled': False}
+        self.assertEqual('off', self.check()['reason'])
         self.assertEqual([], SideIntakeInbox(self.root, self.identity).pending())
+        self.config['work_gate_check']['enabled'] = True
+        queued = self.check()
+        self.assertTrue(queued['queued'])
+        self.assertEqual([wait], queued['gates'])
+        self.assertEqual(queued['receipt_id'], self.claim('gate-actor')['receipt_id'])
         self.config['work_side_intake']['enabled'] = True
         self.config['work_gate_check'] = {'minutes': 0}
         self.assertEqual({'interval_minutes': 0, 'queued': False, 'side_intake': True, 'reason': 'off'}, self.check())
         fork = self.invoke('work_side_gate_check', {'idle': True, 'forks_running': 0}, {**HOST, 'agent_id': 'a1'})
         self.assertTrue(fork['error'])
-        self.assertEqual([], SideIntakeInbox(self.root, self.identity).pending())
 
     def test_the_router_orders_by_effective_priority(self):
         # P1 by the board's own priority; P0 by the P0 marker the router reads
@@ -511,21 +513,50 @@ class GateCheckMcpTests(unittest.TestCase):
 
     def test_manual_gate_report_at_zero_interval_only_queues_current_waits(self):
         _, wait = self._waiting()
-        self.config['work_gate_check'] = {'minutes': 0}
+        self.config['work_gate_check'] = {'minutes': 0, 'enabled': False}
+        self.config['work_side_intake']['enabled'] = False
         before = self.store.read()
-        receive = SideIntakeInbox(self.root, self.identity).receive
-        first = gate.request_report(self.identity, before, self.config, {'prompt': 'List exact CI attempt.'}, receive=receive)
-        self.assertTrue(first['queued'])
-        self.assertEqual(1, first['gate_count'])
-        row = SideIntakeInbox(self.root, self.identity)._load(first['receipt_id'])
-        self.assertIn('List exact CI attempt.', row['text'])
-        self.assertIn(wait, row['text'])
-        self.assertEqual('gate_check', row['route']['source_kind'])
+        inbox = SideIntakeInbox(self.root, self.identity)
+        external = inbox.receive('Normal external message', 'walkie:external')['receipt_id']
+        near_match = inbox.receive('Not a server gate event', 'walkie:malformed',
+                                   route={'source_kind': 'gate_check'})['receipt_id']
+        seen = set()
+        for prompt in ('List exact CI attempt.', 'Verify the head SHA.'):
+            queued = gate.request_report(self.identity, before, self.config, {'prompt': prompt}, receive=inbox.receive)
+            self.assertTrue(queued['queued'])
+            self.assertEqual(1, queued['gate_count'])
+            receipt = queued['receipt_id']
+            self.assertNotIn(receipt, seen)
+            seen.add(receipt)
+            answer = self.value('work_side_claim', {'owner': 'actor'})
+            self.assertTrue(all(not answer[k] for k in ('handoff_replies', 'main_wakes', 'main_forwards',
+                                                        'pending_acks', 'pending_replies')))
+            claimed = answer['claim']
+            self.assertEqual(receipt, claimed['receipt_id'])
+            self.assertIn(prompt, claimed['text'])
+            self.assertIn(wait, claimed['text'])
+            host = {**HOST, 'receipt_id': receipt, 'generation': claimed['generation'],
+                    'work_digest': claimed['work_digest']}
+            decision = {'action': 'answer', 'kind': 'info', 'summary': prompt, 'reply': prompt}
+            args = {'decision': decision, 'expected_version': claimed['workload']['version']}
+            proposal = self.value('work_side_understanding', {**args, 'state': 'prepare',
+                                  'understanding': 'Verify the recorded wait.'}, host)
+            self.assertFalse(proposal.get('arguments'))
+            resolution = self.value('work_side_resolve', args, host)['result']
+            self.assertTrue(resolution['ask_main'])
+            self.assertIn(prompt, resolution['reply'])
+            self.assertEqual('claimed', self.notice(receipt)['state'])
+        for receipt in (external, near_match):
+            self.assertEqual('received', inbox._load(receipt)['stage'])
+            self.assertFalse(inbox._load(receipt).get('processing'))
+            self.assertTrue(self.invoke('work_side_wake', {'event_id': receipt, 'state': 'notice_prepare'}, HOST)['error'])
+            self.assertTrue(self.invoke('work_side_reply', {'receipt_id': receipt, 'state': 'prepare'}, HOST)['error'])
+        self.assertIsNone(self.claim('actor'))
         self.assertEqual(before, self.store.read())
         self.assertEqual(0, gate.minutes(self.config))
-        self.config['work_side_intake']['enabled'] = False
-        with self.assertRaisesRegex(tree.WorkPlanError, 'side intake must be enabled'):
-            gate.request_report(self.identity, before, self.config, {}, receive=receive)
+        self.config['work_mode'] = False
+        with self.assertRaisesRegex(tree.WorkPlanError, 'Work must be enabled'):
+            gate.request_report(self.identity, before, self.config, {}, receive=inbox.receive)
 
     def test_settings_row_and_set_on_shared_path(self):
         from ciel_runtime_support.work_live_settings import known_keys, settings
@@ -541,6 +572,12 @@ class GateCheckMcpTests(unittest.TestCase):
         with self.assertRaises(tree.WorkPlanError):
             settings(self.config, {'key': 'work_gate_check_minutes', 'value': '2000'}, saved.append)
         self.assertEqual(15, gate.minutes(self.config))
+        self.assertIn('work_gate_check_enabled', known_keys())
+        written = settings(self.config, {'key': 'work_gate_check_enabled', 'value': 'off'}, saved.append)
+        row = next(r for r in written['settings'] if r['key'] == 'work_gate_check_enabled')
+        self.assertEqual((False, 'boolean'), (row['value'], row['kind']))
+        self.assertEqual(15, gate.minutes(self.config))
+        self.assertTrue(self.config['work_side_intake']['enabled'])
         # Through MCP, as the web dashboard, REST and ctl reach it.
         result = dispatch_work_tool(1, 'work_live_settings', {'key': 'work_gate_check_minutes', 'value': 'off',
                                                                'session_id': self.identity, '_host': HOST},

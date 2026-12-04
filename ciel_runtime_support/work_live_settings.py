@@ -28,9 +28,9 @@ def known_keys():
     from .claude_user_settings import KEYS as CLAUDE_KEYS
     from .side_intake_settings import PREFIX, FIELDS
     from .work_fork_models import KEYS as MODEL_KEYS
-    from .work_gate_check import KEY as GATE_KEY
+    from .work_gate_check import ENABLED_KEY as GATE_ENABLED, KEY as GATE_KEY
     from .work_workflow import KEYS as WORKFLOW_KEYS, MENU_KEYS as WORKFLOW_MENU_KEYS
-    return (*BASIC, INJECTION_KEY, *CLAUDE_KEYS, *KEYS, *MODEL_KEYS, DISCOVERY_FILE_KEY, *SIDE_KEYS, GATE_KEY, 'work_turn_investigation_scopes',
+    return (*BASIC, INJECTION_KEY, *CLAUDE_KEYS, *KEYS, *MODEL_KEYS, DISCOVERY_FILE_KEY, *SIDE_KEYS, GATE_KEY, GATE_ENABLED, 'work_turn_investigation_scopes',
             *(PREFIX + name for name in FIELDS), *WORKFLOW_KEYS, *WORKFLOW_MENU_KEYS)
 
 
@@ -81,6 +81,9 @@ def _set(config, key, value, save):
                     or len(set(scopes)) != len(scopes)):
                 raise WorkPlanError('exact conversation scope list required')
             config['work_turn_investigation'] = {**(config.get('work_turn_investigation') or {}), 'enabled_scopes': scopes}
+            save(config)
+        elif key == 'work_gate_check_enabled':
+            config['work_gate_check'] = {**(config.get('work_gate_check') or {}), 'enabled': switch(value, reset=False)}
             save(config)
         elif key == 'work_gate_check_minutes':
             from .work_gate_check import set_minutes
@@ -262,7 +265,9 @@ def settings(config, args, save, *, load=None):
     projected.append({'key': 'work_turn_investigation_scopes', 'label': menu_text('work_turn_investigation_scopes', language),
                       'value': json.dumps((config.get('work_turn_investigation') or {}).get('enabled_scopes', [])),
                       'kind': 'text', 'status': 'next_gate_check'})
-    from .work_gate_check import minutes as gate_minutes
+    from .work_gate_check import enabled as gate_enabled, minutes as gate_minutes
+    projected.append({'key': 'work_gate_check_enabled', 'label': menu_text('work_gate_check_enabled', language),
+                      'value': gate_enabled(config), 'kind': 'boolean', 'status': 'next_idle_check'})
     projected.append({'key': 'work_gate_check_minutes', 'label': menu_text('work_gate_check_minutes', language),
                       'value': gate_minutes(config), 'kind': 'number', 'status': 'next_idle_check'})
     from .work_workflow import setting_value as workflow_value

@@ -86,7 +86,7 @@ def _fingerprint_matches(stored, current):
 
 
 def claim(state_dir, session_id, owner, *, now=None, lease_seconds=120, aging_seconds=60,
-          model_fingerprint=None, urgent_only=False, workflow_events=False):
+          model_fingerprint=None, urgent_only=False, workflow_events=False, eligible=None):
     if not isinstance(owner, str) or not owner or len(owner) > 200:
         raise WorkPlanError('side claim owner required')
     if type(lease_seconds) is not int or not 1 <= lease_seconds <= 3600:
@@ -104,8 +104,10 @@ def claim(state_dir, session_id, owner, *, now=None, lease_seconds=120, aging_se
         rows = inbox.pending(100, after=str(cursor.get('after') or ''), skip=skip)
         if rows:
             inbox._save_file(cursor_path, {'after': rows[-1]['receipt_id'] if len(rows) == 100 else ''})
-            for row in rows:
+            for row in rows if eligible is None else ():
                 inbox._index_priority(row['receipt_id'], row)
+    if eligible is not None:
+        rows = [row for row in rows if eligible(row)]
     # Source priority is Work decision metadata, not a Side admission rule.
     # The rotating window bounds I/O; choose by arrival within that window.
     ordered = sorted(rows, key=lambda row: (row.get('received_at', 0), row['receipt_id']))
@@ -117,7 +119,7 @@ def claim(state_dir, session_id, owner, *, now=None, lease_seconds=120, aging_se
         key = row['receipt_id']
         with exclusive_file_lock(inbox._event_path('locks', key)):
             current = inbox._load(key)
-            if current is None or current.get('stage') != 'received':
+            if current is None or current.get('stage') != 'received' or (eligible and not eligible(current)):
                 continue
             processing = current.get('processing') or {}
             fallback_state = current.get('main_fallback') or {}

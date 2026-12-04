@@ -620,12 +620,12 @@ def dispatch_work_tool(
             return respond(request_id, json.dumps(drain(state_dir, identity, admit=False, limit=args.get('limit', 10)), ensure_ascii=False))
         if name == "work_side_gate_check":
             from .work_parallel_mcp import host_context
-            from .work_gate_check import gates, minutes
+            from .work_gate_check import enabled as gate_enabled, gates, minutes
             host, _ = host_context(args, config)
             if host.get("agent_id") is not None:
                 raise tree.WorkPlanError("gate check requires coordinator host")
             from .work_turn_investigation import InvestigationStore, enabled as investigation_enabled
-            interval = minutes(config)
+            interval = minutes(config) if gate_enabled(config) else 0
             side_on = (config.get("work_side_intake") or {}).get("enabled") is True
             status = {"interval_minutes": interval, "queued": False, "side_intake": side_on}
             if not investigation_enabled(config, identity) and (config.get("work_turn_investigation") or {}).get("enabled_scopes"):
@@ -728,11 +728,6 @@ def dispatch_work_tool(
                     status["workflow_delegations"] = delegations_due(
                         store or session_work_plan_store(state_dir, identity, log=log), state_dir, config,
                         now=time.time())
-                if not side_on:
-                    # No side actor checks the gates; the host does what it can
-                    # itself (re-pump, diagnosis, notice) and records it.
-                    return respond(request_id, json.dumps({**status, "reason": "side_intake_off", "host_only": True,
-                                                           "gates": [row["id"] for row in gates(doc, priority)]}))
                 # One round at a time: a new round waits until every event of the
                 # last one has finished, so a slow side queue never piles up.
                 from .side_intake_inbox import SideIntakeInbox
