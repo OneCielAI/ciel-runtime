@@ -1,5 +1,5 @@
 """Independent first-screen Work and side-intake selection panels."""
-from .work_live_settings import UNREADABLE, settings
+from .work_live_settings import IDLE_REMINDER_KEY, IDLE_REMINDER_RANGE, UNREADABLE, settings
 from .work_parallel_menu import RANGES as _PARALLEL_RANGES
 from .side_intake_settings import LIMITS as _SIDE_LIMITS, PREFIX as _SIDE_PREFIX
 from .recent_menu_text import menu_text
@@ -15,7 +15,7 @@ BOOLEANS = {'work_mode', 'work_plan_approval_ask', 'work_auto_continue',
 # The bounds come from the write authorities (work_parallel_menu.RANGES,
 # side_intake_settings.LIMITS) and only phrase the hint here.
 NUMBER_RANGES = {**_PARALLEL_RANGES, **{_SIDE_PREFIX + name: bounds for name, bounds in _SIDE_LIMITS.items()},
-                 'work_gate_check_minutes': (0, 1440),
+                 'work_gate_check_minutes': (0, 1440), IDLE_REMINDER_KEY: IDLE_REMINDER_RANGE,
                  'work_workflow_delegate_pending': (0, 1440), 'work_workflow_delegate_minutes': (0, 1440)}
 NUMBER_PRESETS = {
     **{f'work_parallel_p{n}_limit': (1, 2, 3, 4, 5, 8, 10, 16) for n in range(1, 6)},
@@ -24,6 +24,7 @@ NUMBER_PRESETS = {
     'work_side_intake_max_active': (1, 2, 3, 4, 5, 8, 16),
     'work_side_intake_aging_seconds': (10, 30, 60, 120, 300, 600),
     'work_gate_check_minutes': (0, 1, 2, 5, 10, 15, 30, 60),
+    IDLE_REMINDER_KEY: (1, 2, 5, 10, 15, 30, 60),
     'work_workflow_delegate_pending': (0, 2, 3, 5, 10),
     'work_workflow_delegate_minutes': (0, 5, 10, 15, 30, 60),
 }
@@ -137,6 +138,7 @@ DESCRIPTIONS = {
     'work_completed_auto_delete': ('Expire completed records after 24 hours; unfinished work is preserved.', '완료 기록을 24시간 후 만료시킵니다. 미완료 작업은 보존합니다.', '完了記録を24時間後に失効させます。未完了の作業は保持します。', '已完成记录在 24 小时后过期；未完成任务会保留。'),
     'work_parallel_enabled': ('Allow concurrent workers; this is not a queue registration limit.', '병렬 작업자 실행을 허용합니다. 큐 등록 개수 제한이 아닙니다.', '並行ワーカーを許可します。キュー登録数の制限ではありません。', '允许并发工作器；这不是队列登记数量限制。'),
     'work_parallel_paused': ('Pause new worker launches without terminating running workers.', '새 작업자 실행만 일시정지하며 실행 중 작업자는 종료하지 않습니다.', '新しいワーカーの起動を一時停止し、実行中のワーカーは終了しません。', '暂停启动新的工作器，但不会终止正在运行的工作器。'),
+    IDLE_REMINDER_KEY: ('Minutes of uninterrupted main and Work fork inactivity before sending one model reminder.', '메인과 Work 포크가 계속 유휴인 상태가 이 시간(분)만큼 유지되면 모델에 한 번 알립니다.', 'メインと Work フォークの継続したアイドル状態がこの分数に達するとモデルに一度通知します。', '主会话与 Work 分支持续空闲达到此分钟数后，向模型提醒一次。'),
     'work_gate_check_enabled': ('Run scheduled read-only gate checks independently of SSE side intake. This does not control manual checks.', '일반 SSE 사이드 접수와 별개로 읽기 전용 주기 검사를 실행합니다. 수동 검사에는 영향을 주지 않습니다.', 'SSE サイド受付とは別に読み取り専用の定期確認を行います。手動確認には影響しません。', '独立于 SSE 侧边接收运行只读定期检查。不影响手动检查。'),
     'work_gate_check_minutes': ('Minutes between scheduled gate checks, P0 first, then P1, then the rest, also while main is busy. 0 disables automatic checks only. Findings go to main without changing Work.', '주기 검사 간격(분)입니다. 메인이 작업 중이어도 P0, P1, 나머지 순으로 검사합니다. 0이면 자동 검사만 끕니다. 결과는 Work를 변경하지 않고 메인에 보고합니다.', '定期確認の間隔（分）。メインが作業中でも P0、P1、その他の順に確認します。0 は自動確認のみを無効にします。Work を変更せずメインに報告します。', '定期检查间隔（分钟）。主会话忙碌时也会按 P0、P1、其余的顺序检查。0 仅关闭自动检查。结果报告给主会话，不修改 Work。'),
     'work_workflow_main_delegates': ('Main plans and reviews; Work forks execute. While on and parallel execution can run, main\'s direct code edits are refused in the executing phase (documents, evidence and mockups stay writable). Off lets main edit code itself.', '메인은 계획과 검수를 하고 실행은 Work 포크가 합니다. 켜져 있고 병렬 실행이 가능한 동안, 실행 단계에서 메인의 코드 직접 수정은 거부됩니다(문서, 증거, 목업은 쓸 수 있음). 끄면 메인이 직접 코드를 고칠 수 있습니다.', 'メインは計画とレビューを行い、実行は Work フォークが行います。オンで並列実行が可能な間、実行フェーズでのメインの直接コード編集は拒否されます（文書・証拠・モックアップは書き込み可）。オフにするとメインが直接編集できます。', '主会话负责计划和评审，执行由 Work 分叉完成。开启且可并行执行时，执行阶段主会话直接修改代码会被拒绝（文档、证据和样机仍可写）。关闭后主会话可直接修改代码。'),

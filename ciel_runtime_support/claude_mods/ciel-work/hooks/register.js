@@ -302,28 +302,92 @@ function startIdleRefresh($, identity) {
   idleRefresh = poll
   scheduleIdleRefresh($, poll)
 }
-const remindedWaits = new Set()
 function noActiveWorkFork(parallel) {
   const forks = parallel?.forks
   return forks?.available === true && forks.confirmed_count === 0
     && !['confirmed', 'reservation', 'uncertain', 'validating'].some(group => forks[group]?.length)
     && !forks.waiting?.some(row => ['running', 'pending'].includes(row.native?.status) && !row.native?.missing_since)
 }
-function idleWaitReminder(identity, continuation) {
+const IDLE_REMINDER_POLL_MS = 15000
+let idleReminder = null
+let idleReminderSubmission = null
+let idleReminderTurn = null
+let idleInputEpoch = 0
+let idleForkEpoch = 0
+let idleForkStarting = 0
+function cancelIdleReminder() {
+  idleInputEpoch++
+  const row = idleReminder
+  idleReminder = null
+  try { row?.timer?.cancel() } catch {}
+}
+function idleReminderCurrent(row) {
+  return row === idleReminder && row.lifecycle === starts && row.turn === mainTurnEpoch
+    && interactive && !working && enabled && !compacting(row.identity)
+}
+function idleReminderText(continuation) {
   const waits = [...new Set([...(continuation?.waiting || []), ...(continuation?.blocked_items || [])]
     .map(row => clipped(row.id, 64) + ': ' + clipped(row.waiting_on || '', 200)))].sort()
-  if (!waits.length) return null
-  const key = JSON.stringify([identity, waits])
-  if (remindedWaits.has(key)) return null
-  remember(remindedWaits, key)
-  return T('mod_stop_recheck_waits', { waits: clipped(waits.join('; '), 1200) })
+  return waits.length ? T('mod_stop_recheck_waits', { waits: clipped(waits.join('; '), 1200) }) : null
+}
+async function idleReminderTick($, row) {
+  row.timer = null
+  if (!idleReminderCurrent(row)) return
+  const forkEpoch = idleForkEpoch
+  const current = () => idleReminderCurrent(row) && forkEpoch === idleForkEpoch && idleForkStarting === 0
+  let delay = IDLE_REMINDER_POLL_MS
+  try {
+    if (await sessionId($) !== row.identity) { if (idleReminder === row) cancelIdleReminder(); return }
+    const [parallel, native, settings] = await Promise.all([
+      hostStatus($), listNativeAgents($), parallelCall($, 'work_live_settings', {}, {}, row.identity),
+    ])
+    const now = await $.clock.now()
+    const values = settings?.settings
+    if (values?.some(x => x.key === 'work_mode' && x.value === false)) {
+      if (idleReminder === row) cancelIdleReminder()
+      return
+    }
+    const minutes = values?.find(x => x.key === 'work_idle_reminder_minutes')?.value
+    if (!current() || !Number.isFinite(now) || !noActiveWorkFork(parallel) || !Array.isArray(native)
+        || native.some(x => ['pending','running'].includes(x?.status) && !sideOwned(x)
+          && (x.spawnedBy === 'ciel-work' || workForkName(x.name) || parallelBound.has(x.id) || workflowAgents.has(x.id)))
+        || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) { row.since = null; return }
+    if (row.forkEpoch !== forkEpoch || row.since === null) { row.since = now; row.forkEpoch = forkEpoch }
+    const remaining = row.since + minutes * 60000 - now
+    if (remaining > 0) { delay = Math.min(delay, remaining); return }
+    const board = await readSnapshot($, row.identity)
+    if (await sessionId($) !== row.identity || !current()) return
+    const text = board.enabled && board.auto_continue === true && !(board.continuation?.actionable > 0)
+      ? idleReminderText(board.continuation) : null
+    if (!text) { cancelIdleReminder(); return }
+    row.issued = true
+    idleReminderSubmission = {text, current}
+    await sidePromptSubmit($, 'work-idle-reminder:' + row.identity + ':' + row.key, text, {beforeSubmit:current})
+  } catch { row.since = null }
+  finally {
+    if (idleReminderCurrent(row) && !row.issued) row.timer = $.clock.after(delay, () => idleReminderTick($, row))
+  }
+}
+async function armIdleReminder($, turn, idleFence) {
+  const since = await $.clock.now()
+  const identity = await sessionId($)
+  if (!Number.isFinite(since) || !identity || idleFence !== idleInputEpoch || turn !== mainTurnEpoch || working || !enabled || !interactive) return
+  cancelIdleReminder()
+  const row = {identity, turn, lifecycle:starts, since, forkEpoch:idleForkEpoch, key:crypto.randomUUID(), timer:null}
+  idleReminder = row
+  row.timer = $.clock.after(IDLE_REMINDER_POLL_MS, () => idleReminderTick($, row))
+}
+async function idleTrackedSpawn($, options) {
+  idleForkEpoch++; idleForkStarting++
+  try { return await $.agent.spawn(options) }
+  finally { idleForkStarting--; idleForkEpoch++ }
 }
 // A wait is preserved: discovery only asks for independent, scoped candidates.
-function discoveryNotice($, identity, s, reason) {
+function discoveryNotice($, identity, s, reason, show = true) {
   if (!s.discovery?.enabled) return null
   const instruction = clipped(s.discovery.instruction, 5000)
   if (!instruction) return null
-  stopNotice($, identity, reason + ' · ' + instruction)
+  if (show) stopNotice($, identity, reason + ' · ' + instruction)
   const now = Date.now()
   if (discoveryIdentity === identity && now - discoveryLast < 300000) return null
   discoveryIdentity = identity; discoveryLast = now
@@ -1313,9 +1377,15 @@ async function sessionStartHost($, ticket, isInteractive, identity) {
   if (isInteractive) scheduleGateCheck($, await sessionId($))
 }
 async function workTurnComplete($, e, next) {
+  const turn = mainTurnEpoch
+  const ownReminder = idleReminderTurn === turn
   const result = await next(e)
-  if (e.agentId === undefined) {
+  if (e.agentId === undefined && turn === mainTurnEpoch) {
     working = false
+    if (e.reason === 'answer' && !e.isAborted && !ownReminder && interactive) {
+      const idleFence = idleInputEpoch
+      void armIdleReminder($, turn, idleFence).catch(() => {})
+    }
     // Every unresolved idle-path prompt key gets a fresh idle window now.
     sidePromptTurnComplete($)
     if (interactive) startIdleRefresh($, await sessionId($))
@@ -1505,7 +1575,7 @@ async function workflowDelegate($, identity, row) {
   const description = 'Work workflow ' + row.role + ' ' + row.root_id
   workflowPending.add(description)
   try {
-    spawned = await $.agent.spawn({ subagentType: 'fork', description, prompt: row.prompt })
+    spawned = await idleTrackedSpawn($, { subagentType: 'fork', description, prompt: row.prompt })
   } catch { spawned = null } finally { workflowPending.delete(description) }
   if (!spawned?.agentId) return
   workflowAgents.set(spawned.agentId, { root_id: row.root_id, role: row.role, item_id: row.item_id || null,
@@ -3804,7 +3874,7 @@ async function parallelP0Spawn($) {
     lease_id:request.lease_id, dispatch_name:key }, { internal:true })
   let spawned
   try {
-    spawned = await $.agent.spawn({ subagentType:'fork', name:key, description:'Work ' + label,
+    spawned = await idleTrackedSpawn($, { subagentType:'fork', name:key, description:'Work ' + label,
       cwd:request.workspace?.path || undefined, prompt })
   } catch (error) { spawned = { deny:String(error?.message || error) } }
   if (spawned?.deny) {
@@ -3881,7 +3951,7 @@ async function parallelDirectSpawn($, key, request) {
     await parallelEvent($, { event:'p0_launch_spawning', intent_id:request.intent_id,
       lease_id:request.lease_id, dispatch_name:p0Key }, { internal:true })
     let p0Spawn
-    try { p0Spawn = await $.agent.spawn({ subagentType:'fork', name:p0Key, description:'Work ' + p0Label,
+    try { p0Spawn = await idleTrackedSpawn($, { subagentType:'fork', name:p0Key, description:'Work ' + p0Label,
       cwd:request.workspace?.path || undefined, prompt:p0Prompt }) }
     catch (error) { p0Spawn = { deny:String(error?.message || error) } }
     if (p0Spawn?.deny) {
@@ -3932,7 +4002,7 @@ async function parallelDirectSpawn($, key, request) {
   }
   let spawned
   try {
-    spawned = await $.agent.spawn({ subagentType: 'fork', name: key, description: 'Work ' + label,
+    spawned = await idleTrackedSpawn($, { subagentType: 'fork', name: key, description: 'Work ' + label,
       cwd: r.workspace?.path || undefined, prompt })
   } catch (error) {
     if (rework) {
@@ -4132,11 +4202,12 @@ async function parallelAgentSpawn($, e, next) {
         }
       }
       let started
+      idleForkEpoch++; idleForkStarting++
       try { started = await next(e) }
       catch (error) {
         if (held?.attempt) await recoveryUncertainThenRetry($, held.attempt)
         throw error
-      }
+      } finally { idleForkStarting--; idleForkEpoch++ }
       if (started?.agentId) {
         if (held?.attempt) await recoveryComplete($, held.attempt, 'sent')
         ownParallelAgent(started.agentId)
@@ -4175,7 +4246,10 @@ async function parallelAgentSpawn($, e, next) {
     // Reservation precedes native launch. If the host proves the launch itself
     // was denied, release only this still-unbound reservation; the Work item
     // remains queued rather than consuming a slot or being deleted.
-    const started = await next(dispatch)
+    idleForkEpoch++; idleForkStarting++
+    let started
+    try { started = await next(dispatch) }
+    finally { idleForkStarting--; idleForkEpoch++ }
     if (started?.deny) {
       rememberParallelFailure('native-spawn', started.deny)
       try {
@@ -6098,15 +6172,9 @@ async function workStop($, e, next) {
     return discoveryNotice($, identity, s, T('mod_stop_approval')) || result
   }
   if (!(s.continuation?.actionable > 0)) {
-    if (!idleStop) return result
-    const reason = notRunnable(s, s.continuation || {})
-    if (openWork(s)) stopNotice($, identity, reason)
-    // This runs at main's Stop boundary after the dispatch pump, not on a timer.
-    // A continuation cannot loop; a changed wait can be checked on a later turn.
-    const reminder = idleWaitReminder(identity, s.continuation)
-    if (reminder) return { ...result, block: reminder }
-    if (s.continuation?.waiting?.length || s.continuation?.blocked_items?.length) return result
-    return discoveryNotice($, identity, s, reason) || result
+    // General wait reassessment now happens after an uninterrupted idle interval.
+    if (!idleStop || s.continuation?.waiting?.length || s.continuation?.blocked_items?.length) return result
+    return discoveryNotice($, identity, s, notRunnable(s, s.continuation || {}), false) || result
   }
   if (continuationVersion !== s.version) { continuationVersion = s.version; unchangedContinuations = 0 }
   else unchangedContinuations++
@@ -6178,6 +6246,7 @@ export function register(on) {
       argumentHint: 'on|off|status|{"event_key":"source:id","text":"request"}', immediate: true })
     await $.command.register({ name: 'work-mode', description: 'Work mode: summary, help, keyboard inspector, tree, raw status, discard failed side receipts',
       argumentHint: '[help|view|tree|status|settings [key=value]|discard-failed [category]|recover-review <lease_id>]', immediate: true })
+    cancelIdleReminder(); idleReminderSubmission = null
     const ticket = ++starts
     // A released wait resumes its parked worker from the host first (Stage 3);
     // side-intake.js calls this closure, bound to this session, with no $.
@@ -6215,6 +6284,10 @@ export function register(on) {
     return next(e)
   })
   on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) {
+      idleReminderTurn = idleReminderSubmission?.text === e.text ? mainTurnEpoch + 1 : null
+      cancelIdleReminder()
+    } else if (parallelBound.has(e.agentId) || ownedParallelAgents.has(e.agentId) || workflowAgents.has(e.agentId)) idleForkEpoch++
     if (e.agentId === undefined) { mainTurnId = e.turnId ?? null; mainStepIndex = -1; sidePromptTurnStart(); await sideMainTurnStart($, e.text) }
     // The gate check keeps running through main's turn (KOBE hotfix 2026-11-18).
     if (e.agentId === undefined) { working = true; stopIdleRefresh(); generation++; mainTurnEpoch++; if (cached?.side_intake_enabled || cached?.enabled === false) pollBusySideReceipts($, await sessionId($), mainTurnEpoch) }
@@ -6276,6 +6349,7 @@ export function register(on) {
   on('session.compact', async ($, e, next) => {
     // A child's transcript and a speculative summary do not replace main history.
     if (e.agentId !== undefined || e.trigger === 'precompute') return next(e)
+    cancelIdleReminder()
     const compact = { lifecycle: starts, identity: null }
     compacts.add(compact); compactEpoch++
     try {
@@ -6313,6 +6387,9 @@ export function register(on) {
     return next(e)
   })
   on('prompt.submit', async ($, e, next) => {
+    if (e.agentId === undefined && !e.isMeta && e.origin?.kind !== 'plugin') cancelIdleReminder()
+    if (idleReminderSubmission?.text === e.text && e.origin?.kind === 'plugin' && !idleReminderSubmission.current())
+      return {drop:'Work idle interval is no longer current'}
     // A person's own input ends Claude Code's Stop hold on plugin spawns.
     sidePersonInput(e)
     if (await sideReceiptReady($, e)) return {drop:'Ciel side receipt claimed outside main conversation'}
@@ -6439,6 +6516,7 @@ export function register(on) {
   // Shell authority stays with the native host, even when the Work board is offline.
   on('tool.check', async ($, e, next) => parallelToolCheck($, e, next))
   on('session.end', async ($, e, next) => {
+    cancelIdleReminder(); idleReminderSubmission = null
     stopIdleRefresh(); stopGateCheck(); paneRecovery = null; interactive = false; working = false; clearNativePlanPaths(); starts++
     hostPhaseReady = false
     resetParallelHostState()

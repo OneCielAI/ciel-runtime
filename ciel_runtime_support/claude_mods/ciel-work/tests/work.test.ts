@@ -64,7 +64,7 @@ function setup(on, extra = {}) {
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
   on('prompt.attachment', (_, e) => ({ text: e.text }))
-  on('prompt.submit', ($, e) => { s.prompts = (s.prompts || 0) + 1; return { text: e.text, context: e.context } })
+  on('prompt.submit', ($, e) => { s.prompts = (s.prompts || 0) + 1; (s.promptTexts ||= []).push(e.text); return { text: e.text, context: e.context } })
   on('tool.check', (_, e) => { s.nativeChecks.push(e); return s.nativeVerdict })
   on('ui.render', ($, e) => { s.rendered = e; return s.nativeTree || { type: 'Text', props: {}, children: e.props.modes } })
   // Host values every snapshot read uses: the Work host token (env.get) and the
@@ -435,25 +435,32 @@ function continuing(on, extra = {}) {
   on('classic.Stop', () => s.stopResult)
   return s
 }
-test('identical blockers survive unrelated version changes without repeated reassessment', async ($, on) => {
-  const s = continuing(on, { discovery: { enabled: true, instruction: 'Find independent work' }, continuation: { actionable: 0, next: null,
+test('idle wait reminder waits five minutes and restarts after a new conversation turn', async ($, on) => {
+  const s = continuing(on, { continuation: { actionable: 0, next: null,
     waiting: [{ id: 'n586', waiting_on: 'connector' }], blocked: 0 } })
-  let forks: Record<string, unknown> = { available: true, confirmed_count: 1 }
-  s.parallelStatus = () => ({ ...HOST_REPLIES.work_parallel_status, forks })
+  const clock = mock.clock(on)
+  s.liveSettings = [{ key: 'work_idle_reminder_minutes', value: 5 }]
+  s.parallelStatus = () => ({ ...HOST_REPLIES.work_parallel_status, forks: { available: true, confirmed_count: 0 } })
+  const prompts = s.promptTexts = [] as string[]
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
+  await clock.settle()
+  await $.turn.start({ turnId: 'first', text: 'Hello' })
   expect((await $.classic.Stop(STOP)).block).toBeUndefined()
-  forks = { available: true, confirmed_count: 0, waiting: [{ native: { status: 'running' } }] }
-  expect((await $.classic.Stop(STOP)).block).toBeUndefined()
-  forks = { available: true, confirmed_count: 0, reservation: [{ item_id: 'n586' }] }
-  expect((await $.classic.Stop(STOP)).block).toBeUndefined()
-  forks = { available: false, confirmed_count: 0 }
-  expect((await $.classic.Stop(STOP)).block).toBeUndefined()
-  forks = { available: true, confirmed_count: 0, waiting: [{ native: { status: 'idle' } }] }
-  expect((await $.classic.Stop(STOP)).block).toContain('newest authoritative evidence')
-  s.snapshot.version++
-  expect((await $.classic.Stop(STOP)).block).toBeUndefined()
-  s.snapshot.continuation.waiting[0].waiting_on = 'changed dependency'
-  expect((await $.classic.Stop({ ...STOP, stop_hook_active: true })).block).toBeUndefined()
-  expect((await $.classic.Stop(STOP)).block).toContain('changed dependency')
+  expect(s.logs.join(' ')).not.toContain('unfinished items remain but none can run now')
+  await $.turn.complete({ ...TURN_DONE, turnId: 'first' })
+  await clock.advance(240000)
+  expect(prompts).toEqual([])
+  await $.turn.start({ turnId: 'second', text: 'Still talking' })
+  await $.turn.complete({ ...TURN_DONE, turnId: 'second' })
+  await clock.advance(299999)
+  expect(prompts).toEqual([])
+  await clock.advance(1)
+  expect(prompts).toHaveLength(1)
+  expect(prompts[0]).toContain('n586: connector')
+  await $.turn.start({ turnId: 'reminder', text: prompts[0] })
+  await $.turn.complete({ ...TURN_DONE, turnId: 'reminder' })
+  await clock.advance(360000)
+  expect(prompts).toHaveLength(1)
 })
 test('background work does not suppress one bounded wait reassessment', async ($, on) => {
   continuing(on, { discovery: { enabled: false }, continuation: { actionable: 0, next: null,

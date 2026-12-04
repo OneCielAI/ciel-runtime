@@ -8,13 +8,16 @@ accepted words come from work_setting_values.
 from .work_parallel_menu import KEYS, UNREADABLE, apply, values as parallel_values
 from .work_plan_tree import WorkPlanError
 from .work_setting_values import (INJECTION_MODES, SettingValueError, injection_mode, injection_settings,
-                                  switch)
+                                  integer_in, switch)
 from .recent_menu_text import menu_text
 
 BASIC = ('work_mode', 'work_plan_approval_ask', 'work_auto_continue', 'work_completed_auto_delete')
 INJECTION_KEY = 'sse_injection_mode'
 SIDE_KEYS = ('work_side_intake_enabled', 'work_side_intake_type')
 DISCOVERY_FILE_KEY = 'work_discovery_file_path'
+IDLE_REMINDER_KEY = 'work_idle_reminder_minutes'
+IDLE_REMINDER_DEFAULT = 5
+IDLE_REMINDER_RANGE = (1, 1440)
 PARALLEL_KINDS = {
     **{key: 'boolean' for key in ('work_parallel_enabled', 'work_parallel_paused', 'work_discovery_enabled',
                                   'work_discovery_test_default_override')},
@@ -30,7 +33,7 @@ def known_keys():
     from .work_fork_models import KEYS as MODEL_KEYS
     from .work_gate_check import ENABLED_KEY as GATE_ENABLED, KEY as GATE_KEY
     from .work_workflow import KEYS as WORKFLOW_KEYS, MENU_KEYS as WORKFLOW_MENU_KEYS
-    return (*BASIC, INJECTION_KEY, *CLAUDE_KEYS, *KEYS, *MODEL_KEYS, DISCOVERY_FILE_KEY, *SIDE_KEYS, GATE_KEY, GATE_ENABLED, 'work_turn_investigation_scopes',
+    return (*BASIC, INJECTION_KEY, *CLAUDE_KEYS, *KEYS, *MODEL_KEYS, DISCOVERY_FILE_KEY, *SIDE_KEYS, GATE_KEY, GATE_ENABLED, IDLE_REMINDER_KEY, 'work_turn_investigation_scopes',
             *(PREFIX + name for name in FIELDS), *WORKFLOW_KEYS, *WORKFLOW_MENU_KEYS)
 
 
@@ -84,6 +87,9 @@ def _set(config, key, value, save):
             save(config)
         elif key == 'work_gate_check_enabled':
             config['work_gate_check'] = {**(config.get('work_gate_check') or {}), 'enabled': switch(value, reset=False)}
+            save(config)
+        elif key == IDLE_REMINDER_KEY:
+            config[key] = integer_in(value, *IDLE_REMINDER_RANGE, key)
             save(config)
         elif key == 'work_gate_check_minutes':
             from .work_gate_check import set_minutes
@@ -265,6 +271,10 @@ def settings(config, args, save, *, load=None):
     projected.append({'key': 'work_turn_investigation_scopes', 'label': menu_text('work_turn_investigation_scopes', language),
                       'value': json.dumps((config.get('work_turn_investigation') or {}).get('enabled_scopes', [])),
                       'kind': 'text', 'status': 'next_gate_check'})
+    delay = config.get(IDLE_REMINDER_KEY)
+    delay = delay if type(delay) is int and IDLE_REMINDER_RANGE[0] <= delay <= IDLE_REMINDER_RANGE[1] else IDLE_REMINDER_DEFAULT
+    projected.append({'key': IDLE_REMINDER_KEY, 'label': menu_text(IDLE_REMINDER_KEY, language),
+                      'value': delay, 'kind': 'number', 'status': 'next_idle_check'})
     from .work_gate_check import enabled as gate_enabled, minutes as gate_minutes
     projected.append({'key': 'work_gate_check_enabled', 'label': menu_text('work_gate_check_enabled', language),
                       'value': gate_enabled(config), 'kind': 'boolean', 'status': 'next_idle_check'})

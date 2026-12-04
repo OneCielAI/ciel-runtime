@@ -1011,6 +1011,7 @@ export function sidePromptSubmit($,key,text,meta = {}) {
     // Claim failure and clock failure are terminal fail-closed paths.
     if (claim.state !== 'claimed' || entry.settled) return
     try {
+      if (meta.beforeSubmit && !meta.beforeSubmit()) { await settlePrompt($,entry,'failed'); return }
       const submitted = await $.prompt.submit({text})
       await settlePrompt($,entry,submitted?.drop ? 'failed' : 'queued')
     } catch { await settlePrompt($,entry,'uncertain') }
