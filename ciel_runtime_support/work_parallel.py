@@ -680,7 +680,7 @@ class WorkParallelStore:
                 if bypass is None:
                     d["launches"] = history + [stamp]
                 return ident
-            from .work_lease_takeover import dispatch_recovery_error
+            from .work_dispatch_recovery import dispatch_recovery_error
             raise WorkParallelError(dispatch_recovery_error(d, candidates, scope))
         return self._change(apply, expected_version)
 

@@ -317,7 +317,9 @@ async function judge($, tool, input, agentId, callId) {
   const started = Date.now()
   const fork = await classify($, agentId)
   if (fork.kind === 'side') {
-    if (SIDE_ROUTER_READS.has(tool) || READ_TOOLS.has(tool) || SIDE_WALKIE_READS.has(tool)
+    // Investigation commands retain the native host's permission checks.
+    // Work mutations still go through the side decision/host path below.
+    if (SHELLS.has(tool) || SIDE_ROUTER_READS.has(tool) || READ_TOOLS.has(tool) || SIDE_WALKIE_READS.has(tool)
         || (tool === 'mcp__walkie__walkie_call_tool' && SIDE_WALKIE_READ_OPERATIONS.has(input?.operation_id))) return null
     const work = tool.startsWith(WORK_TOOL_PREFIX)
     const rule = work ? 'side-work-write' : 'side-read-only'

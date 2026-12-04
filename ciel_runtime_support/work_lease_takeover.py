@@ -48,17 +48,6 @@ def parked_workspace_recovery(document, lease, run):
     }
 
 
-def dispatch_recovery_error(document, candidates, scope):
-    import json
-    item_ids = {candidate["item_id"] for candidate in candidates}
-    for lease in document["leases"].values():
-        if (lease["scope"] == scope and lease["item_id"] in item_ids
-                and (lease.get("terminal") or {}).get("reason") == "main_takeover"):
-            recovery = recovery_action(document, lease, {})["release_to_dispatch"]
-            return "Work item is held by main takeover; return it to fork dispatch with work_parallel_event " + json.dumps(recovery)
-    return "no eligible candidate; read work_status for item/ancestor waits and approval, and work_parallel_status for existing leases"
-
-
 def release_to_dispatch(store, lease, reason, version):
     document, _ = store.main_takeover_release(lease["id"], proof=reason[:500], expected_version=version)
     return {"lease_id": lease["id"], "item_id": lease["item_id"], "state": "released",

@@ -89,7 +89,7 @@ class WorkForkGateTests(unittest.TestCase):
         # No main model chosen: the inherited engine model, main's own, not model-side.
         self.assertEqual(ALIAS_MAIN, value["inherit"])
         # Still a side fork for every other gate rule.
-        self.assertFalse(value["sideBashNext"])
+        self.assertTrue(value["sideBashNext"])
         # Fresh-session side actor retry uses main's model the same way.
         self.assertEqual("ciel-runtime-p-chosen", value["freshWithMain"])
         self.assertEqual(ALIAS_MAIN, value["freshInherit"])
@@ -175,7 +175,9 @@ class WorkForkGateTests(unittest.TestCase):
             self.assertIn("decision", result["deny"])
         self.assertFalse(value["checkNext"])
         self.assertIn("work_node_update", value["checkDeny"])
-        for key in ("fileWrite", "externalWrite", "directReply", "bash"):
+        self.assertTrue(value["bash"]["next"])
+        self.assertIsNone(value["bash"]["deny"])
+        for key in ("fileWrite", "externalWrite", "directReply"):
             self.assertFalse(value[key]["next"], key)
             self.assertTrue(value[key]["deny"].startswith("Ciel Work side gate: "), key)
         for key in ("status", "parallelStatus", "proposalStatus", "codeRead", "codeSearch", "walkie"):
@@ -186,12 +188,12 @@ class WorkForkGateTests(unittest.TestCase):
 
     def test_exact_side_actor_shape_is_read_only(self):
         side = self.scenario("side_actor_passes")
-        self.assertFalse(side["bashNext"])
+        self.assertTrue(side["bashNext"])
         # A side actor's own work_side_resolve is a board write (side default
         # instruction: no work_* create/update/execute/report/handoff/resolve).
         self.assertFalse(side["resolveNext"])
         self.assertEqual(0, side["routerCalls"])
-        self.assertFalse(self.scenario("side_actor_by_row_after_reload")["bashNext"])
+        self.assertTrue(self.scenario("side_actor_by_row_after_reload")["bashNext"])
         named = self.scenario("named_side_shape_is_work_fork")
         self.assertFalse(named["nextCalled"])
         self.assertIn("unrecognized ciel-work fork", named["deny"])
