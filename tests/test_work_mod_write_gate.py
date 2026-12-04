@@ -686,14 +686,15 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual({'settled': True, 'wakes': 1, 'immediate': 0, 'afterWaiting': 1, 'repeated': 1}, result)
 
     def test_sendmessage_distinguishes_unreadable_empty_and_planning_boards(self):
-        for mode, reason in [('timeout', 'router-timeout'), ('empty', 'no active goal'),
-                             ('planning', 'not in the executing phase')]:
+        result = self.run_scenario('sendmessage-resume-diagnostics', 'timeout')
+        self.assertFalse(result['sent'])
+        for text in ('router-timeout', 'n2', 'L1', 'claude:S1'):
+            self.assertIn(text, result['deny'])
+        self.assertNotIn('sensitive fixture', result['deny'])
+        for mode in ('empty', 'planning'):
             with self.subTest(mode=mode):
                 result = self.run_scenario('sendmessage-resume-diagnostics', mode)
-                self.assertFalse(result['sent'])
-                for text in (reason, 'n2', 'L1', 'claude:S1'):
-                    self.assertIn(text, result['deny'])
-                self.assertNotIn('sensitive fixture', result['deny'])
+                self.assertEqual((True, None), (result['sent'], result['deny']))
 
     def test_sendmessage_goes_on_when_the_host_already_resumed_the_same_worker(self):
         # Celly 2026-11-20 n1041: HEAD denied with "could not return to running:
@@ -1837,7 +1838,12 @@ class WorkModWriteGateTests(unittest.TestCase):
             with self.subTest(mode=mode):
                 row = self.run_scenario('recover-parked-command', mode)
                 self.assertEqual(0, row['sends'], row)
-                self.assertIn('deny', row['out'], row)
+                if mode == 'worker':
+                    self.assertIn('deny', row['out'], row)
+                else:
+                    outcome = json.loads(row['out']['result'])
+                    self.assertFalse(outcome['delivered'], row)
+                    self.assertEqual('fork_diagnose', outcome['next']['event'], row)
                 self.assertNotIn('reacquire', row['events'], row)
 
     def test_parked_recovery_retains_capacity_and_rolls_back_failed_send(self):

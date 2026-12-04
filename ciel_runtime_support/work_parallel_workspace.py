@@ -362,6 +362,23 @@ def _complete_interrupted(r):
     return candidate if verified["head"] == r["initial_head"] == r["head"] else None
 
 
+def assignment_repo(leases, lease, observed_repo):
+    """Use an unambiguous recorded repository for this exact board item."""
+    recorded = (lease.get('workspace') or {}).get('repo')
+    if recorded or observed_repo:
+        return recorded or observed_repo
+    repos = {}
+    for old in leases.values():
+        if (old['id'] == lease['id'] or old['item_id'] != lease['item_id']
+                or old['created_at'] != lease['created_at']):
+            continue
+        workspace = old.get('workspace') or {}
+        repo = workspace.get('repo')
+        if isinstance(repo, str) and Path(repo).is_absolute() and workspace.get('lease_id') == old['id']:
+            repos[os.path.normcase(os.path.normpath(repo))] = repo
+    return next(iter(repos.values())) if len(repos) == 1 else None
+
+
 def prepare(repo, lease_id, *, config_dir=None):
     """Create once or verify durable binding. Never adopt an existing path.
     Persist returned binding on lease before dispatch; path is native worker cwd.
