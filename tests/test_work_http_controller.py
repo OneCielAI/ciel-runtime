@@ -384,6 +384,34 @@ class WorkHttpTests(unittest.TestCase):
             self.assertTrue(refused["error"])
             self.assertIn("authenticated Work host", refused["text"])
 
+    def test_blank_priority_does_not_route_detail_update_to_root_priority(self):
+        from dataclasses import replace
+        from ciel_runtime_support import work_mcp_tools
+        from ciel_runtime_support.work_parallel import WorkParallelStore
+        store = session_work_plan_store(self.state, "claude:one")
+        def seed(doc):
+            return tree.set_plan(doc, {"title": "Goal", "children": [
+                {"title": "Detail", "waiting_on": "old blocker"}]}, None)
+        doc, _ = store.transaction(seed)
+        detail = next(row for row in doc["nodes"] if row["parent_id"])
+        token = "t" * 40
+        answer = work_mcp_tools.dispatch_work_tool(
+            1, "work_priority_command", {"session_id": "claude:one", "command": "work_node_update",
+                "payload": {"id": detail["id"], "priority": "", "clear_wait": True,
+                            "aliases": [], "add_aliases": [], "remove_aliases": [],
+                            "expected_version": doc["version"]},
+                "_host": {"token": token, "internal": True}},
+            load_config=lambda: {"work_parallel_host": {"token": token}}, state_dir=self.state,
+            respond=lambda _id, text, error=False: {"text": text, "error": error})
+        self.assertFalse(answer["error"], answer["text"])
+        self.assertEqual("", next(row for row in store.read()["nodes"] if row["id"] == detail["id"])["waiting_on"])
+        parallel = WorkParallelStore(Path(self.temp.name) / "parallel.json")
+        self.controller.services = replace(self.controller.services, parallel_store=lambda: parallel)
+        status, result = self.request("/ca/work/api/v1/commands/node-update",
+            {"expected_version": store.read()["version"], "id": detail["id"], "priority": "", "progress": "checked"},
+            {"Idempotency-Key": "blank-detail-priority"})
+        self.assertEqual(200, status, result)
+
     def test_v1_commands_match_mcp_tree_results(self):
         from ciel_runtime_support import work_mcp_tools
         mcp_state = Path(self.temp.name) / "mcp-state"

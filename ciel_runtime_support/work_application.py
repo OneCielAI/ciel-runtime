@@ -225,6 +225,11 @@ class WorkApplication:
             raise tree.WorkPlanError("expected_version must be a nonnegative integer")
         key = self._operation_id(operation_id)
         request = {k: v for k, v in payload.items() if k not in ("operation_id", "session_id")}
+        if command == "node_update" and request.get("priority") == "":
+            board = self.store.read_snapshot()
+            node_id = tree.resolve_item_id(board, str(request.get("id") or ""))
+            if any(row["id"] == node_id and row.get("parent_id") is not None for row in board["nodes"]):
+                request.pop("priority")
         if (parallel_store is not None and command == "plan_set" and request.get("priority") == "P0"
                 and not request.get("root_id")):
             return self._new_root_p0(payload, key, scope, parallel_store, {**origin, "source": source})

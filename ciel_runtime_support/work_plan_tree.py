@@ -568,7 +568,7 @@ def update_node(doc: dict[str, Any], node_id: str, *, status: Any = None, title:
             raise WorkPlanError("priority must be one of P1, P2, P3, P4, P5")
         candidate["priority"] = priority
     if any(value is not None for value in (aliases, add_aliases, remove_aliases)):
-        if aliases is not None and (add_aliases is not None or remove_aliases is not None):
+        if aliases is not None and (add_aliases not in (None, []) or remove_aliases not in (None, [])):
             raise WorkPlanError('use aliases replacement or incremental alias edits, not both')
         before = normalize_aliases(node.get('aliases', []) if aliases is None else aliases)
         removed = {alias.lower() for alias in normalize_aliases([] if remove_aliases is None else remove_aliases)}

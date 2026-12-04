@@ -461,6 +461,15 @@ def dispatch_work_tool(
             if not isinstance(operation_id, str) or len(operation_id) != 32 or any(c not in "0123456789abcdef" for c in operation_id):
                 raise tree.WorkPlanError("operation_id must be lowercase hex32")
             scoped = store or session_work_plan_store(state_dir, identity, log=log)
+            if command == "work_node_update" and target == "":
+                board = scoped.read()
+                resolved = tree.resolve_item_id(board, root_id)
+                if any(row["id"] == resolved and row.get("parent_id") is not None for row in board["nodes"]):
+                    # Blank priority on a detail is an empty optional field,
+                    # not a request to clear a goal's priority marker.
+                    detail = {key: value for key, value in payload.items() if key != "priority"}
+                    return respond(request_id, _run(command, detail, scoped, approval_ask,
+                                                    auto_continue=work_auto_continue_enabled(config)))
             expected = _expected_version(payload)
             if expected is None:
                 expected = scoped.read()["version"]
@@ -1126,6 +1135,10 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
         existing = next((node for node in current['nodes'] if node['id'] == node_id), None)
         if existing is None:
             raise tree.WorkPlanError(f'unknown Work item: {node_id}')
+        if existing.get("parent_id") is not None and args.get("priority") == "":
+            args = {key: value for key, value in args.items() if key != "priority"}
+            if not any(key in args and args[key] is not None for key in mutable):
+                raise tree.WorkPlanError("NO CHANGE: blank priority does not edit a detail item")
         supplied = {key: args[key] for key in mutable if key in args and args[key] is not None}
         if args.get("priority") == "P0":
             if existing.get("parent_id") is not None:
