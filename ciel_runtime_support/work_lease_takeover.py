@@ -2,6 +2,52 @@
 from .work_parallel import WorkParallelConflict, require, text
 
 
+def prepare_parked_workspace(store, coord, identity, lease_id, expected_version):
+    """Prepare a workspace without pretending to relocate a native fork."""
+    from .work_parallel_workspace import assignment_repo, prepare
+
+    document = store.read()
+    if type(expected_version) is not int or document["version"] != expected_version:
+        raise WorkParallelConflict("Work ledger changed; run fork_diagnose again")
+    lease = document["leases"].get(lease_id)
+    require(lease is not None and lease["scope"] == identity and lease["state"] == "waiting_input"
+            and not lease["slot"] and lease.get("workspace") is None,
+            "Expected an owned unassigned parked fork; run fork_diagnose again")
+    run = coord.read()["runs"].get(lease_id, {})
+    require(run.get("agent_id") == lease["host_id"] and run.get("native_status") == "idle"
+            and (run.get("exit") or {}).get("kind") == "question",
+            "Exact idle fork and question receipt required; run fork_diagnose again")
+    repo = assignment_repo(document["leases"], lease, None)
+    require(repo, "No unique recorded repository for this item; confirm its repository before dispatch")
+    workspace = prepare(repo, lease_id, config_dir=store.path.parent)
+    return {"state": "workspace_prepared", "lease_id": lease_id, "path": workspace["path"],
+            "bound": False, "cwd_changed": False,
+            "next": _workspace_takeover(lease_id)}
+
+
+def _workspace_takeover(lease_id):
+    return {"event": "main_takeover", "lease_id": lease_id,
+            "reason": "Parked fork has no assigned workspace; take over the unfinished item."}
+
+
+def parked_workspace_recovery(document, lease, run):
+    """Explain the distinction between a Work binding and native process cwd."""
+    if lease.get("workspace") is not None:
+        return None
+    from .work_parallel_workspace import assignment_repo
+    repo = assignment_repo(document["leases"], lease, None)
+    return {
+        "state": "unassigned", "repository_candidate": repo,
+        "same_fork_binding_supported": False,
+        **({"prepare": {"event": "prepare_parked_workspace", "lease_id": lease["id"],
+                        "expected_version": document["version"]}}
+           if repo and not lease["slot"] and run.get("native_status") == "idle" else {}),
+        "instruction": ("Do not clear a workspace-dependent wait until a usable path is verified. "
+                        "An unassigned lease cannot change its original native cwd through SendMessage."),
+        "fallback": _workspace_takeover(lease["id"]),
+    }
+
+
 def recovery_action(document, lease, run):
     exit_kind = (run.get("exit") or {}).get("kind")
     if (lease.get("terminal") or {}).get("reason") == "main_takeover":

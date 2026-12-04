@@ -4495,6 +4495,11 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                                         expected_version=args["expected_version"],
                                         add=args.get("add_refs", []), remove=args.get("remove_refs", [])),
                           ensure_ascii=False)
+    if event == "prepare_parked_workspace":
+        require(_internal_host(host), "main session workspace recovery required")
+        from .work_lease_takeover import prepare_parked_workspace
+        return json.dumps(prepare_parked_workspace(store, coordination(store), identity,
+                                                    args.get("lease_id"), args.get("expected_version")), ensure_ascii=False)
     if event == "fork_diagnose":
         require(actor is None and _internal_host(host), "main session fork diagnosis required")
         lease_id = args.get("lease_id")
@@ -4506,7 +4511,7 @@ def run(name, args, board_store, identity, config, save_config, log=None):
 
         run = coordination(store).read()["runs"].get(lease_id, {})
         error = inspect_running_forks({lease_id: lease}, identity, include_ended=True).get(lease_id)
-        from .work_lease_takeover import recovery_action
+        from .work_lease_takeover import parked_workspace_recovery, recovery_action
         recovery = recovery_action(document, lease, run)
         if lease["state"] == "waiting_input" and (run.get("exit") or {}).get("kind") == "question":
             board = board_store.read()
@@ -4514,6 +4519,9 @@ def run(name, args, board_store, identity, config, save_config, log=None):
             recovery = {"state": "waiting" if wait else "available", "event": "recover_parked_worker",
                         "lease_id": lease_id, "generation": run["generation"], "detail_digest": run["exit"]["digest"],
                         "board_version": board["version"], "recorded_wait": wait}
+            workspace_recovery = parked_workspace_recovery(document, lease, run)
+            if workspace_recovery is not None:
+                recovery["workspace_recovery"] = workspace_recovery
             if wait and wait["node"] == lease["item_id"]:
                 node = next(n for n in board["nodes"] if n["id"] == lease["item_id"])
                 if node.get("waiting_on") and node["status"] != "blocked":

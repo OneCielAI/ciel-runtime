@@ -133,6 +133,41 @@ class MainReviewTests(unittest.TestCase):
         self.assertEqual((path / "f").read_text(), "base")
         self.assertEqual(m.coordination(self.store).read()["runs"][new["lease_id"]]["workspace"]["path"], str(path))
 
+    def test_prepare_parked_workspace_is_versioned_and_does_not_relocate_fork(self):
+        from ciel_runtime_support.work_parallel_workspace import assignment_repo
+
+        before = self.call("event", {"fork": True, "workspace_repo": str(self.repo)},
+                           event="reserve", item_id=self.board.item)
+        self.call("event", {"host_id": "earlier-fork"}, event="bind", lease_id=before["lease_id"])
+        self.store.orphan_release(before["lease_id"], proof="fixture prior owner absent",
+                                  observation={"owner_state": "dead", "observed_identity": ""},
+                                  expected_version=self.store.read()["version"])
+        # Emulate an older build that launched the parked fork without a workspace.
+        with patch("ciel_runtime_support.work_parallel_workspace.assignment_repo", return_value=None):
+            parked = self.call("event", {"fork": True}, event="reserve", item_id=self.board.item)
+        self.call("event", {"host_id": "parked-worker"}, event="bind", lease_id=parked["lease_id"])
+        with patch.object(m, "ledger", return_value=self.store):
+            m.report({"lease_id": parked["lease_id"], "worker_token": parked["worker_token"],
+                      "event": "question", "plan_version": self.board.read()["version"],
+                      "evidence": "Where is the worktree?"}, self.board, self.config)
+        coord = m.coordination(self.store)
+        coord.update_native(parked["lease_id"], "idle", parked=True, expected_version=coord.read()["version"])
+        with patch("ciel_runtime_support.work_fork_api_retry.inspect_running_forks", return_value={}):
+            diagnosed = self.call("event", {"internal": True}, event="fork_diagnose", lease_id=parked["lease_id"])
+        prepare_call = diagnosed["recovery"]["workspace_recovery"]["prepare"]
+        stale = {**prepare_call, "expected_version": prepare_call["expected_version"] - 1}
+        with self.assertRaisesRegex(m.WorkParallelConflict, "ledger changed"):
+            self.call("event", {"internal": True}, **stale)
+        with self.assertRaisesRegex(m.WorkParallelError, "main session"):
+            self.call("event", {"internal": True, "agent_id": "parked-worker"}, **prepare_call)
+        result = self.call("event", {"internal": True}, **prepare_call)
+        self.assertEqual("workspace_prepared", result["state"])
+        self.assertEqual("main_takeover", result["next"]["event"])
+        self.assertEqual("base", (Path(result["path"]) / "f").read_text())
+        self.assertFalse(result["bound"])
+        self.assertFalse(result["cwd_changed"])
+        self.assertIsNone(self.store.read()["leases"][parked["lease_id"]].get("workspace"))
+
     def test_completion_report_retries_a_ledger_version_race(self):
         item_id = self.board.item
         reserve = self.call("event", {"fork": True, "workspace_repo": str(self.repo)},

@@ -2793,7 +2793,7 @@ async function mainParallelReview($, args) {
 function parallelAssignment(r) {
   const role = r.role === 'resume' ? 'resume' : 'worker'
   return JSON.stringify({ item_id:r.item_id, title:r.item_title || '', note:r.item_note || '',
-    path:r.item_path || [], worktree:r.workspace?.path || null, lease_id:r.lease_id,
+    path:r.item_path || [], worktree:r.workspace?.path || null, working_directory:r.working_directory, lease_id:r.lease_id,
     plan_version:r.plan_version, worker_token:r.worker_token, role,
     ...(Number.isInteger(r.generation) ? { generation:r.generation } : {}),
     // Approval workflow (spec 4.5): spec, step, linked QA, rules and the report format.
@@ -3499,6 +3499,18 @@ async function parallelToolCall($, e, next) {
     catch (error) { return {result:JSON.stringify({state:'not_confirmed', delivered:false,
       reason:clipped(String(error?.message || error), 400), next:{event:'fork_diagnose', lease_id:e.lease_id}})} }
   }
+  if (e.tool === PREFIX+'work_parallel_event' && e.event === 'prepare_parked_workspace') {
+    if (e.agentId !== undefined || next.origin?.plugin !== 'engine') return {deny:'Only main can prepare a parked workspace. Ask main to run fork_diagnose for the exact lease.'}
+    const {lease_id, expected_version} = e
+    try {
+      return {result:JSON.stringify(await parallelCall($, 'work_parallel_event', {
+        event:'prepare_parked_workspace', lease_id, expected_version,
+      }, await hostProcess($, {internal:true})))}
+    } catch (error) {
+      return {result:JSON.stringify({state:'not_prepared', reason:clipped(String(error?.message || error),400),
+        next:{event:'fork_diagnose', lease_id}})}
+    }
+  }
   if (e.tool === PREFIX+'work_parallel_event' && ['main_takeover', 'main_takeover_done', 'ledger_takeover', 'fork_diagnose', 'worktree_refs_update', 'recover_ended_fork'].includes(e.event)) {
     if (e.agentId !== undefined || next.origin?.plugin !== 'engine') return {deny:'This Work operation requires the main session'}
     if (typeof e.lease_id !== 'string' || !e.lease_id || e.lease_id.length > 200) return {deny:'Exact lease_id required'}
@@ -3826,7 +3838,10 @@ const workspaceRepoCache = new Map()
 async function workspaceRepoRoot($, ...hints) {
   let repo = null
   try { repo = await $.session.repo() } catch {}
-  if (repo?.root) return repo.root
+  // A drive root returned by engine discovery is not the session repository.
+  // Probe the actual launch directory instead of sending that root to Git prepare.
+  const driveRoot = /^[A-Za-z]:[\\/]*$/
+  if (repo?.root && !driveRoot.test(repo.root)) return repo.root
   const dirs = []
   for (const hint of hints) if (typeof hint === 'string' && hint) dirs.push(hint)
   try { dirs.push(await $.session.cwd()) } catch {}
@@ -3839,7 +3854,8 @@ async function workspaceRepoRoot($, ...hints) {
     let root = null
     try {
       const r = await $.process.run(['git', '-C', dir, 'rev-parse', '--show-toplevel'], { timeoutMs: 15000 })
-      if (r?.exitCode === 0 && typeof r.stdout === 'string' && r.stdout.trim()) root = r.stdout.trim()
+      if (r?.exitCode === 0 && typeof r.stdout === 'string' && r.stdout.trim()
+          && !driveRoot.test(r.stdout.trim())) root = r.stdout.trim()
     } catch { root = null }
     workspaceRepoCache.set(dir, root)
     if (root) return root
@@ -3864,6 +3880,12 @@ async function workspaceRepoRoot($, ...hints) {
   } catch {}
   return null
 }
+async function workSpawnDirectory($, workspace) {
+  if (workspace?.path) return workspace.path
+  let cwd
+  try { cwd = await $.session.cwd() } catch {}
+  return cwd || await $.session.root()
+}
 async function parallelP0Spawn($) {
   // P0 is a separate first lane. Its durable intent/assignment bypasses enabled,
   // paused, approval, per-priority capacity and launch-rate gates in the backend;
@@ -3886,6 +3908,7 @@ async function parallelP0Spawn($) {
   const assignment = await parallelEvent($, { event:'p0_launch_assignment', intent_id:reserved.intent_id,
     lease_id:reserved.lease_id, dispatch_name:key }, { internal:true })
   const request = { scope, role:'worker', auto:true, ...reserved, ...assignment }
+  request.working_directory = await workSpawnDirectory($, request.workspace)
   parallelPending.set(key, request)
   const label = parallelItemLabel(request)
   const prompt = 'Execute exactly this P0 Work assignment immediately. Native fork context and permissions are inherited; '
@@ -3897,7 +3920,7 @@ async function parallelP0Spawn($) {
   let spawned
   try {
     spawned = await idleTrackedSpawn($, { subagentType:'fork', name:key, description:'Work ' + label,
-      cwd:request.workspace?.path || undefined, prompt })
+      cwd:request.working_directory, prompt })
   } catch (error) { spawned = { deny:String(error?.message || error) } }
   if (spawned?.deny) {
     try { await parallelEvent($, { event:'p0_launch_denied', intent_id:request.intent_id,
@@ -3964,6 +3987,7 @@ async function parallelDirectSpawn($, key, request) {
     const assignment = await parallelEvent($, { event:'p0_launch_assignment', intent_id:r.intent_id,
       lease_id:r.lease_id, dispatch_name:p0Key }, { internal:true })
     Object.assign(request, assignment, { scope, auto:true })
+    request.working_directory = await workSpawnDirectory($, request.workspace)
     parallelPending.set(p0Key, request)
     const p0Label = parallelItemLabel(request)
     const p0Prompt = 'Execute exactly this P0 Work assignment immediately. Native fork context and permissions are inherited; '
@@ -3974,7 +3998,7 @@ async function parallelDirectSpawn($, key, request) {
       lease_id:request.lease_id, dispatch_name:p0Key }, { internal:true })
     let p0Spawn
     try { p0Spawn = await idleTrackedSpawn($, { subagentType:'fork', name:p0Key, description:'Work ' + p0Label,
-      cwd:request.workspace?.path || undefined, prompt:p0Prompt }) }
+      cwd:request.working_directory, prompt:p0Prompt }) }
     catch (error) { p0Spawn = { deny:String(error?.message || error) } }
     if (p0Spawn?.deny) {
       try { await parallelEvent($, { event:'p0_launch_denied', intent_id:request.intent_id,
@@ -3998,6 +4022,7 @@ async function parallelDirectSpawn($, key, request) {
   const label = parallelItemLabel({ ...request, item_title: r.item_title || request.item_title,
     item_ref: r.item_ref ?? request.item_ref })
   if (request.role && !['worker','resume'].includes(request.role)) throw new Error('reviewer reservations are disabled; main reviews submitted results')
+  request.working_directory = await workSpawnDirectory($, request.workspace)
   const prompt = 'Execute exactly this approved Work assignment' + (request.role === 'resume' ? ' as required rework' : '')
     + '. Native fork context/model/permission are inherited. '
     + reworkHandoffWarning(request)
@@ -4025,7 +4050,7 @@ async function parallelDirectSpawn($, key, request) {
   let spawned
   try {
     spawned = await idleTrackedSpawn($, { subagentType: 'fork', name: key, description: 'Work ' + label,
-      cwd: r.workspace?.path || undefined, prompt })
+      cwd: request.working_directory, prompt })
   } catch (error) {
     if (rework) {
       reworkLaunches.set(request.lease_id, { name: key, state: 'unknown' })
@@ -4263,6 +4288,7 @@ async function parallelAgentSpawn($, e, next) {
     const label = parallelItemLabel({ ...request, item_title: r.item_title || request.item_title,
       item_ref: r.item_ref ?? request.item_ref })
     const dispatch = { ...e, description: 'Work ' + label,
+      cwd: await workSpawnDirectory($, r.workspace),
       prompt: e.prompt + '\nExecution lease: ' + r.lease_id
       + '; plan_version: ' + r.plan_version + '. Read work_parallel_status for your binding.' }
     // Reservation precedes native launch. If the host proves the launch itself

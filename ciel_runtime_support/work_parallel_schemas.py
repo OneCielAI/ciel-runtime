@@ -64,6 +64,11 @@ def schemas():
         "work_parallel_report": "Worker-only question/completion/handoff report. Requires the exact lease_id and one-use worker_token. Completion needs artifact+evidence; handoff needs a host-stored detail_digest. A question that waits outside the original fork must use detail.waiting_on (one normalized line, max 120) with detail.release_hint {condition, lookup} where lookup is the read-only task/message/file/CI/deadline evidence to verify. Pairless or malformed question_wait is refused before parking; never pass item_id, answer, approval, or execution authorization. A plain question may omit the release pair; external instruction is not approval. A successful report releases the fork slot; no session_id or host token.",
         "work_parallel_item_review": "Main-session only decision for a bounded pending completed item. Requires lease_id, decision (approve|rework), decision_id, evidence and expected_finalization_version. The host authenticates main; workers and forks are denied. Rework returns a host dispatch intent and never exposes a worker token to main.",
     }
+    descriptions["work_parallel_event"] += (
+        " For a parked fork without a workspace, use the prepare_parked_workspace call returned by "
+        "fork_diagnose. It verifies and prepares the exact lease's Git worktree without changing the "
+        "fork's cwd, attaching the lease, clearing a wait, or resuming execution."
+    )
     discovery_item_schema = {
         "type": "object",
         "properties": {

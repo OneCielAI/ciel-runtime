@@ -229,7 +229,14 @@ function writeTargets(tool, input, root) {
 }
 
 function allow(rule) { return { verdict: 'allow', rule } }
-function deny(rule, text) { return { verdict: 'deny', rule, reason: DENY + text } }
+function deny(rule, text) {
+  const hint = rule === 'target-relative' || rule === 'target-unknown' || rule === 'outside-worktree'
+    ? ' Retry with an explicit absolute target inside the assigned worktree.'
+    : rule === 'pre-bind' || rule === 'state-unreadable' || rule === 'board-unreadable'
+      ? ' Read work_parallel_status before retrying; if the binding or status is still missing, message main.'
+      : ' Message main with the lease ID and this reason. Main can run work_parallel_event with event=fork_diagnose and that lease ID.'
+  return { verdict: 'deny', rule, reason: DENY + text + hint }
+}
 function forkLabel(fork) {
   return fork.recognized ? 'this Work fork' : 'this unrecognized ciel-work fork' + (fork.name ? ' (' + fork.name + ')' : '')
 }

@@ -88,6 +88,7 @@ function host(respond) {
   }
   const $ = {
     session: { id: async () => state.session, model: async () => 'fixture-main', messages: async () => [],
+      cwd: async () => '/fixture-default', root: async () => '/fixture-default',
       send: async args => { (state.sent ||= []).push(args); return { isDelivered: true } },
       append: async args => { (state.appended ||= []).push(args); return {uuid:'append-fixture'} } },
     prompt: { submit: async args => { (state.submitted ||= []).push(args); return {} } },

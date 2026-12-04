@@ -1446,6 +1446,8 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual("started", result["run"]["dispatch"])
         self.assertEqual("host-9", result["run"]["agent_id"])
         self.assertIn('"lease_id":"L9"', result["spawned"]["prompt"])
+        self.assertEqual('/fixture-default', result['spawned']['cwd'])
+        self.assertIn('"working_directory":"/fixture-default"', result['spawned']['prompt'])
 
     def test_work_parallel_run_spawn_denial_releases_and_keeps_item(self):
         result = self.lifecycle(self.run_scenario("parallel-direct-spawn-denied-releases"))
