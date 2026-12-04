@@ -883,10 +883,8 @@ class MainReviewTests(unittest.TestCase):
         self.call("event", {}, event="resume", lease_id=lease_id,
                   plan_version=plan_version, evidence="Ticket 227 answered yes")
         self.assertEqual("running", self.store.read()["leases"][lease_id]["state"])
-        self.assertIn("lease가 waiting_input이면 그 포크가 실제로 기다리는 원래 답",
-                      prompts.DEFAULTS["gate_actor"])
-        self.assertIn("명시적으로 제공된 원래 답으로 검증한 경우에 한해 해제합니다",
-                      prompts.DEFAULTS["gate_recheck"])
+        self.assertIn("메인에게만 보고", prompts.DEFAULTS["gate_actor"])
+        self.assertIn("읽기 전용", prompts.DEFAULTS["gate_recheck"])
 
     def test_question_wait_is_not_faked_from_missing_or_malformed_detail(self):
         doc, item_three = self.board.transaction(

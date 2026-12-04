@@ -35,7 +35,7 @@ const $ = {
   session:{model:async()=>'fixture-main',id:async()=>'parent',
     append:async args=>{appended.push(args.message.content[0].text); return {uuid:'append-'+appended.length}},
     send:async()=>({isDelivered:true})},
-  prompt:{submit:async args=>{submitted.push(args.text); return {}}},
+  prompt:{compose:async()=>({sections:[{text:'Fixture system prompt'}]}),submit:async args=>{submitted.push(args.text); return {}}},
   mcp:{connect:async()=>({}),call:async(server,name,args)=>{
     let value = {}
     if (name === 'work_side_claim') {

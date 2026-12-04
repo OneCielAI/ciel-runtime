@@ -308,13 +308,11 @@ class SilentForkMcpTests(unittest.TestCase):
                 "expected_version": claimed["workload"]["version"]}, host)
             self.assertFalse(resolved["error"], resolved)
             result = json.loads(resolved["text"])["result"]
-            self.assertEqual([("S1", "silent", iso(self.stopped_at), "tool_use:Bash")],
-                             [(row["lease_id"], row["kind"], row["since"], row["last"])
-                              for row in result["stall_notices"]])
+            self.assertNotIn("stall_notices", result)
+            self.assertTrue(result["ask_main"])
+            self.assertIn("silent", result["reply"])
             node = next(n for n in self.store.read()["nodes"] if n["id"] == self.leaf)
-            self.assertIn("lease S1 silent since " + iso(self.stopped_at), node["note"])
-            # Told: the next check no longer lists it.
-            self.assertEqual([], silent.silent_forks(self.ledger.read()["leases"], SCOPE, self.store.read()))
+            self.assertNotIn("lease S1 silent since", node["note"])
 
 
 if __name__ == "__main__":

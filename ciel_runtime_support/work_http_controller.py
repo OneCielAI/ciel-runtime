@@ -722,8 +722,9 @@ class WorkHttpController:
     def _operator_effect(self, identity: str, action: str, body: dict[str, Any], source: str = "rest") -> Any:
         if action == "gate_check_run":
             from .work_gate_check import request_report
-            return request_report(self.services.state_dir, identity, self._store(identity).read_snapshot(),
-                                  self.services.load_config(), body)
+            from .side_intake_inbox import SideIntakeInbox
+            return request_report(identity, self._store(identity).read_snapshot(), self.services.load_config(),
+                                  body, receive=SideIntakeInbox(self.services.state_dir, identity).receive)
         if action.startswith("workflow_"):
             from .work_workflow_http import effect as workflow_effect
             return workflow_effect(self, identity, action, body, source)

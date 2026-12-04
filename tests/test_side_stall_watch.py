@@ -101,7 +101,7 @@ class StalledForkUnitTests(unittest.TestCase):
         event = gate.tick_event({}, [], tick[1], NOW, stalled=stalled)
         self.assertIn("멈춘 포크", event["text"])
         self.assertIn("lease L1", event["text"])
-        self.assertIn("stall_notices", event["text"])
+        self.assertIn("읽기 전용", event["text"])
         self.assertEqual(["L1", "L3"], event["stalled"])
 
 
@@ -230,12 +230,12 @@ class StallWatchMcpTests(unittest.TestCase):
                 "expected_version": claimed["workload"]["version"]}, host)
         self.assertFalse(resolved["error"], resolved)
         result = json.loads(resolved["text"])["result"]
-        self.assertEqual(["L1"], [row["lease_id"] for row in result["stall_notices"]])
+        self.assertNotIn("stall_notices", result)
+        self.assertTrue(result["ask_main"])
         node = next(n for n in self.store.read()["nodes"] if n["id"] == self.leaf)
-        self.assertIn("Side stall notice (event ", node["note"])
-        # Told: the next check no longer lists it.
-        rows = gate.stalled_forks(self.ledger.read()["leases"], SCOPE, self.store.read())
-        self.assertEqual([], rows)
+        self.assertNotIn("Side stall notice (event ", node["note"])
+        self.assertEqual("production release 0.4.509 deployed", node["waiting_on"])
+
 
 
 if __name__ == "__main__":

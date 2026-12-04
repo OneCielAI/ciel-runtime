@@ -513,7 +513,8 @@ class GateCheckMcpTests(unittest.TestCase):
         _, wait = self._waiting()
         self.config['work_gate_check'] = {'minutes': 0}
         before = self.store.read()
-        first = gate.request_report(self.root, self.identity, before, self.config, {'prompt': 'List exact CI attempt.'})
+        receive = SideIntakeInbox(self.root, self.identity).receive
+        first = gate.request_report(self.identity, before, self.config, {'prompt': 'List exact CI attempt.'}, receive=receive)
         self.assertTrue(first['queued'])
         self.assertEqual(1, first['gate_count'])
         row = SideIntakeInbox(self.root, self.identity)._load(first['receipt_id'])
@@ -524,7 +525,7 @@ class GateCheckMcpTests(unittest.TestCase):
         self.assertEqual(0, gate.minutes(self.config))
         self.config['work_side_intake']['enabled'] = False
         with self.assertRaisesRegex(tree.WorkPlanError, 'side intake must be enabled'):
-            gate.request_report(self.root, self.identity, before, self.config, {})
+            gate.request_report(self.identity, before, self.config, {}, receive=receive)
 
     def test_settings_row_and_set_on_shared_path(self):
         from ciel_runtime_support.work_live_settings import known_keys, settings

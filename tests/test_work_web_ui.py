@@ -119,7 +119,7 @@ class WorkWebUiTests(unittest.TestCase):
         # A feature reachable only through REST is not finished (UI exposure rule).
         from ciel_runtime_support.work_application import openapi_document
         rest = {path.rsplit("/", 1)[1] for path in openapi_document()["paths"] if "/commands/" in path}
-        ui = set(re.findall(r"command\('([a-z-]+)'", self.html))
+        ui = set(re.findall(r"(?:command\('|request\('/commands/)([a-z-]+)'", self.html))
         self.assertEqual(set(), rest - ui)
         self.assertEqual(set(), ui - rest)
 

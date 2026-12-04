@@ -160,7 +160,8 @@ DEFAULTS: dict[str, str] = {
     "gate_recheck": (
         '우선순위 순서대로 각 조건을 최신 원본에서 읽기 전용으로 대조하십시오. '
         'CI·배포는 저장소, PR, head SHA, run 및 시도를 대조하고, 승인 범위가 조건 전체를 충족하는지 확인하십시오. '
-        'lease 부재, 과거 성공, 새 글 없음은 해제 증거가 아닙니다. 접근할 수 없다면 시도와 한계를 보고하십시오.'),
+        'lease 부재, 과거 성공, 새 글 없음은 해제 증거가 아닙니다. 접근할 수 없다면 시도와 한계를 보고하십시오. '
+        '스레드 전체나 이력은 읽지 마십시오.'),
     # work_node_update reply when a title or note edit returned an executing
     # goal to planning (Andy_Main 2026-11-27, n2976: no fork, no word of why).
     "scope_planning": (

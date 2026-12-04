@@ -528,11 +528,9 @@ def tick_event(config: Mapping[str, Any], rows: list[dict[str, Any]], current: s
             "gates": event["gates"], "parked": parked_ids, "stalled": stalled_ids, "interval_minutes": interval}
 
 
-def request_report(state_dir, identity, doc, config, body):
+def request_report(identity, doc, config, body, *, receive):
     """Queue a bounded, fresh report without changing the periodic schedule."""
     from uuid import uuid4
-
-    from .side_intake_inbox import SideIntakeInbox
     from .work_plan_tree import WorkPlanError
 
     if set(body) - {"session_id", "operation_id", "prompt"}:
@@ -551,7 +549,7 @@ def request_report(state_dir, identity, doc, config, body):
     text = "Ciel 게이트 재확인 (일회성 운영자 검사; 읽기 전용).\n" + text.split("\n", 1)[1]
     if prompt.strip():
         text += "\n일회성 조사 지침 (읽기 전용 및 메인 보고 계약을 변경하지 않음):\n" + prompt.strip()
-    receipt = SideIntakeInbox(state_dir, identity).receive(
+    receipt = receive(
         text, EVENT_PREFIX + "manual:" + uuid4().hex, route={"source_kind": "gate_check"})
     return {"queued": True, "state": "received", "receipt_id": receipt["receipt_id"],
             "gate_count": len(included), "remaining": len(rows) - len(included)}
