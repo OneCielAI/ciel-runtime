@@ -86,7 +86,7 @@ class GateCheckUnitTests(unittest.TestCase):
         text = gate.event_text(gate.gates(store.read()), 5)
         self.assertNotIn("action advise", text)
         self.assertNotIn("advise", DEFAULT_SIDE_INSTRUCTION)
-        self.assertIn("그 노드에 action update, kind request,", text)
+        self.assertIn("읽기 전용", text)
         with self.assertRaisesRegex(tree.WorkPlanError, "a request must create, update or prioritize Work"):
             validate({"action": "advise", "kind": "request", "item_id": ids["blocked"], "summary": "s", "reply": "r"})
         key = hashlib.sha256(b"gate-blocker").hexdigest()
@@ -152,7 +152,7 @@ class GateCheckUnitTests(unittest.TestCase):
         self.assertLess(text.index('[P1] ' + p1_wait), text.index('- ' + a_wait))
         self.assertIn('메인이 바쁠 때도 동작', text)
         self.assertNotIn('while main is idle', text)
-        self.assertIn('유실됐을 수 있는 사람의 승인이나 답변', text)
+        self.assertIn('최신 원본', text)
         # A priority reader that fails keeps the canonical order.
         def broken(goal):
             raise OSError('ledger unreadable')
@@ -168,7 +168,7 @@ class GateCheckUnitTests(unittest.TestCase):
         self.assertTrue(first['event_key'].startswith('gate-check:' + first['digest'] + ':'))
         self.assertEqual([ids['wait'], ids['blocked']], first['gates'])
         self.assertIn('대기 조건: CI run 42 green', first['text'])
-        self.assertIn('release_waits', first['text'])
+        self.assertNotIn('release_waits', first['text'])
         state = {'at': first['at'], 'digest': first['digest']}
         self.assertIsNone(gate.due(config, store.read(), state, now=1000.0 + 299))
         # A changed gate set inside the interval still waits for the interval.
@@ -416,10 +416,10 @@ class GateCheckMcpTests(unittest.TestCase):
             'expected_version': claimed['workload']['version']}, host)
         self.assertFalse(resolved['error'], resolved)
         result = json.loads(resolved['text'])['result']
-        self.assertEqual([{'id': wait, 'waiting_on': 'CI run 42 green'}],
-                         [{'id': r['id'], 'waiting_on': r['waiting_on']} for r in result['released_waits']])
+        self.assertTrue(result['ask_main'])
+        self.assertNotIn('released_waits', result)
         doc = self.store.read()
-        self.assertEqual('', next(n for n in doc['nodes'] if n['id'] == wait).get('waiting_on', ''))
+        self.assertEqual('CI run 42 green', next(n for n in doc['nodes'] if n['id'] == wait)['waiting_on'])
         # No person sent it: no side review row for main, and no source reply.
         self.assertNotIn(claimed['receipt_id'], doc.get('side_reviews', {}))
         prepared = json.loads(self.invoke('work_side_reply', {'receipt_id': claimed['receipt_id'],
@@ -429,7 +429,7 @@ class GateCheckMcpTests(unittest.TestCase):
         notice = self.notice(claimed['receipt_id'])
         self.assertEqual('claimed', notice['state'])
         self.assertTrue(self.notice(claimed['receipt_id'])['state'].startswith('already_'))
-        self.assertEqual('no_gates', self.check()['reason'])
+        self.assertFalse(self.check()['queued'])
 
     def test_gate_cannot_release_a_wait_whose_hint_changed_after_scheduling(self):
         _, item = self._waiting()
@@ -442,9 +442,9 @@ class GateCheckMcpTests(unittest.TestCase):
             'action': 'update', 'kind': 'request', 'item_id': item, 'summary': 'attempt 1 passed',
             'reply': 'checked', 'release_waits': [{'id': item, 'waiting_on': 'CI run 42 green'}]},
             'expected_version': claimed['workload']['version']}, host)['result']
-        self.assertEqual([{'id': item, 'reason': 'gate absent or changed since scheduled check'}],
-                         result['unreleased_waits'])
+        self.assertTrue(result['ask_main'])
         self.assertNotIn('released_waits', result)
+        self.assertEqual('CI run 42 green', next(n for n in self.store.read()['nodes'] if n['id'] == item)['waiting_on'])
 
     def test_next_round_waits_for_the_last_and_then_the_interval(self):
         import time as clock
@@ -492,7 +492,7 @@ class GateCheckMcpTests(unittest.TestCase):
         record.write_text(json.dumps(row), encoding='utf-8')
         self.assertTrue(self.check()['queued'])
 
-    def test_no_change_answer_wakes_nobody(self):
+    def test_no_change_report_does_not_edit_board(self):
         self._waiting()
         queued = self.check()
         claimed = self.claim('actor')
@@ -503,11 +503,28 @@ class GateCheckMcpTests(unittest.TestCase):
             'reply': 'gh run 42 still in_progress'}, 'expected_version': claimed['workload']['version']}, host)
         self.assertFalse(resolved['error'], resolved)
         result = json.loads(resolved['text'])['result']
-        self.assertEqual('not_required', result['handoff'])
+        self.assertTrue(result['ask_main'])
         self.assertNotIn('released_waits', result)
         doc = self.store.read()
         self.assertNotIn(queued['receipt_id'], doc.get('side_reviews', {}))
         self.assertNotIn(queued['receipt_id'], doc.get('side_handoffs', {}))
+
+    def test_manual_gate_report_at_zero_interval_only_queues_current_waits(self):
+        _, wait = self._waiting()
+        self.config['work_gate_check'] = {'minutes': 0}
+        before = self.store.read()
+        first = gate.request_report(self.root, self.identity, before, self.config, {'prompt': 'List exact CI attempt.'})
+        self.assertTrue(first['queued'])
+        self.assertEqual(1, first['gate_count'])
+        row = SideIntakeInbox(self.root, self.identity)._load(first['receipt_id'])
+        self.assertIn('List exact CI attempt.', row['text'])
+        self.assertIn(wait, row['text'])
+        self.assertEqual('gate_check', row['route']['source_kind'])
+        self.assertEqual(before, self.store.read())
+        self.assertEqual(0, gate.minutes(self.config))
+        self.config['work_side_intake']['enabled'] = False
+        with self.assertRaisesRegex(tree.WorkPlanError, 'side intake must be enabled'):
+            gate.request_report(self.root, self.identity, before, self.config, {})
 
     def test_settings_row_and_set_on_shared_path(self):
         from ciel_runtime_support.work_live_settings import known_keys, settings

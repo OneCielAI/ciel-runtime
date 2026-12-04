@@ -130,12 +130,20 @@ TEXTS: dict[str, str] = {
         "Ciel Work stopped: the plan is ready and waits for your approval before execution. Ask the model to "
         "execute it (you approve in the Work dialog) or request changes. /work-mode tree"),
     'mod_stop_recheck_waits': (
-        "No Work fork is active after dispatch. Recheck these waits once before stopping: {waits}. "
+        "No Work fork is active after dispatch. Recheck the board once before stopping. "
+        "This preview is not exhaustive: {waits}. Use work_status with all_goals=true (text) to find the active "
+        "and queued goals, then read each unfinished goal with work_status using root_id and detail=true. "
+        "Report every waiting or blocked item, including inherited holds, with its Work ID, title, exact "
+        "blocking condition, and the signal or evidence needed to proceed. If any goal or item could not be read, "
+        "state the coverage gap rather than claiming the list is complete. "
         "Use the newest authoritative evidence available (linked thread, PR or CI status, result receipt, or local records). "
         "If evidence proves a dependency is satisfied, clear that exact wait. If only a later step depends on it, "
         "separate the already-approved independent step and leave the true dependency on the later step. "
         "Preserve unverified waits and approval boundaries. Do not duplicate active work or restart a blocked operation. "
-        "If nothing can move, report the exact missing signal and stop without polling."),
+        "If nothing can move, first publish this report in the main conversation, then call "
+        "mcp__ciel-runtime-router__compact_session once with reason 'Work idle after blocker inventory'. "
+        "A queued result is not completed compaction. If the tool is unavailable, say so and stop without polling. "
+        "Do not request compaction if a Work fork has started or work can now proceed."),
     # Wake prompt after a workflow host message.
     # Wake prompt for an idle main after the side actor's escalation notice
     # (ask_main, a complaint included); {id} is the event ref, {source} its source line.

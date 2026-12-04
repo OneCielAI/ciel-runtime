@@ -94,7 +94,7 @@ class ParkedForkUnitTests(unittest.TestCase):
         self.assertIn('MAIN DECISION 13:16Z: merge now', text)
         self.assertEqual(['L1', 'L6'], sorted(event['parked']))
         # The managed instructions tell the side how to answer them.
-        self.assertIn('fork_answers', text)
+        self.assertIn('읽기 전용', text)
 
 
 class ForkAnswerDecisionTests(unittest.TestCase):
@@ -186,7 +186,7 @@ class ParkedForkMcpTests(unittest.TestCase):
             value = json.loads(''.join(pages))
         return value
 
-    def test_a_parked_question_is_checked_and_answered_without_main(self):
+    def test_a_parked_question_is_reported_to_main_without_answering_worker(self):
         with patch('ciel_runtime_support.work_parallel_mcp.ledger', return_value=self.ledger), \
                 patch('ciel_runtime_support.work_parallel_mcp.finalization', return_value=self.reviews):
             queued = json.loads(self.invoke('work_side_gate_check', {'idle': True, 'forks_running': 0})['text'])
@@ -204,19 +204,17 @@ class ParkedForkMcpTests(unittest.TestCase):
                 'expected_version': claimed['workload']['version']}, host)
         self.assertFalse(resolved['error'], resolved)
         result = json.loads(resolved['text'])['result']
-        self.assertEqual(['L1'], [row['lease_id'] for row in result['fork_answers']])
-        self.assertEqual(self.leaf, result['fork_answers'][0]['item_id'])
+        self.assertNotIn('fork_answers', result)
+        self.assertTrue(result['ask_main'])
         self.assertNotIn(claimed['receipt_id'], self.store.read().get('side_reviews', {}))
 
 
 class ParkedForkPromptTests(unittest.TestCase):
-    def test_both_side_instructions_say_how_to_answer_a_parked_fork(self):
+    def test_gate_actor_reports_parked_questions_without_answering(self):
         from ciel_runtime_support.work_workflow_prompts import DEFAULTS
-        for name in ('gate_actor', 'gate_recheck'):
-            text = DEFAULTS[name]
-            self.assertIn('질문으로 멈춘 포크', text, name)
-            self.assertIn('fork_answers', text, name)
-            self.assertIn('ask_main', text, name)
+        self.assertIn('포크 질문', DEFAULTS['gate_actor'])
+        self.assertIn('ask_main=true', DEFAULTS['gate_actor'])
+        self.assertNotIn('fork_answers', DEFAULTS['gate_actor'])
 
 
 if __name__ == '__main__':

@@ -2029,7 +2029,9 @@ export async function pollSide($, identity) {
     // main's own system prompt and every tool main has (its MCP servers
     // included), registered as this plugin's agent type. "fork" (default)
     // inherits main's whole conversation. A failed registration keeps fork.
-    const agentType = settings.session === 'fresh' && await freshSideType($) ? FRESH_SIDE_TYPE : 'fork'
+    const gateCheck = event.route?.source_kind === 'gate_check'
+    const agentType = (gateCheck || settings.session === 'fresh') && await freshSideType($) ? FRESH_SIDE_TYPE : 'fork'
+    if (gateCheck && agentType === 'fork') throw new Error('Fresh gate-check actor unavailable; no fork fallback')
     const mainTranscript = await mainTranscriptPath($)
     // Waiting items this event concerns (Andy 2026-11-27 #162105): named in the
     // prompt with the rule, and held to it at the answer (requireWaitCheck).
@@ -2739,7 +2741,7 @@ async function commitProposal($,actor,event,proposal,sentVia,usage) {
     // User 2026-11-25: an instruction the side does not act on reaches main
     // with the original message (readable text, never the raw envelope), not
     // only the side's summary. A relay already carries it in its own body.
-    const askOriginal = asks && !value.result.relay?.item_id && event.route?.source_kind !== 'turn_investigation'
+    const askOriginal = asks && !value.result.relay?.item_id && !['gate_check', 'turn_investigation'].includes(event.route?.source_kind)
       ? '\nOriginal message:\n'+(event.relay_target_text || relayMessage(event.text)) : ''
     const askText = asks ? (typeof value.main_notice === 'string' && value.main_notice
       ? value.main_notice
@@ -2758,7 +2760,7 @@ async function commitProposal($,actor,event,proposal,sentVia,usage) {
       void notifyReleased($,actor.identity,event,value.result,withExtra,aloneExtra).catch(fallbackNotice)
     // Main's turn-end check (user 2026-11-18): the side delivers its result to
     // main. A release already told main through notifyReleased.
-    else if (event.route?.turn_end === true && value.result && !value.result.duplicate) {
+    else if (event.route?.turn_end === true && event.route?.source_kind !== 'gate_check' && value.result && !value.result.duplicate) {
       const said = line(value.result.reply || value.result.summary,600)
       if (said && !/^["']?(nothing to do|할\s*일\s*없음)["']?\.?$/i.test(said))
         void noticeToMain($,actor.identity,event.receipt_id,withExtra('Ciel side (after your turn): '+said)).catch(() => {})

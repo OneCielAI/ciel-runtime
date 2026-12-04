@@ -413,7 +413,7 @@ class WorkHttpController:
             "side_review", "side_handoff", "side_reply_retry",
             "side_wake_retry", "side_notice_retry", "side_reappend_retry", "review_reappend_retry", "side_drain",
             "side_discard_failed", "operation_reconcile", "operation_release",
-            "workflow_resolve", "workflow_delegate", "workflow_prompt_set", "workflow_prompt_reset")}
+            "workflow_resolve", "workflow_delegate", "workflow_prompt_set", "workflow_prompt_reset", "gate_check_run")}
         # The same operator command at the side view's own path (2026-11-18).
         if path == "/ca/work/api/v1/side/discard-failed":
             return self._post_operator(handler, "side_discard_failed", body)
@@ -604,7 +604,7 @@ class WorkHttpController:
     RECEIPT_SUMMARY_KEYS = ("lease_id", "item_id", "receipt_id", "event_id", "key", "state", "decision",
                             "version", "finalization_version", "stranded_version", "review_journal",
                             "attempt", "launch_ref", "owner_state", "priority", "changed", "replayed",
-                            "replacement_generation", "revision", "admitted")
+                            "replacement_generation", "revision", "admitted", "queued", "gate_count", "remaining")
     _RECEIPT_WORD = re.compile(r"[A-Za-z0-9_.:-]{1,64}\Z")
 
     @classmethod
@@ -720,6 +720,10 @@ class WorkHttpController:
                 "replayed": False, "result": result}
 
     def _operator_effect(self, identity: str, action: str, body: dict[str, Any], source: str = "rest") -> Any:
+        if action == "gate_check_run":
+            from .work_gate_check import request_report
+            return request_report(self.services.state_dir, identity, self._store(identity).read_snapshot(),
+                                  self.services.load_config(), body)
         if action.startswith("workflow_"):
             from .work_workflow_http import effect as workflow_effect
             return workflow_effect(self, identity, action, body, source)

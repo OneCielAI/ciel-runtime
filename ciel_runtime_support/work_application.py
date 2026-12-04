@@ -704,7 +704,7 @@ def openapi_document() -> dict[str, Any]:
                 "parallel-launch-resolve", "ledger-archive-preview", "ledger-archive-apply", "worktree-refs-update",
                 "parallel-legacy-accept", "side-review", "side-handoff", "side-reply-retry", "side-wake-retry",
                 "side-notice-retry", "side-reappend-retry", "review-reappend-retry", "side-drain",
-                "side-discard-failed", "operation-reconcile", "operation-release")
+                "side-discard-failed", "gate-check-run", "operation-reconcile", "operation-release")
     paths: dict[str, Any] = {
         f"/ca/work/api/v1/{name}": {"get": {"summary": f"Read current-session Work {name}"}}
         for name in reads
@@ -946,6 +946,8 @@ OPERATOR_BODIES: dict[str, Any] = {
                                            "never retried, not forwarded to main, kept for audit. A receipt with a "
                                            "live lease is skipped. Returns discarded, skipped_leased, "
                                            "already_terminal. Also POST /ca/work/api/v1/side/discard-failed."},
+    "gate-check-run": {**_obj((), prompt={"type": "string", "maxLength": 2000}),
+                       "description": "Queue one fresh read-only gate report for main. Does not change the schedule or release waits."},
     "side-drain": {**_obj((), limit={"type": "integer", "minimum": 1, "maximum": 100, "default": 10}),
                    "description": "The console side drain without admission: the newest side receipts as "
                                   "redacted receipt details (GET /side/receipt shape). A read: not audited."},

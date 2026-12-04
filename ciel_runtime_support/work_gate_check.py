@@ -528,6 +528,35 @@ def tick_event(config: Mapping[str, Any], rows: list[dict[str, Any]], current: s
             "gates": event["gates"], "parked": parked_ids, "stalled": stalled_ids, "interval_minutes": interval}
 
 
+def request_report(state_dir, identity, doc, config, body):
+    """Queue a bounded, fresh report without changing the periodic schedule."""
+    from uuid import uuid4
+
+    from .side_intake_inbox import SideIntakeInbox
+    from .work_plan_tree import WorkPlanError
+
+    if set(body) - {"session_id", "operation_id", "prompt"}:
+        raise WorkPlanError("unsupported gate check fields")
+    prompt = body.get("prompt", "")
+    if not isinstance(prompt, str) or len(prompt) > 2000 or "\x00" in prompt:
+        raise WorkPlanError("gate check prompt must be at most 2000 characters")
+    if config.get("work_mode", True) is not True or (config.get("work_side_intake") or {}).get("enabled") is not True:
+        raise WorkPlanError("Work and side intake must be enabled to run a fresh gate check")
+    rows = gates(doc, effective_priority_for(identity))
+    if not rows:
+        return {"queued": False, "state": "no_gates"}
+    batch, _ = round_rows(rows, round_gates(config), None)
+    included = []
+    text = event_text(batch, minutes(config), included=included)
+    text = "Ciel 게이트 재확인 (일회성 운영자 검사; 읽기 전용).\n" + text.split("\n", 1)[1]
+    if prompt.strip():
+        text += "\n일회성 조사 지침 (읽기 전용 및 메인 보고 계약을 변경하지 않음):\n" + prompt.strip()
+    receipt = SideIntakeInbox(state_dir, identity).receive(
+        text, EVENT_PREFIX + "manual:" + uuid4().hex, route={"source_kind": "gate_check"})
+    return {"queued": True, "state": "received", "receipt_id": receipt["receipt_id"],
+            "gate_count": len(included), "remaining": len(rows) - len(included)}
+
+
 def due(config: Mapping[str, Any], doc: Mapping[str, Any], state: Mapping[str, Any] | None,
         *, now: float | None = None,
         priority: Callable[[Mapping[str, Any]], str] | None = None) -> dict[str, Any] | None:

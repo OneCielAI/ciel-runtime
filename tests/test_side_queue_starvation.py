@@ -195,10 +195,7 @@ class BlockerCheckActorTests(unittest.TestCase):
         from ciel_runtime_support import work_workflow_prompts as prompts
         with tempfile.TemporaryDirectory() as raw:
             text = prompts.effective(Path(raw), 'gate_actor')
-        # ask_main stays limited: main's pending reviews and, since 2026-11-23,
-        # a parked fork's question whose answer is recorded nowhere.
-        for phrase in ('블로커 확인 사이드 액터', '현재 상태를 직접',
-                       'ask_main은 메인 검수 대기와, 답이 기록되지 않은 포크 질문을 알릴 때만 씁니다', 'release_waits'):
+        for phrase in ('읽기 전용', '메인에게만 보고', 'ask_main=true'):
             self.assertIn(phrase, text)
         # Default instructions are workspace-neutral: no agent or person names.
         for name in ('Daniel', 'Andy', 'Celly', 'Bob', 'KOBE', 'Sarah', 'Eric', 'Grant', 'JUNNY', 'Prody'):
@@ -305,7 +302,7 @@ class ReviewPendingTests(unittest.TestCase):
         self.assertIn('메인 검수 대기: 포크 결과 2건', told)
         self.assertIn('n1097, n1074', told)
         self.assertNotIn('메인 검수 대기', gate.tick_event({}, rows, 'd', time.time())['text'])
-        self.assertIn('"ask_main": true', DEFAULTS['gate_actor'])
+        self.assertIn('ask_main=true', DEFAULTS['gate_actor'])
         # Andy 2026-11-19: 42 notices for 20 published reviews. submitted is a
         # result submission, not review readiness; only "메인 검수 대기" rows are.
         self.assertIn('lease가 submitted이면 결과가 제출된 것입니다. 검수 준비 완료를 뜻하지는 않습니다.', DEFAULTS['gate_actor'])

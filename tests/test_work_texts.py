@@ -80,8 +80,8 @@ class WorkTextsTests(unittest.TestCase):
         side = prompts.DEFAULTS['side_external_wait_routing']
         for phrase in ('head SHA', 'run ID', 'release_waits', 'relay', 'ask_main', 'work_status', '실행 승인'):
             self.assertIn(phrase, side)
-        gate = prompts.DEFAULTS['gate_actor']
-        for phrase in ('head SHA', 'run ID', 'release_hint.condition'):
+        gate = prompts.DEFAULTS['gate_recheck']
+        for phrase in ('head SHA', '조건 전체', '최신 원본'):
             self.assertIn(phrase, gate)
         with tempfile.TemporaryDirectory() as raw:
             state = Path(raw)

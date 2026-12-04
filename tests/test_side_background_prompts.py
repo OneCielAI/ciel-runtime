@@ -35,61 +35,15 @@ class SideBackgroundPromptTests(unittest.TestCase):
                 self.assertNotIn("그대로 물려받은 포크", text)
                 self.assertNotIn("이미 컨텍스트에 있습니다", text)
                 self.assertNotIn("물려받은 대화 기록에서", text)
-                if name != "side":
-                    self.assertIn("fresh", text)
-
-    def test_the_actor_instructions_name_the_session_mode_and_the_background_reads(self):
-        for name in ("gate_actor",):
-            text = INSTRUCTIONS[name]
-            with self.subTest(name=name):
-                self.assertIn('session_mode가 "fork"이면', text)
-                self.assertIn("main_transcript", text)
-                self.assertIn("output_mode count", text)
-                self.assertIn('".{0,300}<id>.{0,300}"', text)
-                self.assertIn("Read로 통째로 읽지 마십시오", text)
-                self.assertIn("root_id=<", text)
-                self.assertIn("detail=true", text)
-                self.assertIn("progress", text)
-
-    def test_every_gate_gets_one_verdict_and_unqueried_is_not_one(self):
-        for name in ("gate_actor", "gate_recheck"):
-            text = INSTRUCTIONS[name]
-            with self.subTest(name=name):
-                self.assertIn("게이트마다 판정 하나", text)
-                for verdict in ("해제:", "유지:", "확인 불가:"):
-                    self.assertIn(verdict, text)
-                self.assertIn('"미조회"는 판정이 아닙니다', text)
-                self.assertNotIn('"미조회"라고 적고', text)
-
-    def test_a_partial_approval_or_mains_narrowing_never_releases_a_wait(self):
-        self.assertIn('Work 직접 변경', INSTRUCTIONS['side'])
-        for name in ('gate_actor', 'gate_recheck'):
-            text = INSTRUCTIONS[name]
-            with self.subTest(name=name):
-                self.assertIn("범위 전체", text)
-                self.assertIn("범위를 좁히거나", text)
-
-    def test_a_stalled_fork_is_rechecked_and_told_to_main_once(self):
-        # User 2026-11-24: a fork or main only waiting, or stopped without an
-        # answer, is caught and told to main.
-        for name in ("gate_actor", "gate_recheck"):
-            text = INSTRUCTIONS[name]
-            with self.subTest(name=name):
-                self.assertIn("오래 멈춘 포크", text)
-                self.assertIn("stall_notices", text)
-                self.assertIn('"checked"', text)
-                self.assertIn('"needed"', text)
-                self.assertIn("조회하지 않고 넣지 마십시오", text)
-
-    def test_a_silent_running_fork_is_told_to_main_once(self):
-        # User 2026-11-24 (Prody n1200): a running fork whose transcript stopped
-        # growing is caught and told to main through stall_notices kind silent.
-        for name in ("gate_actor", "gate_recheck"):
-            text = INSTRUCTIONS[name]
-            with self.subTest(name=name):
-                self.assertIn("응답 없이 멈춘 포크", text)
-                self.assertIn('"silent"', text)
-                self.assertIn("포크에 메시지를 보내거나 중지하지 마십시오", text)
+    def test_gate_prompts_require_read_only_evidence_and_main_reporting(self):
+        actor = INSTRUCTIONS['gate_actor']
+        self.assertIn('메인에게만 보고', actor)
+        self.assertIn('충족/유지/확인 불가', actor)
+        self.assertIn('출처·관측 시각', actor)
+        self.assertIn('보드·승인·포크를 변경하지', actor)
+        rules = INSTRUCTIONS['gate_recheck']
+        for phrase in ('head SHA', '조건 전체', '최신 원본', '접근할 수 없다면'):
+            self.assertIn(phrase, rules)
 
     def test_a_status_or_spec_question_on_a_running_item_goes_to_its_fork(self):
         # User 2026-11-24: a status question or a spec change about an item a

@@ -743,7 +743,20 @@ def run(name, args, config, state_dir, identity, store):
         gate_check = (route.get('source_kind') == 'gate_check'
                       and str((row or {}).get('event_key') or '').startswith(GATE_CHECK_PREFIX))
         investigation = route.get('source_kind') == 'turn_investigation'
-        if investigation:
+        if gate_check:
+            # Treat the actor output as a report, never as an instruction to
+            # change the board, contact the source, or resume a worker.
+            summary = decision.get('summary')
+            reply = decision.get('reply')
+            if not isinstance(summary, str) or not summary.strip():
+                raise WorkPlanError('gate check report requires a summary')
+            if not isinstance(reply, str) or not reply.strip():
+                reply = summary
+            investigation_notice = 'Ciel side asks main — Work 대기 재검사 보고 (검토용, 상태 변경 없음):\n' + reply.strip()[:4000]
+            result = {'action': 'answer', 'kind': 'info', 'ask_main': True,
+                      'summary': summary.strip()[:2000], 'reply': investigation_notice}
+            changed = None
+        elif investigation:
             from .work_turn_investigation import InvestigationStore, format_report_notice, validate_decision
             try:
                 validate_decision(decision)
