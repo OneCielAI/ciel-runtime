@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import { startSide, pollSide, sideSpawnInput, sideTool, completeSide, suppressSide, sideReceipts, sideActors, sideMcpParity, readWorkMcp, hostJson, eventView, sideMainBusy, sideStopWake, sideRecordStopWake, sideWakeKnown, sidePromptSubmit, sidePromptPending, sidePromptTurnStart, sidePromptTurnComplete, sidePromptReassert, sidePromptRef, sideMainTurnStart, sideMainStep, sideMainFence, sideAppendStored, sideStopNotPresented, sideWakeRead, sideWakeReminded, sideReviewAppended, sideReviewDelivery, sideReviewRecheck, noticeToMain, questionToMain, sideParkedResume, sideThreadReadAfter, sideWorkflowApproved, sideApprovalRead, sidePersonInput } from './side-intake.js'
+import { startSide, pollSide, sideSpawnInput, sideTool, completeSide, suppressSide, sideReceipts, sideActors, sideMcpParity, readWorkMcp, callWorkMcp, recoverWorkMcpFailure, resetWorkMcpRecovery, hostJson, eventView, sideMainBusy, sideStopWake, sideRecordStopWake, sideWakeKnown, sidePromptSubmit, sidePromptPending, sidePromptTurnStart, sidePromptTurnComplete, sidePromptReassert, sidePromptRef, sideMainTurnStart, sideMainStep, sideMainFence, sideAppendStored, sideStopNotPresented, sideWakeRead, sideWakeReminded, sideReviewAppended, sideReviewDelivery, sideReviewRecheck, noticeToMain, questionToMain, sideParkedResume, sideThreadReadAfter, sideWorkflowApproved, sideApprovalRead, sidePersonInput } from './side-intake.js'
 import { T, setTextOverrides } from './texts.generated.js'
 
 // Router is authoritative; this cache is display-only and never persisted.
@@ -639,7 +639,7 @@ function promptSummary(s) {
     detail: 'work_status(root_id=...) on demand; raw user messages remain in native history' }
 }
 async function planText($, rootId = null) {
-  return textOf(await $.mcp.call('ciel-runtime-router', 'work_status', { format: 'text', ...(rootId ? { root_id: rootId } : {}), session_id: await sessionId($) }))
+  return textOf(await callWorkMcp($, 'work_status', { format: 'text', ...(rootId ? { root_id: rootId } : {}), session_id: await sessionId($) }))
 }
 function clipped(value, limit) {
   const text = String(value || '').replace(/[\x00-\x1f\x7f-\x9f]/g, ' ').replace(/\s+/g, ' ').trim()
@@ -681,7 +681,7 @@ async function moveRoot($, id, offset, origin) {
   const index = roots.findIndex(n => n.id === id)
   if (index < 0 || index + offset < 0 || index + offset >= roots.length) return
   try {
-    textOf(await $.mcp.call('ciel-runtime-router', 'work_reorder', {
+    textOf(await callWorkMcp($, 'work_reorder', {
       root_id: id, position: index + offset + 1, user_requested: true,
       expected_version: s.version, session_id: origin }))
     await openDetails($, null, origin)
@@ -692,7 +692,7 @@ async function focusItems($, ids, origin) {
   const s = await refresh($)
   if (!s?.enabled || await sessionId($) !== origin) return
   try {
-    textOf(await $.mcp.call('ciel-runtime-router', 'work_focus', {
+    textOf(await callWorkMcp($, 'work_focus', {
       node_ids: ids, user_requested: true, expected_version: s.version, session_id: origin }))
     await openDetails($, null, origin)
   } catch { try { $.ui.toast('Work focus changed or is unavailable; refresh and try again.') } catch {} }
@@ -1874,7 +1874,7 @@ async function workToolCall($, e, next) {
       // B6) reads only the attestation. The credential stays out of the result.
       let reply
       try {
-        reply = await $.mcp.call('ciel-runtime-router', 'work_execute', { session_id: approvalSession,
+        reply = await callWorkMcp($, 'work_execute', { session_id: approvalSession,
           expected_version: current.version, user_confirmed: true,
           ...(targetRoot && targetRoot !== s.active_root?.id ? { root_id: targetRoot } : {}),
           _host: { ...await hostCredential($), internal: true, user_confirmed: true } })
@@ -1901,7 +1901,7 @@ async function workToolCall($, e, next) {
       ? input.operation_id : crypto.randomUUID().replaceAll('-', '')
     let reply
     try {
-      reply = await $.mcp.call('ciel-runtime-router', 'work_priority_command', {
+      reply = await callWorkMcp($, 'work_priority_command', {
         session_id:await sessionId($), command:name, payload:{ ...input, operation_id:operationId },
         _host:{ ...await hostCredential($), internal:true } })
     } finally { await refresh($) }
@@ -3017,7 +3017,7 @@ async function parallelCall($, name, args = {}, observed = {}, scope = null) {
   const identity = scope || await sessionId($)
   const request = { ...args, session_id: identity, _host: { ...observed, ...credential } }
   const send = () => HOST_READS.has(name) ? readWorkMcp($, name, request)
-    : $.mcp.call('ciel-runtime-router', name, request)
+    : callWorkMcp($, name, request)
   let r
   try { r = await send() }
   catch (error) {
@@ -3375,7 +3375,7 @@ async function recoverParkedWorker($, args) {
         throw new Error('To clear a verified wait, provide the answer and current board version from fork_diagnose')
       const credential = await hostCredential($)
       if (lifecycle !== starts || await sessionId($) !== identity) throw new Error('Work host changed; diagnose again')
-      const updated = await $.mcp.call('ciel-runtime-router', 'work_node_update', {
+      const updated = await callWorkMcp($, 'work_node_update', {
         session_id:identity, id:current.lease.item_id, clear_wait:true, expected_version:args.expected_board_version,
         _host:credential })
       if (!updated || updated.isError) throw new Error(routerText(updated) || 'Wait update not confirmed')
@@ -6290,6 +6290,7 @@ export function register(on) {
     await $.command.register({ name: 'work-mode', description: 'Work mode: summary, help, keyboard inspector, tree, raw status, discard failed side receipts',
       argumentHint: '[help|view|tree|status|settings [key=value]|discard-failed [category]|recover-review <lease_id>]', immediate: true })
     cancelIdleReminder(); idleReminderSubmission = null
+    resetWorkMcpRecovery()
     const ticket = ++starts
     // A released wait resumes its parked worker from the host first (Stage 3);
     // side-intake.js calls this closure, bound to this session, with no $.
@@ -6553,12 +6554,21 @@ export function register(on) {
     if (arg === 'summary') return { text: summary(s) }
     return { text: 'Ciel Work mode\n' + JSON.stringify(s, null, 2) }
   })
-  on('tool.call', async ($, e, next) => parallelToolCall($, e, next))
+  on('tool.call', async ($, e, next) => {
+    try { return await parallelToolCall($, e, next) }
+    catch (error) {
+      if (e.tool.startsWith(PREFIX)) {
+        try { await recoverWorkMcpFailure($, error, await sessionId($)) } catch {}
+      }
+      throw error
+    }
+  })
   // Another plugin's $.session.send to a Work fork (the revival fence above).
   on('session.send', async ($, e, next) => parallelSessionSend($, e, next))
   // Shell authority stays with the native host, even when the Work board is offline.
   on('tool.check', async ($, e, next) => parallelToolCheck($, e, next))
   on('session.end', async ($, e, next) => {
+    resetWorkMcpRecovery()
     cancelIdleReminder(); idleReminderSubmission = null
     stopIdleRefresh(); stopGateCheck(); paneRecovery = null; interactive = false; working = false; clearNativePlanPaths(); starts++
     hostPhaseReady = false

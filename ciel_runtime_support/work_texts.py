@@ -121,6 +121,9 @@ TEXTS: dict[str, str] = {
         "수정·개발 계획, 검수 조건을 적고(work_node_update) 포크가 실행하게 두십시오. 포크 결과는 work_parallel_item_review로 검수합"
         "니다. 문서(docs/, *.md), 증거(.work-evidence/), 목업, 그리고 포크가 닿을 수 없는 세션 저장소 밖의 파일은 직접 쓸 수 있습니다. "
         "메인의 직접 수정이 꼭 필요하면 사용자가 Work 설정에서 '메인은 실행을 포크에 맡김'을 끄면 됩니다. 포크가 진행할 수 없을 때(작업트리 미배정, 반복 실패)는 work_parallel_event(event=main_takeover, lease_id, reason)로 그 아이템을 메인이 인수해 직접 수정하고, 끝나면 main_takeover_done으로 기록하십시오."),
+    'mod_mcp_recovered': 'Ciel Work MCP connection recovered after native reconnect',
+    'mod_mcp_recovery_exhausted': (
+        'Ciel Work MCP recovery exhausted after 2 reconnect attempts; /mcp reconnect ciel-runtime-router'),
     # Auto continue could not read the Work status.
     'mod_stop_unavailable': (
         "Ciel Work auto continue could not read the Work status, so unfinished items were not checked. /work-"

@@ -85,26 +85,89 @@ const retryableWorkReads = new Set([
   'work_status', 'work_parallel_status', 'work_proposal_status',
   'work_host_page', 'work_side_status', 'work_side_texts',
 ])
-const TRANSIENT_MCP_ERROR = /timed?\s*out|timeout|not connected|disconnected|connection closed|no connected MCP|ECONNREFUSED|ECONNRESET|EPIPE|ETIMEDOUT|socket hang up|fetch failed|unable to connect/i
+const TRANSIENT_MCP_ERROR = /timed?\s*out|timeout|not connected|disconnected|connection closed|no connected MCP|ECONNREFUSED|ECONNRESET|EPIPE|ETIMEDOUT|socket hang up|socket closed|unexpected EOF|EOFError|fetch failed|unable to connect/i
 const workReconnects = new Map()
-export async function readWorkMcp($, name, args) {
-  if (!retryableWorkReads.has(name)) throw new Error('Not a retryable Work read')
+const nativeReconnects = new Map()
+let reconnectEpoch = 0
+export function resetWorkMcpRecovery() {
+  reconnectEpoch++
+  workReconnects.clear()
+  nativeReconnects.clear()
+}
+export async function recoverWorkMcpFailure($, error, identity) {
+  const message = String(error?.message || '')
+  if (!/unauthori[sz]ed|forbidden|permission denied|401|403/i.test(message)
+      && TRANSIENT_MCP_ERROR.test(message)
+      && await identityOf($) === identity) queueNativeReconnect($, identity)
+}
+// command.run is queued until idle: never await it from a failing tool hook.
+// A single deferred job per conversation performs at most two actual redials.
+function queueNativeReconnect($, identity) {
+  if (nativeReconnects.has(identity)) return
+  const row = { attempts:0, epoch:reconnectEpoch }
+  nativeReconnects.set(identity, row)
+  $.clock.after(0, async () => {
+    try {
+      while (row.epoch === reconnectEpoch && row.attempts < 2 && await identityOf($) === identity) {
+        row.attempts++
+        try {
+          await $.command.run({command:'mcp', args:'reconnect ciel-runtime-router'})
+          if (row.epoch !== reconnectEpoch || await identityOf($) !== identity) return
+          // Only an actual read, not command text, proves recovery.
+          const token = await $.env.get('CIEL_RUNTIME_WORK_PARALLEL_HOST_TOKEN')
+          const result = await $.mcp.call('ciel-runtime-router','work_status',
+            {format:'json',projection:'phase',session_id:identity,_host:{token}})
+          const text = (result?.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n')
+          let snapshot
+          try { snapshot = JSON.parse(text) } catch {}
+          if (result && !result.isError && typeof snapshot?.enabled === 'boolean') {
+            nativeReconnects.delete(identity)
+            try { $.ui.log(T('mod_mcp_recovered')) } catch {}
+            return
+          }
+        } catch { /* A second redial is bounded; no write is replayed. */ }
+      }
+      try { $.ui.log(T('mod_mcp_recovery_exhausted')) } catch {}
+    } catch { /* Conversation ended; no recovery crosses the identity boundary. */ }
+  })
+}
+export async function callWorkMcp($, name, args) {
+  if (retryableWorkReads.has(name)) return readWorkMcp($, name, args)
   try { return await $.mcp.call('ciel-runtime-router', name, args) }
   catch (error) {
-    if (!TRANSIENT_MCP_ERROR.test(String(error?.message || ''))) throw error
-    if (await identityOf($) !== args.session_id) throw error
-    const key = String(args.session_id)
-    let retry = workReconnects.get(key)
-    if (!retry) {
-      retry = Promise.resolve().then(() => $.mcp.connect('ciel-runtime-router'))
-      workReconnects.set(key, retry)
-      const clear = () => { if (workReconnects.get(key) === retry) workReconnects.delete(key) }
-      void retry.then(clear, clear)
+    await recoverWorkMcpFailure($, error, args.session_id)
+    // An interrupted mutation has an unknown outcome. Reconnect, never replay it.
+    throw error
+  }
+}
+export async function readWorkMcp($, name, args) {
+  if (!retryableWorkReads.has(name)) throw new Error('Not a retryable Work read')
+  let server = 'ciel-runtime-router'
+  for (let attempt = 0; ; attempt++) {
+    try { return await $.mcp.call(server, name, args) }
+    catch (error) {
+      const message = String(error?.message || '')
+      if (/unauthori[sz]ed|forbidden|permission denied|401|403/i.test(message)
+          || !TRANSIENT_MCP_ERROR.test(message) || await identityOf($) !== args.session_id) throw error
+      if (attempt === 2) { queueNativeReconnect($, args.session_id); throw error }
+      const key = String(args.session_id)
+      let retry = workReconnects.get(key)
+      if (!retry) {
+        retry = Promise.resolve().then(() => $.mcp.connect('ciel-runtime-router'))
+        workReconnects.set(key, retry)
+        const clear = () => { if (workReconnects.get(key) === retry) workReconnects.delete(key) }
+        void retry.then(clear, clear)
+      }
+      let connection
+      try { connection = await retry } catch { queueNativeReconnect($, args.session_id); throw error }
+      if (await identityOf($) !== args.session_id) throw error
+      if (!connection?.isConnected) {
+        if (!['auth','disabled','policy','unapproved','unlisted'].includes(connection?.reason))
+          queueNativeReconnect($, args.session_id)
+        throw error
+      }
+      server = connection.server || 'ciel-runtime-router'
     }
-    let connection
-    try { connection = await retry } catch { throw error }
-    if (!connection?.isConnected || await identityOf($) !== args.session_id) throw error
-    return $.mcp.call(connection.server || 'ciel-runtime-router', name, args)
   }
 }
 
@@ -113,7 +176,7 @@ async function callRouter($,name,args,observed,identity) {
   const payload = {...args,session_id:identity,_host:{...observed,token}}
   const result = retryableWorkReads.has(name)
     ? await readWorkMcp($,name,payload)
-    : await $.mcp.call('ciel-runtime-router',name,payload)
+    : await callWorkMcp($,name,payload)
   return hostJson($,name,result,identity,token)
 }
 // The native MCP client replaces an oversized result with "Error: result (N

@@ -35,6 +35,51 @@ assert.deepEqual([calls,connects],[0,0])
 await assert.rejects(readWorkMcp($,'work_host_page',args))
 assert.deepEqual([calls,connects],[1,1])
 '''
+        self.run_script(script)
+
+    def test_two_retries_and_native_reconnect_does_not_replay_writes(self):
+        self.run_script('''
+import assert from 'node:assert/strict'
+import { readWorkMcp, callWorkMcp } from './side-intake.js'
+const args={session_id:'claude:retry'}
+let calls=0, connects=0
+const ok={content:[{type:'text',text:'{"enabled":true}'}]}
+const $={session:{id:async()=> 'retry'},mcp:{
+ call:async()=>{if(++calls<3)throw new Error('timeout');return ok},
+ connect:async()=>{connects++;return {isConnected:true}}
+}}
+assert.equal(await readWorkMcp($,'work_status',args),ok)
+assert.deepEqual([calls,connects],[3,2])
+let commands=0, mutations=0, reads=0
+const jobs=[]
+const other={session:{id:async()=> 'mutations'},env:{get:async()=> 'fixture'},clock:{after:(_,fn)=>jobs.push(fn)},
+ command:{run:async()=>{commands++}},ui:{log:()=>{}},mcp:{
+ call:async(_,name)=>{if(name==='work_node_update'){mutations++;throw new Error('connection closed')}reads++;return ok}
+}}
+await assert.rejects(callWorkMcp(other,'work_node_update',{session_id:'claude:mutations'}))
+await assert.rejects(callWorkMcp(other,'work_node_update',{session_id:'claude:mutations'}))
+assert.equal(jobs.length,1)
+await jobs[0]()
+assert.deepEqual([mutations,commands,reads],[2,1,1])
+let dial=0
+const exhausted={...other,session:{id:async()=> 'failed'},command:{run:async()=>{dial++;throw new Error('failed')}},mcp:{call:async()=>{throw new Error('disconnected')}}}
+await assert.rejects(callWorkMcp(exhausted,'work_node_update',{session_id:'claude:failed'}))
+await jobs[1]()
+assert.equal(dial,2)
+await assert.rejects(callWorkMcp(exhausted,'work_node_update',{session_id:'claude:failed'}))
+assert.equal(jobs.length,2)
+const rejected={...other,session:{id:async()=> 'auth'},mcp:{call:async()=>{throw new Error('401 unauthorized connection closed')}}}
+await assert.rejects(callWorkMcp(rejected,'work_status',{session_id:'claude:auth'}))
+assert.equal(jobs.length,2)
+let identity='before', crossed=0
+const changed={...other,session:{id:async()=>identity},command:{run:async()=>{crossed++}}}
+await assert.rejects(callWorkMcp({...changed,mcp:{call:async()=>{throw new Error('timeout')}}},'work_node_update',{session_id:'claude:before'}))
+identity='after'
+await jobs[2]()
+assert.equal(crossed,0)
+''')
+
+    def run_script(self, script):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)
             for name in ('side-intake.js', 'texts.generated.js'):
