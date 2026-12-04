@@ -474,6 +474,19 @@ class WorkParallelMCPTests(unittest.TestCase):
             self.assertEqual("waiting_input", store.read()["leases"][lease_id]["state"])
             run_before = m.coordination(store).read()["runs"][lease_id]
             self.assertEqual(("waiting", "question"), (run_before["state"], run_before["exit"]["kind"]))
+            recovery = run("event", {"internal": True}, event="fork_diagnose", lease_id=lease_id)["recovery"]
+            self.assertEqual("recover_parked_worker", recovery["event"])
+            self.assertEqual(run_before["exit"]["digest"], recovery["detail_digest"])
+            board["nodes"][0]["waiting_on"] = "fixture conversation blocker"
+            recovery = run("event", {"internal": True}, event="fork_diagnose", lease_id=lease_id)["recovery"]
+            self.assertEqual("waiting", recovery["state"])
+            self.assertEqual({"tool": "work_node_update", "id": "n1", "clear_wait": True,
+                              "expected_version": board["version"]}, recovery["clear_verified_wait"])
+            self.assertEqual("fixture conversation blocker", board["nodes"][0]["waiting_on"])
+            board["nodes"][0]["status"] = "blocked"
+            recovery = run("event", {"internal": True}, event="fork_diagnose", lease_id=lease_id)["recovery"]
+            self.assertNotIn("clear_verified_wait", recovery)
+
             with self.assertRaisesRegex(WorkParallelError, "worker is not running"):
                 run("event", {"proof": "stale turn end"}, event="host_salvage",
                     lease_id=lease_id, reason="answer")

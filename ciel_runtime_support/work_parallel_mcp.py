@@ -4501,7 +4501,21 @@ def run(name, args, board_store, identity, config, save_config, log=None):
         run = coordination(store).read()["runs"].get(lease_id, {})
         error = inspect_running_forks({lease_id: lease}, identity, include_ended=True).get(lease_id)
         from .work_lease_takeover import recovery_action
-        result = {"recovery": recovery_action(document, lease, run),"lease_id": lease_id, "item_id": lease["item_id"], "agent_id": lease.get("host_id"),
+        recovery = recovery_action(document, lease, run)
+        if lease["state"] == "waiting_input" and (run.get("exit") or {}).get("kind") == "question":
+            board = board_store.read()
+            wait = _parked_chain_wait(board, lease["item_id"])
+            recovery = {"state": "waiting" if wait else "available", "event": "recover_parked_worker",
+                        "lease_id": lease_id, "generation": run["generation"], "detail_digest": run["exit"]["digest"],
+                        "board_version": board["version"], "recorded_wait": wait}
+            if wait and wait["node"] == lease["item_id"]:
+                node = next(n for n in board["nodes"] if n["id"] == lease["item_id"])
+                if node.get("waiting_on") and node["status"] != "blocked":
+                    recovery["clear_verified_wait"] = {
+                        "tool": "work_node_update", "id": node["id"],
+                        "clear_wait": True, "expected_version": board["version"],
+                    }
+        result = {"recovery": recovery, "lease_id": lease_id, "item_id": lease["item_id"], "agent_id": lease.get("host_id"),
                   "state": lease["state"], "native_status": run.get("native_status"),
                   "native_seen_at": run.get("native_seen_at"),
                   "exit_kind": (run.get("exit") or {}).get("kind"),

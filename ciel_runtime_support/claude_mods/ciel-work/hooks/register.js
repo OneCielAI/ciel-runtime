@@ -3371,8 +3371,6 @@ async function recoverParkedWorker($, args) {
       return {state,lease}
     }
     const before = await inspect()
-    const board = await readSnapshot($, identity)
-    if (!board || board.enabled === false || board.phase !== 'executing') throw new Error('Executing Work approval required')
     const agents = await listNativeAgents($)
     if (!Array.isArray(agents)) throw new Error('Native agent list unavailable')
     const target = agents.filter(a => a.id === before.lease.host_id)
@@ -3483,7 +3481,8 @@ async function parallelToolCall($, e, next) {
   if (e.tool === PREFIX+'work_parallel_event' && e.event === 'recover_parked_worker') {
     if (e.agentId !== undefined || next.origin?.plugin !== 'engine') return {deny:'Only main can recover a parked Work worker'}
     try { return {result:JSON.stringify(await recoverParkedWorker($, e))} }
-    catch (error) { return {deny:String(error?.message || error)} }
+    catch (error) { return {result:JSON.stringify({state:'not_confirmed', delivered:false,
+      reason:clipped(String(error?.message || error), 400), next:{event:'fork_diagnose', lease_id:e.lease_id}})} }
   }
   if (e.tool === PREFIX+'work_parallel_event' && ['main_takeover', 'main_takeover_done', 'ledger_takeover', 'fork_diagnose', 'worktree_refs_update', 'recover_ended_fork'].includes(e.event)) {
     if (e.agentId !== undefined || next.origin?.plugin !== 'engine') return {deny:'This Work operation requires the main session'}

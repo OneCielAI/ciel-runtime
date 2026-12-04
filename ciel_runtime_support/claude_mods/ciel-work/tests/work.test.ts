@@ -88,8 +88,8 @@ function setup(on, extra = {}) {
   })
   return s
 }
-test('main recovers one exact parked worker through the native host without spawning a replacement', async ($, on) => {
-  const s = setup(on, { phase: 'executing' })
+test('main resumes its approved parked worker even when the active goal is planning', async ($, on) => {
+  const s = setup(on, { phase: 'planning' })
   const lease = { id:'recovery-lease', item_id:'n2', role:'worker', state:'waiting_input', slot:false,
     host_id:'parked-agent', agent_name:'work-auto-parked', plan_version:1, owner_process:'own',
     wait_clear_now:true, wait_cleared:false }
