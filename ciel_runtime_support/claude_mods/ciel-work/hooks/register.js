@@ -3341,18 +3341,10 @@ async function recoverParkedWorker($, args) {
     throw new Error('Recovery request id must be 1-80 visible ASCII characters')
   if (answer !== undefined && (typeof answer !== 'string' || !answer.trim() || answer.length > 2000 || answer.includes('\0')))
     throw new Error('Recovery answer must be 1-2000 characters without NUL')
-  let attempt = null
-  try {
-    const state = await hostStatus($)
-    if (durableRecoveryAvailable(state) && state.leases?.[leaseId]?.effective_priority !== 'P0') {
-      attempt = await recoveryPrepare($, { lease_id:leaseId, recovery_request_id:requestId,
-        generation, detail_digest:digest, ...(answer ? {evidence:answer} : {}), recovery_kind:'parked' })
-      holdRecoveryAttempt(attempt, 'parked')
-    }
-  } catch (error) { throw error }
   const identity = await sessionId($), lifecycle = starts, key = identity + ':' + leaseId
   if (parkedRecoveryFlights.has(key)) throw new Error('Recovery already in progress for this lease')
   parkedRecoveryFlights.add(key)
+  let waitCleared = false
   try {
     const inspect = async () => {
       const state = await hostStatus($)
@@ -3365,9 +3357,6 @@ async function recoverParkedWorker($, args) {
           || !['waiting', 'active'].includes(run.state)
           || run.exit?.kind !== 'question' || run.exit.digest !== digest)
         throw new Error('Exact owned parked lease and current question receipt required')
-      if (!state.policy?.enabled || state.policy.paused || lease.wait_clear_now !== true)
-        throw new Error('Recovery blocked by current policy, approval or recorded board wait')
-      if (!answer && lease.wait_cleared !== true) throw new Error('Main answer required for this parked question')
       return {state,lease}
     }
     const before = await inspect()
@@ -3378,9 +3367,29 @@ async function recoverParkedWorker($, args) {
       throw new Error('Target is not one exact Work fork')
     if (target.some(a => ['running','pending'].includes(a.status)))
       return {lease_id:leaseId,state:'already_active',delivered:false}
-    const current = await inspect()
+    let current = await inspect()
     if (current.lease.host_id !== before.lease.host_id || current.lease.agent_name !== before.lease.agent_name)
       throw new Error('Recovery target changed; reread status')
+    if (args.clear_wait === true) {
+      if (!answer || !Number.isSafeInteger(args.expected_board_version) || args.expected_board_version < 0)
+        throw new Error('To clear a verified wait, provide the answer and current board version from fork_diagnose')
+      const credential = await hostCredential($)
+      if (lifecycle !== starts || await sessionId($) !== identity) throw new Error('Work host changed; diagnose again')
+      const updated = await $.mcp.call('ciel-runtime-router', 'work_node_update', {
+        session_id:identity, id:current.lease.item_id, clear_wait:true, expected_version:args.expected_board_version,
+        _host:credential })
+      if (!updated || updated.isError) throw new Error(routerText(updated) || 'Wait update not confirmed')
+      waitCleared = true
+      current = await inspect()
+    }
+    let attempt = null
+    if (durableRecoveryAvailable(current.state) && current.lease.effective_priority !== 'P0') {
+      attempt = await recoveryPrepare($, { lease_id:leaseId, recovery_request_id:requestId,
+        generation, detail_digest:digest, ...(answer ? {evidence:answer} : {}), recovery_kind:'parked' })
+      holdRecoveryAttempt(attempt, 'parked')
+    } else if (!answer && current.lease.wait_cleared !== true) {
+      throw new Error('Main answer required for this parked question')
+    }
     const deliveries = new Set(), recoveries = new Map()
     if (attempt) recoveries.set(leaseId, {attempt, kind:'parked'})
     const outcomes = await parallelResumeParked($, current.state, {fresh:async()=>agents},
@@ -3388,8 +3397,14 @@ async function recoverParkedWorker($, args) {
     const outcome = outcomes.get(leaseId), delivered = deliveries.has(leaseId)
     return {lease_id:leaseId,agent_id:current.lease.host_id,generation,
       state:delivered ? 'message_delivered' : 'not_resumed',delivered,
-      ...(delivered ? {} : {reason:outcome === true ? 'Another resume is in flight; delivery not verified' : String(outcome || 'No recovery outcome recorded')}),
+      ...(waitCleared ? {wait_cleared:true} : {}),
+      ...(delivered ? {} : {reason:outcome === true ? 'Another resume is in flight; delivery not verified' : String(outcome || 'No recovery outcome recorded'),
+        next:{event:'fork_diagnose', lease_id:leaseId}}),
       activity_verified:false}
+  } catch (error) {
+    if (!waitCleared) throw error
+    return {lease_id:leaseId, state:'not_confirmed', delivered:false, wait_cleared:true,
+      reason:clipped(String(error?.message || error), 400), next:{event:'fork_diagnose', lease_id:leaseId}}
   } finally { parkedRecoveryFlights.delete(key) }
 }
 const submittedRecoveryFlights = new Set()
@@ -3574,7 +3589,8 @@ async function parallelToolCall($, e, next) {
           + ']. Check /work-mode status and retry after the board is readable; approval was not evaluated.' }
       }
       if (board.enabled === false) return { deny: target() + ': Work mode is disabled for this session.' }
-      if (board.phase !== 'executing') {
+      // Parked leases are checked against their own goal by reacquire/resume.
+      if (lease.state !== 'waiting_input' && board.phase !== 'executing') {
         if (!board.active_root) return { deny: target() + ': This session has no active goal. Verify the original Work session before resuming.' }
         return { deny: target() + ': The Work board is not in the executing phase (active goal '
           + clipped(board.active_root.id, 64) + '). Check the goal and its execution approval before resuming.' }

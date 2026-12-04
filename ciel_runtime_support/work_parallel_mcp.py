@@ -128,8 +128,12 @@ def _verified_recovery_context(store, identity, board_store, host, args, *, requ
     wait_name_seen = bool(_parked_wait_marks(store, board, {lease_id: lease["item_id"]}))
     if not current["policy"].get("enabled") or current["policy"].get("paused"):
         raise WorkParallelError("Work parallel is off or paused; recovery is blocked")
-    require(_root_approved(store, board, lease) and wait_cleared,
-            "Recovery blocked by current policy, approval or recorded board wait")
+    refusal = _resume_approval_error(store, board, lease)
+    require(not refusal, refusal)
+    if not wait_cleared:
+        wait = _parked_chain_wait(board, lease["item_id"])
+        raise WorkParallelError(f"Recorded wait on {wait['node']}; diagnose and clear it once verified"
+                                if wait else "Work item is not ready; diagnose its current state")
     if answer is None and not wait_name_seen:
         raise WorkParallelError("Main answer required for this parked question")
     if args.get("recovery_kind") == "sendmessage":

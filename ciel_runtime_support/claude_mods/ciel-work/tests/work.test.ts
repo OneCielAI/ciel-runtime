@@ -47,6 +47,7 @@ function setup(on, extra = {}) {
       return { value: { isError: false, content: [{ type: 'text', text: JSON.stringify(s.walkie(e.args)) }] } }
     }
     s.calls.push(e)
+    if (e.tool === "work_node_update" && s.updateNode) return s.updateNode(e.args)
     s.activeReads++; s.maxReads = Math.max(s.maxReads, s.activeReads)
     const snapshot = JSON.stringify(s.snapshot)
     try {
@@ -92,7 +93,7 @@ test('main resumes its approved parked worker even when the active goal is plann
   const s = setup(on, { phase: 'planning' })
   const lease = { id:'recovery-lease', item_id:'n2', role:'worker', state:'waiting_input', slot:false,
     host_id:'parked-agent', agent_name:'work-auto-parked', plan_version:1, owner_process:'own',
-    wait_clear_now:true, wait_cleared:false }
+    wait_clear_now:false, wait_cleared:false }
   s.parallelStatus = () => ({ version:1, policy:{enabled:true,paused:false}, leases:{'recovery-lease':lease},
     coordination:{runs:[{lease_id:lease.id,agent_id:lease.host_id,generation:1,state:'waiting',
       exit:{kind:'question',digest:'a'.repeat(64)}}]} })
@@ -101,11 +102,19 @@ test('main resumes its approved parked worker even when the active goal is plann
     if (args.event === 'resume') lease.state = 'running'
     return {version:2}
   }
+  s.updateNode = args => {
+    expect(args.id).toBe(lease.item_id)
+    expect(args.expected_version).toBe(7)
+    expect(args.clear_wait).toBe(true)
+    lease.wait_clear_now = true
+    return { value: { isError:false, content:[{type:'text',text:'Updated n2'}] } }
+  }
   const sends=[]
   on('session.send', (_, e) => { sends.push(e); return {isDelivered:true} })
   const result = await $.tool.call({tool:T+'work_parallel_event',event:'recover_parked_worker',
-    lease_id:lease.id,generation:1,detail_digest:'a'.repeat(64),evidence:'Main answer: continue original assignment.'})
+    lease_id:lease.id,generation:1,detail_digest:'a'.repeat(64),clear_wait:true,expected_board_version:7,evidence:'Main answer: continue original assignment.'})
   expect(result.deny).toBeUndefined()
+  expect(JSON.parse(result.result).wait_cleared).toBe(true)
   expect(sends.length).toBe(1)
   expect(lease.state).toBe('running')
   expect(lease.slot).toBe(true)
@@ -1821,6 +1830,21 @@ test('main can message a running fork while automatic dispatch is paused', async
   expect(result.deny).toBeUndefined()
   expect(s.tools.some(row => row.tool === 'SendMessage')).toBe(true)
   expect(s.hostCalls.some(row => ['reacquire', 'recovery_prepare'].includes(row.args?.event))).toBe(false)
+})
+
+test('main SendMessage leaves a parked fork approval check to its own goal', async ($, on) => {
+  const s = setup(on, { phase: 'planning' })
+  const lease = { id:'parked-lease', item_id:'n2', state:'waiting_input', slot:false,
+    host_id:'parked-fork', agent_name:'work-auto-parked', plan_version:1 }
+  s.agents = [{ id:lease.host_id, name:lease.agent_name, status:'idle', type:'fork' }]
+  s.parallelStatus = () => ({ version:1, policy:{enabled:true,paused:false}, leases:{[lease.id]:lease} })
+  const events = []
+  s.parallelEvent = args => { events.push(args.event); return {version:2} }
+  const result = await $.tool.call({ tool:'SendMessage', to:lease.host_id, message:'Continue the original work' })
+  expect(result.deny).toBeUndefined()
+  expect(events).toContain('reacquire')
+  expect(events).toContain('resume')
+  expect(s.tools.some(row => row.tool === 'SendMessage')).toBe(true)
 })
 
 test('ended fork recovery forwards the ledger version and reloads the host view', async ($, on) => {
