@@ -4,7 +4,6 @@ import copy
 import hashlib
 import json
 import hmac
-import os
 import re
 import secrets
 import time
@@ -1529,15 +1528,8 @@ def _review_facts(store, identity, lease):
         # legacy receipt may nevertheless carry a workspace claim; it is never
         # promoted into a binding or review fact. The review stays usable as an
         # unconfined result instead of being left without a main decision path.
-        from .work_parallel_workspace import commit_matches
-        receipt_path, observed_path = receipt_workspace.get("path"), observed.get("path")
-        path_matches = (isinstance(receipt_path, str) and isinstance(observed_path, str)
-                        and os.path.normcase(os.path.normpath(receipt_path))
-                        == os.path.normcase(os.path.normpath(observed_path)))
-        if (not path_matches
-                or receipt_workspace.get("branch") != observed.get("branch")
-                or receipt_workspace.get("dirty") != observed.get("dirty")
-                or not commit_matches(observed_path, receipt_workspace.get("head"), observed.get("head"))):
+        from .work_parallel_workspace import receipt_workspace_matches
+        if not receipt_workspace_matches(receipt_workspace, observed):
             raise WorkParallelError("stale completion workspace snapshot; result retained")
     return {"lease_id": lease["id"], "scope": identity, "item_id": lease["item_id"],
             "root_id": run_row["root_id"], "priority": lease["priority"],

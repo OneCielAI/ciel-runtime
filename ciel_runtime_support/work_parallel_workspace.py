@@ -800,6 +800,23 @@ def commit_matches(repo, candidate, observed_head):
     return resolved == want
 
 
+def receipt_workspace_matches(receipt, observed):
+    """A completion receipt's workspace claim names the observed idle worktree.
+
+    Paths compare after OS normalization (Celly n191: ``/`` vs ``\\`` on one
+    Windows path); a head compares through ``commit_matches`` (Celly n286: a
+    9-char receipt SHA vs the observed 40-char SHA). Branch and dirty stay exact.
+    """
+    receipt_path, observed_path = receipt.get("path"), observed.get("path")
+    if not (isinstance(receipt_path, str) and isinstance(observed_path, str)):
+        return False
+    if os.path.normcase(os.path.normpath(receipt_path)) != os.path.normcase(os.path.normpath(observed_path)):
+        return False
+    return (receipt.get("branch") == observed.get("branch")
+            and receipt.get("dirty") == observed.get("dirty")
+            and commit_matches(observed_path, receipt.get("head"), observed.get("head")))
+
+
 def _valid_baseline_values(row):
     """Exact types and bounds; bool is never an int, NaN/inf never a time."""
     def bounded(value, maximum):
