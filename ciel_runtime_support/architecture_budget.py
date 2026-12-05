@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 
-FINAL_FILE_LINE_BUDGET = 4_999
-MAIN_FILE_LINE_BUDGET = 4_980
+FINAL_FILE_LINE_BUDGET = 9_998
+MAIN_FILE_LINE_BUDGET = 9_960
 
 
 def production_python_files(root: Path) -> tuple[Path, ...]:

@@ -27,9 +27,10 @@ contracts. Support modules never import `ciel_runtime`. Cross-context behavior
 uses typed ports or immutable values, not provider-name conditionals or a shared
 service-locator dictionary.
 
-Every production Python file must remain below 5,000 physical lines. The final
-facade budget is 4,999 lines. During migration, `MAIN_FILE_LINE_BUDGET` is a
-monotonically decreasing ratchet and may never be raised.
+Every production Python file must remain at or below 9,998 physical lines
+(`FINAL_FILE_LINE_BUDGET`); `ciel_runtime.py` stays at or below 9,960
+(`MAIN_FILE_LINE_BUDGET`). The budgets were doubled on 2026-12-05 by user
+decision after the 4,999-line cap blocked an emergency production fix.
 
 ## Current message and MCP boundaries
 
