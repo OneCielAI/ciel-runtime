@@ -661,6 +661,44 @@ class MainReviewTests(unittest.TestCase):
         self.assertEqual(before, (self.store.read(), m.coordination(self.store).read()))
         self.assertEqual("running", self.store.read()["leases"][ident]["state"])
 
+    def test_review_accepts_normalized_path_and_unique_short_commit(self):
+        reserve, workspace, artifact = self.completed()
+        self.idle(reserve['lease_id'])
+        lease = self.store.read()['leases'][reserve['lease_id']]
+        coord = m.coordination(self.store)
+        run = coord.read()['runs'][reserve['lease_id']]
+        detail = copy.deepcopy(coord.detail(run['exit']['digest']))
+        detail['workspace'] = copy.deepcopy(m._review_facts(self.store, SCOPE, lease)['workspace'])
+        original = copy.deepcopy(detail)
+        detail['workspace']['path'] = (workspace / '..' / workspace.name).as_posix()
+        detail['workspace']['head'] = detail['workspace']['head'][:9]
+        with patch.object(coord.__class__, 'detail', return_value=detail):
+            facts = m._review_facts(self.store, SCOPE, lease)
+            m._publish_pending_review(self.store, SCOPE, lease)
+            pending = self.call('status', {})['review']['pending']
+        self.assertIn(reserve['lease_id'], [row['lease_id'] for row in pending])
+        self.assertEqual(original['workspace']['head'], facts['workspace']['head'])
+        self.assertEqual(9, len(detail['workspace']['head']))
+        for key, value in [('path', str(workspace / 'other')), ('head', '0' * 40),
+                           ('head', detail['workspace']['head'][:6]), ('branch', 'wrong-branch'),
+                           ('dirty', not detail['workspace']['dirty'])]:
+            changed = copy.deepcopy(detail)
+            changed['workspace'][key] = value
+            with self.subTest(key=key, value=value), patch.object(coord.__class__, 'detail', return_value=changed):
+                with self.assertRaisesRegex(m.WorkParallelError, 'stale completion workspace snapshot'):
+                    m._review_facts(self.store, SCOPE, lease)
+
+    def test_short_commit_requires_git_resolution_of_exact_commit(self):
+        from ciel_runtime_support.work_parallel_workspace import commit_matches, WorkspaceError
+        full = 'abcdef012' + '1' * 31
+        with patch('ciel_runtime_support.work_parallel_workspace._git', side_effect=WorkspaceError('ambiguous')):
+            self.assertFalse(commit_matches(self.repo, full[:9], full))
+        with patch('ciel_runtime_support.work_parallel_workspace._git', return_value='f' * 40):
+            self.assertFalse(commit_matches(self.repo, full[:9], full))
+        with patch('ciel_runtime_support.work_parallel_workspace._git', return_value=full) as resolve:
+            self.assertTrue(commit_matches(self.repo, full[:9], full))
+            resolve.assert_called_once_with(self.repo, 'rev-parse', '--verify', '--quiet', full[:9] + '^{commit}')
+
     def test_legacy_unconfined_receipt_workspace_snapshot_is_not_changed(self):
         reserve = self.completed_unconfined()
         coord = m.coordination(self.store)

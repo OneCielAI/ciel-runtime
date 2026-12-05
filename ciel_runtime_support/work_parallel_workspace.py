@@ -771,6 +771,33 @@ def _baseline_identity(repo, old, prior_lease_id, replacement_lease_id,
 
 
 _OBJECT_ID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?\Z")
+_SHORT_HEX_COMMIT = re.compile(r"[0-9a-f]{7,64}\Z")
+
+
+def commit_matches(repo, candidate, observed_head):
+    """True when ``candidate`` names the exact ``observed_head`` commit in ``repo``.
+
+    Abbreviated hex SHAs (at least 7 hex chars) are resolved by git inside the
+    owned repository itself so ambiguous or unrelated prefixes are never
+    accepted on string prefix matching alone.
+    """
+    if not (isinstance(candidate, str) and isinstance(observed_head, str)):
+        return False
+    want = observed_head.strip().lower()
+    if _OBJECT_ID.fullmatch(want) is None:
+        return False
+    got = candidate.strip().lower()
+    if got == want:
+        return True
+    if _SHORT_HEX_COMMIT.fullmatch(got) is None or len(got) >= len(want):
+        return False
+    if not want.startswith(got):
+        return False
+    try:
+        resolved = _git(repo, "rev-parse", "--verify", "--quiet", got + "^{commit}").strip().lower()
+    except WorkspaceError:
+        return False
+    return resolved == want
 
 
 def _valid_baseline_values(row):
