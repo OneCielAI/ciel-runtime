@@ -136,7 +136,40 @@ class InvestigationTests(unittest.TestCase):
         self.assertIn('[STALE:', inv.format_report_notice('sum', report))
 
     def test_end_to_end_mcp_gate_investigator_is_report_only_and_exact_scoped(self):
-        cfg = _config([ANDY], minutes=10, side_on=True)
+        self._investigator_report_flow(side_on=True)
+
+    def test_investigator_runs_and_reports_with_external_sse_side_disabled(self):
+        self._investigator_report_flow(side_on=False)
+
+    def test_same_tick_queues_gate_and_investigator_independently(self):
+        cfg = _config([ANDY], side_on=False)
+        store = _seed_board(self.root, ANDY)
+        service = inv.InvestigationStore(self.root, ANDY)
+        items = inv.open_items(store.read())
+        service.instructions(store.read(), [
+            {'item_id': r['item_id'], 'item_pin': r['item_pin'], 'objective': 'Verify',
+             'lookup': 'fixture', 'criteria': 'exact evidence', 'limits': 'read only'}
+            for r in items], expected_version=0)
+        result = _mcp(self.root, cfg, 'work_side_gate_check',
+                      {'session_id': ANDY, '_host': {'token': SECRET}, 'idle': True,
+                       'forks_running': 0, 'turn_end': True})
+        self.assertFalse(result['is_error'], result['text'])
+        payload = json.loads(result['text'])
+        self.assertTrue(payload['gate_lane']['queued'])
+        self.assertTrue(payload['investigation_lane']['queued'])
+        self.assertNotEqual(payload['gate_lane']['receipt_id'], payload['investigation_lane']['receipt_id'])
+        from ciel_runtime_support.side_intake_inbox import SideIntakeInbox
+        inbox = SideIntakeInbox(self.root, ANDY)
+        external = inbox.receive('external SSE stays disabled', 'sse:disabled')
+        claims = [side_intake_mcp.run('work_side_claim', {'owner': 'host', '_host': {'token': SECRET}},
+                                     cfg, self.root, ANDY, store)['claim'] for _ in range(3)]
+        self.assertEqual({payload['gate_lane']['receipt_id'], payload['investigation_lane']['receipt_id']},
+                         {c['receipt_id'] for c in claims if c})
+        self.assertIsNone(claims[-1])
+        self.assertIsNone(inbox._load(external['receipt_id']).get('processing'))
+
+    def _investigator_report_flow(self, *, side_on):
+        cfg = _config([ANDY], minutes=10, side_on=side_on)
         store = _seed_board(self.root, ANDY)
         _seed_board(self.root, OTHER)
         host = {'token': SECRET}
@@ -147,20 +180,24 @@ class InvestigationTests(unittest.TestCase):
         self.assertFalse(other_res['is_error'])
         other_payload = json.loads(other_res['text'])
         self.assertNotIn('investigation', other_payload)
-        self.assertFalse(other_payload['queued'])
-        self.assertEqual('scope_disabled', other_payload['reason'])
+        self.assertTrue(other_payload['gate_lane']['queued'])
+        self.assertFalse(other_payload['investigation_lane']['queued'])
+        self.assertEqual('scope_disabled', other_payload['investigation_lane']['reason'])
 
         # Forged worker cannot write investigation instructions.
         forged = _mcp(self.root, cfg, 'work_side_investigation',
                       {'session_id': ANDY, '_host': {**host, 'agent_id': 'worker-1'}, 'operation': 'status'})
         self.assertTrue(forged['is_error'])
 
-        # First Andy gate check asks main for instructions covering all open items (done excluded).
+        # First Andy gate check asks main for instructions covering all open items (done excluded),
+        # while the periodic gate checker runs in its own lane without being replaced.
         ask = _mcp(self.root, cfg, 'work_side_gate_check',
                    {'session_id': ANDY, '_host': host, 'idle': True, 'forks_running': 0, 'turn_end': True})
         self.assertFalse(ask['is_error'])
         ask_payload = json.loads(ask['text'])
-        self.assertFalse(ask_payload['queued'])
+        self.assertFalse(ask_payload['investigation_lane']['queued'])
+        self.assertTrue(ask_payload['gate_lane']['queued'])
+        gate_receipt_id = ask_payload['gate_lane']['receipt_id']
         self.assertEqual('instructions_required', ask_payload['investigation']['state'])
         ids = {r['item_id'] for r in ask_payload['investigation']['items']}
         self.assertEqual({'root', 'n1', 'n2'}, ids)
@@ -174,17 +211,24 @@ class InvestigationTests(unittest.TestCase):
                       'entries': entries, 'expected_version': ask_payload['investigation']['version']})
         self.assertFalse(saved['is_error'], saved['text'])
 
-        # Next gate check queues one turn_investigation event.
+        # Next gate check queues one turn_investigation event even while the
+        # gate lane's previous round is still pending.
         queued = _mcp(self.root, cfg, 'work_side_gate_check',
                       {'session_id': ANDY, '_host': host, 'idle': True, 'forks_running': 0, 'turn_end': True})
         self.assertFalse(queued['is_error'])
         queued_payload = json.loads(queued['text'])
         self.assertTrue(queued_payload['queued'])
-        receipt_id = queued_payload['receipt_id']
+        self.assertTrue(queued_payload['investigation_lane']['queued'])
+        self.assertFalse(queued_payload['gate_lane']['queued'])
+        self.assertEqual('previous_round_pending', queued_payload['gate_lane']['reason'])
+        receipt_id = queued_payload['investigation_lane']['receipt_id']
 
-        # Claim exposes investigator prompt and restricted report-only decision_fields.
-        claim = side_intake_mcp.run('work_side_claim', {'owner': 'actor-1', '_host': host}, cfg, self.root, ANDY, store)
-        self.assertEqual(receipt_id, claim['claim']['receipt_id'])
+        # Gate and investigator claim concurrently in separate lanes.
+        first_claim = side_intake_mcp.run('work_side_claim', {'owner': 'actor-gate', '_host': host}, cfg, self.root, ANDY, store)
+        second_claim = side_intake_mcp.run('work_side_claim', {'owner': 'actor-inv', '_host': host}, cfg, self.root, ANDY, store)
+        claims_by_id = {c['claim']['receipt_id']: c for c in (first_claim, second_claim) if c.get('claim')}
+        self.assertEqual({gate_receipt_id, receipt_id}, set(claims_by_id))
+        claim = claims_by_id[receipt_id]
         self.assertEqual(['action', 'kind', 'summary', 'reply', 'ask_main', 'investigation_report'],
                          claim['claim']['decision_fields'])
         self.assertIn('조사원', claim['settings']['gate_instruction'])

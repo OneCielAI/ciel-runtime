@@ -116,18 +116,27 @@ def _claim(state_dir, session_id, owner, *, now=None, lease_seconds=120, aging_s
             inbox._save_file(cursor_path, {'after': rows[-1]['receipt_id'] if len(rows) == 100 else ''})
             for row in rows if eligible is None else ():
                 inbox._index_priority(row['receipt_id'], row)
-    checker_path = inbox.directory / 'checker-active.json'
-    holder_id = (inbox._read_file(checker_path) or {}).get('receipt_id')
-    loaded = inbox._load(holder_id) if holder_id else None
-    holder = dict(loaded, receipt_id=holder_id) if loaded else None
-    if (not holder or holder.get('stage') != 'received' or not holder.get('processing')
-            or (holder.get('side_failure') or {}).get('quarantined') or not _checker(holder)):
-        holder = next((row for row in rows if _checker(row) and row.get('processing')
-                       and not (row.get('side_failure') or {}).get('quarantined')), None)
-    if holder:
-        inbox._save_file(checker_path, {'receipt_id': holder['receipt_id']})
-        # Existing checker continues; ordinary SSE receipts remain claimable.
-        rows = [row for row in rows if not _checker(row) or row['receipt_id'] == holder['receipt_id']]
+    # Independent single-flight lanes. The legacy shared pointer is read only
+    # to adopt its owner into the matching lane, never to block another kind.
+    legacy_id = (inbox._read_file(inbox.directory / 'checker-active.json') or {}).get('receipt_id')
+    for kind in ('gate_check', 'turn_investigation'):
+        lane_path = inbox.directory / (kind + '-active.json')
+        holder_id = (inbox._read_file(lane_path) or {}).get('receipt_id') or legacy_id
+        loaded = inbox._load(holder_id) if holder_id else None
+        holder = dict(loaded, receipt_id=holder_id) if loaded else None
+        def holds(row):
+            if not (row and (row.get('route') or {}).get('source_kind') == kind
+                    and row.get('stage') == 'received' and row.get('processing')
+                    and not (row.get('side_failure') or {}).get('quarantined')):
+                return False
+            lease_live = float((row.get('processing') or {}).get('lease_until') or 0) > stamp
+            return lease_live or eligible is None or eligible(row)
+        if not holds(holder):
+            holder = next((row for row in rows if holds(row)), None)
+        if holder:
+            inbox._save_file(lane_path, {'receipt_id': holder['receipt_id']})
+            rows = [row for row in rows if (row.get('route') or {}).get('source_kind') != kind
+                    or row['receipt_id'] == holder['receipt_id']]
     if eligible is not None:
         rows = [row for row in rows if eligible(row)]
     # Source priority is Work decision metadata, not a Side admission rule.
@@ -135,8 +144,8 @@ def _claim(state_dir, session_id, owner, *, now=None, lease_seconds=120, aging_s
     ordered = sorted(rows, key=lambda row: (row.get('received_at', 0), row['receipt_id']))
     fresh = [row for row in ordered if not row.get('side_failure')]
     retrying = [row for row in ordered if row.get('side_failure')]
-    lane_path = inbox.directory / 'claim-lane.json'
-    retry_first = (inbox._read_file(lane_path) or {}).get('next') == 'retry'
+    retry_lane_path = inbox.directory / 'claim-lane.json'
+    retry_first = (inbox._read_file(retry_lane_path) or {}).get('next') == 'retry'
     for row in ([*retrying, *fresh] if retry_first else [*fresh, *retrying]):
         key = row['receipt_id']
         with exclusive_file_lock(inbox._event_path('locks', key)):
@@ -201,8 +210,9 @@ def _claim(state_dir, session_id, owner, *, now=None, lease_seconds=120, aging_s
                                      'started_at': previous.get('started_at', stamp)}
             inbox._save_file(inbox._event_path('pending', key), current)
             if _checker(current):
-                inbox._save_file(checker_path, {'receipt_id': key})
-            inbox._save_file(lane_path, {'next': 'fresh' if current.get('side_failure') else 'retry'})
+                kind = (current.get('route') or {}).get('source_kind')
+                inbox._save_file(inbox.directory / (kind + '-active.json'), {'receipt_id': key})
+            inbox._save_file(retry_lane_path, {'next': 'fresh' if current.get('side_failure') else 'retry'})
             saved = current.get('proposal')
             return {**({'proposal': {name: saved.get(name) for name in ('understanding', 'decision', 'expected_version')}}
                        # A proposal saved before a restart is committed as is: the

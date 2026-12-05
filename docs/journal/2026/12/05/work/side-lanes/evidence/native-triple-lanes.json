@@ -1,0 +1,96 @@
+{
+  "router_port": 54847,
+  "first_observation": {
+    "schema": 1,
+    "session_id": "claude:c1d38c6f-d0b3-4b36-86d7-53dceac7c48f",
+    "launcher_pid": 65308,
+    "process_nonce": "678097ac41467e8e847febac39e97a9f",
+    "stage": "loaded",
+    "observed_at": 1796442355.287,
+    "duration_ms": null,
+    "loaded_at": 1796442355.287
+  },
+  "session_id": "claude:c1d38c6f-d0b3-4b36-86d7-53dceac7c48f",
+  "seeded": {
+    "gate": "f0e7c3d36dc32317fb884f92c76326c10b07e64828f2b0462480e233d58d81d2",
+    "investigation": "9e88abfca62c778fdc8471a41d77ea5f5432226dea5af9ef04f01d36857ed6ea",
+    "sse": "c04621e16ee63a2599682321b0d279c22bd617a47ddbd0e63316c138b69c8da9"
+  },
+  "settled": {
+    "gate": {
+      "stage": "processed",
+      "action": "answer",
+      "summary": "Fixture gate checked"
+    },
+    "investigation": {
+      "stage": "processed",
+      "action": "answer",
+      "summary": "Fixture investigation complete"
+    },
+    "sse": {
+      "stage": "processed",
+      "action": "answer",
+      "summary": "Answered fixture SSE status"
+    }
+  },
+  "roles_seen": {
+    "gate_check": 1796442359.9907296,
+    "turn_investigation": 1796442360.163129,
+    "side_sse": 1796442360.3013644
+  },
+  "overlap_all_three": true,
+  "observed_requests": [
+    {
+      "role": "gate_check",
+      "at": 1796442359.9907296,
+      "stream": true
+    },
+    {
+      "role": "turn_investigation",
+      "at": 1796442360.163129,
+      "stream": true
+    },
+    {
+      "role": "side_sse",
+      "at": 1796442360.3013644,
+      "stream": true
+    },
+    {
+      "role": "main_or_other",
+      "at": 1796442362.411491,
+      "stream": true
+    },
+    {
+      "role": "main_or_other",
+      "at": 1796442363.0095353,
+      "stream": true
+    }
+  ],
+  "lane_files": {
+    "gate_check-active.json": {
+      "receipt_id": "af19cdd799127f896e8abc9206ccb17264aeb40458aabc01a79afa3e9c91251e"
+    },
+    "turn_investigation-active.json": {
+      "receipt_id": "9e88abfca62c778fdc8471a41d77ea5f5432226dea5af9ef04f01d36857ed6ea"
+    }
+  },
+  "investigation_reports": [
+    {
+      "round_id": "9a12c626262f48139371b5b9fe8ab7d2",
+      "entries": [
+        {
+          "item_id": "n1",
+          "facts": "Fixture checked cleanly",
+          "sources": "fixture.txt:1",
+          "delta": "none",
+          "unknowns": "",
+          "decision_needed": "main review"
+        }
+      ],
+      "stale": false,
+      "reported_at": 1796442360.500725,
+      "delivery": "appended"
+    }
+  ],
+  "guard_unchanged": false
+}

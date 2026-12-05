@@ -89,25 +89,57 @@ class SideEventCapacityTests(unittest.TestCase):
                    {'action': 'answer', 'summary': 'ok', 'reply': 'ok'})
             self.assertEqual(original, SideIntakeInbox(state, 'claude:capacity')._load(receipt['receipt_id'])['text'])
 
-    def test_checker_claims_skip_second_checker_without_blocking_sse(self):
+    def test_gate_investigation_and_sse_have_independent_slots(self):
         with tempfile.TemporaryDirectory() as raw:
             state = Path(raw)
             inbox = SideIntakeInbox(state, 'claude:checkers')
-            first = inbox.receive('gate 1', 'gate-check:1', route={'source_kind': 'gate_check'})
-            second = inbox.receive('investigation 2', 'turn-investigation:2', route={'source_kind': 'turn_investigation'})
+            gate = inbox.receive('gate 1', 'gate-check:1', route={'source_kind': 'gate_check'})
+            investigation = inbox.receive('investigation 2', 'investigation:2', route={'source_kind': 'turn_investigation'})
             ordinary = inbox.receive('hello', 'sse:3', route={'source_kind': 'walkie'})
-            c1 = claim(state, 'claude:checkers', 'owner-1', now=1000.0)
-            self.assertEqual(first['receipt_id'], c1['receipt_id'])
-            c2 = claim(state, 'claude:checkers', 'owner-1', now=1001.0)
-            self.assertEqual(ordinary['receipt_id'], c2['receipt_id'])
-            self.assertIsNone(claim(state, 'claude:checkers', 'owner-1', now=1002.0))
-            reclaimed = claim(state, 'claude:checkers', 'owner-1', now=1121.0)
-            self.assertEqual(first['receipt_id'], reclaimed['receipt_id'])
-            self.assertEqual(c1['generation'], reclaimed['generation'])
-            finish(state, 'claude:checkers', first['receipt_id'], c1['generation'],
-                   {'action': 'answer', 'summary': 'done', 'reply': 'done'}, now=1002.0)
-            c3 = claim(state, 'claude:checkers', 'owner-1', now=1003.0)
-            self.assertEqual(second['receipt_id'], c3['receipt_id'])
+            second_gate = inbox.receive('gate 4', 'gate-check:4', route={'source_kind': 'gate_check'})
+            second_investigation = inbox.receive('investigation 5', 'investigation:5',
+                                                 route={'source_kind': 'turn_investigation'})
+            claimed = [claim(state, 'claude:checkers', 'owner-1', now=1000.0 + n)['receipt_id'] for n in range(3)]
+            # One gate checker, one investigator and one SSE side run concurrently.
+            self.assertEqual({gate['receipt_id'], investigation['receipt_id'], ordinary['receipt_id']}, set(claimed))
+            # Each role has its own one-at-a-time slot: second jobs wait.
+            self.assertIsNone(claim(state, 'claude:checkers', 'owner-1', now=1004.0))
+            self.assertEqual(gate['receipt_id'], json.loads((inbox.directory / 'gate_check-active.json').read_text())['receipt_id'])
+            self.assertEqual(investigation['receipt_id'],
+                             json.loads((inbox.directory / 'turn_investigation-active.json').read_text())['receipt_id'])
+            finish(state, 'claude:checkers', gate['receipt_id'],
+                   inbox._load(gate['receipt_id'])['processing']['generation'],
+                   {'action': 'answer', 'summary': 'done', 'reply': 'done'}, now=1005.0)
+            self.assertEqual(second_gate['receipt_id'], claim(state, 'claude:checkers', 'owner-1', now=1006.0)['receipt_id'])
+            finish(state, 'claude:checkers', investigation['receipt_id'],
+                   inbox._load(investigation['receipt_id'])['processing']['generation'],
+                   {'action': 'answer', 'summary': 'done', 'reply': 'done'}, now=1007.0)
+            self.assertEqual(second_investigation['receipt_id'],
+                             claim(state, 'claude:checkers', 'owner-1', now=1008.0)['receipt_id'])
+
+    def test_expired_ineligible_investigation_never_blocks_manual_gate(self):
+        from ciel_runtime_support.work_gate_check import is_gate_receipt
+        with tempfile.TemporaryDirectory() as raw:
+            state = Path(raw)
+            inbox = SideIntakeInbox(state, 'claude:checkers')
+            inbox.receive('investigation', 'investigation:old', route={'source_kind': 'turn_investigation'})
+            claim(state, 'claude:checkers', 'owner-1', now=1000.0)
+            gate = inbox.receive('manual gate', 'gate-check:manual:1', route={'source_kind': 'gate_check'})
+            # Side intake off admits gate receipts only; the expired investigation
+            # in its own lane cannot hold the gate checker lane.
+            claimed = claim(state, 'claude:checkers', 'owner-1', now=2000.0, eligible=is_gate_receipt)
+            self.assertEqual(gate['receipt_id'], claimed['receipt_id'])
+
+    def test_legacy_shared_holder_only_occupies_its_own_kind(self):
+        with tempfile.TemporaryDirectory() as raw:
+            state = Path(raw)
+            inbox = SideIntakeInbox(state, 'claude:checkers')
+            old = inbox.receive('investigation', 'investigation:old', route={'source_kind': 'turn_investigation'})
+            claim(state, 'claude:checkers', 'owner-1', now=1000.0)
+            (inbox.directory / 'turn_investigation-active.json').unlink()
+            (inbox.directory / 'checker-active.json').write_text(json.dumps({'receipt_id': old['receipt_id']}))
+            gate = inbox.receive('gate', 'gate-check:2', route={'source_kind': 'gate_check'})
+            self.assertEqual(gate['receipt_id'], claim(state, 'claude:checkers', 'owner-1', now=1001.0)['receipt_id'])
 
     def test_direct_inbox_rejects_one_character_over_without_raw_fallback(self):
         with tempfile.TemporaryDirectory() as raw:

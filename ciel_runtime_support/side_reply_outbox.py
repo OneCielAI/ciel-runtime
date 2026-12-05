@@ -170,7 +170,7 @@ def prepare(state_dir, identity, receipt_id, *, config=None, source_status=False
         # not_applicable, never route_unavailable (which asks main to send it).
         if connector is None and (row.get('source_context') == 'none_referenced'
                                   or row['result'].get('source_context') == 'none_referenced'
-                                  or route.get('source_kind') == 'gate_check'):
+                                  or route.get('source_kind') in ('gate_check', 'turn_investigation')):
             row['result']['delivery'] = 'not_applicable'
             _drop_pending_outbox(row)
             inbox._save_file(inbox._event_path('receipts', receipt_id), row)

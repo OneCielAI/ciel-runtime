@@ -16,6 +16,7 @@ const event=(ch,priority)=>({receipt_id:ch.repeat(64),generation:('2'+ch).repeat
 const queue=[event('a','P3'),event('b','P1'),event('c','P0')]
 if(scenario==='labels') {
  queue[0].route={source_kind:'turn_investigation'}
+ queue[0].event_key='investigation:fixture'
  queue[1].route={source_kind:'external_event'}
  queue[2].route={source_kind:'gate_check'}
 }

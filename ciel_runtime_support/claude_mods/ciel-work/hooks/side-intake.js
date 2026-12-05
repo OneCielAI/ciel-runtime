@@ -684,20 +684,26 @@ const FRESH_SIDE_NAME = 'side-fresh'
 const FRESH_SIDE_TYPE = 'ciel-work:' + FRESH_SIDE_NAME
 const FRESH_CHECKER_NAME = 'gate-checker-fresh'
 const FRESH_CHECKER_TYPE = 'ciel-work:' + FRESH_CHECKER_NAME
+const FRESH_INVESTIGATOR_NAME = 'investigator-fresh'
+const FRESH_INVESTIGATOR_TYPE = 'ciel-work:' + FRESH_INVESTIGATOR_NAME
 const freshRegistered = new Set()
-// Registers the fresh side type once per module load with main's own system
-// prompt (prompt.compose, every section joined) and no tool list, so it has
-// every tool the session has, its MCP servers included. False: not available.
-async function freshSideType($, checker = false) {
-  const name = checker ? FRESH_CHECKER_NAME : FRESH_SIDE_NAME
+// Registers each independent fresh role once per module load with main's own
+// system prompt (prompt.compose, every section joined) and no tool list, so it
+// has every tool the session has, its MCP servers included. False: unavailable.
+async function freshSideType($, kind = 'side') {
+  const name = kind === 'gate_check' ? FRESH_CHECKER_NAME
+    : kind === 'turn_investigation' ? FRESH_INVESTIGATOR_NAME : FRESH_SIDE_NAME
   if (freshRegistered.has(name)) return true
   try {
     const composed = await $.prompt.compose()
     const prompt = (composed?.sections || []).map(section => section.text).filter(Boolean).join('\n\n')
     if (!prompt) return false
-    await $.agent.register({ name, description:checker
-      ? 'Ciel Work gate checker: one gate or turn investigation, empty conversation'
-      : 'Ciel Work side actor: one external event, empty conversation', prompt })
+    const description = kind === 'gate_check'
+      ? 'Ciel Work gate checker: one gate check, empty conversation'
+      : kind === 'turn_investigation'
+        ? 'Ciel Work turn investigator: one read-only work investigation, empty conversation'
+        : 'Ciel Work side actor: one external event, empty conversation'
+    await $.agent.register({ name, description, prompt })
     freshRegistered.add(name)
     return true
   } catch { return false }
@@ -707,7 +713,7 @@ function ownedSide(actor) {
   // plugin ownership plus the exact side description (they are unnamed; an
   // older named side fork is still recognized). Work forks are "Work ...".
   if (actor?.type === 'ciel-work:side-intake') return true
-  if (actor?.type === FRESH_SIDE_TYPE || actor?.type === FRESH_CHECKER_TYPE)
+  if (actor?.type === FRESH_SIDE_TYPE || actor?.type === FRESH_CHECKER_TYPE || actor?.type === FRESH_INVESTIGATOR_TYPE)
     return /^Side SSE [0-9a-f]{12}( main-model)?$/.test(String(actor.description || ''))
   return actor?.spawnedBy === 'ciel-work' && actor.type === 'fork'
     && /^Side SSE [0-9a-f]{12}( main-model)?$/.test(String(actor.description || ''))
@@ -2063,7 +2069,7 @@ export async function pollSide($, identity) {
     }
     // The receipt ACK does not wait for priority, context, compaction or AI.
     // It was normally sent above; this covers an event received meanwhile.
-    if (event.route?.source_kind !== 'gate_check') await sendOwedAcks($,identity,[event.receipt_id])
+    if (!['gate_check', 'turn_investigation'].includes(event.route?.source_kind)) await sendOwedAcks($,identity,[event.receipt_id])
     const settings = answer.settings || {}
     if (event.proposal) {
       // Its model answer survived a restart: commit it, never ask the model again.
@@ -2115,11 +2121,16 @@ export async function pollSide($, identity) {
     // main's own system prompt and every tool main has (its MCP servers
     // included), registered as this plugin's agent type. "fork" (default)
     // inherits main's whole conversation. A failed registration keeps fork.
-    const gateCheck = event.route?.source_kind === 'gate_check'
-    const checker = ['gate_check','turn_investigation'].includes(event.route?.source_kind)
-    const agentType = (gateCheck || settings.session === 'fresh') && await freshSideType($, checker)
-      ? (checker ? FRESH_CHECKER_TYPE : FRESH_SIDE_TYPE) : 'fork'
-    if (gateCheck && agentType === 'fork') throw new Error('Fresh gate-check actor unavailable; no fork fallback')
+    const sourceKind = event.route?.source_kind
+    const gateCheck = sourceKind === 'gate_check'
+    const investigator = sourceKind === 'turn_investigation'
+    const roleKind = gateCheck ? 'gate_check' : investigator ? 'turn_investigation' : 'side'
+    const freshType = gateCheck ? FRESH_CHECKER_TYPE
+      : investigator ? FRESH_INVESTIGATOR_TYPE : FRESH_SIDE_TYPE
+    const agentType = (gateCheck || investigator || settings.session === 'fresh') && await freshSideType($, roleKind)
+      ? freshType : 'fork'
+    if ((gateCheck || investigator) && agentType === 'fork')
+      throw new Error((gateCheck ? 'Fresh gate-check' : 'Fresh investigator') + ' actor unavailable; no fork fallback')
     const mainTranscript = await mainTranscriptPath($)
     // Waiting items this event concerns (Andy 2026-11-27 #162105): named in the
     // prompt with the rule, and held to it at the answer (requireWaitCheck).
@@ -2855,7 +2866,7 @@ async function commitProposal($,actor,event,proposal,sentVia,usage) {
       else fallbackNotice()
     }
     else fallbackNotice()
-    if (event.route?.source_kind !== 'gate_check')
+    if (!['gate_check', 'turn_investigation'].includes(event.route?.source_kind))
       $.clock.after(10, async () => { await recoverReply($,actor.identity,event) })
   }
 }

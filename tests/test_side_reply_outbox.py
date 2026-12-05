@@ -62,6 +62,20 @@ class SideReplyTests(unittest.TestCase):
             self.assertEqual([], pending(root, identity))
             self.assertNotIn('source_status', prepare(root, identity, key, source_status=True))
 
+    def test_turn_investigation_reply_is_not_applicable(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            identity = 'claude:test'
+            inbox = SideIntakeInbox(root, identity)
+            key = inbox.receive('investigation round', 'investigation:r1',
+                                route={'source_kind': 'turn_investigation', 'round_id': 'r1'})['receipt_id']
+            leased = claim(root, identity, 'actor')
+            finish(root, identity, key, leased['generation'], {'action': 'answer', 'kind': 'info',
+                                                               'summary': 'Checked', 'reply': 'Report for main'})
+            out = prepare(root, identity, key)
+            self.assertEqual('not_applicable', out['state'])
+            self.assertEqual([], pending(root, identity))
+
     def test_pending_reads_only_new_or_changed_receipts(self):
         """Andy 2026-11-22: every work_side_claim read all 5,459 receipt files (108 MB,
         about 9 s each call, 0 owed) and took ~41% of the router's CPU samples."""

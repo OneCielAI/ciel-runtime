@@ -92,8 +92,10 @@ function spawnShape(e) {
 // empty conversation with main's system prompt (side-intake.js FRESH_SIDE_TYPE).
 const FRESH_SIDE_TYPE = 'ciel-work:side-fresh'
 const FRESH_CHECKER_TYPE = 'ciel-work:gate-checker-fresh'
+const FRESH_INVESTIGATOR_TYPE = 'ciel-work:investigator-fresh'
 function sideShape(shape) {
-  return shape.name === null && (shape.subagentType === 'fork' || shape.subagentType === FRESH_SIDE_TYPE || shape.subagentType === FRESH_CHECKER_TYPE)
+  return shape.name === null && (shape.subagentType === 'fork' || shape.subagentType === FRESH_SIDE_TYPE
+      || shape.subagentType === FRESH_CHECKER_TYPE || shape.subagentType === FRESH_INVESTIGATOR_TYPE)
     && SIDE_DESCRIPTION.test(shape.description)
 }
 // { kind: 'main' | 'other' | 'side' | 'work' | 'unclassified', name, recognized, cwd }
@@ -112,7 +114,7 @@ async function classify($, agentId) {
   }
   // agent.list is the authority for rules 1-2; the spawn record covers a fork
   // not yet (or no longer) listed.
-  const owned = row ? row.spawnedBy === OWNER && (row.type === 'fork' || row.type === FRESH_SIDE_TYPE || row.type === FRESH_CHECKER_TYPE) : spawn !== null
+  const owned = row ? row.spawnedBy === OWNER && (row.type === 'fork' || row.type === FRESH_SIDE_TYPE || row.type === FRESH_CHECKER_TYPE || row.type === FRESH_INVESTIGATOR_TYPE) : spawn !== null
   if (!owned) return { kind: 'other' }
   const shape = spawn || { name: typeof row.name === 'string' && row.name ? row.name : null,
     subagentType: row.type, description: typeof row.description === 'string' ? row.description : '', cwd: null }

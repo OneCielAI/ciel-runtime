@@ -637,13 +637,14 @@ def dispatch_work_tool(
             interval = minutes(config) if gate_enabled(config) else 0
             side_on = (config.get("work_side_intake") or {}).get("enabled") is True
             status = {"interval_minutes": interval, "queued": False, "side_intake": side_on}
-            if not investigation_enabled(config, identity) and (config.get("work_turn_investigation") or {}).get("enabled_scopes"):
-                return respond(request_id, json.dumps({**status, "reason": "scope_disabled"}))
-            if investigation_enabled(config, identity):
-                if interval == 0:
-                    return respond(request_id, json.dumps({**status, "reason": "off"}))
-                if not side_on:
-                    return respond(request_id, json.dumps({**status, "reason": "side_intake_off", "host_only": True}))
+            investigation_status = None
+            first_phase = (args.get("host_report") is None and args.get("threads_read") is None
+                           and args.get("approvals_read") is None)
+            if first_phase and not investigation_enabled(config, identity) and (config.get("work_turn_investigation") or {}).get("enabled_scopes"):
+                investigation_status = {"queued": False, "reason": "scope_disabled"}
+            elif first_phase and investigation_enabled(config, identity) and interval > 0:
+                # The investigator is its own role. It no longer replaces the
+                # periodic gate round, and it runs while external SSE side is off.
                 scoped = store or session_work_plan_store(state_dir, identity, log=log)
                 service = InvestigationStore(state_dir, identity)
                 leases, reviews, priority = _investigation_context(identity)
@@ -662,10 +663,21 @@ def dispatch_work_tool(
                                       event_key, admit=False,
                                       route={'source_kind': 'turn_investigation', 'round_id': packet['round_id']})
                     service.record_receipt(packet['round_id'], receipt.get('receipt_id'))
-                    return respond(request_id, json.dumps({**status, 'queued': True, 'receipt_id': receipt.get('receipt_id'),
-                        'investigation': packet}, ensure_ascii=False))
-                return respond(request_id, json.dumps({**status, 'queued': False, 'reason': packet['state'],
-                    'investigation': packet}, ensure_ascii=False))
+                    investigation_status = {'queued': True, 'receipt_id': receipt.get('receipt_id'), 'investigation': packet}
+                else:
+                    investigation_status = {'queued': False, 'reason': packet['state'], 'investigation': packet}
+            if investigation_status is not None:
+                status["investigation_lane"] = investigation_status
+                status.update({k: v for k, v in investigation_status.items() if k in ('investigation', 'receipt_id')})
+                status["queued"] = investigation_status.get("queued") is True
+                if not investigation_status.get("queued"):
+                    status["reason"] = investigation_status.get("reason")
+
+            def gate_reply(gate_reason, **extra):
+                body = {**status, **extra, "gate_lane": {"queued": False, "reason": gate_reason}}
+                if gate_reason == "read_threads" or investigation_status is None:
+                    body["reason"] = gate_reason
+                return respond(request_id, json.dumps(body, ensure_ascii=False))
             if isinstance(args.get("approvals_read"), list):
                 # Approval workflow 4.4.1, one batch per tick (2026-11-18): the
                 # request messages the host read for this tick's approvals_due
@@ -758,8 +770,7 @@ def dispatch_work_tool(
                     open_rows = supersede_unclaimed(state_dir, identity, open_rows, now=checked_at)
                     status["superseded_previous_round"] = True
                 if open_rows:
-                    return respond(request_id, json.dumps({**status, "reason": "previous_round_pending",
-                                                           "pending": len(open_rows)}))
+                    return gate_reply("previous_round_pending", pending=len(open_rows))
                 from .work_gate_check import parked_forks, stalled_forks, tick_event, tick_rows
                 # Forks parked on a question with nothing recorded on the board
                 # are checked too (Celly 2026-11-23: five waited for main unseen).
@@ -785,8 +796,7 @@ def dispatch_work_tool(
                 tick = tick_rows(config, doc, last, priority=priority, turn_end=args.get("turn_end") is True,
                                  parked=parked, stalled=stalled)
                 if tick is None:
-                    return respond(request_id, json.dumps({**status, "reason": "not_due" if gates(doc, priority)
-                                                           or parked or stalled else "no_gates"}))
+                    return gate_reply("not_due" if gates(doc, priority) or parked or stalled else "no_gates")
                 rows, current, stamp = tick
                 # Andy 2026-11-18 (user design): one batch per tick, latest state
                 # only. Gates bound to a Walkie thread are checked against the
@@ -798,9 +808,9 @@ def dispatch_work_tool(
                     from .work_gate_threads import advance as advance_threads, clean_reads, threads_for
                     planned = threads_for(state_dir, identity, rows)
                     if planned and args.get("threads_read") is None:
-                        return respond(request_id, json.dumps({**status, "reason": "read_threads", "read_threads": [
+                        return gate_reply("read_threads", read_threads=[
                             {key: plan[key] for key in ("key", "server", "conversation_id", "root_id", "after", "gates")}
-                            for plan in planned.values()]}, ensure_ascii=False))
+                            for plan in planned.values()])
                     if planned:
                         reads = clean_reads(args.get("threads_read"), planned)
                         reads_count = len(reads)
@@ -824,8 +834,7 @@ def dispatch_work_tool(
                             advance_threads(state_dir, identity, newest)
                             record.write_text(json.dumps({**(last or {}), "at": stamp, "digest": current, "receipt_ids": []},
                                                          ensure_ascii=False), encoding="utf-8")
-                            return respond(request_id, json.dumps({**status, "reason": "nothing_new",
-                                                                   "threads_read": reads_count}))
+                            return gate_reply("nothing_new", threads_read=reads_count)
                 turn_end = args.get("turn_end") is True
                 # Lease facts per gate, the results awaiting main, and a rotating
                 # start so a board with more gates than one event holds is covered.
@@ -882,6 +891,8 @@ def dispatch_work_tool(
                                                   "receipt_ids": receipts, "events": len(receipts),
                                                   "gates": event["gates"], "parked": event["parked"],
                                                   "stalled": event["stalled"],
+                                                  "gate_lane": {"queued": True, "receipt_id": receipts[0],
+                                                                "receipt_ids": receipts},
                                                   "threads_read": reads_count},
                                                  ensure_ascii=False))
         from .work_workflow_tools import NAMES as WORKFLOW_TOOLS

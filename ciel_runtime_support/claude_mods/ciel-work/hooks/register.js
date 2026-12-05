@@ -1053,7 +1053,8 @@ function graphicReceipts(identity) {
     // it was: the side's own summary, or what kind of event it is.
     const shown = eventView(receipt.original || receipt.recap || '').summary
       || clipped(receipt.result?.summary || receipt.result?.reply || '', 200)
-      || (receipt.route?.source_kind === 'gate_check' ? '블로커 확인 (게이트 재확인)' : '')
+      || (receipt.route?.source_kind === 'gate_check' ? '블로커 확인 (게이트 재확인)'
+          : receipt.route?.source_kind === 'turn_investigation' ? '작업 현황 조사 (조사 포크)' : '')
     return { id, priority: sourcePriority(receipt.original), summary: shown || ('수신 ' + String(id).slice(0, 8)),
       stage: receipt.result ? receipt.result.delivery || 'decided' : receipt.processing ? 'processing'
         : receipt.side_failure?.quarantined ? 'quarantined' : receipt.stage || 'received',
@@ -1529,7 +1530,11 @@ function scheduleGateCheck($, identity) {
         workflowApprovalResults($, second?.approval_results)
         // The gate answer is the second call's when it carried the thread reads;
         // the workflow rows the router handed out stay the first call's.
-        value = { ...(threads.length ? second : first), workflow_delegations: first?.workflow_delegations,
+        value = { ...(threads.length ? second : first),
+          queued: Boolean(first?.queued || second?.queued),
+          investigation_lane: first?.investigation_lane,
+          gate_lane: threads.length ? second?.gate_lane : first?.gate_lane,
+          workflow_delegations: first?.workflow_delegations,
           approval_results: second?.approval_results }
       }
       if (value?.queued) {
@@ -4450,7 +4455,8 @@ function scheduleNativeObservation($, expectedIdentity = null) {
 }
 function sideOwned(row) {
   return row?.type === 'ciel-work:side-intake' || row?.type === 'ciel-work:side-fresh'
-    || row?.type === 'ciel-work:gate-checker-fresh' || /^side-intake-/.test(String(row?.name || ''))
+    || row?.type === 'ciel-work:gate-checker-fresh' || row?.type === 'ciel-work:investigator-fresh'
+    || /^side-intake-/.test(String(row?.name || ''))
 }
 async function parallelHydrate($) {
   const scope = await sessionId($)
@@ -6619,7 +6625,8 @@ export function register(on) {
     const agent = e.props
     const side = sideActors(cachedSession).find(row => row.id === agent.id)
     if (side) {
-      const role = ['gate_check','turn_investigation'].includes(side.source_kind) ? 'gate-checker' : 'side'
+      const role = side.source_kind === 'gate_check' ? 'gate-checker'
+        : side.source_kind === 'turn_investigation' ? 'investigator' : 'side'
       return next({ ...e, props: { ...agent, body: role + ' [' + side.receipt_id.slice(0,12) + '] - ' + (agent.label || '') } })
     }
     const lease = Object.values(observatoryParallel?.leases || {}).find(row => row.host_id === agent.id)

@@ -357,6 +357,15 @@ def run(name, args, config, state_dir, identity, store):
     if host.get('agent_id') is not None:
         raise WorkPlanError('side coordinator bridge required')
     from .work_gate_check import is_gate_receipt
+    from .work_turn_investigation import enabled as _investigation_enabled
+
+    def background_receipt(row):
+        # Independent lanes: gate checks and enabled turn investigations stay
+        # runnable while external SSE side intake is off.
+        return is_gate_receipt(row) or (
+            _investigation_enabled(config, identity)
+            and ((row or {}).get('route') or {}).get('source_kind') == 'turn_investigation'
+            and str((row or {}).get('event_key') or '').startswith('investigation:'))
     gate_only = config.get('work_side_intake', {}).get('enabled') is not True
     if gate_only and name != 'work_side_claim':
         if name in ('work_side_understanding', 'work_side_resolve', 'work_side_renew', 'work_side_fail'):
@@ -366,7 +375,7 @@ def run(name, args, config, state_dir, identity, store):
             receipt = args.get('event_id')
         else:
             raise WorkPlanError('side processing is disabled')
-        if config.get('work_mode', True) is not True or not is_gate_receipt(
+        if config.get('work_mode', True) is not True or not background_receipt(
                 SideIntakeInbox(state_dir, identity)._load(receipt)):
             raise WorkPlanError('side processing is disabled')
     if gate_only and config.get('work_mode', True) is not True:
@@ -585,14 +594,14 @@ def run(name, args, config, state_dir, identity, store):
             state_dir, identity, args.get('owner'),
             model_fingerprint=NATIVE_SIDE_FINGERPRINTS,
             workflow_events=not gate_only and _workflow_on(config),
-            eligible=is_gate_receipt if gate_only else None)
+            eligible=background_receipt if gate_only else None)
         recovered = None
         if active:
             # A board commit can survive a later receipt-write failure. Recover
             # that durable decision, rather than asking AI to decide it again.
             document = store.read_snapshot()
             prior = document.get('side_decisions', {}).get(active['receipt_id'])
-            if prior and not is_gate_receipt(active):
+            if prior and not background_receipt(active):
                 receipt_id = active['receipt_id']
                 result = _settle_side_p0(store, identity, receipt_id, {
                     **prior['result'], 'duplicate': True, 'version': document['version']})
@@ -638,7 +647,7 @@ def run(name, args, config, state_dir, identity, store):
                 # request is settled by host code (work_side_workflow_event),
                 # never by a side model (spec 4.4).
                 from .work_workflow_tools import claim_workflow_event
-                marked = None if is_gate_receipt(active) else claim_workflow_event(config, document, active.get('text'), store)
+                marked = None if background_receipt(active) else claim_workflow_event(config, document, active.get('text'), store)
                 if marked:
                     active['workflow_event'] = marked
         # Intent may be adopted (same owner) or superseded after its lease;
@@ -686,7 +695,7 @@ def run(name, args, config, state_dir, identity, store):
         from .side_ack_outbox import pending as acks_owed
         return {'claim': active, 'waiting_reason': None, 'recovered_receipt': recovered,
                 'settings': settings, 'handoff_replies': replies, 'main_wakes': [] if gate_only else main_wakes,
-                'main_notices': side_notice.offered(inbox, eligible=is_gate_receipt if gate_only else None),
+                'main_notices': side_notice.offered(inbox, eligible=background_receipt if gate_only else None),
                 'main_forwards': [] if gate_only else forwards_offered(inbox),
                 # Receipt ACKs still owed, including events that wait for a
                 # slot; the host sends them before and apart from any claim.

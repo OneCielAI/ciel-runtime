@@ -438,9 +438,10 @@ class SideIntakeInbox:
         return row
 
     def _index_priority(self, key: str, row: dict[str, Any]) -> None:
-        # A host gate re-check goes first (user 2026-11-19): it sat unclaimed for
-        # 9.6 h behind 2,700 ordinary events on Andy, so no later round ran.
-        priority='P0' if (row.get('route') or {}).get('source_kind')=='gate_check' else source_priority(row['text'])
+        # Host background roles (gate re-check and turn investigation) are indexed
+        # above ordinary backlog so each independent lane is not starved.
+        source_kind = (row.get('route') or {}).get('source_kind')
+        priority = 'P0' if source_kind in ('gate_check', 'turn_investigation') else source_priority(row['text'])
         if priority:
             marker=self.directory/'priority'/priority/key[:2]/(key+'.json')
             if not marker.exists():
