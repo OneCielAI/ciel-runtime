@@ -891,6 +891,9 @@ class WorkModWriteGateTests(unittest.TestCase):
                 self.assertIn('Side fork proof failed', attempts['engineLookAlike']['deny'])
                 self.assertIn('Side SSE native fork authorization', attempts['reservedName']['deny'])
                 self.assertIn('Side SSE native fork authorization', attempts['prefixLookAlike']['deny'])
+                # The gate checker's and investigator's role prefixes are reserved too.
+                self.assertIn('Side SSE native fork authorization', attempts['reservedGateCheck']['deny'])
+                self.assertIn('Side SSE native fork authorization', attempts['reservedInvestigation']['deny'])
                 # Decided before any Work ledger read; nothing reached a native spawn.
                 self.assertEqual(0, attempts['sideReads'])
                 self.assertEqual([], result['reached'])
@@ -963,9 +966,13 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual(4, len(result['spawned']))
         self.assertEqual(0, result['left'])
 
-    def test_side_retry_after_side_model_failure_is_spawned_for_main_model(self):
+    def test_side_and_gate_checker_actors_are_named_for_the_gate_model_slot(self):
+        # The gate checker runs on the side-fork model: its actor carries the
+        # role prefix the gate maps to the side slot (user 2026-12-05), and a
+        # retry after the side model failed still runs on main's model.
         row = self.run_scenario('side-parent-model-retry-is-marked-for-the-gate')
-        self.assertEqual(['Side SSE ' + 'e' * 12, 'Side SSE ' + 'd' * 12 + ' main-model'], row['spawned'])
+        self.assertEqual(['Side SSE ' + 'e' * 12, 'Side SSE ' + 'd' * 12 + ' main-model',
+                          'Side gate-check ' + 'a' * 12], row['spawned'])
 
     def test_side_status_delivers_failed_original_without_a_free_actor_slot(self):
         row = self.run_scenario('side-status-delivers-failed-original-without-free-actor-slot')

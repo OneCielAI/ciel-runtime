@@ -126,9 +126,11 @@ test('gate checker, investigator, and side SSE request distinct registered agent
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
   for (let i = 0; i < 6; i++) await clock.advance(2000)
   expect(registered).toEqual(['gate-checker-fresh', 'investigator-fresh', 'side-fresh'])
+  // The role names the actor (2026-12-05): the gate reads the prefix to give
+  // the checker and the investigator the side-fork model.
   expect(spawned).toEqual([
-    { subagentType: 'ciel-work:gate-checker-fresh', description: 'Side SSE 111111111111' },
-    { subagentType: 'ciel-work:investigator-fresh', description: 'Side SSE 222222222222' },
+    { subagentType: 'ciel-work:gate-checker-fresh', description: 'Side gate-check 111111111111' },
+    { subagentType: 'ciel-work:investigator-fresh', description: 'Side investigation 222222222222' },
     { subagentType: 'ciel-work:side-fresh', description: 'Side SSE 333333333333' },
   ])
   expect(failReasons.length).toBeGreaterThan(0)

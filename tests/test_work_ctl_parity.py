@@ -541,7 +541,8 @@ class Gap7Usage(unittest.TestCase):
             self.assertIn(fragment, text)
         reference = (Path(__file__).resolve().parents[1] / "docs" / "CLI-Reference.md").read_text(encoding="utf-8")
         self.assertIn("ciel-runtimectl work review-approve", reference)
-        self.assertIn("SSE 사이드 포크", reference)
+        # The setting is labeled for every side actor (SSE, gate checker, investigator).
+        self.assertIn("사이드 액터 모델", reference)
 
 
 class Gap1ParserAndErrors(Isolated):

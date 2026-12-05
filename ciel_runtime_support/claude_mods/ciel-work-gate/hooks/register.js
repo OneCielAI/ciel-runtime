@@ -11,7 +11,7 @@
 //
 // Scope (lead ruling G2): ciel-work forks only. A ciel-work fork whose spawn
 // has the exact side-actor shape (no name, subagentType fork, description
-// "Side SSE <12 hex>") is left alone; every other ciel-work fork is a Work
+// "Side SSE|gate-check|investigation <12 hex>") is left alone; every other ciel-work fork is a Work
 // fork, including one whose name matches no Work pattern. Main, the user's
 // own subagents and forks main's model dispatched (no spawnedBy) are never
 // touched.
@@ -27,7 +27,12 @@ const OWNER = 'ciel-work'
 const PREFIX = 'mcp__ciel-runtime-router__'
 // " main-model": ciel-work's retry of an event after the side model failed; it
 // runs on main's own model (forkModel), never the side slot's.
-const SIDE_DESCRIPTION = /^Side SSE [0-9a-f]{12}( main-model)?$/
+// ciel-work names the actor after its role (2026-12-05): gate checker and turn
+// investigator events carry their own prefix and run on the side-fork model slot
+// (work_side_intake_model), like the SSE side actor. A retry after that model
+// failed is marked " main-model" and keeps main's model. The SSE prefix stays
+// accepted so an actor spawned by an earlier build is still classified.
+const SIDE_DESCRIPTION = /^Side (?:SSE|gate-check|investigation) [0-9a-f]{12}( main-model)?$/
 // The names ciel-work gives Work forks: work_parallel_run's key (register.js
 // WORK_FORK_NAME), the pump's auto-fill key 'work-auto-<time>-<random>'
 // (parallelPump), and reworkForkLeaseId's 'work-rework-<lease>-a<N>'.

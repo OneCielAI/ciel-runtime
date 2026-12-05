@@ -37,7 +37,7 @@ TEXT = {
     "work_parallel_model_p3": ("P3 Work fork model", "P3 Work 포크 모델", "P3 Work フォークモデル", "P3 Work 分支模型"),
     "work_parallel_model_p4": ("P4 Work fork model", "P4 Work 포크 모델", "P4 Work フォークモデル", "P4 Work 分支模型"),
     "work_parallel_model_p5": ("P5 Work fork model", "P5 Work 포크 모델", "P5 Work フォークモデル", "P5 Work 分支模型"),
-    "work_side_intake_model": ("SSE side fork model", "SSE 사이드 포크 모델", "SSE サイドフォークモデル", "SSE 侧边分支模型"),
+    "work_side_intake_model": ("Side actor model (SSE, gate checker, investigator)", "사이드 액터 모델 (SSE·게이트 검사·조사)", "サイドアクターモデル (SSE・ゲート検査・調査)", "侧边执行者模型 (SSE·闸门检查·调查)"),
     "settings_edit_text": ("Edit text…", "텍스트 편집…", "テキストを編集…", "编辑文本…"),
     "state_back": ("Back", "뒤로", "戻る", "返回"),
     "work_settings_menu": ("Work & SSE settings", "Work · SSE 설정", "Work・SSE 設定", "Work · SSE 设置"),

@@ -4174,8 +4174,9 @@ async function parallelAgentSpawn($, e, next) {
   // Names and descriptions in the side namespace are host-reserved for every
   // origin. A spawn using one that sideSpawnInput did not authorize is denied
   // before the Work policy read, so parallel off or unavailable never passes it.
+  // The role prefixes of the gate checker and investigator are side names too.
   const sideNamed = /^side-intake-/.test(String(e.name || ''))
-    || /^Side SSE /.test(String(e.description || ''))
+    || /^Side (?:SSE|gate-check|investigation) /.test(String(e.description || ''))
   if (sideNamed) return { deny:'Side SSE native fork authorization did not match its pending host record.' }
   // Approval workflow planning forks (spec 6.1): only this module's own spawn,
   // with the exact description workflowDelegate recorded, on main's model.

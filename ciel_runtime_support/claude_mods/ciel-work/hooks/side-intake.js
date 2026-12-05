@@ -680,6 +680,13 @@ function trackRetiredSide(id) {
 // Side actors are native forks described "Side SSE ...", or (session "fresh")
 // this plugin's registered side type; actors of the retired registered type
 // (older builds) are still stopped on reload.
+// ciel-work names each actor after its role (2026-12-05 user request): the gate
+// checker and the turn investigator run on the same side-fork model slot
+// (work_side_intake_model) as the SSE actor, and the ciel-work-gate turn.step
+// recognizes this exact prefix shape. The SSE prefix stays accepted so an actor
+// spawned by an earlier build is still recognized.
+const SIDE_ACTOR_DESCRIPTION = /^Side (?:SSE|gate-check|investigation) [0-9a-f]{12}( main-model)?$/
+const SIDE_ACTOR_PREFIX = { gate_check: 'Side gate-check ', turn_investigation: 'Side investigation ', side: 'Side SSE ' }
 const FRESH_SIDE_NAME = 'side-fresh'
 const FRESH_SIDE_TYPE = 'ciel-work:' + FRESH_SIDE_NAME
 const FRESH_CHECKER_NAME = 'gate-checker-fresh'
@@ -714,9 +721,9 @@ function ownedSide(actor) {
   // older named side fork is still recognized). Work forks are "Work ...".
   if (actor?.type === 'ciel-work:side-intake') return true
   if (actor?.type === FRESH_SIDE_TYPE || actor?.type === FRESH_CHECKER_TYPE || actor?.type === FRESH_INVESTIGATOR_TYPE)
-    return /^Side SSE [0-9a-f]{12}( main-model)?$/.test(String(actor.description || ''))
+    return SIDE_ACTOR_DESCRIPTION.test(String(actor.description || ''))
   return actor?.spawnedBy === 'ciel-work' && actor.type === 'fork'
-    && /^Side SSE [0-9a-f]{12}( main-model)?$/.test(String(actor.description || ''))
+    && SIDE_ACTOR_DESCRIPTION.test(String(actor.description || ''))
     && (actor.name === undefined || actor.name === null || /^side-intake-[0-9a-f]{16}$/.test(String(actor.name)))
 }
 function retire($,actor) {
@@ -2168,7 +2175,12 @@ export async function pollSide($, identity) {
     // A retry after the side model failed runs on main's own model. The suffix
     // is the host's mark the ciel-work-gate turn.step reads (SIDE_DESCRIPTION):
     // that fork gets main's model instead of the side slot's.
-    const description = 'Side SSE '+event.receipt_id.slice(0,12)+(event.use_parent_model === true ? ' main-model' : '')
+    // The prefix names the role: gate checker and investigator events take the
+    // side-fork model slot in the gate, like the SSE actor.
+    const agentKind = event.route?.source_kind === 'gate_check' ? 'gate_check'
+      : event.route?.source_kind === 'turn_investigation' ? 'turn_investigation' : 'side'
+    const description = SIDE_ACTOR_PREFIX[agentKind]+event.receipt_id.slice(0,12)
+      +(event.use_parent_model === true ? ' main-model' : '')
     pendingName = name
     pending.set(name,{identity,event,conversation,generation,description,subagentType:agentType})
     const fingerprint = agentType === 'fork' ? 'native-fork' : 'fresh-session'

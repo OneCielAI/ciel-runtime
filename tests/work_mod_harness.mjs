@@ -91,7 +91,10 @@ function host(respond) {
       cwd: async () => '/fixture-default', root: async () => '/fixture-default',
       send: async args => { (state.sent ||= []).push(args); return { isDelivered: true } },
       append: async args => { (state.appended ||= []).push(args); return {uuid:'append-fixture'} } },
-    prompt: { submit: async args => { (state.submitted ||= []).push(args); return {} } },
+    // The gate checker and investigator run as this plugin's registered fresh
+    // agent types, which are registered with main's composed system prompt.
+    prompt: { submit: async args => { (state.submitted ||= []).push(args); return {} },
+      compose: async () => ({ sections: [{ text: 'fixture system prompt' }] }) },
     state: {get:async ref=>{const held=hostStore.get(ref.plugin+'/'+ref.key);return {value:held?structuredClone(held.value):undefined,version:held?.version||0}},set:async (ref,value,options={})=>{const name=ref.plugin+'/'+ref.key,held=hostStore.get(name)||{version:0};if(options.ifVersion!==undefined&&options.ifVersion!==held.version)return {isSet:false,version:held.version};hostStore.set(name,{value:structuredClone(value),version:held.version+1});return {isSet:true,version:held.version+1}}},
     mcp: { connect: async () => ({}), call: async (server, tool, args) => {
       state.calls++
@@ -718,14 +721,18 @@ const scenarios = {
   // the host spawns the retry with the " main-model" description the gate reads.
   async 'side-parent-model-retry-is-marked-for-the-gate'() {
     const spawned = []
-    for (const parent of [false, true]) {
-      const id = (parent ? 'd' : 'e').repeat(64)
+    // A gate-check receipt next to the SSE ones: its actor is named for the
+    // role, so the gate gives it the side-fork model too (user 2026-12-05).
+    for (const role of ['side', 'side', 'gate_check']) {
+      const parent = role === 'side' && spawned.length === 1
+      const id = (role === 'gate_check' ? 'a' : parent ? 'd' : 'e').repeat(64)
       let claimed = false
       const { $ } = host(async (tool, args) => {
         if (tool === 'work_side_claim') {
           if (claimed) return text({ claim:null, settings:{ max_active:1 } })
           claimed = true
-          return text({ claim:{ receipt_id:id, generation:'1000000000000000000000000000000'+(parent ? 'a' : 'b'), text:'event', route:{},
+          return text({ claim:{ receipt_id:id, generation:'1000000000000000000000000000000'+(parent ? 'a' : 'b'), text:'event',
+            route:role === 'gate_check' ? { source_kind:'gate_check' } : {},
             lease_until:Date.now() / 1000 + 600, use_parent_model:parent,
             workload:{ version:5, truncated:false, nodes:[], queue_order:[] } }, settings:{ max_active:1 } })
         }
@@ -778,6 +785,9 @@ const scenarios = {
     // Reserved side namespace with no pending row (after the event ended).
     const engine=async input=>{reached.push(input.description);return {agentId:'must-not-run'}};engine.origin={plugin:'engine'}
     attempts.reservedName=await handlers['agent.spawn']($,{name:'side-intake-0123456789abcdef',description:'x',subagentType:'fork',fork:true},engine)
+    // The gate checker's and investigator's role prefixes are side names too (2026-12-05).
+    attempts.reservedGateCheck=await handlers['agent.spawn']($,{description:'Side gate-check 0123456789ab',subagentType:'fork',fork:true},engine)
+    attempts.reservedInvestigation=await handlers['agent.spawn']($,{description:'Side investigation 0123456789ab',subagentType:'fork',fork:true},engine)
     const unrelatedNext=async e=>({passed:e.name});unrelatedNext.origin={plugin:'engine'}
     const unrelated=await handlers['agent.spawn']($,{name:'ordinary-fork',description:'ordinary',subagentType:'fork',fork:true},unrelatedNext)
     return {attempts,reached,unrelated}
