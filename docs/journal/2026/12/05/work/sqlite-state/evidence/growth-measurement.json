@@ -1,0 +1,128 @@
+{
+  "seed_seconds": 23.813,
+  "archive_maintenance_seconds": 0.11,
+  "purge_maintenance_seconds": 0.094,
+  "checkpoint_reclaim_seconds": 0.0,
+  "pending_preserved": true,
+  "replay_fenced": true,
+  "integrity_ok": true,
+  "peak_total_bytes": 1650688,
+  "final_total_bytes": 282624,
+  "bytes_reclaimed_from_peak": 1368064,
+  "reclaimed_over_half": true,
+  "m1_side": [
+    {
+      "session_id": "claude:growth-measure",
+      "storage": "sqlite",
+      "completed": 250,
+      "candidates": 250,
+      "blocked": {},
+      "protected_references": 0,
+      "dry_run": false,
+      "archived": 250,
+      "skipped": 0
+    }
+  ],
+  "m2_archives": {
+    "workspace": {
+      "work_archives": 100,
+      "leases_archive": 0,
+      "legacy_import": 0,
+      "total": 100
+    }
+  },
+  "stages": [
+    {
+      "stage": "after_seed_250_done_10_pending",
+      "db_bytes": 1650688,
+      "wal_bytes": 0,
+      "total_bytes": 1650688,
+      "freelist_bytes": 0,
+      "auto_vacuum": 2,
+      "stores": {
+        "side_pending": {
+          "rows": 10,
+          "body_bytes": 42646
+        },
+        "side_receipts": {
+          "rows": 250,
+          "body_bytes": 1154927
+        },
+        "side_auxiliary": {
+          "rows": 2,
+          "body_bytes": 28
+        }
+      },
+      "archives": {
+        "count": 0,
+        "bytes": 0
+      }
+    },
+    {
+      "stage": "after_first_maintenance_archive",
+      "db_bytes": 823296,
+      "wal_bytes": 0,
+      "total_bytes": 823296,
+      "freelist_bytes": 0,
+      "auto_vacuum": 2,
+      "stores": {
+        "side_pending": {
+          "rows": 10,
+          "body_bytes": 42646
+        },
+        "side_auxiliary": {
+          "rows": 2,
+          "body_bytes": 28
+        }
+      },
+      "archives": {
+        "count": 100,
+        "bytes": 461967
+      }
+    },
+    {
+      "stage": "after_archive_purge_and_auto_space",
+      "db_bytes": 282624,
+      "wal_bytes": 0,
+      "total_bytes": 282624,
+      "freelist_bytes": 0,
+      "auto_vacuum": 2,
+      "stores": {
+        "side_pending": {
+          "rows": 10,
+          "body_bytes": 42646
+        },
+        "side_auxiliary": {
+          "rows": 2,
+          "body_bytes": 28
+        }
+      },
+      "archives": {
+        "count": 0,
+        "bytes": 0
+      }
+    },
+    {
+      "stage": "after_truncate_checkpoint_and_reclaim",
+      "db_bytes": 282624,
+      "wal_bytes": 0,
+      "total_bytes": 282624,
+      "freelist_bytes": 0,
+      "auto_vacuum": 2,
+      "stores": {
+        "side_pending": {
+          "rows": 10,
+          "body_bytes": 42646
+        },
+        "side_auxiliary": {
+          "rows": 2,
+          "body_bytes": 28
+        }
+      },
+      "archives": {
+        "count": 0,
+        "bytes": 0
+      }
+    }
+  ]
+}

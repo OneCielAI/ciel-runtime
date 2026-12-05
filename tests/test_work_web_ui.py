@@ -40,8 +40,9 @@ class WorkWebUiTests(unittest.TestCase):
         self.assertIn("credentials:'same-origin'", self.html)
 
     def test_auxiliary_tabs_load_their_public_rest_projections(self):
-        self.assertIn("const data=await request('/'+name)", self.html)
-        for resource in ("side", "parallel", "settings", "audit"):
+        self.assertIn("const path=name==='storage'?'/storage?action=status&target=all':'/'+name;"
+                      "const data=await request(path)", self.html)
+        for resource in ("side", "parallel", "settings", "audit", "storage"):
             self.assertIn(f'id="panel-{resource}"', self.html)
         self.assertNotIn("data=projectTab(name)", self.html)
 

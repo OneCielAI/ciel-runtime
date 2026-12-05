@@ -22,16 +22,38 @@ def _path(root: Path, identity: str) -> Path:
     return root / "work-sessions" / hashlib.sha256(identity.encode()).hexdigest() / WORK_PLAN_FILE_NAME
 
 
+def _board_exists(path: Path, factory=None) -> bool:
+    if factory is not None:
+        store = factory(path)
+        return store.exists() if hasattr(store, 'exists') else path.is_file()
+    resolved = Path(path).resolve()
+    if resolved.parent.parent.name == 'work-sessions':
+        db, scope = resolved.parent.parent.parent / 'work-state.db', resolved.parent.name
+    else:
+        db, scope = resolved.parent / 'work-state.db', resolved.name
+    from .work_sqlite_store import has_document, is_sqlite_authoritative
+    if is_sqlite_authoritative(db, 'board:' + scope):
+        return has_document(db, 'boards', scope)
+    return resolved.is_file()
+
+
 def _alias(path: Path, identity: str) -> str | None:
     marker = path.with_name("work-lineage.json")
-    try:
-        if marker.is_symlink() or marker.stat().st_size > 4096:
-            raise WorkPlanError("Work continuation mapping is invalid")
-        value = json.loads(marker.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return None
-    except (OSError, ValueError) as exc:
-        raise WorkPlanError("Work continuation mapping is unreadable") from exc
+    from . import work_state_documents as documents
+    root = path.parent.parent.parent
+    if documents.enabled(root, 'work_lineage'):
+        value = documents.read(root, 'work_lineage', identity, marker)
+        if value is None:
+            return None
+    else:
+        try:
+            if marker.is_symlink() or marker.stat().st_size > 4096:
+                raise WorkPlanError("Work continuation mapping is invalid")
+            value = json.loads(marker.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError) as exc:
+            raise WorkPlanError("Work continuation mapping is unreadable") from exc
     target = value.get("canonical") if isinstance(value, dict) else None
     if (not isinstance(value, dict) or value.get("session") != identity or not isinstance(target, str)
             or not IDENTITY.fullmatch(target) or not target.startswith("claude:")
@@ -64,26 +86,58 @@ def lineage_scopes(root: Path, identity: str) -> frozenset[str]:
     """
     canonical = _canonical(root, identity)
     found = {canonical, identity}
-    for marker in (root / "work-sessions").glob("*/work-lineage.json"):
-        try:
-            if marker.is_symlink() or marker.stat().st_size > 4096:
-                continue
-            value = json.loads(marker.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if not isinstance(value, dict) or value.get("authority") != "native-parked-handoff":
-            continue
-        session, target = value.get("session"), value.get("canonical")
-        if (not isinstance(session, str) or not IDENTITY.fullmatch(session)
-                or not isinstance(target, str) or not IDENTITY.fullmatch(target)
-                or marker.parent.name != hashlib.sha256(session.encode()).hexdigest()):
-            continue
+    for session, target in lineage_mappings(root):
         try:
             if target == canonical or _canonical(root, target) == canonical:
                 found.add(session)
         except WorkPlanError:
             continue
     return frozenset(found)
+
+
+def lineage_mappings(root: Path) -> list[tuple[str, str]]:
+    """Validated authenticated mappings, regardless of the backing store."""
+    from . import work_state_documents as documents
+    candidates = []
+    if documents.enabled(root, 'work_lineage'):
+        for scope, value in documents.scopes(root, 'work_lineage'):
+            candidates.append((hashlib.sha256(scope.encode()).hexdigest(), value))
+    else:
+        for marker in (root / 'work-sessions').glob('*/work-lineage.json'):
+            try:
+                if marker.is_symlink() or marker.stat().st_size > 4096:
+                    continue
+                value = json.loads(marker.read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                continue
+            candidates.append((marker.parent.name, value))
+    result = []
+    for digest, value in candidates:
+        if not isinstance(value, dict) or value.get('authority') != 'native-parked-handoff':
+            continue
+        session, target = value.get('session'), value.get('canonical')
+        if (isinstance(session, str) and IDENTITY.fullmatch(session)
+                and isinstance(target, str) and IDENTITY.fullmatch(target)
+                and target.startswith('claude:') and session != target
+                and digest == hashlib.sha256(session.encode()).hexdigest()):
+            result.append((session, target))
+    return result
+
+
+def migrate_storage(root: Path, *, writers_quiesced: bool = False) -> dict[str, Any]:
+    from . import work_state_documents as documents
+    sources = []
+    for marker in sorted((root / 'work-sessions').glob('*/work-lineage.json')):
+        if marker.is_symlink() or marker.stat().st_size > 4096:
+            raise WorkPlanError('Work continuation mapping is invalid; original preserved')
+        value = json.loads(marker.read_text(encoding='utf-8'))
+        session = value.get('session') if isinstance(value, dict) else None
+        if (not isinstance(session, str) or not IDENTITY.fullmatch(session)
+                or marker.parent.name != hashlib.sha256(session.encode()).hexdigest()):
+            raise WorkPlanError('Work continuation mapping identity mismatch; original preserved')
+        _alias(marker.with_name(WORK_PLAN_FILE_NAME), session)
+        sources.append((session, marker))
+    return documents.migrate(root, 'work_lineage', sources, writers_quiesced=writers_quiesced)
 
 
 def _parent(identity: str) -> str | None:
@@ -127,7 +181,7 @@ def resolve_work_path(root: Path, identity: str, store_factory: Any,
     canonical = _canonical(root, identity)
     if canonical != identity:
         path = _path(root, canonical)
-        if not path.is_file():
+        if not _board_exists(path, store_factory):
             raise WorkPlanError("Work continuation source is missing; refusing an empty replacement")
         return path
     parent = _parent(identity)
@@ -136,18 +190,23 @@ def resolve_work_path(root: Path, identity: str, store_factory: Any,
     source = resolve_work_path(root, parent, store_factory, (*ancestors, identity))
     parent = _canonical(root, parent)
     target = _path(root, identity)
-    if not source.is_file():
+    if not _board_exists(source, store_factory):
         return target
     source_doc = store_factory(source).read_snapshot()
     if not source_doc["nodes"] and not source_doc["version"]:
         return target
-    if target.exists():
+    if _board_exists(target, store_factory):
         # A split board may already contain newer work; never guess a merge.
         target_doc = store_factory(target).read_snapshot()
         if target_doc["nodes"] or target_doc["version"]:
             raise WorkPlanError("Work continuation has two saved boards; both preserved, explicit recovery required")
-    target.parent.mkdir(parents=True, exist_ok=True)
     marker = target.with_name("work-lineage.json")
+    from . import work_state_documents as documents
+    if documents.enabled(root, 'work_lineage'):
+        documents.write(root, 'work_lineage', identity, marker,
+                        {'session': identity, 'canonical': parent, 'authority': 'native-parked-handoff'})
+        return source
+    target.parent.mkdir(parents=True, exist_ok=True)
     temporary = marker.with_name(marker.name + f".{os.getpid()}.{time.time_ns()}.tmp")
     try:
         with temporary.open("x", encoding="utf-8") as stream:
@@ -171,7 +230,7 @@ class WorkSessionStore:
         canonical = _canonical(self.root, self.identity)
         if canonical != self.identity:
             path = _path(self.root, canonical)
-            if not path.is_file():
+            if not _board_exists(path, self.store_factory):
                 raise WorkPlanError("Work continuation source is missing; refusing an empty replacement")
             return path
         if not _parent(self.identity):
@@ -208,7 +267,8 @@ class WorkSessionStore:
 
     def expire_completed(self, *, now: float | None = None) -> int:
         from .work_plan_tree import expire_completed
-        if not self.path.is_file() or self.path.is_symlink():
+        store = self.store_factory(self.path, log=self.log)
+        if not store.exists() or self.path.is_symlink():
             return 0
         _, removed = self.transaction(lambda doc: expire_completed(doc, now=now))
         return removed

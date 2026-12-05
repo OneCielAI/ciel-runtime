@@ -29,13 +29,13 @@ COMMANDS = "/ca/work/api/v1/commands/"
 # Exit codes: 0 done, 1 refused or failed, 3 needs --confirm (nothing changed).
 EXIT_REFUSED, EXIT_CONFIRM = 1, 3
 
-READS = ("mode-health", "item", "ledger-history", "ledger-assets", "worktree-refs", "sessions", "reviews", "launches", "capacity", "receipts", "receipt", "handoffs", "notices",
+READS = ("storage", "mode-health", "item", "ledger-history", "ledger-assets", "worktree-refs", "sessions", "reviews", "launches", "capacity", "receipts", "receipt", "handoffs", "notices",
          "review-delivery", "audit", "orphan-preview", "workflow", "workflow-prompts", "workflow-metrics")
 WRITES = ("ledger-archive-preview", "ledger-archive-apply", "worktree-ref-add", "worktree-ref-remove", "alias-add", "alias-remove", "review-approve", "review-rework", "launch-resolve", "recover-ended", "legacy-accept", "orphan-release", "orphan-reconcile",
           "wake-retry", "reappend-retry", "review-reappend-retry", "notice-retry", "reply-retry",
           "side-review-ok", "side-review-corrected", "handoff-ack", "side-drain", "side-discard-failed",
           "operation-reconcile", "operation-release", "execute", "priority",
-          "workflow-resolve", "workflow-delegate", "prompt-set", "prompt-reset")
+          "workflow-resolve", "workflow-delegate", "prompt-set", "prompt-reset", "storage-manage")
 ACTIONS = READS + WRITES
 
 # The exact danger texts the web console shows before the same commands.
@@ -160,7 +160,11 @@ class WorkCtl:
         # have a Work board or a side inbox in THIS workspace. A device-ledger
         # lease alone does not count; it may belong to another workspace.
         digest = hashlib.sha256(session.encode()).hexdigest()
-        if not any((self.root / area / digest).is_dir() for area in ("work-sessions", "side-inboxes")):
+        from .work_sqlite_store import has_document, workspace_db_path
+        from .side_sqlite_repository import has_mailbox
+        db_has_state = (has_document(workspace_db_path(self.root), 'boards', digest)
+                        or has_mailbox(self.root, digest))
+        if not db_has_state and not any((self.root / area / digest).is_dir() for area in ("work-sessions", "side-inboxes")):
             raise CtlError("no Work state for " + session + " in workspace " + workspace_label()
                            + " (run ciel-runtimectl in the folder the session was launched from; see: work sessions)",
                            code="unknown_session")
@@ -222,13 +226,9 @@ class WorkCtl:
                 continue
             if isinstance(value, dict) and value.get("runtime") and value.get("session_id"):
                 found.add(str(value["runtime"]) + ":" + str(value["session_id"]))
-        for marker in (self.root / "work-sessions").glob("*/work-lineage.json"):
-            try:
-                value = json.loads(marker.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                continue
-            if isinstance(value, dict):
-                found |= {value.get(key) for key in ("session", "canonical") if isinstance(value.get(key), str)}
+        from .work_session_lineage import lineage_mappings
+        for session, canonical in lineage_mappings(self.root):
+            found.update((session, canonical))
         # Claude Code names each transcript of this workspace by its session id.
         import os
         claude_home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
@@ -252,7 +252,25 @@ class WorkCtl:
                             row["last_activity"] = max(row["last_activity"], item.stat().st_mtime)
                         except OSError:
                             pass
+        # SQLite-authoritative state has no per-session folder to stat.
         names = {hashlib.sha256(identity.encode()).hexdigest(): identity for identity in self._candidates()}
+        try:
+            from .work_sqlite_store import list_document_scopes, workspace_db_path
+            from .side_sqlite_repository import mailbox_digests
+            for digest in list_document_scopes(workspace_db_path(self.root), 'boards'):
+                if re.fullmatch(r"[0-9a-f]{64}", digest):
+                    row = digests.setdefault(digest, {"areas": [], "last_activity": 0.0})
+                    if "work-sessions" not in row["areas"]:
+                        row["areas"].append("work-sessions")
+            for digest, (identity, last) in mailbox_digests(self.root).items():
+                row = digests.setdefault(digest, {"areas": [], "last_activity": 0.0})
+                if "side-inboxes" not in row["areas"]:
+                    row["areas"].append("side-inboxes")
+                row["last_activity"] = max(row["last_activity"], last)
+                if identity and hashlib.sha256(identity.encode()).hexdigest() == digest:
+                    names.setdefault(digest, identity)
+        except (OSError, ValueError):
+            pass
         pending = self._pending_reviews()
         rows = []
         for digest, row in digests.items():
@@ -365,6 +383,8 @@ class WorkCtl:
 
     # -- views ---------------------------------------------------------------
     def view(self, action: str, session: str, target: str | None) -> dict[str, Any]:
+        if action == "storage":
+            return self.get(session, "/ca/work/api/v1/storage", action=target or "status")
         if action == "mode-health":
             from .work_mode_health import public_view
             return {"session_id": session, "work_mode_health": public_view(self.root, session)}
@@ -632,6 +652,30 @@ class WorkCtl:
                     "note": value or "", "expected_version": args.expected_version if args.expected_version is not None
                     else view.get("version")}
             return self.post(session, "side-review", body, op)
+        if action == "storage-manage":
+            # ctl work storage-manage ACTION [TARGET|JSON-OPTIONS] --confirm
+            from .work_storage_application import WRITE_ACTIONS
+            if target not in WRITE_ACTIONS:
+                raise CtlError("work storage-manage " + "|".join(WRITE_ACTIONS)
+                               + " [workspace|device|all|JSON] --session S --confirm (preview with: work storage maintenance-preview)")
+            options: dict[str, Any] = {}
+            scope = "workspace"
+            if value and value.strip().startswith("{"):
+                try:
+                    options = json.loads(value)
+                except ValueError as error:
+                    raise CtlError("storage-manage options must be a JSON object") from error
+                if not isinstance(options, dict):
+                    raise CtlError("storage-manage options must be a JSON object")
+                scope = str(options.pop("target", "workspace"))
+            elif value:
+                scope = value
+            if not args.confirm:
+                raise CtlError("storage " + target + " changes stored state. Inspect with `work storage status` or "
+                               "`work storage maintenance-preview`, then re-run with --confirm.",
+                               code="confirmation_required", exit_code=EXIT_CONFIRM)
+            return self.post(session, "storage-manage", {"action": target, "target": scope, "options": options,
+                                                          "confirmed": True}, op)
         if action == "side-drain":
             limit = int(value) if value and value.isdigit() else 10
             return self.post(session, "side-drain", {"limit": limit}, op)

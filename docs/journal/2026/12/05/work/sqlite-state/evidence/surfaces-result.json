@@ -1,0 +1,248 @@
+{
+  "facts": [
+    {
+      "fact": "migration preview names the other live router",
+      "ok": true,
+      "detail": [
+        {
+          "instance": "other-router",
+          "pid": 26284,
+          "state": "live_or_unknown"
+        }
+      ]
+    },
+    {
+      "fact": "migration apply is refused while another router runs, with recovery tools",
+      "ok": true,
+      "detail": {
+        "status": 422,
+        "message": "migration_blocked: 1 other router process(es) still run; stop them and retry. Source JSON is unchanged.",
+        "tools": [
+          "work_storage",
+          "work_storage"
+        ]
+      }
+    },
+    {
+      "fact": "refused migration created no database",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "fact": "ctl refuses a write without --confirm and says how to confirm",
+      "ok": true,
+      "detail": [
+        "work: storage checkpoint changes stored state. Inspect with `work storage status` or `work storage maintenance-preview`, then re-run with --confirm."
+      ]
+    },
+    {
+      "fact": "ctl migration-apply imports the board and the Side mailbox",
+      "ok": true,
+      "detail": [
+        "ok: True",
+        "schema_version: 1",
+        "session_id: claude:ea06819b-8554-4b69-8a42-219d71c4cb0e"
+      ]
+    },
+    {
+      "fact": "ctl storage status lists the SQLite stores",
+      "ok": true,
+      "detail": [
+        "ok: True",
+        "schema_version: 1",
+        "session_id: claude:ea06819b-8554-4b69-8a42-219d71c4cb0e"
+      ]
+    },
+    {
+      "fact": "ctl integrity reports ok",
+      "ok": true,
+      "detail": [
+        "ok: True",
+        "schema_version: 1",
+        "session_id: claude:ea06819b-8554-4b69-8a42-219d71c4cb0e"
+      ]
+    },
+    {
+      "fact": "REST status reports both databases as SQLite WAL files",
+      "ok": true,
+      "detail": {
+        "workspace": [
+          true,
+          "wal"
+        ],
+        "device": [
+          true,
+          "wal"
+        ]
+      }
+    },
+    {
+      "fact": "REST integrity passes on both databases",
+      "ok": true,
+      "detail": {
+        "workspace": {
+          "path": "C:\\Users\\djlov\\AppData\\Local\\Temp\\ciel-storage-e2e-mbufbkeh\\work-state.db",
+          "exists": true,
+          "ok": true,
+          "messages": [
+            "ok"
+          ]
+        },
+        "device": {
+          "path": "C:\\Users\\djlov\\AppData\\Local\\Temp\\ciel-storage-e2e-mbufbkeh\\work-parallel.db",
+          "exists": true,
+          "ok": true,
+          "messages": [
+            "ok"
+          ]
+        }
+      }
+    },
+    {
+      "fact": "REST GET refuses a write action and names the write route",
+      "ok": true,
+      "detail": "storage GET action must be one of: status, integrity, policy, backups, maintenance-preview, migration-preview; writes use POST /ca/work/api/v1/commands/storage-manage"
+    },
+    {
+      "fact": "REST write without confirmed is refused with the preview-then-confirm guidance",
+      "ok": true,
+      "detail": "storage checkpoint changes stored state; run maintenance-preview or status first, then repeat with confirmed=true (ctl: --confirm)"
+    },
+    {
+      "fact": "REST policy-update stores the patched retention window",
+      "ok": true,
+      "detail": {
+        "completed_max_age_days": 14,
+        "completed_max_count_per_store": 2000,
+        "archive_max_age_days": 30,
+        "archive_max_count": 2000,
+        "backup_keep_count": 10,
+        "backup_max_age_days": 30,
+        "wal_checkpoint_threshold_bytes": 16777216,
+        "auto_maintenance_enabled": true
+      }
+    },
+    {
+      "fact": "a bad policy value is refused with its allowed range",
+      "ok": true,
+      "detail": "completed_max_age_days must be an integer between 1 and 3650"
+    },
+    {
+      "fact": "maintenance preview counts the one old completed receipt and keeps the pending one",
+      "ok": true,
+      "detail": {
+        "session_id": "claude:ea06819b-8554-4b69-8a42-219d71c4cb0e",
+        "storage": "sqlite",
+        "completed": 1,
+        "candidates": 1,
+        "blocked": {},
+        "protected_references": 0,
+        "dry_run": true
+      }
+    },
+    {
+      "fact": "MCP work_storage status reads the stores",
+      "ok": true,
+      "detail": "{\"ok\": true, \"session_id\": \"claude:ea06819b-8554-4b69-8a42-219d71c4cb0e\", \"action\": \"status\", \"target\": \"all\", \"results\": {\"workspace\": {\"path\": \"C:\\\\"
+    },
+    {
+      "fact": "MCP write without confirmed is refused with a recovery tool line",
+      "ok": true,
+      "detail": "storage reclaim changes stored state; run maintenance-preview or status first, then repeat with confirmed=true (ctl: --confirm)\n저장소 관리 요청이 실행 전에 거절됐습니다. DB와 보존 정책은 바뀌지 않았습니다.\n첫 줄의 조건을 고치십시오. 쓰기(maintenance-apply, policy-update, checkpoint, reclaim, backup, migration-apply)는 work_storage(action=statu"
+    },
+    {
+      "fact": "MCP confirmed reclaim answers with the reclaim facts",
+      "ok": true,
+      "detail": "{\"ok\": true, \"session_id\": \"claude:ea06819b-8554-4b69-8a42-219d71c4cb0e\", \"action\": \"reclaim\", \"target\": \"workspace\", \"results\": {\"workspace\": {\"path\": \"C:\\\\Users\\\\djlov\\\\AppData\\\\Local\\\\Temp\\\\ciel-st"
+    },
+    {
+      "fact": "menu exposes every read and confirmed write",
+      "ok": true,
+      "detail": [
+        "status",
+        "integrity",
+        "policy",
+        "backups",
+        "maintenance-preview",
+        "confirm:maintenance-apply",
+        "confirm:backup",
+        "confirm:checkpoint",
+        "confirm:reclaim",
+        "migration-preview",
+        "confirm:migration-apply",
+        "back"
+      ]
+    },
+    {
+      "fact": "menu migration-preview runs the same application",
+      "ok": true,
+      "detail": "{\n \"action\": \"migration-preview\",\n \"target\": \"all\",\n \"results\": {\n  \"dry_run\": true,\n  \"blocked_by_live_routers\": [],\n  \"side_mailboxes\": 1,\n  \"side_folders\": 1"
+    },
+    {
+      "fact": "menu confirmed checkpoint runs",
+      "ok": true,
+      "detail": "{\n \"action\": \"checkpoint\",\n \"target\": \"all\",\n \"results\": {\n  \"workspace\": {\n   \"path\": \"C:\\\\Users\\\\djlov\\\\AppData\\\\Local\\\\Temp\\\\ciel-storage-e2e-mbufbkeh\\\\work-"
+    },
+    {
+      "fact": "web Storage tab drives status, integrity, cleanup, confirmation and backup",
+      "ok": true,
+      "detail": [
+        "web-desktop-01-status.png",
+        "web-desktop-02-integrity.png",
+        "web-desktop-03-cleanup-preview.png",
+        "web-desktop-04-confirm.png",
+        "web-desktop-05-applied.png",
+        "web-desktop-06-backup.png",
+        "web-desktop-07-backups.png"
+      ]
+    },
+    {
+      "fact": "web backup listing shows the created snapshot",
+      "ok": true,
+      "detail": "Work / Side SQLite storage\n\nStorage facts for this workspace. Missing databases are not created by these reads.\n\nRefresh\nIntegrity check\nRetention policy\nBackups\nPreview cleanup\nPreview migration\nAppl"
+    },
+    {
+      "fact": "web 390px shows the Storage tab without horizontal scroll",
+      "ok": true,
+      "detail": {
+        "shots": 4,
+        "overflow": false
+      }
+    },
+    {
+      "fact": "the completed receipt left the mailbox",
+      "ok": true,
+      "detail": "db567c938e6e19bcae49496737bc0f63beca7a91429c0d7c1c0330fc00ac7fd6"
+    },
+    {
+      "fact": "the pending receipt is still pending",
+      "ok": true,
+      "detail": "f048fe4b608035e2d0a5a75ef2219780b0025f3c445bc72fe7f9b3a6947351c1"
+    },
+    {
+      "fact": "a replayed old event is detected as an archived duplicate",
+      "ok": true,
+      "detail": {
+        "receipt_id": "db567c938e6e19bcae49496737bc0f63beca7a91429c0d7c1c0330fc00ac7fd6",
+        "accepted": true,
+        "duplicate": true,
+        "stage": "processed",
+        "item_id": null,
+        "recap": "",
+        "original": "",
+        "execution_approved": false,
+        "external_ack": "not_applicable",
+        "archived": true
+      }
+    },
+    {
+      "fact": "the archive table holds the retained receipt",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "bytes": 634
+      }
+    }
+  ],
+  "passed": true
+}

@@ -85,7 +85,21 @@ class WorkParallelGatePresence:
     def beside(cls, ledger_path):
         return cls(presence_path(ledger_path))
 
+    def _sqlite_enabled(self):
+        from .work_sqlite_store import is_sqlite_authoritative
+        return is_sqlite_authoritative(self.path.with_name("work-parallel.db"), "gate_presence")
+
+    def migrate_storage(self, *, writers_quiesced=False):
+        from .work_sqlite_store import migrate_json_document
+        db_path = self.path.with_name("work-parallel.db")
+        result = migrate_json_document(db_path, "gate_presence", "", self.path, self.read, writers_quiesced=writers_quiesced, authority_key="gate_presence")
+        return result
+
     def read(self):
+        if self._sqlite_enabled():
+            from .work_sqlite_store import read_document
+            doc = read_document(self.path.with_name("work-parallel.db"), "gate_presence", "")
+            return self._validate(_empty() if doc is None else doc)
         try:
             raw = self.path.read_bytes()
         except FileNotFoundError:
@@ -96,6 +110,10 @@ class WorkParallelGatePresence:
             doc = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, ValueError) as error:
             raise WorkParallelStateUnavailable("Work fork gate presence record is unreadable; left unchanged") from error
+        return self._validate(doc)
+
+    @staticmethod
+    def _validate(doc):
         if (type(doc) is not dict or set(doc) != {"producer", "schema", "version", "sessions"}
                 or doc["producer"] != PRODUCER or doc["schema"] != SCHEMA
                 or type(doc["version"]) is not int or doc["version"] < 0
@@ -141,7 +159,11 @@ class WorkParallelGatePresence:
                              key=lambda key: (sessions[key]["reported_at"], key))
                 del sessions[oldest]
             doc["version"] += 1
-            save(self.path, doc)
+            if self._sqlite_enabled():
+                from .work_sqlite_store import save_document
+                save_document(self.path.with_name("work-parallel.db"), "gate_presence", "", doc, version=doc["version"])
+            else:
+                save(self.path, doc)
             return {"fork_gate": _view(row), "gate_presence_version": doc["version"]}
 
     def public(self, scope):

@@ -105,7 +105,7 @@ class WorkHttpController:
               "/ca/work/api/v1/runtime", "/ca/work/api/v1/openapi", "/ca/work/api/v1/events",
               "/ca/work/api/v1/settings", "/ca/work/api/v1/parallel", "/ca/work/api/v1/side",
               "/ca/work/api/v1/side/receipt", "/ca/work/api/v1/audit", "/ca/work/api/v1/ledger-history",
-              "/ca/work/api/v1/worktree-refs")
+              "/ca/work/api/v1/worktree-refs", "/ca/work/api/v1/storage")
         from .work_workflow_http import PATHS as WORKFLOW_PATHS
         if path not in (*legacy, *v1, *WORKFLOW_PATHS):
             return False
@@ -134,6 +134,16 @@ class WorkHttpController:
                 runtime["work_mode_health"] = public_view(self.services.state_dir, identity)
                 self.services.write_json(handler, {"ok": True, "schema_version": 1, "session_id": identity,
                                                    "runtime": runtime})
+            elif path == "/ca/work/api/v1/storage":
+                from .work_storage_application import WorkStorageApplication, READ_ACTIONS
+                from .runtime_paths import CONFIG_DIR
+                action = self._single_query(query, "action", "status")
+                if action not in READ_ACTIONS:
+                    raise tree.WorkPlanError("storage GET action must be one of: " + ", ".join(READ_ACTIONS)
+                                             + "; writes use POST /ca/work/api/v1/commands/storage-manage")
+                target = self._single_query(query, "target", "workspace")
+                result = WorkStorageApplication(self.services.state_dir, CONFIG_DIR).execute(action, target=target)
+                self.services.write_json(handler, {"ok": True, "schema_version": 1, "session_id": identity, **result})
             elif path == "/ca/work/api/v1/state":
                 self.services.write_json(handler, {"ok": True, "schema_version": 1, "session_id": identity,
                     **application.state(enabled=work_mode_enabled(self.services.load_config()))})
@@ -333,9 +343,19 @@ class WorkHttpController:
 
     def _error(self, handler: Any, exc: Exception) -> None:
         unavailable = isinstance(exc, self.UNAVAILABLE_ERRORS)
-        self.services.write_json(handler, {"ok": False, "error": "state_unavailable" if unavailable else "invalid_request",
-                                           "message": "Work state unreadable" if unavailable else str(exc)},
-                                 503 if unavailable else 422)
+        from .work_guard_diagnostics import diagnose_exception
+        if unavailable:
+            # The fixed message stays the first line for every existing reader;
+            # the diagnostic adds only managed, tool-free recovery guidance.
+            diagnostic = diagnose_exception(exc, state_dir=self.services.state_dir, unavailable=True)
+            self.services.write_json(handler, {"ok": False, "error": "state_unavailable",
+                                               "message": "Work state unreadable",
+                                               "diagnostic": diagnostic.to_dict()}, 503)
+            return
+        diagnostic = diagnose_exception(exc, state_dir=self.services.state_dir, unavailable=False)
+        self.services.write_json(handler, {"ok": False, "error": "invalid_request",
+                                           "message": str(exc),
+                                           "diagnostic": diagnostic.to_dict()}, 422)
 
     RESTART_PATH = "/ca/work/api/v1/runtime/restart"
     RESTART_FIELDS = frozenset(("session_id", "reason", "runtime", "resume", "client_pid", "confirmed"))
@@ -415,7 +435,8 @@ class WorkHttpController:
             "side_review", "side_handoff", "side_reply_retry",
             "side_wake_retry", "side_notice_retry", "side_reappend_retry", "review_reappend_retry", "side_drain",
             "side_discard_failed", "operation_reconcile", "operation_release",
-            "workflow_resolve", "workflow_delegate", "workflow_prompt_set", "workflow_prompt_reset", "gate_check_run")}
+            "workflow_resolve", "workflow_delegate", "workflow_prompt_set", "workflow_prompt_reset", "gate_check_run",
+            "storage_manage")}
         # The same operator command at the side view's own path (2026-11-18).
         if path == "/ca/work/api/v1/side/discard-failed":
             return self._post_operator(handler, "side_discard_failed", body)
@@ -722,6 +743,13 @@ class WorkHttpController:
                 "replayed": False, "result": result}
 
     def _operator_effect(self, identity: str, action: str, body: dict[str, Any], source: str = "rest") -> Any:
+        if action == "storage_manage":
+            from .work_storage_application import WorkStorageApplication
+            from .runtime_paths import CONFIG_DIR
+            options = body.get("options") if isinstance(body.get("options"), dict) else {}
+            return WorkStorageApplication(self.services.state_dir, CONFIG_DIR).execute(
+                body.get("action"), target=body.get("target", "workspace"), options=options,
+                confirmed=body.get("confirmed") is True)
         if action == "gate_check_run":
             from .work_gate_check import request_report
             from .side_intake_inbox import SideIntakeInbox

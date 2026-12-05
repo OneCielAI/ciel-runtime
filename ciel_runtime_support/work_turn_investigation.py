@@ -145,7 +145,32 @@ class InvestigationStore:
         self.path = Path(state_dir) / 'sessions' / hashlib.sha256(scope.encode()).hexdigest()[:24] / 'turn-investigation.json'
         self.scope = scope
 
+    def _sqlite_location(self):
+        return self.path.parent.parent.parent / 'work-state.db', self.path.parent.name
+
+    def _sqlite_enabled(self):
+        from .work_sqlite_store import is_sqlite_authoritative
+        db, scope = self._sqlite_location()
+        return is_sqlite_authoritative(db, 'turn_investigation:' + scope)
+
+    def migrate_storage(self, *, writers_quiesced=False):
+        from .work_sqlite_store import migrate_json_document
+        db, scope = self._sqlite_location()
+        result = migrate_json_document(db, 'turn_investigation', scope, self.path, self.read,
+                                       writers_quiesced=writers_quiesced, authority_key='turn_investigation:' + scope)
+        return result
+
     def read(self):
+        if self._sqlite_enabled():
+            from .work_sqlite_store import read_document
+            db, scope = self._sqlite_location()
+            doc = read_document(db, 'turn_investigation', scope)
+            if doc is None:
+                return {'schema': 1, 'scope': self.scope, 'version': 0, 'instructions': {},
+                        'requested': '', 'cursor': 0, 'last_at': 0, 'round': None, 'reports': []}
+            if doc.get('schema') != 1 or doc.get('scope') != self.scope:
+                raise ValueError('invalid investigation state')
+            return doc
         try:
             raw = self.path.read_bytes()
         except FileNotFoundError:
@@ -168,15 +193,20 @@ class InvestigationStore:
             result = apply(doc)
             if doc != before:
                 doc['version'] += 1
-                raw = json.dumps(doc, ensure_ascii=False, allow_nan=False).encode()
-                if len(raw) > MAX_BYTES:
-                    raise ValueError('investigation byte limit')
-                tmp = self.path.with_name(self.path.name + '.' + uuid.uuid4().hex + '.tmp')
-                try:
-                    tmp.write_bytes(raw)
-                    os.replace(tmp, self.path)
-                finally:
-                    tmp.unlink(missing_ok=True)
+                if self._sqlite_enabled():
+                    from .work_sqlite_store import save_document
+                    db, scope = self._sqlite_location()
+                    save_document(db, 'turn_investigation', scope, doc, version=doc['version'])
+                else:
+                    raw = json.dumps(doc, ensure_ascii=False, allow_nan=False).encode()
+                    if len(raw) > MAX_BYTES:
+                        raise ValueError('investigation byte limit')
+                    tmp = self.path.with_name(self.path.name + '.' + uuid.uuid4().hex + '.tmp')
+                    try:
+                        tmp.write_bytes(raw)
+                        os.replace(tmp, self.path)
+                    finally:
+                        tmp.unlink(missing_ok=True)
             return {**result, 'version': doc['version']}
 
     def status(self, board, *, leases=None, reviews=None, priority=None):

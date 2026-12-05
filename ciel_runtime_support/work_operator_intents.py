@@ -78,7 +78,28 @@ class WorkOperatorIntents:
     def beside(cls, board_path: Any) -> "WorkOperatorIntents":
         return cls(intents_path(board_path))
 
+    def _sqlite_location(self) -> tuple[Path, str]:
+        if self.path.parent.parent.name == "work-sessions":
+            return self.path.parent.parent.parent / "work-state.db", self.path.parent.name
+        return self.path.parent / "work-state.db", self.path.name
+
+    def _sqlite_enabled(self) -> bool:
+        from .work_sqlite_store import is_sqlite_authoritative
+        db, scope = self._sqlite_location()
+        return is_sqlite_authoritative(db, "operator_intents:" + scope)
+
+    def migrate_storage(self, *, writers_quiesced: bool = False) -> dict[str, Any]:
+        from .work_sqlite_store import migrate_json_document
+        db, scope = self._sqlite_location()
+        result = migrate_json_document(db, "operator_intents", scope, self.path, self.read, writers_quiesced=writers_quiesced, authority_key="operator_intents:" + scope)
+        return result
+
     def read(self) -> dict[str, Any]:
+        if self._sqlite_enabled():
+            from .work_sqlite_store import read_document
+            db, scope = self._sqlite_location()
+            doc = read_document(db, "operator_intents", scope)
+            return self._validate(_empty() if doc is None else doc)
         try:
             raw = self.path.read_bytes()
         except FileNotFoundError:
@@ -89,6 +110,10 @@ class WorkOperatorIntents:
             doc = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, ValueError) as error:
             raise WorkStateUnavailable("operator intent record is unreadable; left unchanged") from error
+        return self._validate(doc)
+
+    @staticmethod
+    def _validate(doc: Any) -> dict[str, Any]:
         if (type(doc) is not dict or set(doc) != {"producer", "schema", "version", "intents"}
                 or doc.get("producer") != PRODUCER or doc.get("schema") != SCHEMA
                 or type(doc.get("version")) is not int or doc["version"] < 0
@@ -112,6 +137,8 @@ class WorkOperatorIntents:
             except FileNotFoundError:
                 previous = None
             doc = self.read()
+            if self._sqlite_enabled():
+                previous = json.dumps(doc, ensure_ascii=False).encode('utf-8')
             before = copy.deepcopy(doc["intents"])
             result = mutate(doc["intents"])
             prepared = sum(row.get("state") == "prepared" for row in doc["intents"].values())
@@ -124,7 +151,12 @@ class WorkOperatorIntents:
                 del doc["intents"][key]
             if doc["intents"] != before:
                 doc["version"] += 1
-                save(self.path, doc)
+                if self._sqlite_enabled():
+                    from .work_sqlite_store import save_document
+                    db, scope = self._sqlite_location()
+                    save_document(db, "operator_intents", scope, doc, version=doc["version"])
+                else:
+                    save(self.path, doc)
                 if undo is not None:
                     undo.append((previous, copy.deepcopy(doc)))
             return result
@@ -138,6 +170,12 @@ class WorkOperatorIntents:
         with exclusive_file_lock(self.path):
             if self.read() != written:
                 return False
+            if self._sqlite_enabled():
+                from .work_sqlite_store import save_document
+                db, scope = self._sqlite_location()
+                restored = _empty() if previous is None else json.loads(previous.decode("utf-8"))
+                save_document(db, "operator_intents", scope, restored, version=int(restored.get("version", 0)))
+                return True
             if previous is None:
                 self.path.unlink(missing_ok=True)
             else:

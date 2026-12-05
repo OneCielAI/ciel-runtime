@@ -42,7 +42,27 @@ def thread_key(conversation_id: str, root_id: str) -> str:
     return str(conversation_id) + "|" + str(root_id)
 
 
+def _sqlite_location(path: Path) -> tuple[Path, str]:
+    return path.parent.parent.parent / "work-state.db", path.parent.name
+
+
+def migrate_storage(state_dir: Path, scope_hash: str, *, writers_quiesced: bool = False) -> dict[str, Any]:
+    from .work_sqlite_store import migrate_json_document
+    path = Path(state_dir) / "sessions" / scope_hash / "gate-threads.json"
+    db = Path(state_dir) / "work-state.db"
+    result = migrate_json_document(db, "gate_threads", scope_hash, path, lambda: _read(path),
+                                   writers_quiesced=writers_quiesced, authority_key="gate_threads:" + scope_hash)
+    return result
+
+
 def _read(path: Path) -> dict[str, Any]:
+    from .work_sqlite_store import is_sqlite_authoritative, read_document
+    db, scope = _sqlite_location(path)
+    if is_sqlite_authoritative(db, "gate_threads:" + scope):
+        value = read_document(db, "gate_threads", scope) or {}
+        threads = value.get("threads") if isinstance(value.get("threads"), dict) else {}
+        nodes = value.get("nodes") if isinstance(value.get("nodes"), dict) else {}
+        return {"threads": threads, "nodes": nodes}
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -61,6 +81,11 @@ def _write(path: Path, value: dict[str, Any]) -> None:
             # Oldest first by insertion order: dicts keep it.
             for key in list(rows)[: len(rows) - limit]:
                 rows.pop(key, None)
+    from .work_sqlite_store import is_sqlite_authoritative, save_document
+    db, scope = _sqlite_location(path)
+    if is_sqlite_authoritative(db, "gate_threads:" + scope):
+        save_document(db, "gate_threads", scope, value)
+        return
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
     temporary.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")

@@ -21,12 +21,17 @@ RETIRED = 'receipt_ack_retired'
 
 
 def _clear(inbox, receipt_id):
-    inbox.ack_marker(receipt_id).unlink(missing_ok=True)
+    inbox._delete_file(inbox.ack_marker(receipt_id))
 
 
 def pending(state_dir, identity, limit=PENDING_LIMIT):
     """Markers an earlier build left, oldest first: a caller settles each with prepare."""
     inbox = SideIntakeInbox(state_dir, identity)
+    if inbox._sqlite_enabled():
+        from pathlib import Path
+        from .side_sqlite_repository import auxiliary_entries
+        names = [Path(name).stem for name, _ in auxiliary_entries(inbox.path, 'ack-pending/')]
+        return names[:limit]
     base = inbox.directory / 'ack-pending'
     if not base.is_dir():
         return []

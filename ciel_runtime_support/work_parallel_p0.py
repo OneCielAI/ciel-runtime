@@ -408,11 +408,29 @@ class WorkParallelP0Store:
             raise WorkParallelStateUnavailable(
                 "corrupt Work P0 state; P0 writes blocked") from error
 
+    def _sqlite_enabled(self):
+        from .work_sqlite_store import is_sqlite_authoritative
+        return is_sqlite_authoritative(self.path.with_name("work-parallel.db"), "p0")
+
+    def migrate_storage(self, *, writers_quiesced=False):
+        from .work_sqlite_store import migrate_json_document
+        db_path = self.path.with_name("work-parallel.db")
+        result = migrate_json_document(db_path, "p0", "", self.path, self._read, writers_quiesced=writers_quiesced, authority_key="p0")
+        return result
+
     def read_snapshot(self):
         """Validated lock-free snapshot for a ledger lock's admission decision."""
+        if self._sqlite_enabled():
+            from .work_sqlite_store import read_document
+            state = read_document(self.path.with_name("work-parallel.db"), "p0", "")
+            state = empty_state() if state is None else state
+            validate(state)
+            return state
         return self._read()
 
     def read(self):
+        if self._sqlite_enabled():
+            return self.read_snapshot()
         if not self.path.exists():
             return empty_state()
         with self._lock, exclusive_file_lock(self.path):
@@ -434,6 +452,14 @@ class WorkParallelP0Store:
     def _change_locked(self, fn, expected_version):
         """Exact CAS body for callers already holding the P0 process/file locks."""
         require(integer(expected_version), "expected_p0_version required")
+        if self._sqlite_enabled():
+            from .work_sqlite_store import change_document
+            state, result = change_document(
+                self.path.with_name("work-parallel.db"), "p0", "", fn,
+                default_factory=empty_state, expected_version=expected_version,
+                validate=validate, conflict_message="Work P0 state changed; reread",
+            )
+            return copy.deepcopy(state), copy.deepcopy(result)
         before = self._read()
         if before["version"] != expected_version:
             raise WorkParallelConflict("Work P0 state changed; reread")

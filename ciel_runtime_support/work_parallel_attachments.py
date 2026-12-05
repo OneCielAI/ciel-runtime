@@ -109,7 +109,31 @@ class WorkParallelAttachments:
     def beside(cls, ledger_path):
         return cls(attachments_path(ledger_path))
 
+    def _sqlite_enabled(self):
+        from .work_sqlite_store import is_sqlite_authoritative
+        return is_sqlite_authoritative(self.path.with_name("work-parallel.db"), "attachments")
+
+    def migrate_storage(self, *, writers_quiesced=False):
+        from .work_sqlite_store import migrate_json_document
+        db_path = self.path.with_name("work-parallel.db")
+        result = migrate_json_document(db_path, "attachments", "", self.path, self.read, writers_quiesced=writers_quiesced, authority_key="attachments")
+        return result
+
     def read(self):
+        if self._sqlite_enabled():
+            from .work_sqlite_store import read_document
+            doc = read_document(self.path.with_name("work-parallel.db"), "attachments", "")
+            if doc is None:
+                return _empty()
+            if (type(doc) is not dict or set(doc) != {"producer", "schema", "version", "attachments"}
+                    or doc["producer"] != PRODUCER or doc["schema"] != SCHEMA
+                    or type(doc["version"]) is not int or doc["version"] < 0
+                    or type(doc["attachments"]) is not dict or len(doc["attachments"]) > MAX_ATTACHMENTS
+                    or not all(isinstance(key, str) and _NONCE.fullmatch(key) is not None and _valid_row(row)
+                               for key, row in doc["attachments"].items())):
+                raise WorkParallelStateUnavailable(
+                    "Work host attachment record has another producer or schema; left unchanged")
+            return doc
         try:
             raw = self.path.read_bytes()
         except FileNotFoundError:
@@ -178,7 +202,11 @@ class WorkParallelAttachments:
                 for key in evictable[:excess]:
                     del rows[key]
             doc["version"] += 1
-            save(self.path, doc)
+            if self._sqlite_enabled():
+                from .work_sqlite_store import save_document
+                save_document(self.path.with_name("work-parallel.db"), "attachments", "", doc, version=doc["version"])
+            else:
+                save(self.path, doc)
             return {"attachment_version": doc["version"], "attachment": self._public(launch_nonce, row)}
 
     @staticmethod

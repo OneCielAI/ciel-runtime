@@ -1900,7 +1900,28 @@ class WaitBoostStore:
             result[key] = value
         return result
 
+    def _sqlite_enabled(self) -> bool:
+        from .work_sqlite_store import is_sqlite_authoritative
+        return is_sqlite_authoritative(self.path.with_name("work-parallel.db"), "wait_boost")
+
+    def migrate_storage(self, *, writers_quiesced: bool = False) -> dict[str, Any]:
+        from .work_sqlite_store import migrate_json_document
+        db_path = self.path.with_name("work-parallel.db")
+        def loader():
+            doc, _ = self._read_unlocked()
+            return doc
+        result = migrate_json_document(db_path, "wait_boost", "", self.path, loader, writers_quiesced=writers_quiesced, authority_key="wait_boost")
+        return result
+
     def _read_unlocked(self) -> tuple[dict[str, Any], bool]:
+        if self._sqlite_enabled():
+            from .work_sqlite_store import read_document
+            doc = read_document(self.path.with_name("work-parallel.db"), "wait_boost", "")
+            if doc is None:
+                return empty_document(), False
+            document, migrated = migrate(doc)
+            validate(document)
+            return document, migrated
         try:
             raw = self.path.read_bytes()
         except FileNotFoundError:
@@ -1930,6 +1951,13 @@ class WaitBoostStore:
             return copy.deepcopy(document)
 
     def _persist(self, document: Mapping[str, Any]) -> None:
+        if self._sqlite_enabled():
+            from .work_sqlite_store import save_document
+            save_document(
+                self.path.with_name("work-parallel.db"), "wait_boost", "",
+                dict(document), version=int(document.get("version", 0)),
+            )
+            return
         payload = _canonical(document)
         _require(len(payload) <= MAX_BYTES, "sidecar byte bound")
         self.path.parent.mkdir(parents=True, exist_ok=True)

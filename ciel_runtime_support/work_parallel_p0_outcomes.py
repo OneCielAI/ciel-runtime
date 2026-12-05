@@ -52,7 +52,21 @@ class P0Outcomes:
     def __init__(self, ledger_path: Path | str):
         self.path = Path(ledger_path).with_name(FILE_NAME)
 
+    def _sqlite_enabled(self) -> bool:
+        from .work_sqlite_store import is_sqlite_authoritative
+        return is_sqlite_authoritative(self.path.with_name("work-parallel.db"), "p0_outcomes")
+
+    def migrate_storage(self, *, writers_quiesced: bool = False) -> dict[str, Any]:
+        from .work_sqlite_store import migrate_json_document
+        db_path = self.path.with_name("work-parallel.db")
+        result = migrate_json_document(db_path, "p0_outcomes", "", self.path, self.read, writers_quiesced=writers_quiesced, authority_key="p0_outcomes")
+        return result
+
     def read(self) -> dict[str, Any]:
+        if self._sqlite_enabled():
+            from .work_sqlite_store import read_document
+            doc = read_document(self.path.with_name("work-parallel.db"), "p0_outcomes", "")
+            return doc if isinstance(doc, dict) and isinstance(doc.get("roots"), dict) else {"roots": {}}
         try:
             doc = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -60,6 +74,22 @@ class P0Outcomes:
         return doc if isinstance(doc, dict) and isinstance(doc.get("roots"), dict) else {"roots": {}}
 
     def _change(self, key: str, change) -> Any:
+        if self._sqlite_enabled():
+            from .work_sqlite_store import change_document
+            def mutate(doc):
+                row = doc["roots"].setdefault(key, {"refusal": None, "notified": {}, "at": time.time()})
+                answer, changed = change(row)
+                if changed:
+                    row["at"] = time.time()
+                    for old in sorted(doc["roots"], key=lambda name: doc["roots"][name].get("at") or 0)[
+                            :max(0, len(doc["roots"]) - MAX_ROOTS)]:
+                        del doc["roots"][old]
+                return answer
+            _, answer = change_document(
+                self.path.with_name("work-parallel.db"), "p0_outcomes", "", mutate,
+                default_factory=lambda: {"roots": {}}, bump_version=False,
+            )
+            return answer
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with exclusive_file_lock(self.path):
             doc = self.read()

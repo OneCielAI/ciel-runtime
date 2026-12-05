@@ -13,6 +13,7 @@ from typing import Any
 
 from .channel_message_repository import exclusive_file_lock
 from .side_intake_limits import SIDE_INTAKE_PENDING_RECORD_MAX_BYTES, SIDE_INTAKE_TEXT_MAX_CHARS
+from .side_receipt_rules import PRIORITIES, _priority, source_priority, validate_receipt_row  # noqa: F401
 from .work_plan_tree import WorkPlanError, WorkStateUnavailable
 
 MAX_DOCUMENT_BYTES = 32 * 1024 * 1024  # Legacy document parser, not a queue ceiling.
@@ -22,7 +23,6 @@ MAX_PENDING_RECORD_BYTES = SIDE_INTAKE_PENDING_RECORD_MAX_BYTES
 MAX_RECEIPT_BYTES = 2 * 1024 * 1024
 # 64-hex keys: about 60,000 quarantined events before the index stops growing.
 MAX_QUARANTINE_INDEX_BYTES = 4 * 1024 * 1024
-PRIORITIES = ('P1', 'P2', 'P3', 'P4', 'P5')
 RECEIPT_ID = re.compile(r'[0-9a-f]{64}\Z')
 RECEIPT_STAGES = ('received', 'processing', 'processed', 'failed', 'quarantined', 'duplicate')
 # Web/operator projection boundary. The key rule is the terminal pane's
@@ -161,44 +161,6 @@ def _event_recap(value: Any) -> str:
     return _bounded_text(line, PUBLIC_RECAP_LIMIT)[0]
 
 
-def _priority(value: Any) -> str | None:
-    if value in PRIORITIES or value == 'P0':
-        return value
-    if type(value) is int and 0 <= value <= 5:
-        return 'P' + str(value)
-    return None
-
-
-def source_priority(text: Any) -> str | None:
-    """The source system's own urgency for one event as P0..P5, else None.
-
-    Walkie carries a thread task's priority (1 = P1, highest .. 5; P3 default)
-    at data.message_context.thread_task.priority, never at data.priority
-    (observed 2026-11-07: urgent #116793 indexed nowhere and waited behind
-    the aged backlog). An explicit data.priority still wins.
-
-    Walkie's P0 arrives as thread_task {priority: 1, emergency: true}
-    (observed 2026-11-15 on thread #131698, indexed P1); emergency is P0.
-    """
-    try:
-        body = json.loads(text)
-    except (ValueError, TypeError):
-        return None
-    data = body.get('data', body) if isinstance(body, dict) else None
-    if not isinstance(data, dict):
-        return None
-    if data.get('emergency') is True:
-        return 'P0'
-    explicit = _priority(data.get('priority'))
-    if explicit:
-        return explicit
-    context = data.get('message_context')
-    task = context.get('thread_task') if isinstance(context, dict) else None
-    if isinstance(task, dict) and task.get('emergency') is True:
-        return 'P0'
-    return _priority(task.get('priority')) if isinstance(task, dict) else None
-
-
 def source_identity(text: Any) -> str | None:
     """The source message one event is about, shared by every event for it.
 
@@ -301,6 +263,29 @@ class SideIntakeInbox:
 
     WATERMARK_FILE = 'web-watermark'
 
+    def _sqlite_enabled(self) -> bool:
+        from .side_sqlite_repository import enabled
+        return enabled(self.path)
+
+    def migrate_storage(self, *, writers_quiesced: bool = False) -> dict[str, Any]:
+        from .side_sqlite_repository import migrate
+        return migrate(self, writers_quiesced=writers_quiesced)
+
+    @staticmethod
+    def _delete_file(path: Path) -> None:
+        from .side_sqlite_repository import delete, enabled
+        if enabled(path):
+            delete(path)
+            return
+        path.unlink(missing_ok=True)
+
+    @staticmethod
+    def _exists_file(path: Path) -> bool:
+        from .side_sqlite_repository import enabled, exists
+        if enabled(path):
+            return exists(path)
+        return path.exists()
+
     def watermark(self) -> str | None:
         """Opaque value that changes after every receipt mutation.
 
@@ -308,6 +293,9 @@ class SideIntakeInbox:
         be read at this instant (a concurrent replace), so callers keep their
         previous value instead of guessing.
         """
+        if self._sqlite_enabled():
+            from .side_sqlite_repository import watermark as sqlite_watermark
+            return sqlite_watermark(self.path)
         try:
             with (self.directory / self.WATERMARK_FILE).open('rb') as stream:
                 value = stream.read(101).decode('ascii')
@@ -352,6 +340,9 @@ class SideIntakeInbox:
 
     @staticmethod
     def _read_file(path: Path, limit: int | None = None) -> dict[str, Any] | None:
+        from .side_sqlite_repository import enabled, read as sqlite_read
+        if enabled(path):
+            return sqlite_read(path)
         if limit is None:
             limit = MAX_RECEIPT_BYTES if path.parent.parent.name == 'receipts' else MAX_PENDING_RECORD_BYTES
         from .durable_json_file import reader
@@ -374,25 +365,18 @@ class SideIntakeInbox:
 
     @staticmethod
     def _validate(key: str, row: dict[str, Any]) -> None:
-        if (not isinstance(row.get('text'), str) or not row['text'].strip()
-                or (len(row['text']) > SIDE_INTAKE_TEXT_MAX_CHARS
-                    and (row.get('route') or {}).get('side_intake_fallback') not in ('raw_text', 'notice'))
-                or not isinstance(row.get('event_key'), str)
-                or row.get('digest') != hashlib.sha256(row['text'].encode()).hexdigest()
-                or key != hashlib.sha256(row['event_key'].encode()).hexdigest()
-                or row.get('stage') not in ('received', 'board_queued', 'processed')
-                or not isinstance(row.get('route', {}), dict)
-                or (row.get('stage') == 'processed' and not isinstance(row.get('result'), dict))
-                or not (row.get('item_id') is None or isinstance(row.get('item_id'), str))):
-            # Every caller validates a stored row: corrupt state, not a request error.
-            raise WorkStateUnavailable('side inbox row is invalid; original preserved')
+        validate_receipt_row(key, row)
 
     @staticmethod
     def _save_file(path: Path, row: dict[str, Any]) -> None:
-        from .durable_json_file import save
         limit = MAX_RECEIPT_BYTES if path.parent.parent.name == 'receipts' else MAX_PENDING_RECORD_BYTES
         if len(json.dumps(row, ensure_ascii=False).encode('utf8')) > limit:
             raise WorkPlanError('side inbox write exceeds parser limit; previous record preserved')
+        from .side_sqlite_repository import enabled, save as sqlite_save
+        if enabled(path):
+            sqlite_save(path, row)
+            return
+        from .durable_json_file import save
         save(path, row)
         # Every authoritative receipt mutation is immediately invalidated for
         # web SSE. This derives the inbox root from the fixed area/shard/file path.
@@ -400,6 +384,8 @@ class SideIntakeInbox:
             SideIntakeInbox._touch_watermark(path.parent.parent.parent)
 
     def _migrate(self) -> None:
+        if self._sqlite_enabled():
+            return
         marker = self.directory / 'mailbox-v2.json'
         if marker.exists():
             return
@@ -425,6 +411,8 @@ class SideIntakeInbox:
     def _migrate_existing(self) -> bool:
         """Web reads never create an absent inbox; an existing one is migrated
         exactly as every other reader does. Returns whether it exists."""
+        if self._sqlite_enabled():
+            return True
         if not self.directory.is_dir():
             return False
         self._migrate()
@@ -443,9 +431,9 @@ class SideIntakeInbox:
         source_kind = (row.get('route') or {}).get('source_kind')
         priority = 'P0' if source_kind in ('gate_check', 'turn_investigation') else source_priority(row['text'])
         if priority:
-            marker=self.directory/'priority'/priority/key[:2]/(key+'.json')
-            if not marker.exists():
-                self._save_file(marker,{'receipt_id':key})
+            marker = self.directory / 'priority' / priority / key[:2] / (key + '.json')
+            if not self._exists_file(marker):
+                self._save_file(marker, {'receipt_id': key})
 
     def receive(self, text: str, event_key: str, *, route: dict[str, Any] | None = None) -> dict[str, Any]:
         fallback = route.get('side_intake_fallback') if isinstance(route, dict) else ''
@@ -461,11 +449,23 @@ class SideIntakeInbox:
         digest = hashlib.sha256(text.encode()).hexdigest()
         with exclusive_file_lock(self._event_path('locks', key)):
             existing = self._load(key)
+            if existing is None and self._sqlite_enabled():
+                # A retained completed receipt was archived; its compact
+                # dedupe fence still prevents a replayed source event from
+                # creating a second actor or reply within the retention horizon.
+                from .side_sqlite_repository import tombstone
+                fence = tombstone(self.path, key)
+                if fence is not None:
+                    if fence['digest'] != digest:
+                        raise WorkPlanError('event key reused with different content or reply route')
+                    return {'receipt_id': key, 'accepted': True, 'duplicate': True, 'stage': fence['stage'],
+                            'item_id': fence.get('item_id'), 'recap': '', 'original': '',
+                            'execution_approved': False, 'external_ack': 'not_applicable', 'archived': True}
             if existing is not None:
                 if existing['digest'] != digest or (route is not None and existing.get('route', {}) != route):
                     raise WorkPlanError('event key reused with different content or reply route')
                 if existing['stage'] in ('board_queued', 'processed'):
-                    self._event_path('pending', key).unlink(missing_ok=True)
+                    self._delete_file(self._event_path('pending', key))
                 if existing['stage'] == 'received' and self.is_inbound_receipt_ack(existing):
                     # An older build kept it as a request; a drain must not queue it.
                     self.settle_receipt_ack(key, existing, time.time())
@@ -512,8 +512,8 @@ class SideIntakeInbox:
                            'reply': '', 'delivery': 'not_applicable', 'notice': 'receipt_ack_inbound',
                            'execution_approved': False, 'handoff': 'not_required'})
         self._save_file(self._event_path('receipts', key), row)
-        self._event_path('pending', key).unlink(missing_ok=True)
-        self.ack_marker(key).unlink(missing_ok=True)
+        self._delete_file(self._event_path('pending', key))
+        self._delete_file(self.ack_marker(key))
         self._clear_priority(key)
 
     def ack_marker(self, key: str) -> Path:
@@ -522,12 +522,12 @@ class SideIntakeInbox:
 
     def mark_ack_owed(self, key: str) -> None:
         marker = self.ack_marker(key)
-        if not marker.exists():
+        if not self._exists_file(marker):
             self._save_file(marker, {'receipt_id': key})
 
     def _clear_priority(self, key: str) -> None:
-        for priority in ('P0','P1','P2','P3','P4','P5'):
-            (self.directory/'priority'/priority/key[:2]/(key+'.json')).unlink(missing_ok=True)
+        for priority in ('P0', 'P1', 'P2', 'P3', 'P4', 'P5'):
+            self._delete_file(self.directory / 'priority' / priority / key[:2] / (key + '.json'))
 
     # Permanently quarantined events (a completed turn whose decision was
     # invalid; retrying may duplicate an external reply) stay in pending/ for
@@ -550,15 +550,19 @@ class SideIntakeInbox:
     def mark_quarantined(self, key: str) -> None:
         self._event_path('locks', key)  # validates the receipt identity
         path = self._quarantine_index_path()
-        from .durable_json_file import save
         with exclusive_file_lock(path):
             keys = self.quarantined_keys()
             if key not in keys:
                 keys.add(key)
                 body = {'keys': sorted(keys)}
                 if len(json.dumps(body).encode('utf8')) <= MAX_QUARANTINE_INDEX_BYTES:
-                    save(path, body)
-                    self._touch_watermark(self.directory)
+                    if self._sqlite_enabled():
+                        from .side_sqlite_repository import save as sqlite_save
+                        sqlite_save(path, body, session_id=self.session_id)
+                    else:
+                        from .durable_json_file import save
+                        save(path, body)
+                        self._touch_watermark(self.directory)
         self._clear_priority(key)
 
     def link(self, receipt_id: str, item_id: str) -> None:
@@ -573,13 +577,26 @@ class SideIntakeInbox:
                 raise WorkPlanError('side receipt already linked to another item')
             row.update(item_id=item_id, stage='board_queued', consumed_at=time.time())
             self._save_file(self._event_path('receipts', receipt_id), row)
-            self._event_path('pending', receipt_id).unlink(missing_ok=True)
+            self._delete_file(self._event_path('pending', receipt_id))
             self._clear_priority(receipt_id)
 
     def pending(self, limit: int = 10, *, after: str = '', skip: set[str] | frozenset[str] = frozenset()) -> list[dict[str, Any]]:
         self._migrate()
         rows = []
         if limit <= 0:
+            return rows
+        if self._sqlite_enabled():
+            from .side_sqlite_repository import entries as sqlite_entries
+            keys = [key for key, *_ in sqlite_entries(self.path, area='pending', after=after, limit=limit, skip=skip)]
+            if not keys and after:
+                keys = [key for key, *_ in sqlite_entries(self.path, area='pending', limit=limit, skip=skip)]
+            for key in keys:
+                with exclusive_file_lock(self._event_path('locks', key)):
+                    row = self._load(key)
+                    if row is not None and row['stage'] == 'received':
+                        rows.append(dict(row, receipt_id=key))
+                if len(rows) >= limit:
+                    break
             return rows
         # Keyset rotation prevents a permanently failing first batch from
         # starving independent events. Only one page is retained in memory.
@@ -615,6 +632,11 @@ class SideIntakeInbox:
 
     def _receipt_files(self):
         """Yield one metadata row per receipt, preferring committed receipts."""
+        if self._sqlite_enabled():
+            from .side_sqlite_repository import entries as sqlite_entries
+            for key, area, stamp, size in sqlite_entries(self.path, reverse=True):
+                yield stamp, key, self._event_path(area, key), size
+            return
         receipts = {}
         for path in (self.directory / 'receipts').glob('*/*.json'):
             try:

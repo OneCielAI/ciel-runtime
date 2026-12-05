@@ -15,7 +15,7 @@ from __future__ import annotations
 from .channel_message_repository import exclusive_file_lock
 from .work_plan_tree import WorkPlanError
 
-FIELD = 'main_forward'
+from .side_receipt_rules import FORWARD_FIELD as FIELD
 INDEX = 'forwards-pending.json'
 INDEX_MAX = 500
 # Notice states after which the forward needs nothing more from a host.
@@ -89,6 +89,31 @@ def _backfill(inbox, listed, budget=32):
         cursor = (inbox._read_file(cursor_path, 4096) or {}).get('after') or ''
     except (OSError, WorkPlanError):
         cursor = ''
+    if inbox._sqlite_enabled():
+        from .side_sqlite_repository import entries as sqlite_entries
+        keys = [key for key, *_ in sqlite_entries(inbox.path, area='pending', after=cursor, limit=budget)]
+        if not keys and cursor:
+            cursor = ''
+            keys = [key for key, *_ in sqlite_entries(inbox.path, area='pending', limit=budget)]
+        for key in keys:
+            try:
+                row = inbox._load(key)
+            except (OSError, WorkPlanError):
+                continue
+            failure = row.get('side_failure') if isinstance(row, dict) else None
+            if not isinstance(failure, dict) or not failure.get('quarantined') or _is_non_forwardable(row, failure):
+                continue
+            if not row.get(FIELD):
+                with exclusive_file_lock(inbox._event_path('locks', key)):
+                    current = inbox._load(key)
+                    if current and (current.get('side_failure') or {}).get('quarantined') and not _is_non_forwardable(current, current.get('side_failure')):
+                        current[FIELD] = True
+                        inbox._save_file(inbox._event_path('pending', key), current)
+            if key not in listed:
+                listed.append(key)
+        if keys:
+            inbox._save_file(cursor_path, {'schema': 1, 'after': keys[-1]})
+        return listed
     paths = sorted((p for p in (inbox.directory / 'pending').glob('*/*.json') if p.stem > cursor),
                    key=lambda p: p.stem)[:budget]
     if not paths and cursor:

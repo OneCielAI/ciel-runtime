@@ -35,7 +35,7 @@ WORK_TOOL_NAMES = (
     "work_parallel_report",
     "work_parallel_item_review",
     "work_priority_command",
-    "work_status",
+    "work_status", "work_storage",
     "work_side_intake", "work_side_drain", "work_side_discard_failed", "work_side_texts", "work_side_status",
     "work_side_settings", "work_side_claim", "work_side_understanding", "work_side_resolve", "work_side_fail", "work_side_fallback", "work_side_ack", "work_side_reply", "work_side_wake", "work_side_handoff", "work_side_review", "work_side_renew", "work_side_retry_reply", "work_side_code_read", "work_side_code_search",
     "work_side_gate_check", "work_side_workflow_event", "work_side_investigation",

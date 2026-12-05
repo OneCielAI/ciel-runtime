@@ -249,7 +249,32 @@ class WorkParallelStrandedStore:
         except (UnicodeDecodeError, ValueError, TypeError, KeyError, OverflowError, RecursionError) as error:
             raise WorkParallelStateUnavailable("corrupt Work stranded state; writes blocked") from error
 
+    def _sqlite_enabled(self):
+        from .work_sqlite_store import is_sqlite_authoritative
+        return is_sqlite_authoritative(self.path.with_name('work-parallel.db'), 'stranded')
+
+    @staticmethod
+    def _sqlite_row_meta(_key, row):
+        st = row.get('state') or ''
+        return {'state': st, 'priority': row.get('priority'),
+                'created_at': row.get('created_at'), 'updated_at': row.get('updated_at'),
+                'terminal_at': row.get('updated_at') if st in ('done', 'superseded') else None}
+
+    def migrate_storage(self, *, writers_quiesced=False):
+        from .work_sqlite_store import migrate_json_keyed_store
+        db_path = self.path.with_name('work-parallel.db')
+        result = migrate_json_keyed_store(db_path, 'stranded', '', 'rows', self.path, self._read,
+                                         extract_meta=self._sqlite_row_meta,
+                                         writers_quiesced=writers_quiesced, authority_key='stranded')
+        return result
+
     def read(self):
+        if self._sqlite_enabled():
+            from .work_sqlite_store import load_keyed_store
+            state = load_keyed_store(self.path.with_name('work-parallel.db'), 'stranded', '', 'rows')
+            state = empty_state() if state is None else state
+            validate(state)
+            return state
         if not self.path.exists():
             return empty_state()
         with self._lock, exclusive_file_lock(self.path):
@@ -257,6 +282,14 @@ class WorkParallelStrandedStore:
 
     def _change(self, fn, expected_version):
         require(integer(expected_version), "expected_stranded_version required")
+        if self._sqlite_enabled():
+            from .work_sqlite_store import change_keyed_store
+            state, result = change_keyed_store(
+                self.path.with_name('work-parallel.db'), 'stranded', '', 'rows', fn,
+                default_factory=empty_state, extract_meta=self._sqlite_row_meta,
+                expected_version=expected_version, validate=validate,
+                conflict_message='Work stranded state changed; reread')
+            return copy.deepcopy(state), copy.deepcopy(result)
         with self._lock, exclusive_file_lock(self.path):
             before = self._read()
             if before["version"] != expected_version:

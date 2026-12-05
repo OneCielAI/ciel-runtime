@@ -37,21 +37,22 @@ def folder(store: Any, root_id: str) -> Path:
 def save_body(store: Any, root_id: str, kind: str, body: Any) -> str:
     """Write one immutable body (proposal, report, review) addressed by its digest."""
     # Addressed by the canonical digest the board record carries (wf.digest).
-    text = json.dumps(body, ensure_ascii=False, sort_keys=True, indent=1)
+    from .work_workflow_state import read as read_workflow_state, write as write_workflow_state
     value = wf.digest(body)
     path = folder(store, root_id) / f"{kind}-{value[:24]}.json"
-    if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = path.with_name(path.name + ".tmp")
-        temporary.write_text(text, encoding="utf-8")
-        temporary.replace(path)
+    existing = read_workflow_state(path)
+    if existing is None:
+        write_workflow_state(path, body)
+    elif wf.digest(existing) != value:
+        raise tree.WorkPlanError('workflow body digest mismatch; existing evidence preserved')
     return value
 
 
 def load_body(store: Any, root_id: str, kind: str, value: str) -> Any:
+    from .work_workflow_state import read as read_workflow_state
     try:
-        return json.loads((folder(store, root_id) / f"{kind}-{value[:24]}.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        return read_workflow_state(folder(store, root_id) / f"{kind}-{value[:24]}.json", tolerant=True)
+    except OSError:
         return None
 
 

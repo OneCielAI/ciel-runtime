@@ -46,9 +46,12 @@ def panel_rows(config, *, side=False):
     info = [] if side else fork_watch_rows(config)
     # An operator action, not a setting (2026-11-18): discard failed side receipts.
     action = [DISCARD_TEXT[_language(config)][0]] if side else []
+    storage_label = {'en': 'Work / Side SQLite storage', 'ko': 'Work / Side SQLite 저장소',
+                     'ja': 'Work / Side SQLite ストレージ', 'zh': 'Work / Side SQLite 存储'}[_language(config)]
     return ([r['label'] + ': ' + shown_value(config, r) for r in selected] + info + action
-            + [menu_text('state_back', config.get('language', 'en'))],
-            [r['key'] for r in selected] + ['__info__'] * len(info) + ['__discard_failed__'] * len(action) + ['back'])
+            + [storage_label, menu_text('state_back', config.get('language', 'en'))],
+            [r['key'] for r in selected] + ['__info__'] * len(info) + ['__discard_failed__'] * len(action)
+            + ['__storage__', 'back'])
 
 
 # The side settings panel's discard action and its confirmation (en, ko, ja, zh).
@@ -227,6 +230,15 @@ def apply_feedback(config, key, value):
 
 def choices(config, key):
     language = _language(config)
+    if key == '__storage__':
+        return (['Status', 'Integrity check', 'Retention policy', 'Backups', 'Preview completed-history cleanup',
+                 'Apply cleanup now (confirmed; open/referenced state kept)', 'Back up databases now (confirmed)',
+                 'Checkpoint WAL (confirmed)', 'Reclaim free pages (confirmed)',
+                 'Preview JSON to SQLite migration', 'Migrate JSON to SQLite now (confirmed; other routers must be stopped)',
+                 menu_text('state_back', language)],
+                ['status', 'integrity', 'policy', 'backups', 'maintenance-preview', 'confirm:maintenance-apply',
+                 'confirm:backup', 'confirm:checkpoint', 'confirm:reclaim', 'migration-preview',
+                 'confirm:migration-apply', 'back'])
     if key == 'work_plan_approval_ask':
         values = ('ask', 'auto')
     elif key in BOOLEANS:
@@ -288,6 +300,17 @@ def apply(config, key, value, save, *, expected_fingerprint=None, load=None):
     """
     from .work_live_settings import FINGERPRINT_FIELD
     from .work_workflow import MENU_KEYS
+    if key == '__storage__':
+        import json
+        from .work_storage_application import READ_ACTIONS, WRITE_ACTIONS, WorkStorageApplication
+        from .runtime_paths import WORKSPACE_STATE_DIR, CONFIG_DIR
+        confirmed = isinstance(value, str) and value.startswith('confirm:')
+        action = value[len('confirm:'):] if confirmed else value
+        if action not in READ_ACTIONS + WRITE_ACTIONS:
+            raise ValueError('storage menu action must be one of ' + ', '.join(READ_ACTIONS + WRITE_ACTIONS))
+        result = WorkStorageApplication(WORKSPACE_STATE_DIR, CONFIG_DIR).execute(
+            action, target='all' if action != 'maintenance-apply' else 'workspace', confirmed=confirmed)
+        return json.dumps(result, ensure_ascii=False, indent=1)
     if key in MENU_KEYS:
         # Approval workflow rows run the REST operator commands through ctl.
         from .work_workflow_menu import apply as workflow_menu_apply

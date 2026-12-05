@@ -1,0 +1,85 @@
+{
+  "ok": true,
+  "schema_version": 1,
+  "session_id": "claude:ea06819b-8554-4b69-8a42-219d71c4cb0e",
+  "action": "status",
+  "target": "all",
+  "results": {
+    "workspace": {
+      "path": "C:\\Users\\djlov\\AppData\\Local\\Temp\\ciel-storage-e2e-mbufbkeh\\work-state.db",
+      "exists": true,
+      "db_bytes": 135168,
+      "wal_bytes": 0,
+      "shm_bytes": 32768,
+      "page_count": 33,
+      "page_size": 4096,
+      "freelist_count": 0,
+      "freelist_bytes": 0,
+      "auto_vacuum": 2,
+      "journal_mode": "wal",
+      "stores": {
+        "boards": {
+          "rows": 3,
+          "body_bytes": 1197
+        },
+        "operator_intents": {
+          "rows": 1,
+          "body_bytes": 589
+        },
+        "side_pending": {
+          "rows": 1,
+          "body_bytes": 296
+        },
+        "side_receipts": {
+          "rows": 1,
+          "body_bytes": 634
+        },
+        "side_auxiliary": {
+          "rows": 3,
+          "body_bytes": 72
+        }
+      },
+      "archives": {
+        "count": 0,
+        "bytes": 0
+      },
+      "legacy_import": {
+        "rows": 0,
+        "bytes": 0
+      },
+      "import_audit": {
+        "rows": 7
+      }
+    },
+    "device": {
+      "path": "C:\\Users\\djlov\\AppData\\Local\\Temp\\ciel-storage-e2e-mbufbkeh\\work-parallel.db",
+      "exists": true,
+      "db_bytes": 90112,
+      "wal_bytes": 0,
+      "shm_bytes": 32768,
+      "page_count": 22,
+      "page_size": 4096,
+      "freelist_count": 0,
+      "freelist_bytes": 0,
+      "auto_vacuum": 0,
+      "journal_mode": "wal",
+      "stores": {
+        "leases": {
+          "rows": 0,
+          "body_bytes": 0
+        }
+      },
+      "archives": {
+        "count": 0,
+        "bytes": 0
+      },
+      "legacy_import": {
+        "rows": 1,
+        "bytes": 4
+      },
+      "import_audit": {
+        "rows": 0
+      }
+    }
+  }
+}

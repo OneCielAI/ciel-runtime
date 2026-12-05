@@ -36,26 +36,57 @@ class WorkRetentionService:
         self._thread: threading.Thread | None = None
 
     def sweep(self) -> int:
-        if (not retention_enabled(self.load_config()) or not self.root.is_dir()
-                or self.root.is_symlink() or getattr(self.root.lstat(), "st_file_attributes", 0) & 1024):
+        if not retention_enabled(self.load_config()):
             return 0
         removed = 0
-        for folder in self.root.iterdir():
-            if (not re.fullmatch(r"[a-f0-9]{64}", folder.name) or not folder.is_dir()
-                    or folder.is_symlink() or getattr(folder.lstat(), "st_file_attributes", 0) & 1024):
+        seen: set[str] = set()
+        from .work_sqlite_store import list_document_scopes, workspace_db_path
+        db_path = workspace_db_path(self.root.parent)
+        for scope_hash in list_document_scopes(db_path, "boards"):
+            if not re.fullmatch(r"[a-f0-9]{64}", scope_hash):
                 continue
-            path = folder / "work-plan.json"
-            if path.is_symlink() or (path.exists() and getattr(path.lstat(), "st_file_attributes", 0) & 1024):
-                continue
+            seen.add(scope_hash)
+            path = self.root / scope_hash / "work-plan.json"
             try:
                 store = WorkPlanStore(path)
                 store.read_snapshot()
                 removed += store.expire_completed()
             except (OSError, WorkPlanError):
                 self.log("WARN", "work_retention_skipped reason=state_unavailable")
+        if (self.root.is_dir() and not self.root.is_symlink()
+                and not (getattr(self.root.lstat(), "st_file_attributes", 0) & 1024)):
+            for folder in self.root.iterdir():
+                if (folder.name in seen or not re.fullmatch(r"[a-f0-9]{64}", folder.name)
+                        or not folder.is_dir() or folder.is_symlink()
+                        or getattr(folder.lstat(), "st_file_attributes", 0) & 1024):
+                    continue
+                path = folder / "work-plan.json"
+                if path.is_symlink() or (path.exists() and getattr(path.lstat(), "st_file_attributes", 0) & 1024):
+                    continue
+                try:
+                    store = WorkPlanStore(path)
+                    store.read_snapshot()
+                    removed += store.expire_completed()
+                except (OSError, WorkPlanError):
+                    self.log("WARN", "work_retention_skipped reason=state_unavailable")
         if removed:
             self.log("INFO", f"work_completed_expired nodes={removed}")
         return removed
+
+    def _storage_maintenance(self) -> None:
+        """Hourly bounded-growth pass when the workspace storage policy allows it."""
+        from .runtime_paths import CONFIG_DIR
+        from .work_sqlite_store import read_policy, workspace_db_path
+        state_dir = self.root.parent
+        if not workspace_db_path(state_dir).is_file() or not read_policy(workspace_db_path(state_dir))["auto_maintenance_enabled"]:
+            return
+        from .work_storage_maintenance import run
+        result = run(state_dir, CONFIG_DIR, dry_run=False)
+        archived = sum(int(row.get("archived") or 0) for row in result["side"])
+        purged = sum(int(row.get("total") or 0) for row in result["archives"].values())
+        if archived or purged or result["tombstones"].get("tombstones"):
+            self.log("INFO", f"work_storage_maintenance side_archived={archived} archives_purged={purged} "
+                             f"tombstones_purged={result['tombstones'].get('tombstones', 0)}")
 
     def bind_lifecycle(self, start: Callable[[], Any], stop: Callable[[], Any]) -> tuple[Callable[[], None], Callable[[], None]]:
         def start_services() -> None:
@@ -81,6 +112,7 @@ class WorkRetentionService:
                             removed = self.expire_ledger(time.time())
                             if removed:
                                 self.log("INFO", f"work_ledger_history_expired leases={removed}")
+                            self._storage_maintenance()
                 except Exception as error:
                     self.log("WARN", f"work_retention_failed error={type(error).__name__}")
                 self._stop.wait(self.interval)

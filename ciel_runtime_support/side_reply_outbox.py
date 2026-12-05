@@ -6,6 +6,7 @@ from .channel_message_repository import exclusive_file_lock
 from .side_intake_inbox import (SideIntakeInbox, completed_unmentioned_walkie_reply,
                                 reply_retry_pin as retry_pin, unaddressed_reply)
 from .side_notice import PIN_REF
+from .side_receipt_rules import owed_reply_state  # noqa: F401 - re-exported
 from .stat_verdict_cache import StatVerdictCache
 from .work_plan_tree import WorkPlanError
 import heapq
@@ -23,26 +24,38 @@ def _owed_reply_state(path):
     row = SideIntakeInbox._read_file(path)
     if row and row.get('source_status', {}).get('state') in ('pending', 'submitting', 'uncertain'):
         return 'source_status'
-    if (row and row.get('stage')=='processed' and row.get('result',{}).get('delivery') not in ('route_unavailable','side_mcp','duplicate_source','not_applicable')
-            and row.get('outbox',{}).get('state') not in ('submitted','uncertain','submitting','failed')):
-        return row.get('outbox',{}).get('state','pending')
+    if (row and row.get('stage') == 'processed' and row.get('result', {}).get('delivery') not in ('route_unavailable', 'side_mcp', 'duplicate_source', 'not_applicable')
+            and row.get('outbox', {}).get('state') not in ('submitted', 'uncertain', 'submitting', 'failed')):
+        return row.get('outbox', {}).get('state', 'pending')
     return None
 
 
 def pending(state_dir, identity, limit=10):
-    directory=SideIntakeInbox(state_dir, identity).directory / 'receipts'
+    inbox = SideIntakeInbox(state_dir, identity)
+    if inbox._sqlite_enabled():
+        from .side_sqlite_repository import entries as sqlite_entries
+        rows = []
+        for key, *_ in sqlite_entries(inbox.path, reply_owed=True, limit=limit):
+            row = inbox._load(key)
+            state = owed_reply_state(row)
+            if state is not None:
+                rows.append({'receipt_id': key, 'state': state})
+                if len(rows) >= limit:
+                    break
+        return rows
+    directory = inbox.directory / 'receipts'
     # Andy 2026-11-22: reading every receipt on every claim (5,459 files,
     # ~9 s, none owed) took ~41% of the router's CPU samples. Unchanged
     # receipts keep their last verdict; new or rewritten ones are read.
     def eligible():
         for path, state in _RECEIPT_VERDICTS.scan(str(directory), directory.glob('*/*.json'), _owed_reply_state):
             if state is not None:
-                yield {'receipt_id':path.stem,'state':state}
-    rows = heapq.nsmallest(limit,eligible(),key=lambda row:row['receipt_id'])
+                yield {'receipt_id': path.stem, 'state': state}
+    rows = heapq.nsmallest(limit, eligible(), key=lambda row: row['receipt_id'])
     # A quarantined event never reaches 'processed'; its truthful failure reply
     # is owed from the moment its original was handed to main.
     from .side_forward import FIELD as FORWARD
-    pending_dir = SideIntakeInbox(state_dir, identity).directory / 'pending'
+    pending_dir = inbox.directory / 'pending'
     for path in pending_dir.glob('*/*.json') if len(rows) < limit else ():
         row = SideIntakeInbox._read_file(path)
         if (row and (row.get('side_failure') or {}).get('quarantined') and row.get(FORWARD)

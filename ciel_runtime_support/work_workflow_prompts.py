@@ -204,9 +204,18 @@ def _path(state_dir: Path) -> Path:
     return Path(state_dir) / FILE
 
 
-def _read(state_dir: Path) -> dict[str, Any]:
+def migrate_storage(state_dir: Path, *, writers_quiesced: bool = False) -> dict[str, Any]:
+    from .work_sqlite_store import migrate_json_document
+    path = _path(state_dir)
+    db = Path(state_dir) / "work-state.db"
+    result = migrate_json_document(db, "workflow_prompts", "", path, lambda: _read_json(path),
+                                   writers_quiesced=writers_quiesced, authority_key="workflow_prompts")
+    return result
+
+
+def _read_json(path: Path) -> dict[str, Any]:
     try:
-        value = json.loads(_path(state_dir).read_text(encoding="utf-8"))
+        value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {"prompts": {}, "history": []}
     if not isinstance(value, dict) or not isinstance(value.get("prompts"), dict):
@@ -214,6 +223,19 @@ def _read(state_dir: Path) -> dict[str, Any]:
     value["prompts"] = {k: v for k, v in value["prompts"].items() if k in DEFAULTS and isinstance(v, str)}
     value["history"] = [row for row in value.get("history") or [] if isinstance(row, dict)][-MAX_HISTORY:]
     return value
+
+
+def _read(state_dir: Path) -> dict[str, Any]:
+    from .work_sqlite_store import is_sqlite_authoritative, read_document
+    db = Path(state_dir) / "work-state.db"
+    if is_sqlite_authoritative(db, "workflow_prompts"):
+        value = read_document(db, "workflow_prompts", "") or {"prompts": {}, "history": []}
+        if not isinstance(value, dict) or not isinstance(value.get("prompts"), dict):
+            return {"prompts": {}, "history": []}
+        value["prompts"] = {k: v for k, v in value["prompts"].items() if k in DEFAULTS and isinstance(v, str)}
+        value["history"] = [row for row in value.get("history") or [] if isinstance(row, dict)][-MAX_HISTORY:]
+        return value
+    return _read_json(_path(state_dir))
 
 
 def fingerprint(text: str) -> str:
@@ -273,9 +295,14 @@ def _write(state_dir: Path, name: str, value: str | None, expected: Any, source:
         data["history"] = (data["history"] + [{"name": name, "action": "reset" if value is None else "set",
                                                "before": fingerprint(before), "after": fingerprint(after),
                                                "source": str(source)[:20], "at": time.time()}])[-MAX_HISTORY:]
-        temporary = path.with_name(path.name + ".tmp")
-        temporary.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-        temporary.replace(path)
+        from .work_sqlite_store import is_sqlite_authoritative, save_document
+        db = Path(state_dir) / "work-state.db"
+        if is_sqlite_authoritative(db, "workflow_prompts"):
+            save_document(db, "workflow_prompts", "", data)
+        else:
+            temporary = path.with_name(path.name + ".tmp")
+            temporary.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+            temporary.replace(path)
     return {"name": name, "fingerprint": fingerprint(after), "using_default": value is None}
 
 

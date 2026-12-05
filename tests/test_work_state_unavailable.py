@@ -74,13 +74,13 @@ class TypedClassificationTests(unittest.TestCase):
         status, body = self.request("/ca/work/api/v1/commands/parallel-item-review", {
             "lease_id": "L1", "decision": "approve", "evidence": "ok", "expected_finalization_version": 0},
             {"Idempotency-Key": "fin-1"})
-        self.assertEqual((503, UNREADABLE), (status, body))
+        self.assert_unreadable(status, body)
 
     def test_corrupt_ledger_on_parallel_configure_is_503(self):
         self.corrupt(self.ledger_path)
         status, body = self.request("/ca/work/api/v1/commands/parallel-configure", {
             "changes": {"paused": True}, "expected_version": 0}, {"Idempotency-Key": "cfg-1"})
-        self.assertEqual((503, UNREADABLE), (status, body))
+        self.assert_unreadable(status, body)
 
     def test_unreadable_board_on_an_operator_write_is_503(self):
         board = session_work_plan_store(self.state, SCOPE)
@@ -88,7 +88,7 @@ class TypedClassificationTests(unittest.TestCase):
         status, body = self.request("/ca/work/api/v1/commands/side-review", {
             "receipt_ids": ["c" * 64], "verdict": "ok", "note": "", "expected_version": 0},
             {"Idempotency-Key": "board-1"})
-        self.assertEqual((503, UNREADABLE), (status, body))
+        self.assert_unreadable(status, body)
 
     # Every journal's corrupt read, through the one classifier ---------------
 
@@ -108,7 +108,16 @@ class TypedClassificationTests(unittest.TestCase):
         }
         for name, read in reads.items():
             with self.subTest(journal=name):
-                self.assertEqual((503, UNREADABLE), classify(self.state, self.raised(read)))
+                self.assert_unreadable(*classify(self.state, self.raised(read)))
+
+    def assert_unreadable(self, status, body):
+        self.assertEqual((503, UNREADABLE), (status, {key: body.get(key) for key in UNREADABLE}))
+        diagnostic = body.get("diagnostic") or {}
+        self.assertEqual("work_guard_unavailable", diagnostic.get("code"))
+        self.assertEqual("Work state unreadable", diagnostic.get("message"))
+        self.assertTrue(diagnostic.get("recovery_steps"))
+        self.assertEqual(["work_storage", "work_storage"], [row["tool"] for row in diagnostic.get("recovery_tools", [])])
+        self.assertNotIn("left unchanged", str(body))
 
     def test_refusals_naming_snapshot_or_stored_are_422_with_their_message(self):
         for error in (WorkParallelError("stale completion workspace snapshot; result retained"),
@@ -119,7 +128,7 @@ class TypedClassificationTests(unittest.TestCase):
                                  (status, body["error"], body["message"]))
 
     def test_os_error_stays_503(self):
-        self.assertEqual((503, UNREADABLE), classify(self.state, OSError("disk")))
+        self.assert_unreadable(*classify(self.state, OSError("disk")))
 
 
 if __name__ == "__main__":

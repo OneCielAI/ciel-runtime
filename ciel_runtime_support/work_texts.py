@@ -11,6 +11,20 @@ from __future__ import annotations
 import json
 
 TEXTS: dict[str, str] = {
+    'guard_version_reason': '다른 요청이 먼저 상태를 변경했습니다. 현재 버전을 다시 읽기 전에는 덮어쓰지 않습니다.',
+    'guard_version_recovery': 'work_status 또는 work_parallel_status로 최신 버전을 읽고 변경이 여전히 필요한지 확인한 뒤 새 expected_version으로 재시도하십시오.',
+    'guard_busy_reason': '저장소 쓰기 잠금 또는 SQLite 트랜잭션이 진행 중입니다. 이 요청은 상태를 변경하지 못했습니다.',
+    'guard_busy_recovery': '잠시 뒤 최신 상태를 다시 읽고 재시도하십시오. 반복되면 라우터 로그와 잠금 소유 프로세스를 확인하십시오. 잠금 파일을 임의로 지우지 마십시오.',
+    'guard_workspace_reason': '완료 영수증의 작업트리와 현재 관측이 일치하지 않습니다. 결과는 보존돼 있습니다.',
+    'guard_workspace_recovery': 'work_parallel_event(event=fork_diagnose, lease_id=대상리스)로 정확한 상태와 다음 복구 이벤트를 조회하십시오. 그 응답의 버전·세대·영수증 인자를 사용하고 상태나 영수증 파일을 직접 편집하지 마십시오.',
+    'guard_unavailable_reason': '저장소를 읽거나 검증하지 못했습니다. 상태를 비어 있다고 간주하거나 원본을 덮어쓰지 않습니다.',
+    'guard_unavailable_recovery': 'work_storage(action=integrity,target=all)로 DB 무결성을, work_storage(action=status,target=all)로 DB/WAL/백업 상태를 확인하십시오. 해당 라우터의 오류 로그를 점검하고 검증된 백업으로만 복구하며 상태 파일 삭제로 초기화하지 마십시오.',
+    'guard_migration_reason': 'SQLite 전환 조건이 확인되지 않았습니다. 원본 JSON은 그대로 보존되며 혼합 쓰기를 막기 위해 전환하지 않았습니다.',
+    'guard_migration_recovery': 'work_storage(action=migration-preview)로 blocked_by_live_routers의 라우터 인스턴스·PID를 확인하고 그 라우터들을 정상 종료한 뒤 같은 마이그레이션을 다시 실행하십시오. work_storage(action=integrity,target=all)로 무결성을 확인하고, 원본 JSON을 지우거나 DB 행을 직접 편집하지 마십시오.',
+    'guard_storage_reason': '저장소 관리 요청이 실행 전에 거절됐습니다. DB와 보존 정책은 바뀌지 않았습니다.',
+    'guard_storage_recovery': '첫 줄의 조건을 고치십시오. 쓰기(maintenance-apply, policy-update, checkpoint, reclaim, backup, migration-apply)는 work_storage(action=status 또는 maintenance-preview)로 대상과 예상 효과를 먼저 확인한 뒤 confirmed=true(ctl: --confirm)로 다시 실행합니다. 정책 값은 첫 줄의 허용 범위 안의 정수로, target은 workspace·device·all 중 하나로 지정하십시오.',
+    'guard_refused_reason':'요청에 필요한 현재 상태 조건이 충족되지 않았습니다. 원래 오류의 조건을 먼저 확인하십시오.',
+    'guard_refused_recovery': 'work_status 또는 work_parallel_status에서 현재 단계·승인·대기·리스·버전을 확인하십시오. 리스 복구가 필요하면 fork_diagnose가 제시한 다음 액션과 필수 인자를 따르십시오. 이 안내는 실행 승인이 아닙니다.',
     'side_source_registered_memo': 'Work 보드에 {item_id} 항목으로 등록했습니다. 업무 자체의 완료를 뜻하지 않습니다.',
     'mod_side_default_instruction': (
         '사이드 액터의 일은 접수, 전달, 접수 완료뿐입니다.\n'

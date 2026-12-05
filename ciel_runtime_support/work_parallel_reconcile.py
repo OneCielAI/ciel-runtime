@@ -79,6 +79,14 @@ def public(view: dict[str, Any]) -> dict[str, Any]:
 def _backup(store) -> str:
     coord, side = _stores(store)
     base = Path(store.path).with_name(BACKUP_DIR)
+    db_path = Path(store.path).with_name("work-parallel.db")
+    if db_path.is_file():
+        # The SQLite snapshot is the backup. Legacy JSON beside an authoritative
+        # DB is preserved import evidence, not current state; copying it into a
+        # completed snapshot would publish files its manifest does not describe.
+        from .work_sqlite_store import backup_databases
+        done = backup_databases([db_path], base, keep=BACKUP_KEEP)
+        return str(Path(done["backup_dir"]))
     target = base / (time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + uuid.uuid4().hex[:8])
     target.mkdir(parents=True, exist_ok=False)
     for path in (Path(store.path), Path(coord.path), Path(side.path)):

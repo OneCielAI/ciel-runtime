@@ -54,6 +54,13 @@ def _source_holder(inbox, key, row, stamp, *, by_event=False):
         holder = (inbox._read_file(marker, 4096) or {}).get('receipt_id')
         if holder and holder != key:
             other = inbox._load(holder)
+            if other is None and inbox._sqlite_enabled():
+                # The holder was archived by retention; its fence still proves
+                # that the same source message was already handled.
+                from .side_sqlite_repository import tombstone
+                fence = tombstone(inbox.path, holder)
+                if fence is not None and fence['stage'] == 'processed':
+                    other = {'stage': 'processed'}
             if other and other.get('stage') == 'processed':
                 row.update(stage='processed', item_id=None, consumed_at=stamp, result={
                     'action': 'answer', 'kind': 'status', 'item_id': None, 'summary':
@@ -62,7 +69,7 @@ def _source_holder(inbox, key, row, stamp, *, by_event=False):
                     'execution_approved': False, 'handoff': 'not_required'})
                 row.pop('processing', None)
                 inbox._save_file(inbox._event_path('receipts', key), row)
-                inbox._event_path('pending', key).unlink(missing_ok=True)
+                inbox._delete_file(inbox._event_path('pending', key))
                 inbox._clear_priority(key)
                 return 'settled'
             if other and not (other.get('side_failure') or {}).get('quarantined'):
@@ -195,7 +202,7 @@ def _claim(state_dir, session_id, owner, *, now=None, lease_seconds=120, aging_s
                 continue
             if unaddressed_reply(current.get('text')):
                 # An ACK an older build still owed this reply is dropped too.
-                inbox.ack_marker(key).unlink(missing_ok=True)
+                inbox._delete_file(inbox.ack_marker(key))
             if _source_holder(inbox, key, current, stamp, by_event=workflow_events) != 'claim':
                 continue
             # The same host reclaiming an event whose lease lapsed under it (its
@@ -282,8 +289,12 @@ def discard_failed(state_dir, session_id, *, category=None, now=None):
     inbox = SideIntakeInbox(state_dir, session_id)
     counts = {'discarded': 0, 'skipped_leased': 0, 'already_terminal': 0, 'other_category': 0}
     discarded = []
-    for path in sorted((inbox.directory / 'pending').glob('*/*.json')):
-        key = path.stem
+    if inbox._sqlite_enabled():
+        from .side_sqlite_repository import entries as sqlite_entries
+        candidate_keys = [key for key, *_ in sqlite_entries(inbox.path, area='pending')]
+    else:
+        candidate_keys = [path.stem for path in sorted((inbox.directory / 'pending').glob('*/*.json'))]
+    for key in candidate_keys:
         try:
             lock = inbox._event_path('locks', key)
         except WorkPlanError:
@@ -324,7 +335,14 @@ def discard_failed_workspace(state_dir, *, category=None, now=None):
     """
     import hashlib
     import json as _json
+    from .side_sqlite_repository import sessions as sqlite_sessions
     totals = {'discarded': 0, 'skipped_leased': 0, 'already_terminal': 0, 'other_category': 0, 'sessions': 0}
+    seen: set[str] = set()
+    identities: list[str] = []
+    for identity in sqlite_sessions(state_dir):
+        if identity not in seen:
+            seen.add(identity)
+            identities.append(identity)
     root = Path(state_dir) / 'side-inboxes'
     for directory in sorted(path for path in root.glob('*') if path.is_dir()) if root.is_dir() else []:
         identity = None
@@ -336,8 +354,10 @@ def discard_failed_workspace(state_dir, *, category=None, now=None):
             if isinstance(value, str) and hashlib.sha256(value.encode()).hexdigest() == directory.name:
                 identity = value
                 break
-        if identity is None:
-            continue
+        if identity is not None and identity not in seen:
+            seen.add(identity)
+            identities.append(identity)
+    for identity in identities:
         result = discard_failed(state_dir, identity, category=category, now=now)
         totals['sessions'] += 1
         for key in ('discarded', 'skipped_leased', 'already_terminal', 'other_category'):
@@ -548,7 +568,7 @@ def fallback(state_dir, session_id, receipt_id, generation, state, reason='', *,
                                    'reply':'','delivery':'main_session','handoff':'main_fallback',
                                    'fallback_reason':current.get('reason','')})
                 inbox._save_file(inbox._event_path('receipts', receipt_id), row)
-                inbox._event_path('pending', receipt_id).unlink(missing_ok=True)
+                inbox._delete_file(inbox._event_path('pending', receipt_id))
                 inbox._clear_priority(receipt_id)
                 return inbox._receipt(receipt_id, row, duplicate=False)
             row.pop('main_fallback', None)
@@ -563,6 +583,18 @@ def fallback_pending(state_dir, session_id, limit=10):
     """Recover prepared fallback intents without reclaiming their side event."""
     inbox = SideIntakeInbox(state_dir, session_id)
     rows = []
+    if inbox._sqlite_enabled():
+        from .side_sqlite_repository import entries as sqlite_entries
+        for key, *_ in sqlite_entries(inbox.path, area='pending'):
+            row = inbox._load(key)
+            fallback_state = (row or {}).get('main_fallback') or {}
+            if row and fallback_state.get('state') == 'pending':
+                rows.append({'receipt_id': key, 'generation': fallback_state.get('generation'),
+                             'reason': fallback_state.get('reason', ''), 'text': row['text'],
+                             'route': row.get('route', {}), 'duplicate': True})
+            if len(rows) >= limit:
+                break
+        return rows
     for path in (inbox.directory / 'pending').glob('*/*.json'):
         row = inbox._read_file(path)
         fallback_state = (row or {}).get('main_fallback') or {}
@@ -616,6 +648,6 @@ def finish(state_dir, session_id, receipt_id, generation, result, *, main_notice
             from .side_notice import stage_pending
             stage_pending(inbox, receipt_id, row, main_notice)
         inbox._save_file(inbox._event_path('receipts', receipt_id), row)
-        inbox._event_path('pending', receipt_id).unlink(missing_ok=True)
+        inbox._delete_file(inbox._event_path('pending', receipt_id))
         inbox._clear_priority(receipt_id)
         return inbox._receipt(receipt_id, row, duplicate=False)

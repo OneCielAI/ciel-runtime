@@ -218,6 +218,10 @@ def _identity(repo, lease_id, config_dir):
     return repo, key, Path(config_dir).resolve() / "work-parallel-workspaces" / (key + ".json")
 
 def _save(path, record):
+    from . import work_workspace_state as state
+    if state.enabled(path):
+        state.write(path, record)
+        return
     temp = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -228,6 +232,16 @@ def _save(path, record):
         os.replace(temp, path)
     finally:
         temp.unlink(missing_ok=True)
+
+
+def _state_exists(path):
+    from .work_workspace_state import exists
+    return exists(path)
+
+
+def _state_delete(path):
+    from .work_workspace_state import delete
+    delete(path)
 
 
 def _sync_parent_directory(path):
@@ -278,11 +292,15 @@ def _load(path, repo, lease_id, key):
                     raise ValueError("duplicate field")
                 d[k] = v
             return d
-        with path.open("rb") as f:
-            raw = f.read(65537)
-        if len(raw) > 65536:
-            raise ValueError("oversized manifest")
-        r = json.loads(raw, object_pairs_hook=unique)
+        from . import work_workspace_state as state
+        if state.enabled(path):
+            r = state.read(path)
+        else:
+            with path.open("rb") as f:
+                raw = f.read(65537)
+            if len(raw) > 65536:
+                raise ValueError("oversized manifest")
+            r = json.loads(raw, object_pairs_hook=unique)
         required = set("schema repo path head initial_head branch lease_id status common_dir git_dir host_id idle idle_proof".split())
         allowed = required | set("removal ownership_lease_id generation prior_lease_id handoff".split())
         ownership_lease_id = r.get("ownership_lease_id", lease_id) if type(r) is dict else None
@@ -390,7 +408,8 @@ def prepare(repo, lease_id, *, config_dir=None):
     except WorkspaceError as error:
         raise WorkspaceError(*error.args, clean=True) from error
     with exclusive_file_lock(manifest):
-        if manifest.exists():
+        from .work_workspace_state import exists as state_exists
+        if state_exists(manifest):
             r = _load(manifest, repo, lease_id, key)
             completed = _complete_interrupted(r)
             if completed is not None:
@@ -439,14 +458,20 @@ def workspace_references(repo, lease_id, *, config_dir=None, expected_version=No
         owner = owned.get('ownership_lease_id', lease_id)
         path = manifest.with_name(_lease_key(repo, owner) + '.refs.json')
         with exclusive_file_lock(path):
-            try:
-                with _plain(path).open('rb') as stream:
-                    saved = stream.read(65537)
-                if len(saved) > 65536:
-                    raise WorkspaceError('worktree references too large')
-                state = json.loads(saved)
-            except FileNotFoundError:
-                state = {'version': 0, 'refs': []}
+            from . import work_workspace_state as storage
+            if storage.enabled(path):
+                state = storage.read(path)
+                if state is None:
+                    state = {'version': 0, 'refs': []}
+            else:
+                try:
+                    with _plain(path).open('rb') as stream:
+                        saved = stream.read(65537)
+                    if len(saved) > 65536:
+                        raise WorkspaceError('worktree references too large')
+                    state = json.loads(saved)
+                except FileNotFoundError:
+                    state = {'version': 0, 'refs': []}
             if (not isinstance(state, dict) or set(state) != {'version', 'refs'}
                     or type(state['version']) is not int or state['version'] < 0
                     or _refs(state['refs']) != state['refs']):
@@ -833,10 +858,14 @@ def _valid_baseline_values(row):
 
 def _load_content_record(path, identity, *, require_digest):
     try:
-        raw = path.read_bytes()
-        if len(raw) > 8192:
-            raise ValueError("oversized")
-        row = json.loads(raw)
+        from . import work_workspace_state as state
+        if state.enabled(path):
+            row = state.read(path)
+        else:
+            raw = path.read_bytes()
+            if len(raw) > 8192:
+                raise ValueError("oversized")
+            row = json.loads(raw)
         required = set(identity) | ({"algorithm", "digest", "head", "index_digest",
                                     "entries", "bytes_read", "captured_at"} if require_digest else set())
         if type(row) is not dict or set(row) != required or any(row[key] != value
@@ -854,11 +883,11 @@ def _write_handoff_baseline(repo, old, prior_lease_id, replacement_lease_id,
     identity = _baseline_identity(repo, old, prior_lease_id, replacement_lease_id,
                                   prior_generation, replacement_generation,
                                   paths["replacement_key"])
-    if paths["skipped"].exists():
+    if _state_exists(paths["skipped"]):
         return None
-    if paths["intent"].exists():
+    if _state_exists(paths["intent"]):
         _load_content_record(paths["intent"], identity, require_digest=False)
-        if paths["sidecar"].exists():
+        if _state_exists(paths["sidecar"]):
             return _load_content_record(paths["sidecar"], identity, require_digest=True)
     else:
         _save_content_record(paths["intent"], identity)
@@ -871,7 +900,7 @@ def _write_handoff_baseline(repo, old, prior_lease_id, replacement_lease_id,
             # Not capturable within the bounds: record that, drop the intent, and
             # let the handoff go on; drift is then reported as unknown.
             _save_content_record(paths["skipped"], {**identity, "reason": str(exc)[:200]})
-            paths["intent"].unlink(missing_ok=True)
+            _state_delete(paths["intent"])
             return None
         row = {**identity, **fingerprint, "captured_at": time.time()}
         _save_content_record(paths["sidecar"], row)
@@ -905,9 +934,9 @@ def handoff_drift(repo, replacement_lease_id, *, config_dir=None):
             verification_error = None
         identity = _baseline_identity(repo, record, record["prior_lease_id"], replacement_lease_id,
                                       handoff["prior_generation"], handoff["replacement_generation"], key)
-        if paths["skipped"].exists():
+        if _state_exists(paths["skipped"]):
             return {"changed_before_bind": "unknown", "reason": "content baseline not captured: worktree exceeds its bounds"}
-        if not paths["intent"].exists():
+        if not _state_exists(paths["intent"]):
             return {"changed_before_bind": "unknown", "reason": "old_build_not_recorded"}
         _load_content_record(paths["intent"], identity, require_digest=False)
         baseline = _load_content_record(paths["sidecar"], identity, require_digest=True)
@@ -945,7 +974,7 @@ def handoff_rebind(repo, prior_lease_id, replacement_lease_id, *,
         prior_handoff = old.get("handoff") or {}
         paths = content_baseline_paths(repo, replacement_lease_id, config_dir=config_dir)
         if old["status"] == "rebound":
-            if prior_handoff.get("replacement_lease_id") == replacement_lease_id and new_manifest.exists():
+            if prior_handoff.get("replacement_lease_id") == replacement_lease_id and _state_exists(new_manifest):
                 current = _verify(_load(new_manifest, repo, replacement_lease_id, new_key))
                 if (current["path"] == old["path"]
                         and prior_handoff.get("receipt_digest") == receipt_digest
@@ -955,7 +984,7 @@ def handoff_rebind(repo, prior_lease_id, replacement_lease_id, *,
                     identity = _baseline_identity(repo, current, prior_lease_id,
                                                   replacement_lease_id, prior_generation,
                                                   replacement_generation, new_key)
-                    if paths["intent"].exists():
+                    if _state_exists(paths["intent"]):
                         _load_content_record(paths["intent"], identity, require_digest=False)
                         _load_content_record(paths["sidecar"], identity, require_digest=True)
                     return current
@@ -968,7 +997,7 @@ def handoff_rebind(repo, prior_lease_id, replacement_lease_id, *,
                                                      prior_generation), receipt_digest)
                 or any(snapshot[k] != v for k, v in expected.items())):
             raise WorkspaceError("stale or mismatched salvage receipt; retained")
-        if new_manifest.exists():
+        if _state_exists(new_manifest):
             current = _verify(_load(new_manifest, repo, replacement_lease_id, new_key))
             handoff = current.get("handoff") or {}
             if (current["path"] == old["path"] and handoff.get("receipt_digest") == receipt_digest
@@ -978,7 +1007,7 @@ def handoff_rebind(repo, prior_lease_id, replacement_lease_id, *,
                 identity = _baseline_identity(repo, current, prior_lease_id,
                                               replacement_lease_id, prior_generation,
                                               replacement_generation, new_key)
-                if not paths["skipped"].exists():
+                if not _state_exists(paths["skipped"]):
                     _load_content_record(paths["intent"], identity, require_digest=False)
                     _load_content_record(paths["sidecar"], identity, require_digest=True)
                 old.update(status="rebound", handoff=current["handoff"])
@@ -1072,7 +1101,7 @@ def _cleanup_content_baselines(repo, record, key, manifest, config_dir):
     for replacement_key in _content_cleanup_keys(repo, record, key, config_dir):
         for suffix in (_CONTENT_INTENT_SUFFIX, _CONTENT_SUFFIX, _CONTENT_SKIPPED_SUFFIX):
             try:
-                manifest.with_name(replacement_key + suffix).unlink(missing_ok=True)
+                _state_delete(manifest.with_name(replacement_key + suffix))
             except OSError:
                 pending = True
     _sync_parent_directory(manifest)

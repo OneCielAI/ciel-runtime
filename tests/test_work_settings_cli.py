@@ -43,7 +43,10 @@ class WorkSettingsCliTests(unittest.TestCase):
         with patch('ciel_runtime_support.work_parallel_mcp.ledger') as ledger:
             ledger.return_value.read.side_effect = OSError('unavailable')
             _, menu = panel_rows({})
-        self.assertTrue(set(menu).difference({'back', '__info__'}).issubset(keys))
+        # __storage__ is an operator action row (the same application as ctl
+        # `work storage`/`storage-manage`), not a setting the list carries.
+        self.assertIn('__storage__', menu)
+        self.assertTrue(set(menu).difference({'back', '__info__', '__storage__'}).issubset(keys))
         self.assertIn('sse_injection_mode', keys)
         self.assertTrue(all(r['description'] for r in result['settings']))
 

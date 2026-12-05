@@ -102,7 +102,25 @@ class WorkParallelFailureLog:
     def _empty(self):
         return {"producer": self.producer, "schema": SCHEMA, "version": 0, "events": []}
 
+    def _store_name(self):
+        return "workspace_failures" if "workspace" in self.path.name else "failures"
+
+    def _sqlite_enabled(self):
+        from .work_sqlite_store import is_sqlite_authoritative
+        return is_sqlite_authoritative(self.path.with_name("work-parallel.db"), self._store_name())
+
+    def migrate_storage(self, *, writers_quiesced=False):
+        from .work_sqlite_store import migrate_json_document
+        db_path = self.path.with_name("work-parallel.db")
+        name = self._store_name()
+        result = migrate_json_document(db_path, name, "", self.path, self.read, writers_quiesced=writers_quiesced, authority_key=name)
+        return result
+
     def read(self):
+        if self._sqlite_enabled():
+            from .work_sqlite_store import read_document
+            doc = read_document(self.path.with_name("work-parallel.db"), self._store_name(), "")
+            return self._validate(self._empty() if doc is None else doc)
         try:
             raw = self.path.read_bytes()
         except FileNotFoundError:
@@ -113,6 +131,9 @@ class WorkParallelFailureLog:
             doc = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, ValueError) as error:
             raise WorkParallelStateUnavailable("Work failure log is unreadable; left unchanged") from error
+        return self._validate(doc)
+
+    def _validate(self, doc):
         if (type(doc) is not dict or set(doc) != {"producer", "schema", "version", "events"}
                 or doc["producer"] != self.producer or doc["schema"] != SCHEMA
                 or type(doc["version"]) is not int or doc["version"] < 0
@@ -157,7 +178,11 @@ class WorkParallelFailureLog:
             events.sort(key=lambda event: (event["at"], event["id"]))
             del events[:max(0, len(events) - MAX_EVENTS)]
             doc["version"] += 1
-            save(self.path, doc)
+            if self._sqlite_enabled():
+                from .work_sqlite_store import save_document
+                save_document(self.path.with_name("work-parallel.db"), self._store_name(), "", doc, version=doc["version"])
+            else:
+                save(self.path, doc)
             return {"id": ident, "code": code, "count": row["count"], "failures_version": doc["version"]}
 
     def public(self, scope, limit=PUBLIC_LIMIT):

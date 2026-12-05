@@ -86,7 +86,33 @@ class NativeForkEvidence:
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError) as error:
             raise WorkParallelStateUnavailable("corrupt native fork evidence; writes blocked") from error
 
+    def _sqlite_enabled(self):
+        from .work_sqlite_store import is_sqlite_authoritative
+        return is_sqlite_authoritative(self.path.with_name("work-parallel.db"), "native")
+
+    @staticmethod
+    def _sqlite_row_meta(_key, row):
+        return {
+            "state": row.get("status") or "",
+            "created_at": row.get("first_seen_at"),
+            "updated_at": row.get("last_seen_at"),
+            "terminal_at": row.get("terminal_at"),
+        }
+
+    def migrate_storage(self, *, writers_quiesced=False):
+        from .work_sqlite_store import migrate_json_keyed_store
+        db_path = self.path.with_name("work-parallel.db")
+        result = migrate_json_keyed_store(db_path, "native", "", "records", self.path, self._read,
+                                          extract_meta=self._sqlite_row_meta, writers_quiesced=writers_quiesced, authority_key="native")
+        return result
+
     def read(self):
+        if self._sqlite_enabled():
+            from .work_sqlite_store import load_keyed_store
+            d = load_keyed_store(self.path.with_name("work-parallel.db"), "native", "", "records")
+            d = empty_state() if d is None else d
+            validate(d)
+            return d
         if not self.path.exists():
             return empty_state()
         with self._lock, exclusive_file_lock(self.path):
@@ -94,6 +120,15 @@ class NativeForkEvidence:
 
     def _change(self, fn, version):
         require(integer(version), "expected_evidence_version required")
+        if self._sqlite_enabled():
+            from .work_sqlite_store import change_keyed_store
+            d, result = change_keyed_store(
+                self.path.with_name("work-parallel.db"), "native", "", "records", fn,
+                default_factory=empty_state, extract_meta=self._sqlite_row_meta,
+                expected_version=version, validate=validate,
+                conflict_message="native evidence changed; reread",
+            )
+            return copy.deepcopy(d), copy.deepcopy(result)
         with self._lock, exclusive_file_lock(self.path):
             before = self._read()
             if before["version"] != version:

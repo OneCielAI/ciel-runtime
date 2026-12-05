@@ -374,14 +374,20 @@ def _trim_finalized(state, size, *, now, protected):
 def _stranded_replacements(path):
     """Replacement leases the stranded journal still names, or None when unreadable.
 
-    Read without its lock: that store replaces its file atomically, and a
-    reader that cannot parse it keeps today's refusal instead of trimming.
+    Reads from SQLite when the stranded journal has migrated; otherwise reads
+    the legacy JSON atomically without nesting locks.
     """
+    from .work_sqlite_store import is_sqlite_authoritative, load_keyed_store
+    db_path = Path(path).with_name("work-parallel.db")
     try:
-        rows = json.loads(path.read_text(encoding="utf-8")).get("rows")
+        if is_sqlite_authoritative(db_path, "stranded"):
+            doc = load_keyed_store(db_path, "stranded", "", "rows")
+            rows = (doc or {}).get("rows", {})
+        else:
+            rows = json.loads(path.read_text(encoding="utf-8")).get("rows")
     except FileNotFoundError:
         return set()
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError, WorkParallelStateUnavailable):
         return None
     if type(rows) is not dict:
         return None
@@ -412,7 +418,34 @@ class WorkParallelFinalizationStore:
         except (UnicodeDecodeError, ValueError, TypeError, KeyError, OverflowError, RecursionError) as error:
             raise WorkParallelStateUnavailable("corrupt Work finalization state; writes blocked") from error
 
+    def _sqlite_enabled(self):
+        from .work_sqlite_store import is_sqlite_authoritative
+        return is_sqlite_authoritative(self.path.with_name('work-parallel.db'), 'finalization')
+
+    def _read_sqlite(self):
+        from .work_sqlite_store import load_keyed_store
+        state = load_keyed_store(self.path.with_name('work-parallel.db'), 'finalization', '', 'reviews')
+        state = empty_state() if state is None else _migrate(state)
+        validate(state)
+        return state
+
+    @staticmethod
+    def _sqlite_row_meta(_key, row):
+        return {'state': row.get('state'), 'priority': row.get('priority'),
+                'created_at': row.get('created_at'), 'updated_at': row.get('updated_at'),
+                'terminal_at': row.get('updated_at') if row.get('state') == 'finalized' else None}
+
+    def migrate_storage(self, *, writers_quiesced=False):
+        from .work_sqlite_store import migrate_json_keyed_store
+        db_path = self.path.with_name('work-parallel.db')
+        result = migrate_json_keyed_store(db_path, 'finalization', '', 'reviews', self.path, self._read,
+                                         extract_meta=self._sqlite_row_meta,
+                                         writers_quiesced=writers_quiesced, authority_key='finalization')
+        return result
+
     def read(self):
+        if self._sqlite_enabled():
+            return self._read_sqlite()
         from .work_parallel_primitives import PARALLEL_JSON_CACHE
         cached, stat_key = PARALLEL_JSON_CACHE.get(self.path)
         if cached is not None:
@@ -427,6 +460,14 @@ class WorkParallelFinalizationStore:
     def _change(self, fn, expected_version):
         from .work_parallel_primitives import PARALLEL_JSON_CACHE
         require(integer(expected_version), "expected_finalization_version required")
+        if self._sqlite_enabled():
+            from .work_sqlite_store import change_keyed_store
+            state, result = change_keyed_store(
+                self.path.with_name('work-parallel.db'), 'finalization', '', 'reviews', fn,
+                default_factory=empty_state, extract_meta=self._sqlite_row_meta,
+                expected_version=expected_version, validate=validate,
+                conflict_message='Work finalization changed; reread')
+            return copy.deepcopy(state), copy.deepcopy(result)
         with self._lock, exclusive_file_lock(self.path):
             before = self._read()
             if before["version"] != expected_version:

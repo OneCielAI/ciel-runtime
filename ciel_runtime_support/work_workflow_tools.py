@@ -434,9 +434,10 @@ def _notice_claim(store, key: str, *, release: bool = False) -> bool:
     path = _notice_file(store)
     path.parent.mkdir(parents=True, exist_ok=True)
     with exclusive_file_lock(path):
+        from .work_workflow_state import read as read_workflow_state
         try:
-            seen = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            seen = read_workflow_state(path, tolerant=True)
+        except OSError:
             seen = {}
         keys = list(seen.get("keys") or []) if isinstance(seen, dict) else []
         if release:
@@ -447,7 +448,8 @@ def _notice_claim(store, key: str, *, release: bool = False) -> bool:
             if key in keys:
                 return False
             keys = (keys + [key])[-200:]
-        path.write_text(json.dumps({"keys": keys}), encoding="utf-8")
+        from .work_workflow_state import write as write_workflow_state
+        write_workflow_state(path, {"keys": keys})
     return True
 
 
@@ -664,18 +666,16 @@ def note_check(store: Any, root_id: str, request: Mapping[str, Any] | None, repl
     data = {"message_id": request.get("message_id"),
             "reply_cursor": cursor if cursor.isdigit() and len(cursor) <= 18 and cursor[0] != "0" else None,
             "row_digest": value if len(value) == 64 and all(c in "0123456789abcdef" for c in value) else None}
-    path = _check_file(store, root_id)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(json.dumps(data), encoding="utf-8")
-    temporary.replace(path)
+    from .work_workflow_state import write as write_workflow_state
+    write_workflow_state(_check_file(store, root_id), data)
 
 
 def check_state(store: Any, row: Mapping[str, Any]) -> dict[str, Any]:
     """The reply cursor and row digest the last check recorded for this request message."""
+    from .work_workflow_state import read as read_workflow_state
     try:
-        data = json.loads(_check_file(store, row["root_id"]).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        data = read_workflow_state(_check_file(store, row["root_id"]), tolerant=True)
+    except OSError:
         return {}
     if not isinstance(data, dict) or data.get("message_id") != row.get("message_id"):
         return {}

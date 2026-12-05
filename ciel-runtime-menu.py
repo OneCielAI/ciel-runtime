@@ -2181,7 +2181,12 @@ def main() -> int:
                             row = row_by_action.get('__sub_selected__', 10)
                             entered = inline_prompt(None, sub['title'] + ': ', row, '')
                         try:
-                            apply_settings(load_cfg(), sub['key'], entered, save_cfg)
+                            result = apply_settings(load_cfg(), sub['key'], entered, save_cfg)
+                            if sub['key'] == '__storage__':
+                                sub = test_submenu([sub['title'] + ' / ' + entered] + str(result).splitlines()[:30])
+                                sub['parent'] = 'work-settings'
+                                notice = []
+                                continue
                             notice = [sub['title'] + ' → ' + entered]
                         except (ValueError, OSError, RuntimeError) as exc:
                             notice = [str(exc)]

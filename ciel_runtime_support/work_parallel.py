@@ -284,6 +284,27 @@ def read_raw_json(path: Path):
     """A sibling store's JSON read without its lock: the document, ``MISSING_FILE``
     when the file does not exist, or None when it cannot be read or parsed
     (undecodable bytes and over-deep nesting included)."""
+    migrated_keyed = {'work-parallel-finalization.json': ('finalization', 'reviews'),
+                      'work-parallel-stranded-v1.json': ('stranded', 'rows'),
+                      'work-parallel-coordination.json': ('coordination', 'runs')}
+    migrated_docs = {'work-parallel-p0.json': 'p0',
+                     'work-parallel-recovery-v1.json': 'recovery',
+                     'work-parallel-wait-boost-v1.json': 'wait_boost'}
+    if path.name in migrated_keyed or path.name in migrated_docs:
+        from .work_sqlite_store import is_sqlite_authoritative, load_keyed_store, read_document
+        db_path = path.with_name('work-parallel.db')
+        try:
+            if path.name in migrated_keyed:
+                store_name, field = migrated_keyed[path.name]
+                if is_sqlite_authoritative(db_path, store_name):
+                    return load_keyed_store(db_path, store_name, '', field) or {field: {}}
+            else:
+                store_name = migrated_docs[path.name]
+                if is_sqlite_authoritative(db_path, store_name):
+                    doc = read_document(db_path, store_name, '')
+                    return MISSING_FILE if doc is None else doc
+        except (OSError, ValueError):
+            return None
     try:
         raw = path.read_bytes()
     except FileNotFoundError:

@@ -65,7 +65,26 @@ class ReviewDeliveryStore:
     def beside(cls, finalization):
         return cls(Path(finalization.path).with_name(FILE_NAME), finalization)
 
+    def _sqlite_enabled(self):
+        from .work_sqlite_store import is_sqlite_authoritative
+        return is_sqlite_authoritative(self.path.with_name('work-parallel.db'), 'review_delivery')
+
+    def migrate_storage(self, *, writers_quiesced=False):
+        from .work_sqlite_store import migrate_json_document
+        db_path = self.path.with_name('work-parallel.db')
+        result = migrate_json_document(db_path, 'review_delivery', '', self.path, self._read, writers_quiesced=writers_quiesced, authority_key='review_delivery')
+        return result
+
     def _read(self):
+        if self._sqlite_enabled():
+            from .work_sqlite_store import read_document
+            doc = read_document(self.path.with_name('work-parallel.db'), 'review_delivery', '')
+            if doc is None:
+                return _empty()
+            if (not isinstance(doc, dict) or doc.get('producer') != PRODUCER or doc.get('schema') != SCHEMA
+                    or not isinstance(doc.get('deliveries'), dict) or type(doc.get('version')) is not int):
+                raise WorkStateUnavailable('review delivery sidecar has another producer or schema; left unchanged')
+            return doc
         try:
             raw = self.path.read_bytes()
         except FileNotFoundError:
@@ -85,6 +104,21 @@ class ReviewDeliveryStore:
         return doc
 
     def _change(self, fn):
+        if self._sqlite_enabled():
+            from .work_sqlite_store import change_document
+            def mutate(doc):
+                before = json.dumps(doc, sort_keys=True)
+                result = fn(doc)
+                if json.dumps(doc, sort_keys=True) != before:
+                    rows = doc['deliveries']
+                    for key in sorted(rows, key=lambda k: rows[k].get('appended_at') or 0)[:max(0, len(rows) - MAX_ROWS)]:
+                        rows.pop(key)
+                return result
+            _, result = change_document(
+                self.path.with_name('work-parallel.db'), 'review_delivery', '', mutate,
+                default_factory=_empty,
+            )
+            return result
         from .durable_json_file import save
         with exclusive_file_lock(self.path):
             doc = self._read()

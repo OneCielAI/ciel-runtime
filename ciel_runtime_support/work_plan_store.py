@@ -121,6 +121,64 @@ class WorkPlanStore:
         self._lock = threading.RLock()
         self._log = log
 
+    def _sqlite_location(self):
+        # Session boards share the workspace DB, never a DB per conversation.
+        if self.path.parent.parent.name == 'work-sessions':
+            return self.path.parent.parent.parent / 'work-state.db', self.path.parent.name
+        return self.path.parent / 'work-state.db', self.path.name
+
+    def _sqlite_enabled(self):
+        from .work_sqlite_store import is_sqlite_authoritative
+        db, scope = self._sqlite_location()
+        return is_sqlite_authoritative(db, 'board:' + scope)
+
+    def _read_sqlite(self):
+        from .work_sqlite_store import load_keyed_store
+        db, scope = self._sqlite_location()
+        doc = load_keyed_store(db, 'boards', scope, 'nodes')
+        if doc is None:
+            return empty_document()
+        order = doc.pop('_sqlite_node_order', [])
+        rows = doc['nodes']
+        if set(order) != set(rows) or len(order) != len(rows):
+            raise WorkStateUnavailable('invalid Work plan node ordering in SQLite')
+        doc['nodes'] = [rows[key] for key in order]
+        return normalize_document(doc)
+
+    @staticmethod
+    def _sqlite_node_meta(_key, row):
+        return {'state': row.get('status'), 'priority': row.get('priority'),
+                'created_at': row.get('created_at'), 'updated_at': row.get('updated_at'),
+                'terminal_at': row.get('updated_at') if row.get('status') == 'done' else None}
+
+    def _write_sqlite(self, doc):
+        from .work_sqlite_store import save_keyed_store
+        db, scope = self._sqlite_location()
+        stored = copy.deepcopy(doc)
+        stored['_sqlite_node_order'] = [r['id'] for r in stored['nodes']]
+        stored['nodes'] = {r['id']: r for r in stored['nodes']}
+        save_keyed_store(db, 'boards', scope, stored, 'nodes', extract_meta=self._sqlite_node_meta)
+
+    def migrate_storage(self, *, writers_quiesced=False):
+        from .work_sqlite_store import migrate_json_keyed_store
+        db, scope = self._sqlite_location()
+        def loader():
+            doc = self._read_unlocked()
+            doc['_sqlite_node_order'] = [r['id'] for r in doc['nodes']]
+            doc['nodes'] = {r['id']: r for r in doc['nodes']}
+            return doc
+        result = migrate_json_keyed_store(db, 'boards', scope, 'nodes', self.path, loader,
+                                         extract_meta=self._sqlite_node_meta,
+                                         writers_quiesced=writers_quiesced, authority_key='board:' + scope)
+        return result
+
+    def exists(self):
+        if self._sqlite_enabled():
+            from .work_sqlite_store import has_document
+            db, scope = self._sqlite_location()
+            return has_document(db, 'boards', scope)
+        return self.path.is_file()
+
     def read(self) -> dict[str, Any]:
         with self._lock, exclusive_file_lock(self.path):
             return self._read_unlocked()
@@ -132,6 +190,8 @@ class WorkPlanStore:
         sidecars or mutate a corrupt artifact merely by observing it.
         """
 
+        if self._sqlite_enabled():
+            return self._read_sqlite()
         payload = None
         io_lock = _path_io_lock(self.path)
         for attempt in range(_WINDOWS_IO_RETRY_ATTEMPTS):
@@ -220,16 +280,25 @@ class WorkPlanStore:
                     working["updated_at"] = current["updated_at"]
                 removed_ids = {node['id'] for node in current['nodes']} - {node['id'] for node in working['nodes']}
                 if removed_ids:
-                    # Commit recovery evidence first. A failed board replacement
-                    # may leave an unused archive, never a deletion without one.
-                    from .durable_json_file import save
-                    archive = self.path.parent / 'removed-work' / f'{current["version"]}-{time.time_ns()}.json'
-                    save(archive, {
+                    removed_payload = {
                         'schema': 1, 'before_version': current['version'],
                         'after_version': working['version'], 'removed_at': time.time(),
                         'active_root': current.get('active_root'),
                         'nodes': [node for node in current['nodes'] if node['id'] in removed_ids],
-                    })
+                    }
+                    if self._sqlite_enabled():
+                        from .work_sqlite_store import archive_record
+                        db, scope = self._sqlite_location()
+                        archive_record(db, 'removed_work', scope,
+                                       f'{current["version"]}-{time.time_ns()}',
+                                       removed_payload, terminal_at=removed_payload['removed_at'],
+                                       reason='board_node_removed')
+                    else:
+                        # Commit recovery evidence first. A failed board replacement
+                        # may leave an unused archive, never a deletion without one.
+                        from .durable_json_file import save
+                        archive = self.path.parent / 'removed-work' / f'{current["version"]}-{time.time_ns()}.json'
+                        save(archive, removed_payload)
                 self._write_unlocked(working)
                 notification = (copy.deepcopy(current), copy.deepcopy(working))
                 current = working
@@ -242,12 +311,14 @@ class WorkPlanStore:
 
     def expire_completed(self, *, now: float | None = None) -> int:
         from .work_plan_tree import expire_completed
-        if not self.path.is_file() or self.path.is_symlink():
+        if not self.exists() or self.path.is_symlink():
             return 0
         _, removed = self.transaction(lambda doc: expire_completed(doc, now=now))
         return removed
 
     def _read_unlocked(self) -> dict[str, Any]:
+        if self._sqlite_enabled():
+            return self._read_sqlite()
         try:
             with self.path.open("rb") as handle:
                 payload = _read_bounded(handle, MAX_WORK_PLAN_BYTES)
@@ -271,6 +342,9 @@ class WorkPlanStore:
             raise WorkStateUnavailable("invalid Work plan was quarantined; inspect the saved file before rebuilding") from error
 
     def _write_unlocked(self, doc: dict[str, Any]) -> None:
+        if self._sqlite_enabled():
+            self._write_sqlite(doc)
+            return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.path.with_name(f"{self.path.name}.{os.getpid()}.{time.time_ns()}.tmp")
         payload = json.dumps(doc, ensure_ascii=False, indent=1).encode("utf-8")

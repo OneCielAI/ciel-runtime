@@ -701,7 +701,7 @@ class WorkApplication:
 def openapi_document() -> dict[str, Any]:
     """Small transport-independent OpenAPI description for the v1 surface."""
     reads = ("board", "state", "queue", "runtime", "settings", "parallel", "side", "audit", "ledger-history",
-             "openapi", "events", "worktree-refs")
+             "openapi", "events", "worktree-refs", "storage")
     commands = ("plan-set", "node-add", "node-update", "node-remove", "active-select",
                 "execute", "replan", "sibling-reorder", "queue-position", "focus", "urgent",
                 "settings-update", "parallel-configure", "parallel-orphans-preview",
@@ -709,7 +709,8 @@ def openapi_document() -> dict[str, Any]:
                 "parallel-launch-resolve", "parallel-recover-ended", "ledger-archive-preview", "ledger-archive-apply", "worktree-refs-update",
                 "parallel-legacy-accept", "side-review", "side-handoff", "side-reply-retry", "side-wake-retry",
                 "side-notice-retry", "side-reappend-retry", "review-reappend-retry", "side-drain",
-                "side-discard-failed", "gate-check-run", "operation-reconcile", "operation-release")
+                "side-discard-failed", "gate-check-run", "operation-reconcile", "operation-release",
+                "storage-manage")
     paths: dict[str, Any] = {
         f"/ca/work/api/v1/{name}": {"get": {"summary": f"Read current-session Work {name}"}}
         for name in reads

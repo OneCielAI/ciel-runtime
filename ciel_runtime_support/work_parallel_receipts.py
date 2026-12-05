@@ -455,7 +455,131 @@ class WorkCoordinationStore:
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError) as error:
             raise WorkParallelStateUnavailable("corrupt Work coordination state; writes blocked") from error
 
+    def _sqlite_enabled(self):
+        from .work_sqlite_store import is_sqlite_authoritative
+        return is_sqlite_authoritative(self.path.with_name("work-parallel.db"), "coordination")
+
+    def _read_sqlite(self):
+        from .work_sqlite_store import load_keyed_store, list_records
+        db_path = self.path.with_name("work-parallel.db")
+        doc = load_keyed_store(db_path, "coordination", "", "runs")
+        if doc is None:
+            return empty_state()
+        doc["receipts"] = {r["record_key"]: r["body"] for r in list_records(db_path, "coordination_receipts", "", limit=100_000)}
+        doc["details"] = {r["record_key"]: r["body"] for r in list_records(db_path, "coordination_details", "", limit=100_000)}
+        validate(doc)
+        return doc
+
+    @staticmethod
+    def _run_meta(_key, row):
+        return {
+            "state": row.get("state") or "",
+            "created_at": row.get("reserved_at"),
+            "updated_at": row.get("state_changed_at") or row.get("reserved_at"),
+            "terminal_at": row.get("state_changed_at") if row.get("state") in ("terminal", "handed_off", "superseded") else None,
+        }
+
+    def _save_sqlite(self, before, state):
+        from .work_sqlite_store import transaction, _encode
+        db_path = self.path.with_name("work-parallel.db")
+        now = time.time()
+        meta = {k: v for k, v in state.items() if k not in ("runs", "receipts", "details")}
+        with transaction(db_path, write=True) as db:
+            current = db.execute(
+                "SELECT version FROM work_documents WHERE store_name='coordination' AND scope_key=''"
+            ).fetchone()
+            if current is not None and current[0] != before.get('version'):
+                raise WorkParallelConflict('Work coordination changed; reread')
+            db.execute(
+                "INSERT INTO work_documents(store_name, scope_key, version, updated_at, body) "
+                "VALUES('coordination', '', ?, ?, ?) "
+                "ON CONFLICT(store_name, scope_key) DO UPDATE SET "
+                "version=excluded.version, updated_at=excluded.updated_at, body=excluded.body",
+                (int(state["version"]), now, _encode(meta)),
+            )
+            for store_name, field in (("coordination", "runs"),
+                                      ("coordination_receipts", "receipts"),
+                                      ("coordination_details", "details")):
+                old_map = before.get(field) if isinstance(before.get(field), dict) else {}
+                new_map = state.get(field) if isinstance(state.get(field), dict) else {}
+                removed = set(old_map) - set(new_map)
+                if removed:
+                    db.executemany(
+                        "DELETE FROM work_records WHERE store_name=? AND scope_key='' AND record_key=?",
+                        ((store_name, k) for k in removed),
+                    )
+                upserts = []
+                for k, val in new_map.items():
+                    if k in old_map and old_map[k] == val:
+                        continue
+                    m = self._run_meta(k, val) if field == "runs" else {
+                        "state": (val.get("kind") if isinstance(val, dict) else "") or "",
+                        "created_at": (val.get("created_at") if isinstance(val, dict) else None),
+                        "updated_at": (val.get("created_at") if isinstance(val, dict) else None),
+                        "terminal_at": None,
+                    }
+                    upserts.append((
+                        store_name, "", str(k), str(m.get("state") or ""), "", "",
+                        float(m["created_at"]) if m.get("created_at") is not None else now,
+                        float(m["updated_at"]) if m.get("updated_at") is not None else now,
+                        float(m["terminal_at"]) if m.get("terminal_at") is not None else None,
+                        _encode(val),
+                    ))
+                if upserts:
+                    db.executemany(
+                        "INSERT INTO work_records("
+                        "store_name, scope_key, record_key, state, priority, source_kind, "
+                        "created_at, updated_at, terminal_at, body) VALUES(?,?,?,?,?,?,?,?,?,?) "
+                        "ON CONFLICT(store_name, scope_key, record_key) DO UPDATE SET "
+                        "state=excluded.state, priority=excluded.priority, source_kind=excluded.source_kind, "
+                        "created_at=excluded.created_at, updated_at=excluded.updated_at, "
+                        "terminal_at=excluded.terminal_at, body=excluded.body",
+                        upserts,
+                    )
+
+    def migrate_storage(self, *, writers_quiesced=False):
+        from .work_sqlite_store import (
+            _set_authority, has_document, integrity_check, mark_sqlite_authoritative, transaction,
+        )
+        if not writers_quiesced:
+            raise WorkParallelError("migration_blocked: legacy writer quiescence must be verified")
+        db_path = self.path.with_name("work-parallel.db")
+        with self._lock, exclusive_file_lock(self.path):
+            if self._sqlite_enabled():
+                return {"status": "already", "store_name": "coordination"}
+            if not self.path.exists():
+                mark_sqlite_authoritative(db_path, "coordination")
+                return {"status": "already" if has_document(db_path, "coordination", "") else "absent",
+                        "store_name": "coordination"}
+            raw_bytes = self.path.read_bytes()
+            data = self._read()
+            if has_document(db_path, "coordination", ""):
+                existing = self._read_sqlite()
+                if existing != data:
+                    raise WorkParallelConflict("migration_blocked: existing SQLite coordination differs from legacy source; both retained")
+                status = "already"
+            else:
+                self._save_sqlite({"runs": {}, "receipts": {}, "details": {}}, data)
+                status = "migrated"
+            with transaction(db_path, write=True) as db:
+                db.execute(
+                    "INSERT INTO work_import_audit(store_name, scope_key, source_name, sha256, record_count, status, imported_at) "
+                    "VALUES('coordination', '', ?, ?, ?, ?, ?)",
+                    (self.path.name, hashlib.sha256(raw_bytes).hexdigest(),
+                     len(data.get("runs", {})), status, time.time()),
+                )
+                if self.path.read_bytes() != raw_bytes:
+                    raise WorkParallelConflict("legacy coordination changed during migration; retry")
+                if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+                    raise WorkParallelStateUnavailable("SQLite verification failed after importing coordination; legacy file retained")
+                _set_authority(db, "coordination")
+            if not integrity_check(db_path)["ok"]:
+                raise WorkParallelStateUnavailable("SQLite verification failed after importing coordination; legacy file retained")
+            return {"status": status, "store_name": "coordination", "records": len(data.get("runs", {}))}
+
     def read(self):
+        if self._sqlite_enabled():
+            return self._read_sqlite()
         from .work_parallel_primitives import PARALLEL_JSON_CACHE
         cached, stat_key = PARALLEL_JSON_CACHE.get(self.path)
         if cached is not None:
@@ -470,6 +594,31 @@ class WorkCoordinationStore:
     def _change(self, fn, expected_version):
         from .work_parallel_primitives import PARALLEL_JSON_CACHE
         require(integer(expected_version), "expected_version required")
+        if self._sqlite_enabled():
+            with self._lock:
+                before = self._read_sqlite()
+                if before["version"] != expected_version:
+                    raise WorkParallelConflict("Work coordination changed; reread")
+                state = copy.deepcopy(before)
+                result = fn(state)
+                if state != before:
+                    state["version"] += 1
+                    validate(state)
+                    # The same history rule as the JSON store: SQLite removes the
+                    # file ceiling, not the program's bounded-history contract.
+                    raw = _canonical(state)
+                    if len(raw) > MAX_BYTES:
+                        now = time.time()
+                        touched = {key for key, row in state["runs"].items() if before["runs"].get(key) != row}
+                        _trim_history(state, len(raw), now=now, touched=touched,
+                                      ended=lambda: ended_lease_ids(self.path, cutoff=now - HISTORY_PROTECT_SECONDS))
+                        validate(state)
+                    if state['archive_dropped'] > before['archive_dropped']:
+                        from .work_sqlite_store import archive_record
+                        archive_record(self.path.with_name("work-parallel.db"), "coordination_history", "",
+                                       str(before["version"]), before, reason="coordination_trim")
+                    self._save_sqlite(before, state)
+                return copy.deepcopy(state), copy.deepcopy(result)
         with self._lock, exclusive_file_lock(self.path):
             before = self._read()
             if before["version"] != expected_version:

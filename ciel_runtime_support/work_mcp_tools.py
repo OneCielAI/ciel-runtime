@@ -72,6 +72,18 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
     """Every Work tool while Work mode is on; only the switch while it is off."""
 
     schemas = [
+        {"name": "work_storage", "description": (
+            "Manage Work/Side SQLite storage. Reads: status, integrity, policy, backups, maintenance-preview, "
+            "migration-preview. Writes need confirmed=true: maintenance-apply (archive completed history by "
+            "age/count; open, referenced and uncertain-delivery state is kept), policy-update (options.patch), "
+            "checkpoint (options.mode PASSIVE|FULL|RESTART|TRUNCATE), reclaim (options.full_vacuum), backup, "
+            "migration-apply (imports every Work/Side JSON store once no other router of this device runs)."),
+         "inputSchema": {"type": "object", "properties": {
+             "action": {"type": "string", "enum": ["status", "integrity", "policy", "backups", "maintenance-preview",
+                                                   "migration-preview", "maintenance-apply", "policy-update",
+                                                   "checkpoint", "reclaim", "backup", "migration-apply"]},
+             "target": {"type": "string", "enum": ["workspace", "device", "all"]},
+             "options": {"type": "object"}, "confirmed": {"type": "boolean"}}}},
         {"name": "work_live_settings", "description": "Host-only Work slash settings, applied live.",
          "inputSchema": {"type": "object", "properties": {"key": {"type": "string"}, "value": {"type": "string"}}}},
         {"name": "work_priority_command", "description": "Host-only root priority command: a new P0 goal or an existing goal's priority.",
@@ -421,6 +433,14 @@ def dispatch_work_tool(
             identity = args.get("session_id")
             if not isinstance(identity, str) or not identity.startswith("claude:"):
                 raise tree.WorkPlanError("conversation identity is unavailable; no shared Work fallback is allowed")
+        if name == 'work_storage':
+            from .work_storage_application import WorkStorageApplication
+            from .runtime_paths import CONFIG_DIR
+            options = args.get('options') if isinstance(args.get('options'), dict) else {}
+            result = WorkStorageApplication(state_dir, CONFIG_DIR).execute(
+                args.get('action', 'status'), target=args.get('target', 'workspace'), options=options,
+                confirmed=args.get('confirmed') is True)
+            return respond(request_id, json.dumps({'ok': True, 'session_id': identity, **result}, ensure_ascii=False))
         if name == 'work_side_investigation':
             from .work_parallel_mcp import host_context
             from .work_turn_investigation import InvestigationStore
@@ -705,14 +725,10 @@ def dispatch_work_tool(
             from .work_gate_check import host_report
             from hashlib import sha256
             import time
-            record = state_dir / "sessions" / sha256(identity.encode()).hexdigest()[:24] / "gate-check.json"
-            record.parent.mkdir(parents=True, exist_ok=True)
-            with exclusive_file_lock(record):
-                try:
-                    last = json.loads(record.read_text(encoding="utf-8"))
-                except (OSError, ValueError):
-                    last = None
-                last = last if isinstance(last, dict) else None
+            from .work_gate_check_record import GateCheckRecord
+            record = GateCheckRecord(state_dir, sha256(identity.encode()).hexdigest()[:24])
+            with exclusive_file_lock(record.lock_path):
+                last = record.read()
                 if args.get("host_report") is not None:
                     # The host's own round (re-pump, diagnosis, notice): a claim
                     # of the one notice per changed diagnosis, or its record.
@@ -722,7 +738,7 @@ def dispatch_work_tool(
                     except ValueError as error:
                         raise tree.WorkPlanError(str(error)) from None
                     if updated is not None:
-                        record.write_text(json.dumps(updated, ensure_ascii=False), encoding="utf-8")
+                        record.write(updated)
                     return respond(request_id, json.dumps({**status, **answer}, ensure_ascii=False))
                 round_at = float(((last or {}).get("host_round") or {}).get("at") or 0)
                 status["host_due"] = time.time() - round_at >= interval * 60
@@ -745,7 +761,7 @@ def dispatch_work_tool(
                                                    for row in rows]
                         if rows:
                             last = {**(last or {}), "approvals_at": time.time()}
-                            record.write_text(json.dumps(last, ensure_ascii=False), encoding="utf-8")
+                            record.write(last)
                     status["workflow_delegations"] = delegations_due(
                         store or session_work_plan_store(state_dir, identity, log=log), state_dir, config,
                         now=time.time())
@@ -832,8 +848,7 @@ def dispatch_work_tool(
                                 or INTERNAL_WAIT.search(row.get("waiting_on") or "")]
                         if not rows and not parked and not stalled:
                             advance_threads(state_dir, identity, newest)
-                            record.write_text(json.dumps({**(last or {}), "at": stamp, "digest": current, "receipt_ids": []},
-                                                         ensure_ascii=False), encoding="utf-8")
+                            record.write({**(last or {}), "at": stamp, "digest": current, "receipt_ids": []})
                             return gate_reply("nothing_new", threads_read=reads_count)
                 turn_end = args.get("turn_end") is True
                 # Lease facts per gate, the results awaiting main, and a rotating
@@ -881,9 +896,8 @@ def dispatch_work_tool(
                                            **({"turn_end": True} if turn_end else {})}
                                     ).get("receipt_id")
                             for part in event["events"]]
-                record.write_text(json.dumps({**(last or {}), "at": event["at"], "digest": event["digest"],
-                                              "receipt_ids": receipts, "offsets": next_offsets, "review_told_at": told},
-                                             ensure_ascii=False), encoding="utf-8")
+                record.write({**(last or {}), "at": event["at"], "digest": event["digest"],
+                              "receipt_ids": receipts, "offsets": next_offsets, "review_told_at": told})
                 if newest:
                     from .work_gate_threads import advance as advance_threads
                     advance_threads(state_dir, identity, newest)
@@ -962,9 +976,15 @@ def dispatch_work_tool(
             output = json.dumps(state, ensure_ascii=False)
         return respond(request_id, output)
     except ChannelFileLockBusy:
-        return respond(request_id, "Work state file lock is busy; retry shortly.", True)
+        from .work_guard_diagnostics import diagnose_exception, format_diagnostic
+        return respond(request_id, format_diagnostic(diagnose_exception(
+            ValueError("Work state file lock is busy; retry shortly."), state_dir=state_dir)), True)
     except (tree.WorkPlanError, ValueError) as error:
-        return respond(request_id, str(error), True)
+        from .work_guard_diagnostics import diagnose_exception, format_diagnostic
+        from .work_parallel_primitives import WorkParallelStateUnavailable
+        unavailable = isinstance(error, (tree.WorkStateUnavailable, WorkParallelStateUnavailable))
+        return respond(request_id, format_diagnostic(diagnose_exception(
+            error, state_dir=state_dir, unavailable=unavailable)), True)
 
 
 def _switch_work_mode(enabled: Any, load_config: Callable[[], dict[str, Any]],
