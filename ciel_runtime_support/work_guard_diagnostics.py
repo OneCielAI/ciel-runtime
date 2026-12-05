@@ -30,32 +30,109 @@ class GuardDiagnostic:
         })
 
 
+_VERSION_MARKERS = (
+    'changed; reread',
+    'changed; refresh before retry',
+    'plan changed',
+    'changed; diagnose again',
+    'changed; run fork_diagnose again',
+)
+_WORKSPACE_MARKERS = (
+    'stale completion workspace snapshot; result retained',
+    'workspace is not a readable Git worktree',
+    'verified branch archive unavailable',
+    'workspace is not owned by this lease',
+)
+_CAPACITY_MARKERS = (
+    'byte limit',
+    'size limit',
+    'exceeds its limit',
+    'exceeds parser limit',
+    'exceeds page capacity',
+    'storage bound',
+    'row bound',
+    'operator_receipts_full',
+    '128 operation receipts',
+    'unfinished-node',
+)
+_WORK_MODE_MARKERS = (
+    'Work is off',
+    'Work must be enabled',
+    'Work mode is disabled',
+    'side processing is disabled',
+    'Ciel Work mode is off',
+)
+_PERMISSION_MARKERS = (
+    'coordinator required',
+    'host-only',
+    'require coordinator host',
+    'requires coordinator host',
+    'verified coordinator',
+    "is main's",
+    'invalid or revoked worker capability',
+    'does not belong to this conversation',
+    "not this conversation's",
+    'conversation identity',
+    'P0 priority is applied by the authenticated Work host',
+)
+_SIDE_PREFIXES = (
+    'side ',
+    'handoff',
+    'stale side ',
+    'processed side ',
+    'persisted side ',
+    'requested side ',
+    'released-wait ',
+    'unknown side ',
+    'a request must create',
+    'queue_position applies only',
+)
+
+
+def _classify(exc: Exception, message: str, unavailable: bool) -> tuple[str, bool]:
+    from .work_parallel_primitives import WorkParallelConflict
+    from .work_plan_tree import WorkPlanCapacityError
+    from .work_storage_application import StorageRequestError
+
+    if unavailable:
+        return 'unavailable', False
+    if message in ('Work state file lock is busy; retry shortly.',
+                   'Work ledger busy; reread and retry'):
+        return 'busy', True
+    if (isinstance(exc, WorkParallelConflict)
+            or type(exc).__name__ == 'WorkPlanConflict'
+            or any(marker in message for marker in _VERSION_MARKERS)):
+        return 'version', True
+    if any(marker in message for marker in _WORKSPACE_MARKERS):
+        return 'workspace', False
+    if message.startswith('migration_blocked:'):
+        return 'migration', False
+    if isinstance(exc, StorageRequestError):
+        return 'storage', False
+    if (isinstance(exc, WorkPlanCapacityError)
+            or type(exc).__name__ == 'WorkOperationReceiptsFull'
+            or any(marker in message for marker in _CAPACITY_MARKERS)):
+        return 'capacity', False
+    if any(marker in message for marker in _WORK_MODE_MARKERS):
+        return 'work_mode', False
+    if any(marker in message for marker in _PERMISSION_MARKERS):
+        return 'permission', False
+    if message.startswith(_SIDE_PREFIXES):
+        return 'side', False
+    return 'refused', False
+
+
 def diagnose_exception(exc: Exception, *, state_dir=None, unavailable=False) -> GuardDiagnostic:
     from .work_workflow_prompts import effective
-    from .work_parallel_primitives import WorkParallelConflict
     custom = getattr(exc, 'diagnostic', None)
     if isinstance(custom, GuardDiagnostic) and not unavailable:
         return custom
     message = 'Work state unreadable' if unavailable else str(exc)
-    family = 'refused'
-    retryable = False
-    if unavailable:
-        family = 'unavailable'
-    elif isinstance(exc, WorkParallelConflict):
-        family, retryable = 'version', True
-    elif message in ('Work state file lock is busy; retry shortly.',
-                     'Work ledger busy; reread and retry'):
-        family, retryable = 'busy', True
-    elif message == 'stale completion workspace snapshot; result retained':
-        family = 'workspace'
-    elif message.startswith('migration_blocked:'):
-        family = 'migration'
-    else:
-        from .work_storage_application import StorageRequestError
-        if isinstance(exc, StorageRequestError):
-            family = 'storage'
-    tools = ({'tool': 'work_status', 'args': {}},
-             {'tool': 'work_parallel_status', 'args': {}})
+    family, retryable = _classify(exc, message, unavailable)
+    tools: tuple[dict[str, Any], ...] = (
+        {'tool': 'work_status', 'args': {}},
+        {'tool': 'work_parallel_status', 'args': {}},
+    )
     if family == 'storage':
         tools = ({'tool': 'work_storage', 'args': {'action': 'status', 'target': 'all'}},
                  {'tool': 'work_storage', 'args': {'action': 'maintenance-preview'}})
@@ -65,9 +142,24 @@ def diagnose_exception(exc: Exception, *, state_dir=None, unavailable=False) -> 
     elif family == 'unavailable':
         tools = ({'tool': 'work_storage', 'args': {'action': 'integrity', 'target': 'all'}},
                  {'tool': 'work_storage', 'args': {'action': 'status', 'target': 'all'}})
-    if family == 'workspace':
+    elif family == 'workspace':
         tools = ({'tool': 'work_parallel_event', 'args': {
             'event': 'fork_diagnose', 'lease_id': '<target lease_id>'}},)
+    elif family == 'capacity':
+        tools = ({'tool': 'work_storage', 'args': {'action': 'status', 'target': 'all'}},
+                 {'tool': 'work_storage', 'args': {'action': 'maintenance-preview'}},
+                 {'tool': 'work_status', 'args': {}})
+    elif family == 'permission':
+        tools = ({'tool': 'work_status', 'args': {}},)
+    elif family == 'work_mode':
+        tools = ({'tool': 'work_status', 'args': {}},
+                 {'tool': 'work_mode_set', 'args': {'enabled': True}})
+    elif family == 'side':
+        tools = ({'tool': 'work_status', 'args': {}},)
+    elif family == 'version' and 'diagnose' in message:
+        tools = ({'tool': 'work_parallel_event', 'args': {
+            'event': 'fork_diagnose', 'lease_id': '<target lease_id>'}},
+                 {'tool': 'work_parallel_status', 'args': {}})
     def text(suffix):
         key = 'guard_' + family + '_' + suffix
         try:

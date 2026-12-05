@@ -114,6 +114,31 @@ class AliasCtl(Isolated):
         self.assertEqual(["pickup"], next(node for node in board.read()["nodes"] if node["id"] == root)["aliases"])
 
 
+class StorageCtl(Isolated):
+    def test_refused_storage_read_prints_first_line_then_server_recovery_guidance(self):
+        self.board(A)
+        code, output, errors = self.cli(ns("storage", "archive-get", '{"target":"all","archive_id":1}',
+                                           session=A, json=False))
+        lines = errors.splitlines()
+        self.assertEqual(1, code)
+        # The first line is the unchanged server message; the guidance follows.
+        self.assertTrue(lines[0].startswith("work: archive-get requires target workspace or device"), lines)
+        self.assertTrue(any("confirmed=true" in line for line in lines[1:]), lines)
+        self.assertIn('  recovery tool: work_storage {"action": "status", "target": "all"}', lines)
+        self.assertNotIn("Traceback", errors)
+
+    def test_storage_archives_reads_with_json_options(self):
+        self.board(A)
+        code, output, errors = self.cli(ns("storage", "archives", '{"target":"workspace","limit":5}', session=A))
+        self.assertEqual((0, ""), (code, errors))
+        body = json.loads(output[-1])
+        self.assertEqual(("archives", {"count": 0, "items": []}),
+                         (body["action"], body["results"]["workspace"]))
+        code, output, _ = self.cli(ns("storage", "archives", '{"bogus":1}', session=A))
+        self.assertEqual(1, code)
+        self.assertIn("unsupported storage read option bogus", json.loads(output[-1])["message"])
+
+
 class Gap3UnreadableLedger(Isolated):
     def unreadable(self):
         broken = patch.object(self.store, "read", side_effect=OSError("ledger unreadable"))

@@ -51,6 +51,61 @@ class GuardDiagnosticTests(unittest.TestCase):
         self.assertIn('confirmed=true', text)
         self.assertFalse(diagnostic.retryable)
 
+    def test_plan_conflict_and_stale_messages_are_retryable_version_guards(self):
+        from ciel_runtime_support.work_plan_store import WorkPlanConflict
+        for exc in (WorkPlanConflict('work plan changed'), ValueError('side delivery changed; refresh before retry')):
+            diagnostic = diagnose_exception(exc)
+            self.assertEqual('work_guard_version', diagnostic.code)
+            self.assertTrue(diagnostic.retryable)
+            self.assertEqual(str(exc), format_diagnostic(diagnostic).splitlines()[0])
+
+    def test_capacity_guard_directs_to_storage_inspection_and_maintenance(self):
+        from ciel_runtime_support.work_plan_tree import WorkPlanCapacityError
+        for exc in (WorkPlanCapacityError('no unfinished-node slot'), ValueError('coordination byte limit')):
+            diagnostic = diagnose_exception(exc)
+            self.assertEqual('work_guard_capacity', diagnostic.code)
+            self.assertFalse(diagnostic.retryable)
+            self.assertEqual(['work_storage', 'work_storage', 'work_status'],
+                             [x['tool'] for x in diagnostic.recovery_tools])
+            self.assertEqual(str(exc), format_diagnostic(diagnostic).splitlines()[0])
+
+    def test_permission_work_mode_and_side_guards_use_specific_managed_guidance(self):
+        perm = diagnose_exception(ValueError('invalid or revoked worker capability'))
+        self.assertEqual('work_guard_permission', perm.code)
+        self.assertEqual(['work_status'], [x['tool'] for x in perm.recovery_tools])
+        self.assertIn('역할', perm.reason)
+
+        mode = diagnose_exception(ValueError('Work is off; handoff mutation denied'))
+        self.assertEqual('work_guard_work_mode', mode.code)
+        self.assertEqual(['work_status', 'work_mode_set'], [x['tool'] for x in mode.recovery_tools])
+
+        side = diagnose_exception(ValueError('side code path escapes the workspace'))
+        self.assertEqual('work_guard_side', side.code)
+        self.assertEqual(['work_status'], [x['tool'] for x in side.recovery_tools])
+        self.assertTrue(format_diagnostic(side).startswith('side code path escapes the workspace'))
+
+    def test_every_diagnostic_recovery_tool_is_a_registered_work_tool(self):
+        from ciel_runtime_support.work_mode_launch import WORK_TOOL_NAMES
+        from ciel_runtime_support.work_plan_tree import WorkPlanCapacityError
+        from ciel_runtime_support.work_storage_application import StorageRequestError
+        samples = (
+            WorkParallelConflict('state changed; reread'),
+            ValueError('Work ledger busy; reread and retry'),
+            ValueError('stale completion workspace snapshot; result retained'),
+            ValueError('migration_blocked: live router'),
+            StorageRequestError('storage backup changes stored state'),
+            WorkPlanCapacityError('unfinished-node capacity'),
+            ValueError('coordinator required'),
+            ValueError('Work is off; handoff mutation denied'),
+            ValueError('side receipt missing'),
+            ValueError('item is blocked'),
+        )
+        for sample in samples:
+            for unavailable in (False, True):
+                diag = diagnose_exception(sample, unavailable=unavailable)
+                for row in diag.recovery_tools:
+                    self.assertIn(row['tool'], WORK_TOOL_NAMES, (diag.code, row))
+
 
 if __name__ == '__main__':
     unittest.main()

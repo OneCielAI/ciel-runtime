@@ -1,0 +1,38 @@
+{
+  "ok": true,
+  "schema_version": 1,
+  "session_id": "claude:7ada3bc5-8551-40ba-a69a-bc20b104de95",
+  "action": "archive-get",
+  "target": "workspace",
+  "results": {
+    "workspace": {
+      "archive_id": 1,
+      "store_name": "side_receipts",
+      "scope_key": "a490314bf98b89ea55d8ef8c0f2d73bc202e7a2ef1890c5d3d29302ce9c55cec",
+      "record_key": "db567c938e6e19bcae49496737bc0f63beca7a91429c0d7c1c0330fc00ac7fd6",
+      "archived_at": 1796490083.3630235,
+      "terminal_at": 1787850082.3776786,
+      "reason": "retention",
+      "body": {
+        "text": "old completed event",
+        "event_key": "evt-old",
+        "digest": "00a4bfe6fe072a86ec935b4f5a95ba65e30551285518e73551c1e56b7c135c20",
+        "received_at": 1796490081.3837714,
+        "stage": "processed",
+        "item_id": null,
+        "external_ack": "not_sent",
+        "session_id": "claude:7ada3bc5-8551-40ba-a69a-bc20b104de95",
+        "result": {
+          "action": "answer",
+          "kind": "status",
+          "summary": "s",
+          "reply": "",
+          "item_id": null,
+          "delivery": "not_applicable",
+          "handoff": "not_required"
+        },
+        "consumed_at": 1787850082.3776786
+      }
+    }
+  }
+}

@@ -142,7 +142,19 @@ class WorkHttpController:
                     raise tree.WorkPlanError("storage GET action must be one of: " + ", ".join(READ_ACTIONS)
                                              + "; writes use POST /ca/work/api/v1/commands/storage-manage")
                 target = self._single_query(query, "target", "workspace")
-                result = WorkStorageApplication(self.services.state_dir, CONFIG_DIR).execute(action, target=target)
+                options: dict[str, Any] = {}
+                for field in ("store_name", "scope_key", "query"):
+                    value = self._single_query(query, field, None)
+                    if value is not None:
+                        options[field] = value
+                for field in ("limit", "archive_id"):
+                    value = self._single_query(query, field, None)
+                    if value is not None:
+                        if not value.isdigit():
+                            raise tree.WorkPlanError(f"storage {field} must be a positive integer")
+                        options[field] = int(value)
+                result = WorkStorageApplication(self.services.state_dir, CONFIG_DIR).execute(
+                    action, target=target, options=options, scope_identity=identity)
                 self.services.write_json(handler, {"ok": True, "schema_version": 1, "session_id": identity, **result})
             elif path == "/ca/work/api/v1/state":
                 self.services.write_json(handler, {"ok": True, "schema_version": 1, "session_id": identity,
@@ -609,7 +621,9 @@ class WorkHttpController:
             self.services.write_json(handler, {"ok": False, "error": "idempotency_conflict",
                                                "message": str(exc)}, 409)
         except WorkParallelConflict as exc:
-            self.services.write_json(handler, {"ok": False, "error": "version_conflict", "message": str(exc)}, 409)
+            from .work_guard_diagnostics import diagnose_exception
+            self.services.write_json(handler, {"ok": False, "error": "version_conflict", "message": str(exc),
+                                               "diagnostic": diagnose_exception(exc, state_dir=self.services.state_dir).to_dict()}, 409)
         except WorkPlanConflict:
             # A stale board version on an operator write (side review, handoff):
             # the same answer as a board command, with the current version.
@@ -749,7 +763,7 @@ class WorkHttpController:
             options = body.get("options") if isinstance(body.get("options"), dict) else {}
             return WorkStorageApplication(self.services.state_dir, CONFIG_DIR).execute(
                 body.get("action"), target=body.get("target", "workspace"), options=options,
-                confirmed=body.get("confirmed") is True)
+                confirmed=body.get("confirmed") is True, scope_identity=identity)
         if action == "gate_check_run":
             from .work_gate_check import request_report
             from .side_intake_inbox import SideIntakeInbox

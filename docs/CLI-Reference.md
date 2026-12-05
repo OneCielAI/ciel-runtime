@@ -186,7 +186,9 @@ ciel-runtimectl work operation-release OPERATION --session S --confirm [--expect
 ciel-runtimectl work item ITEM_OR_ALIAS --session S --json
 ciel-runtimectl work alias-add ITEM_OR_ALIAS pricing,review --session S --expected-version N
 ciel-runtimectl work alias-remove ITEM_OR_ALIAS review --session S --expected-version N
-ciel-runtimectl work storage [status|integrity|policy|backups|maintenance-preview|migration-preview] --session S --json
+ciel-runtimectl work storage [status|integrity|policy|backups|archives|maintenance-preview|migration-preview] [workspace|device|all|JSON] --session S --json
+ciel-runtimectl work storage archives '{"target":"workspace","query":"side","limit":20}' --session S --json
+ciel-runtimectl work storage archive-get '{"target":"workspace","archive_id":12}' --session S --json
 ciel-runtimectl work storage-manage maintenance-apply|policy-update|checkpoint|reclaim|backup|migration-apply [workspace|device|all|JSON] --session S --confirm
 ciel-runtimectl work ledger-history [ITEM_ID] --session S --json
 ciel-runtimectl work ledger-assets LEASE_ID --session S --json

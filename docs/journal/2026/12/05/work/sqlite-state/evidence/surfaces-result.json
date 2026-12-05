@@ -6,7 +6,7 @@
       "detail": [
         {
           "instance": "other-router",
-          "pid": 26284,
+          "pid": 62796,
           "state": "live_or_unknown"
         }
       ]
@@ -41,7 +41,7 @@
       "detail": [
         "ok: True",
         "schema_version: 1",
-        "session_id: claude:ea06819b-8554-4b69-8a42-219d71c4cb0e"
+        "session_id: claude:7ada3bc5-8551-40ba-a69a-bc20b104de95"
       ]
     },
     {
@@ -50,7 +50,7 @@
       "detail": [
         "ok: True",
         "schema_version: 1",
-        "session_id: claude:ea06819b-8554-4b69-8a42-219d71c4cb0e"
+        "session_id: claude:7ada3bc5-8551-40ba-a69a-bc20b104de95"
       ]
     },
     {
@@ -59,7 +59,7 @@
       "detail": [
         "ok: True",
         "schema_version: 1",
-        "session_id: claude:ea06819b-8554-4b69-8a42-219d71c4cb0e"
+        "session_id: claude:7ada3bc5-8551-40ba-a69a-bc20b104de95"
       ]
     },
     {
@@ -81,7 +81,7 @@
       "ok": true,
       "detail": {
         "workspace": {
-          "path": "C:\\Users\\djlov\\AppData\\Local\\Temp\\ciel-storage-e2e-mbufbkeh\\work-state.db",
+          "path": "C:\\Users\\djlov\\AppData\\Local\\Temp\\ciel-storage-e2e-43ifqxtm\\work-state.db",
           "exists": true,
           "ok": true,
           "messages": [
@@ -89,7 +89,7 @@
           ]
         },
         "device": {
-          "path": "C:\\Users\\djlov\\AppData\\Local\\Temp\\ciel-storage-e2e-mbufbkeh\\work-parallel.db",
+          "path": "C:\\Users\\djlov\\AppData\\Local\\Temp\\ciel-storage-e2e-43ifqxtm\\work-parallel.db",
           "exists": true,
           "ok": true,
           "messages": [
@@ -101,7 +101,7 @@
     {
       "fact": "REST GET refuses a write action and names the write route",
       "ok": true,
-      "detail": "storage GET action must be one of: status, integrity, policy, backups, maintenance-preview, migration-preview; writes use POST /ca/work/api/v1/commands/storage-manage"
+      "detail": "storage GET action must be one of: status, integrity, policy, backups, archives, archive-get, maintenance-preview, migration-preview; writes use POST /ca/work/api/v1/commands/storage-manage"
     },
     {
       "fact": "REST write without confirmed is refused with the preview-then-confirm guidance",
@@ -131,7 +131,7 @@
       "fact": "maintenance preview counts the one old completed receipt and keeps the pending one",
       "ok": true,
       "detail": {
-        "session_id": "claude:ea06819b-8554-4b69-8a42-219d71c4cb0e",
+        "session_id": "claude:7ada3bc5-8551-40ba-a69a-bc20b104de95",
         "storage": "sqlite",
         "completed": 1,
         "candidates": 1,
@@ -143,17 +143,17 @@
     {
       "fact": "MCP work_storage status reads the stores",
       "ok": true,
-      "detail": "{\"ok\": true, \"session_id\": \"claude:ea06819b-8554-4b69-8a42-219d71c4cb0e\", \"action\": \"status\", \"target\": \"all\", \"results\": {\"workspace\": {\"path\": \"C:\\\\"
+      "detail": "{\"ok\": true, \"session_id\": \"claude:7ada3bc5-8551-40ba-a69a-bc20b104de95\", \"action\": \"status\", \"target\": \"all\", \"results\": {\"workspace\": {\"path\": \"C:\\\\"
     },
     {
       "fact": "MCP write without confirmed is refused with a recovery tool line",
       "ok": true,
-      "detail": "storage reclaim changes stored state; run maintenance-preview or status first, then repeat with confirmed=true (ctl: --confirm)\n저장소 관리 요청이 실행 전에 거절됐습니다. DB와 보존 정책은 바뀌지 않았습니다.\n첫 줄의 조건을 고치십시오. 쓰기(maintenance-apply, policy-update, checkpoint, reclaim, backup, migration-apply)는 work_storage(action=statu"
+      "detail": "storage reclaim changes stored state; run maintenance-preview or status first, then repeat with confirmed=true (ctl: --confirm)\n저장소 관리 요청이 실행 전에 거절됐습니다. DB와 보존 정책은 바뀌지 않았습니다.\n첫 줄의 조건을 고치십시오. 읽기: work_storage(action=archives)로 이 대화의 archive_id와 그 기록이 있는 target(workspace 또는 device)을 확인한 뒤 archive-get을"
     },
     {
       "fact": "MCP confirmed reclaim answers with the reclaim facts",
       "ok": true,
-      "detail": "{\"ok\": true, \"session_id\": \"claude:ea06819b-8554-4b69-8a42-219d71c4cb0e\", \"action\": \"reclaim\", \"target\": \"workspace\", \"results\": {\"workspace\": {\"path\": \"C:\\\\Users\\\\djlov\\\\AppData\\\\Local\\\\Temp\\\\ciel-st"
+      "detail": "{\"ok\": true, \"session_id\": \"claude:7ada3bc5-8551-40ba-a69a-bc20b104de95\", \"action\": \"reclaim\", \"target\": \"workspace\", \"results\": {\"workspace\": {\"path\": \"C:\\\\Users\\\\djlov\\\\AppData\\\\Local\\\\Temp\\\\ciel-st"
     },
     {
       "fact": "menu exposes every read and confirmed write",
@@ -163,6 +163,8 @@
         "integrity",
         "policy",
         "backups",
+        "archives",
+        "__edit__",
         "maintenance-preview",
         "confirm:maintenance-apply",
         "confirm:backup",
@@ -181,10 +183,10 @@
     {
       "fact": "menu confirmed checkpoint runs",
       "ok": true,
-      "detail": "{\n \"action\": \"checkpoint\",\n \"target\": \"all\",\n \"results\": {\n  \"workspace\": {\n   \"path\": \"C:\\\\Users\\\\djlov\\\\AppData\\\\Local\\\\Temp\\\\ciel-storage-e2e-mbufbkeh\\\\work-"
+      "detail": "{\n \"action\": \"checkpoint\",\n \"target\": \"all\",\n \"results\": {\n  \"workspace\": {\n   \"path\": \"C:\\\\Users\\\\djlov\\\\AppData\\\\Local\\\\Temp\\\\ciel-storage-e2e-43ifqxtm\\\\work-"
     },
     {
-      "fact": "web Storage tab drives status, integrity, cleanup, confirmation and backup",
+      "fact": "web Storage tab drives status, integrity, cleanup, confirmation, backup and archives",
       "ok": true,
       "detail": [
         "web-desktop-01-status.png",
@@ -193,13 +195,21 @@
         "web-desktop-04-confirm.png",
         "web-desktop-05-applied.png",
         "web-desktop-06-backup.png",
-        "web-desktop-07-backups.png"
+        "web-desktop-07-backups.png",
+        "web-desktop-08-archives.png",
+        "web-desktop-09-archive-record.png",
+        "web-desktop-10-refusal-guidance.png"
       ]
     },
     {
-      "fact": "web backup listing shows the created snapshot",
+      "fact": "web opens the archived receipt with its original text",
       "ok": true,
-      "detail": "Work / Side SQLite storage\n\nStorage facts for this workspace. Missing databases are not created by these reads.\n\nRefresh\nIntegrity check\nRetention policy\nBackups\nPreview cleanup\nPreview migration\nAppl"
+      "detail": "Work / Side SQLite storage\n\nStorage facts for this workspace. Missing databases are not created by these reads.\n\nRefresh\nIntegrity check\nRetention policy\nBackups\nArchived records\nPreview cleanup\nPrevi"
+    },
+    {
+      "fact": "web refusal toast shows the message and the managed recovery steps",
+      "ok": true,
+      "detail": "archive_id 999999 not found in workspace; run archives to list available archived records\n첫 줄의 조건을 고치십시오. 읽기: work_storage(action=archives)로 이 대화의 archive_id와 그 기록이 있는 target(workspace 또는 device)을 확인한 뒤 archive-get을 다시 실행합니다. 쓰기(maintenance-apply, policy-update, checkpoint, reclaim, backup, migratio"
     },
     {
       "fact": "web 390px shows the Storage tab without horizontal scroll",
@@ -208,6 +218,83 @@
         "shots": 4,
         "overflow": false
       }
+    },
+    {
+      "fact": "REST archives lists this conversation's archived receipt without bodies",
+      "ok": true,
+      "detail": [
+        {
+          "archive_id": 1,
+          "store_name": "side_receipts",
+          "scope_key": "a490314bf98b89ea55d8ef8c0f2d73bc202e7a2ef1890c5d3d29302ce9c55cec",
+          "record_key": "db567c938e6e19bcae49496737bc0f63beca7a91429c0d7c1c0330fc00ac7fd6",
+          "archived_at": 1796490083.3630235,
+          "terminal_at": 1787850082.3776786,
+          "reason": "retention",
+          "body_bytes": 637
+        }
+      ]
+    },
+    {
+      "fact": "REST archive-get returns the redacted archived receipt",
+      "ok": true,
+      "detail": [
+        "consumed_at",
+        "digest",
+        "event_key",
+        "external_ack",
+        "item_id",
+        "received_at",
+        "result",
+        "session_id",
+        "stage",
+        "text"
+      ]
+    },
+    {
+      "fact": "REST refused archive-get carries diagnostic recovery tools",
+      "ok": true,
+      "detail": {
+        "code": "work_guard_storage",
+        "message": "archive_id 999999 not found in workspace; run archives to list available archived records",
+        "reason": "저장소 관리 요청이 실행 전에 거절됐습니다. DB와 보존 정책은 바뀌지 않았습니다.",
+        "observed": {},
+        "expected": {},
+        "retryable": false,
+        "recovery_steps": [
+          "첫 줄의 조건을 고치십시오. 읽기: work_storage(action=archives)로 이 대화의 archive_id와 그 기록이 있는 target(workspace 또는 device)을 확인한 뒤 archive-get을 다시 실행합니다. 쓰기(maintenance-apply, policy-update, checkpoint, reclaim, backup, migration-apply)는 work_storage(action=status 또는 maintenance-preview)로 대상과 예상 효과를 먼저 확인한 뒤 confirmed=true(ctl: --confirm)로 다시 실행합니다. 정책 값은 첫 줄의 허용 범위 안의 정수로, target은 workspace·device·all 중 하나로 지정하십시오."
+        ],
+        "recovery_tools": [
+          {
+            "tool": "work_storage",
+            "args": {
+              "action": "status",
+              "target": "all"
+            }
+          },
+          {
+            "tool": "work_storage",
+            "args": {
+              "action": "maintenance-preview"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fact": "MCP archives lists the same record",
+      "ok": true,
+      "detail": "{\"ok\": true, \"session_id\": \"claude:7ada3bc5-8551-40ba-a69a-bc20b104de95\", \"action\": \"archives\", \"target\": \"workspace\", \"results\": {\"workspace\": {\"count\": 1, \"it"
+    },
+    {
+      "fact": "another conversation cannot read this archive and is told why",
+      "ok": true,
+      "detail": "archive_id 1 belongs to another conversation or to device-wide history; a conversation reads only its own archived records (run archives without scope_key). Device-wide history is readable from the local prelaunch menu storage rows.\n저장소 관리 요청이 실행 전에 거절됐습니다. DB와 보존 정책은 바뀌지 않았습니다.\n첫 줄의 조건을 고치십시오. 읽기: "
+    },
+    {
+      "fact": "menu opens the archived record as workspace operator",
+      "ok": true,
+      "detail": "{\n \"action\": \"archive-get\",\n \"target\": \"workspace\",\n \"results\": {\n  \"workspace\": {\n   \"archive_id\": 1,\n   \"store_name\": \"side_receipts\",\n   \"scope_key\": \"a49031"
     },
     {
       "fact": "the completed receipt left the mailbox",
@@ -240,7 +327,7 @@
       "ok": true,
       "detail": {
         "count": 1,
-        "bytes": 634
+        "bytes": 637
       }
     }
   ],

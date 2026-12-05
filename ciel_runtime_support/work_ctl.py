@@ -382,9 +382,25 @@ class WorkCtl:
         return rows
 
     # -- views ---------------------------------------------------------------
-    def view(self, action: str, session: str, target: str | None) -> dict[str, Any]:
+    def view(self, action: str, session: str, target: str | None, value: str | None = None) -> dict[str, Any]:
         if action == "storage":
-            return self.get(session, "/ca/work/api/v1/storage", action=target or "status")
+            # ctl work storage ACTION [workspace|device|all|JSON-OPTIONS]
+            query: dict[str, Any] = {"action": target or "status"}
+            if value and value.strip().startswith("{"):
+                try:
+                    options = json.loads(value)
+                except ValueError as error:
+                    raise CtlError("storage options must be a JSON object") from error
+                if not isinstance(options, dict):
+                    raise CtlError("storage options must be a JSON object")
+                for key, item in options.items():
+                    if key not in ("target", "store_name", "scope_key", "query", "limit", "archive_id"):
+                        raise CtlError("unsupported storage read option " + key + " (target, store_name, scope_key, "
+                                       "query, limit, archive_id)")
+                    query[key] = str(item)
+            elif value:
+                query["target"] = value
+            return self.get(session, "/ca/work/api/v1/storage", **query)
         if action == "mode-health":
             from .work_mode_health import public_view
             return {"session_id": session, "work_mode_health": public_view(self.root, session)}

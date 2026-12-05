@@ -46,6 +46,18 @@ class WorkWebUiTests(unittest.TestCase):
             self.assertIn(f'id="panel-{resource}"', self.html)
         self.assertNotIn("data=projectTab(name)", self.html)
 
+    def test_refusals_show_the_server_recovery_steps_after_the_message(self):
+        # The unchanged server message stays first; managed recovery steps follow.
+        self.assertIn("data.diagnostic.recovery_steps.filter(", self.html)
+        self.assertIn("(data.message||data.error||('Request failed: '+response.status))+(steps.length?'\\n'+steps.join('\\n'):'')",
+                      self.html)
+        self.assertIn(".toast{white-space:pre-line;", self.html)
+
+    def test_storage_tab_lists_and_opens_archived_records(self):
+        self.assertIn("['Archived records','archives']", self.html)
+        self.assertIn("'/storage?action=archive-get&target='+archiveTarget.value+'&archive_id='+id", self.html)
+        self.assertIn("Open archived record", self.html)
+
     def test_mutations_use_idempotency_and_cas_refetch(self):
         self.assertIn("headers['Idempotency-Key']=options.idempotencyKey||idempotencyKey()", self.html)
         self.assertIn("const key=idempotencyKey()", self.html)

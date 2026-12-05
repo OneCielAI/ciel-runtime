@@ -739,6 +739,52 @@ def list_archives(
         ]
 
 
+def list_archive_summaries(
+    db_path: Path | str,
+    *,
+    scope_key: str | None = None,
+    store_name: str | None = None,
+    query: str | None = None,
+    limit: int = 25,
+) -> list[dict[str, Any]]:
+    """Bounded archive metadata listing; never searches or returns raw bodies."""
+    with transaction(db_path, write=False) as db:
+        if db is None or not _table_exists(db, "work_archives"):
+            return []
+        clauses = ["1=1"]
+        args: list[Any] = []
+        if scope_key is not None:
+            clauses.append("scope_key=?")
+            args.append(scope_key)
+        if store_name is not None:
+            clauses.append("store_name=?")
+            args.append(store_name)
+        if query:
+            clauses.append("(record_key LIKE ? OR reason LIKE ? OR store_name LIKE ?)")
+            needle = f"%{query}%"
+            args.extend([needle, needle, needle])
+        args.append(max(1, min(100, int(limit))))
+        rows = db.execute(
+            "SELECT id, store_name, scope_key, record_key, archived_at, terminal_at, reason, "
+            "LENGTH(CAST(body AS BLOB)) "
+            "FROM work_archives WHERE " + " AND ".join(clauses) + " ORDER BY archived_at DESC, id DESC LIMIT ?",
+            args,
+        ).fetchall()
+        return [
+            {
+                "archive_id": int(r[0]),
+                "store_name": r[1],
+                "scope_key": r[2],
+                "record_key": r[3],
+                "archived_at": r[4],
+                "terminal_at": r[5],
+                "reason": r[6],
+                "body_bytes": int(r[7] or 0),
+            }
+            for r in rows
+        ]
+
+
 def get_archive(db_path: Path | str, archive_id: int) -> dict[str, Any] | None:
     with transaction(db_path, write=False) as db:
         if db is None or not _table_exists(db, "work_archives"):

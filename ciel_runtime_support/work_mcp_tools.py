@@ -73,13 +73,16 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
 
     schemas = [
         {"name": "work_storage", "description": (
-            "Manage Work/Side SQLite storage. Reads: status, integrity, policy, backups, maintenance-preview, "
+            "Manage Work/Side SQLite storage. Reads: status, integrity, policy, backups, archives "
+            "(options.store_name/query/limit; this conversation's archived records), archive-get "
+            "(options.archive_id, target workspace|device; redacted body), maintenance-preview, "
             "migration-preview. Writes need confirmed=true: maintenance-apply (archive completed history by "
             "age/count; open, referenced and uncertain-delivery state is kept), policy-update (options.patch), "
             "checkpoint (options.mode PASSIVE|FULL|RESTART|TRUNCATE), reclaim (options.full_vacuum), backup, "
             "migration-apply (imports every Work/Side JSON store once no other router of this device runs)."),
          "inputSchema": {"type": "object", "properties": {
-             "action": {"type": "string", "enum": ["status", "integrity", "policy", "backups", "maintenance-preview",
+             "action": {"type": "string", "enum": ["status", "integrity", "policy", "backups", "archives",
+                                                   "archive-get", "maintenance-preview",
                                                    "migration-preview", "maintenance-apply", "policy-update",
                                                    "checkpoint", "reclaim", "backup", "migration-apply"]},
              "target": {"type": "string", "enum": ["workspace", "device", "all"]},
@@ -405,7 +408,8 @@ def dispatch_work_tool(
             value = (read_code(args.get("path"), offset=args.get("offset", 1), limit=args.get("limit", 200))
                      if name == "work_side_code_read" else search_code(args.get("pattern"), glob=args.get("glob", "*")))
         except (tree.WorkPlanError, ValueError, OSError) as error:
-            return respond(request_id, str(error), True)
+            from .work_guard_diagnostics import diagnose_exception, format_diagnostic
+            return respond(request_id, format_diagnostic(diagnose_exception(error, state_dir=state_dir)), True)
         return respond(request_id, json.dumps(value, ensure_ascii=False))
     if not work_mode_enabled(config) and name not in ('work_side_settings','work_side_intake', 'work_side_drain', 'work_side_discard_failed', 'work_side_texts', 'work_side_status', 'work_side_claim', 'work_side_understanding', 'work_side_resolve', 'work_side_fail', 'work_side_fallback', 'work_side_ack', 'work_side_reply', 'work_side_wake', 'work_side_handoff', 'work_side_review', 'work_side_renew', 'work_side_retry_reply', 'work_side_code_read', 'work_side_code_search'):
         if name == "work_status" and args.get("format") == "json":
@@ -439,7 +443,7 @@ def dispatch_work_tool(
             options = args.get('options') if isinstance(args.get('options'), dict) else {}
             result = WorkStorageApplication(state_dir, CONFIG_DIR).execute(
                 args.get('action', 'status'), target=args.get('target', 'workspace'), options=options,
-                confirmed=args.get('confirmed') is True)
+                confirmed=args.get('confirmed') is True, scope_identity=identity)
             return respond(request_id, json.dumps({'ok': True, 'session_id': identity, **result}, ensure_ascii=False))
         if name == 'work_side_investigation':
             from .work_parallel_mcp import host_context

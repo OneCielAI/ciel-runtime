@@ -329,19 +329,70 @@ def shoot(name, width):
         page.get_by_role("button", name="Backups").click()
         panel.locator('dd[data-key="1.name"]', has_text="work-sqlite-").first.wait_for(timeout=15000)
         snap(page, "07-backups")
+        if name == "web-desktop":
+            page.get_by_role("button", name="Archived records").click()
+            panel.locator('dd[data-key="count"]').first.wait_for(timeout=15000)
+            panel.locator('dd[data-key="items.1.record_key"]', has_text=OLD_RECEIPT).wait_for(timeout=15000)
+            archive_id = panel.locator('dd[data-key="items.1.archive_id"]').first.inner_text().strip()
+            snap(page, "08-archives")
+            page.locator("#storage-archive-id").fill(archive_id)
+            page.locator("#storage-archive-target").select_option("workspace")
+            page.get_by_role("button", name="Open archived record").click()
+            panel.locator('dd[data-key="body.text"]', has_text="old completed event").wait_for(timeout=15000)
+            snap(page, "09-archive-record")
+            # A refused read shows the unchanged message plus the managed recovery steps.
+            page.locator("#storage-archive-target").select_option("workspace")
+            page.locator("#storage-archive-id").fill("999999")
+            page.get_by_role("button", name="Open archived record").click()
+            toast = page.locator("#toasts .toast.error").last
+            toast.wait_for(timeout=15000)
+            refusal = toast.inner_text()
+            snap(page, "10-refusal-guidance")
+        else:
+            refusal = ""
         overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1")
         text = page.locator("#panel-storage").inner_text()
         browser.close()
-    return shots, overflow, text
+    return shots, overflow, text, refusal
 
 
-shots, overflow, text = shoot("web-desktop", 1280)
-fact("web Storage tab drives status, integrity, cleanup, confirmation and backup",
-     len(shots) == 7 and "Work / Side SQLite storage" in text and not overflow, shots)
-fact("web backup listing shows the created snapshot", "work-sqlite-" in text, text[:200])
-shots390, overflow390, _ = shoot("web-390", 390)
+shots, overflow, text, refusal = shoot("web-desktop", 1280)
+fact("web Storage tab drives status, integrity, cleanup, confirmation, backup and archives",
+     len(shots) == 10 and "Work / Side SQLite storage" in text and not overflow, shots)
+fact("web opens the archived receipt with its original text", "old completed event" in text, text[:200])
+fact("web refusal toast shows the message and the managed recovery steps",
+     refusal.startswith("archive_id 999999 not found in workspace") and "confirmed=true" in refusal, refusal[:300])
+shots390, overflow390, _, _ = shoot("web-390", 390)
 fact("web 390px shows the Storage tab without horizontal scroll", len(shots390) == 4 and not overflow390,
      {"shots": len(shots390), "overflow": overflow390})
+
+# --- 6b. archives over REST, MCP and the menu ------------------------------------
+status, listed = rest("storage", action="archives", target="workspace")
+items = ((listed.get("results") or {}).get("workspace") or {}).get("items") or []
+fact("REST archives lists this conversation's archived receipt without bodies",
+     status == 200 and [row["record_key"] for row in items] == [OLD_RECEIPT] and "body" not in items[0], items)
+ARCHIVE_ID = items[0]["archive_id"] if items else 0
+status, opened = rest("storage", action="archive-get", target="workspace", archive_id=str(ARCHIVE_ID))
+body = ((opened.get("results") or {}).get("workspace") or {}).get("body") or {}
+fact("REST archive-get returns the redacted archived receipt", status == 200 and body.get("text") == "old completed event"
+     and "route" not in body, sorted(body)[:12])
+status, refused = rest("storage", action="archive-get", target="workspace", archive_id="999999")
+fact("REST refused archive-get carries diagnostic recovery tools",
+     status == 422 and [t["tool"] for t in (refused.get("diagnostic") or {}).get("recovery_tools", [])]
+     == ["work_storage", "work_storage"], refused.get("diagnostic"))
+reply = mcp(action="archives", target="workspace")
+fact("MCP archives lists the same record", not reply["error"] and OLD_RECEIPT in reply["text"], reply["text"][:160])
+other = dispatch_work_tool(1, "work_storage", {"action": "archive-get", "target": "workspace",
+                                               "options": {"archive_id": ARCHIVE_ID},
+                                               "session_id": "claude:" + str(uuid.uuid4())},
+                           load_config=load, state_dir=STATE, save_config=save,
+                           respond=lambda _id, text, error=False: {"text": text, "error": error})
+fact("another conversation cannot read this archive and is told why",
+     other["error"] and "another conversation" in other["text"] and "Recovery tool: work_storage" in other["text"],
+     other["text"][:300])
+shown = menu_apply(load(), "__storage__", "archive-get:workspace:" + str(ARCHIVE_ID), save)
+fact("menu opens the archived record as workspace operator", "old completed event" in shown, shown[:160])
+(OUT / "rest-archive-get.json").write_text(json.dumps(opened, ensure_ascii=False, indent=2), encoding="utf-8")
 
 # --- 7. the archived receipt is fenced and the open one is kept -----------------
 fact("the completed receipt left the mailbox", inbox._load(OLD_RECEIPT) is None, OLD_RECEIPT)

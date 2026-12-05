@@ -1,12 +1,12 @@
 {
   "ok": true,
   "schema_version": 1,
-  "session_id": "claude:ea06819b-8554-4b69-8a42-219d71c4cb0e",
+  "session_id": "claude:7ada3bc5-8551-40ba-a69a-bc20b104de95",
   "action": "status",
   "target": "all",
   "results": {
     "workspace": {
-      "path": "C:\\Users\\djlov\\AppData\\Local\\Temp\\ciel-storage-e2e-mbufbkeh\\work-state.db",
+      "path": "C:\\Users\\djlov\\AppData\\Local\\Temp\\ciel-storage-e2e-43ifqxtm\\work-state.db",
       "exists": true,
       "db_bytes": 135168,
       "wal_bytes": 0,
@@ -28,15 +28,15 @@
         },
         "side_pending": {
           "rows": 1,
-          "body_bytes": 296
+          "body_bytes": 297
         },
         "side_receipts": {
           "rows": 1,
-          "body_bytes": 634
+          "body_bytes": 637
         },
         "side_auxiliary": {
           "rows": 3,
-          "body_bytes": 72
+          "body_bytes": 73
         }
       },
       "archives": {
@@ -52,7 +52,7 @@
       }
     },
     "device": {
-      "path": "C:\\Users\\djlov\\AppData\\Local\\Temp\\ciel-storage-e2e-mbufbkeh\\work-parallel.db",
+      "path": "C:\\Users\\djlov\\AppData\\Local\\Temp\\ciel-storage-e2e-43ifqxtm\\work-parallel.db",
       "exists": true,
       "db_bytes": 90112,
       "wal_bytes": 0,

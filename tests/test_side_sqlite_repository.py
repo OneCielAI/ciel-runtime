@@ -317,6 +317,48 @@ class SideSqliteRepositoryTests(unittest.TestCase):
             applied = app.execute('maintenance-apply', confirmed=True)
             self.assertFalse(applied['results']['dry_run'])
 
+    def test_archives_are_readable_only_by_their_own_conversation_and_redacted(self):
+        from ciel_runtime_support.work_storage_application import WorkStorageApplication
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sid, other = 'claude:archive-owner', 'claude:archive-other'
+            inbox = SideIntakeInbox(root / 'ws', sid)
+            inbox.migrate_storage(writers_quiesced=True)
+            now = time.time()
+            receipt = self._processed(root / 'ws', sid, 'archived event body', 'evt-arch', now=now - 60 * 86400)
+            app = WorkStorageApplication(root / 'ws', root / 'cfg')
+            app.execute('maintenance-apply', confirmed=True)
+            owner = app.execute('archives', target='workspace', scope_identity=sid)['results']['workspace']
+            self.assertEqual(1, owner['count'])
+            row = owner['items'][0]
+            self.assertEqual(receipt, row['record_key'])
+            self.assertGreater(row['body_bytes'], 0)
+            self.assertNotIn('body', row)
+            # A different conversation sees none of it and cannot name it either.
+            stranger = app.execute('archives', target='workspace', scope_identity=other)['results']['workspace']
+            self.assertEqual(0, stranger['count'])
+            with self.assertRaisesRegex(WorkPlanError, "own scope"):
+                app.execute('archives', target='workspace', options={'scope_key': row['scope_key']},
+                            scope_identity=other)
+            opened = app.execute('archive-get', target='workspace', options={'archive_id': row['archive_id']},
+                                 scope_identity=sid)['results']['workspace']
+            self.assertEqual('side_receipts', opened['store_name'])
+            self.assertEqual('archived event body', opened['body']['text'])
+            # Internal delivery state is not part of the operator copy.
+            self.assertNotIn('route', opened['body'])
+            self.assertNotIn('outbox', opened['body'])
+            with self.assertRaisesRegex(WorkPlanError, 'another conversation'):
+                app.execute('archive-get', target='workspace', options={'archive_id': row['archive_id']},
+                            scope_identity=other)
+            with self.assertRaisesRegex(WorkPlanError, 'positive integer'):
+                app.execute('archive-get', target='workspace', scope_identity=sid)
+            with self.assertRaisesRegex(WorkPlanError, 'target workspace or device'):
+                app.execute('archive-get', target='all', options={'archive_id': row['archive_id']},
+                            scope_identity=sid)
+            missing = app.execute('archives', target='workspace', options={'query': 'no-such-record'},
+                                  scope_identity=sid)['results']['workspace']
+            self.assertEqual(0, missing['count'])
+
 
 if __name__ == '__main__':
     unittest.main()

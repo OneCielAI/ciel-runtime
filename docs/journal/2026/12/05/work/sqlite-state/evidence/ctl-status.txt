@@ -1,6 +1,6 @@
 ok: True
 schema_version: 1
-session_id: claude:ea06819b-8554-4b69-8a42-219d71c4cb0e
+session_id: claude:7ada3bc5-8551-40ba-a69a-bc20b104de95
 action: status
 target: workspace
-results: {"workspace": {"archives": {"bytes": 0, "count": 0}, "auto_vacuum": 2, "db_bytes": 135168, "exists": true, "freelist_bytes": 0, "freelist_count": 0, "import_audit": {"rows": 7}, "journal_mode": "wal", "legacy_import": {"bytes": 0, "rows": 0}, "page_count": 33, "page_size": 4096, "path": "C:\\Users\\djlov\\AppData\\Local\\Temp\\ciel-storage-e2e-mbufbkeh\\work-state.db", "shm_bytes": 32768, "stores": {"boards": {"body_bytes": 1197, "rows": 3}, "operator_intents": {"body_bytes": 589, "rows": 1}, "side_auxiliary": {"body_bytes": 72, "rows": 3}, "side_pending": {"body_bytes": 296, "rows": 1}, "side_receipts": {"body_bytes": 634, "rows": 1}}, "wal_bytes": 0}}
+results: {"workspace": {"archives": {"bytes": 0, "count": 0}, "auto_vacuum": 2, "db_bytes": 135168, "exists": true, "freelist_bytes": 0, "freelist_count": 0, "import_audit": {"rows": 7}, "journal_mode": "wal", "legacy_import": {"bytes": 0, "rows": 0}, "page_count": 33, "page_size": 4096, "path": "C:\\Users\\djlov\\AppData\\Local\\Temp\\ciel-storage-e2e-43ifqxtm\\work-state.db", "shm_bytes": 32768, "stores": {"boards": {"body_bytes": 1197, "rows": 3}, "operator_intents": {"body_bytes": 589, "rows": 1}, "side_auxiliary": {"body_bytes": 73, "rows": 3}, "side_pending": {"body_bytes": 297, "rows": 1}, "side_receipts": {"body_bytes": 637, "rows": 1}}, "wal_bytes": 0}}

@@ -231,14 +231,16 @@ def apply_feedback(config, key, value):
 def choices(config, key):
     language = _language(config)
     if key == '__storage__':
-        return (['Status', 'Integrity check', 'Retention policy', 'Backups', 'Preview completed-history cleanup',
+        return (['Status', 'Integrity check', 'Retention policy', 'Backups', 'Archived records',
+                 'Open archived record… (type archive-get:workspace|device:ID)',
+                 'Preview completed-history cleanup',
                  'Apply cleanup now (confirmed; open/referenced state kept)', 'Back up databases now (confirmed)',
                  'Checkpoint WAL (confirmed)', 'Reclaim free pages (confirmed)',
                  'Preview JSON to SQLite migration', 'Migrate JSON to SQLite now (confirmed; other routers must be stopped)',
                  menu_text('state_back', language)],
-                ['status', 'integrity', 'policy', 'backups', 'maintenance-preview', 'confirm:maintenance-apply',
-                 'confirm:backup', 'confirm:checkpoint', 'confirm:reclaim', 'migration-preview',
-                 'confirm:migration-apply', 'back'])
+                ['status', 'integrity', 'policy', 'backups', 'archives', '__edit__', 'maintenance-preview',
+                 'confirm:maintenance-apply', 'confirm:backup', 'confirm:checkpoint', 'confirm:reclaim',
+                 'migration-preview', 'confirm:migration-apply', 'back'])
     if key == 'work_plan_approval_ask':
         values = ('ask', 'auto')
     elif key in BOOLEANS:
@@ -306,10 +308,18 @@ def apply(config, key, value, save, *, expected_fingerprint=None, load=None):
         from .runtime_paths import WORKSPACE_STATE_DIR, CONFIG_DIR
         confirmed = isinstance(value, str) and value.startswith('confirm:')
         action = value[len('confirm:'):] if confirmed else value
+        options = {}
+        target = 'all' if action != 'maintenance-apply' else 'workspace'
+        if isinstance(action, str) and action.startswith('archive-get:'):
+            parts = action.split(':')
+            if len(parts) != 3 or parts[1] not in ('workspace', 'device') or not parts[2].isdigit():
+                raise ValueError('type archive-get:workspace:ID or archive-get:device:ID '
+                                 '(IDs come from the Archived records row)')
+            action, target, options = 'archive-get', parts[1], {'archive_id': int(parts[2])}
         if action not in READ_ACTIONS + WRITE_ACTIONS:
             raise ValueError('storage menu action must be one of ' + ', '.join(READ_ACTIONS + WRITE_ACTIONS))
         result = WorkStorageApplication(WORKSPACE_STATE_DIR, CONFIG_DIR).execute(
-            action, target='all' if action != 'maintenance-apply' else 'workspace', confirmed=confirmed)
+            action, target=target, options=options, confirmed=confirmed)
         return json.dumps(result, ensure_ascii=False, indent=1)
     if key in MENU_KEYS:
         # Approval workflow rows run the REST operator commands through ctl.

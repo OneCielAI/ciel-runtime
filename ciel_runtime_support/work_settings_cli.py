@@ -59,7 +59,19 @@ def command(load_config, save_config, output=print, error_output=None):
                     body.update({k: v for k, v in error.payload.items() if k not in ('ok', 'error', 'message')})
                 output(json.dumps(body, ensure_ascii=False))
             else:
-                (error_output or (lambda text: print(text, file=sys.stderr)))('work: ' + message.splitlines()[0])
+                emit = error_output or (lambda text: print(text, file=sys.stderr))
+                emit('work: ' + message.splitlines()[0])
+                # The server's guard diagnostic (reason, recovery steps and the
+                # exact tools to run) follows the unchanged first line.
+                diagnostic = error.payload.get('diagnostic') if isinstance(error, CtlError) else None
+                if isinstance(diagnostic, dict):
+                    for line in [diagnostic.get('reason'), *(diagnostic.get('recovery_steps') or [])]:
+                        if isinstance(line, str) and line:
+                            emit('  ' + line)
+                    for tool in diagnostic.get('recovery_tools') or []:
+                        if isinstance(tool, dict) and isinstance(tool.get('tool'), str):
+                            emit('  recovery tool: ' + tool['tool'] + ' '
+                                 + json.dumps(tool.get('args') or {}, ensure_ascii=False, sort_keys=True))
                 if isinstance(error, CtlError) and error.payload.get('would'):
                     output('would send: ' + json.dumps(error.payload['would'], ensure_ascii=False, sort_keys=True))
             raise SystemExit(exit_code) from None
@@ -77,7 +89,7 @@ def command(load_config, save_config, output=print, error_output=None):
             # Keep the established one-argument contract for every existing action.
             session = (ctl.require_session(requested, observation_only=True) if action == 'mode-health'
                        else ctl.require_session(requested))
-            result = (ctl.view(action, session, args.key) if action in READS
+            result = (ctl.view(action, session, args.key, getattr(args, 'value', None)) if action in READS
                       else ctl.act(action, session, args))
             result = {'ok': True, **result} if 'ok' not in result else result
         if args.json:
