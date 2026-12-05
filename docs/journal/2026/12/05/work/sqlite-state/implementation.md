@@ -56,6 +56,6 @@ User selected Andy/Celly/Prody theta only. Work/Side authoritative state migrate
 # Unfinished
 
 - Verified in isolation: all five management surfaces, bounded growth with real space reclaim, migration fence, post-cutover idempotent re-migration, and full Linux 4-group CI-equivalent run (8,510 tests) ([storage-surfaces-e2e.md](storage-surfaces-e2e.md)).
-- Proceeding to scoped commit, theta push, GitHub CI/npm verification, three-host source install (Andy/Celly/Prody, backup + hash, no restart), and agent notices.
+- Done: theta 151bfd3 published and installed on Andy/Celly/Prody with notices ([deployment.md](deployment.md)).
 - Live activation is a separate operator step: installing this build changes no live data until someone runs `migration-apply`, and that step is refused while any other router process on the device is live. Running it needs every other router stopped, which this work does not do without explicit authorization.
 - Tombstone purge stays report-only until a source replay frontier is proven.
