@@ -416,6 +416,17 @@ test('agent work_mode_set refreshes: off lifts the edit gate and prompt context,
   expect((await $.prompt.submit({ text: 'Do it', context: ['existing'], wait: false })).context[1]).toContain('work_plan_set')
 })
 
+test('work_storage carries the conversation identity like every other Work tool', async ($, on) => {
+  // Celly 2026-12-06: work_storage status/integrity answered "conversation identity is
+  // unavailable" because the host did not attach session_id to it.
+  const s = setup(on)
+  await $.tool.call({ tool: T + 'work_storage', action: 'status', session_id: 'claude:someone-else' })
+  const storage = s.tools.filter(row => row.tool === T + 'work_storage')
+  expect(storage.length).toBe(1)
+  expect(storage[0].session_id).toBe('claude:session-a')
+  expect(storage[0].action).toBe('status')
+})
+
 test('conversation changes isolate every router read and override forged tool session ids', async ($, on) => {
   const s = setup(on)
   await $.tool.call({ tool: T + 'work_status', session_id: 'claude:someone-else' })

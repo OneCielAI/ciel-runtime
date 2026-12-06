@@ -43,7 +43,15 @@ def reader(path: Path):
 
 
 def save(path: Path, row: dict[str, Any]) -> None:
-    raw = json.dumps(row, ensure_ascii=False).encode('utf8')
+    write_bytes(path, json.dumps(row, ensure_ascii=False).encode('utf8'))
+
+
+def write_bytes(path: Path, raw: bytes) -> None:
+    """Atomically replace path with exactly these bytes.
+
+    Stores that bound their record size encode it themselves and write that
+    encoding, so the bytes on disk are the bytes the bound was checked on.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     # Keep the name independent of (and shorter than) the target's: with the
     # 64-hex stem, priority-marker temps reached 262 characters on AAP hosts

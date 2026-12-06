@@ -26,7 +26,15 @@ PRODUCER = "ciel-runtime/work_parallel_recovery"
 SCHEMA = 1
 FILE_NAME = "work-parallel-recovery-v1.json"
 MAX_ATTEMPTS = 256
+# The limit applies to the canonical compact encoding (_encode). The file read
+# bound is wider so a record an older build wrote with json.dumps spacing is
+# still read and rewritten compact; that spacing let Celly's 259,347-byte
+# history reach 263,945 bytes on disk and every recovery read failed
+# (2026-12-06).
 MAX_BYTES = 256 * 1024
+MAX_FILE_BYTES = 2 * MAX_BYTES
+# A write that would pass MAX_BYTES first drops the oldest finished attempts.
+HISTORY_TRIM_TARGET = MAX_BYTES * 3 // 4
 STATES = ("prepared", "slot_acquired", "sending", "delivered", "rolled_back", "uncertain")
 OPEN_STATES = frozenset(("prepared", "slot_acquired", "sending", "uncertain"))
 _HASH64 = re.compile(r"[0-9a-f]{64}\Z")
@@ -70,6 +78,34 @@ def _process_lock(path):
 
 def _empty():
     return {"producer": PRODUCER, "schema": SCHEMA, "version": 0, "attempts": {}}
+
+
+def _encode(state):
+    return json.dumps(state, ensure_ascii=False, allow_nan=False,
+                      sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def _trim_finished(state, keep=()):
+    """Drop the oldest delivered/rolled-back attempts until the record fits.
+
+    Open attempts and the rows this write touched are never dropped, so a
+    trim cannot lose an in-flight answer.
+    """
+    attempts = state["attempts"]
+    size = len(_encode(state))
+    if size <= MAX_BYTES:
+        return 0
+    finished = sorted((row for key, row in attempts.items()
+                       if row["state"] not in OPEN_STATES and key not in keep),
+                      key=lambda row: (row["updated_at"], row["attempt_id"]))
+    dropped = 0
+    for row in finished:
+        if size <= HISTORY_TRIM_TARGET:
+            break
+        del attempts[row["attempt_id"]]
+        dropped += 1
+        size = len(_encode(state))
+    return dropped
 
 
 def _validate(state):
@@ -148,24 +184,25 @@ class WorkParallelRecoveryStore:
             raw = self.path.read_bytes()
         except FileNotFoundError:
             return _empty()
-        if len(raw) > MAX_BYTES:
+        if len(raw) > MAX_FILE_BYTES:
             raise WorkParallelStateUnavailable("Work recovery state exceeds its limit; left unchanged")
         try:
             state = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object)
             _validate(state)
-            return state
         except (UnicodeDecodeError, ValueError, TypeError, KeyError, OverflowError,
                 RecursionError, WorkParallelError) as error:
             raise WorkParallelStateUnavailable(
                 "Work recovery state is unreadable; left unchanged") from error
+        if len(_encode(state)) > MAX_FILE_BYTES:
+            raise WorkParallelStateUnavailable("Work recovery state exceeds its limit; left unchanged")
+        return state
 
     def _save(self, state):
         _validate(state)
-        from .durable_json_file import save
-        raw = json.dumps(state, ensure_ascii=False, allow_nan=False,
-                         sort_keys=True, separators=(",", ":")).encode("utf-8")
+        from .durable_json_file import write_bytes
+        raw = _encode(state)
         require(len(raw) <= MAX_BYTES, "Work recovery state exceeds its limit")
-        save(self.path, state)
+        write_bytes(self.path, raw)
 
     def _sqlite_enabled(self):
         from .work_sqlite_store import is_sqlite_authoritative
@@ -192,12 +229,23 @@ class WorkParallelRecoveryStore:
         with self._lock, exclusive_file_lock(self.path):
             return self._read_unlocked()
 
+    @staticmethod
+    def _bounded(fn):
+        """Apply fn, then trim finished history the write did not touch."""
+        def apply(state):
+            before = copy.deepcopy(state["attempts"])
+            result = fn(state)
+            touched = {key for key, row in state["attempts"].items() if before.get(key) != row}
+            _trim_finished(state, keep=touched)
+            return result
+        return apply
+
     def _change_locked(self, fn, expected_version):
         require(integer(expected_version), "expected Work recovery version required")
         if self._sqlite_enabled():
             from .work_sqlite_store import change_document
             state, result = change_document(
-                self.path.with_name("work-parallel.db"), "recovery", "", fn,
+                self.path.with_name("work-parallel.db"), "recovery", "", self._bounded(fn),
                 default_factory=_empty, expected_version=expected_version,
                 validate=_validate, conflict_message="Work recovery state changed; reread",
             )
@@ -206,7 +254,7 @@ class WorkParallelRecoveryStore:
         if before["version"] != expected_version:
             raise WorkParallelConflict("Work recovery state changed; reread")
         state = copy.deepcopy(before)
-        result = fn(state)
+        result = self._bounded(fn)(state)
         if state != before:
             state["version"] += 1
             self._save(state)

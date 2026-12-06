@@ -130,6 +130,59 @@ class RecoveryStoreTests(unittest.TestCase):
                           expected_version=before["version"])
         self.assertEqual("delivered", reopened.read()["attempts"][ATTEMPT_ID]["state"])
 
+    def _terminal_rows(self, count, answer_chars=1800):
+        rows = {}
+        for index in range(count):
+            attempt_id = _digest(f"old-{index}")
+            answer = ("a" * answer_chars) + str(index)
+            rows[attempt_id] = {
+                "attempt_id": attempt_id, "request_id": f"old-request-{index}", "scope": SCOPE,
+                "lease_id": f"old-lease-{index}", "item_id": "n1", "agent_id": "agent-1",
+                "native_name": "work-auto-1", "generation": 1, "question_digest": _digest(f"q{index}"),
+                "answer_digest": _digest(answer), "answer_text": answer,
+                "attempt_receipt": _digest(f"r{index}"), "state": "delivered",
+                "ledger_before_version": 1, "ledger_after_version": 2,
+                "rollback_receipt_digest": None, "operation_digest": None,
+                "outcome": "delivered", "created_at": 10.0 + index, "updated_at": 10.0 + index,
+            }
+        return rows
+
+    def test_record_written_with_spaces_over_compact_limit_is_still_readable(self):
+        # Celly 2026-12-06: durable_json_file.save writes json.dumps with spaces, while the
+        # store checked its limit on the compact form, so a file of 263,945 bytes (compact
+        # 259,347) was refused as "exceeds its limit" and every parked worker answer failed.
+        import json
+        from ciel_runtime_support import work_parallel_recovery as module
+        state = {"producer": module.PRODUCER, "schema": module.SCHEMA, "version": 376,
+                 "attempts": self._terminal_rows(112, answer_chars=1550)}
+        compact = json.dumps(state, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+        spaced = json.dumps(state, ensure_ascii=False).encode()
+        self.assertLessEqual(len(compact), module.MAX_BYTES)
+        self.assertGreater(len(spaced), module.MAX_BYTES)
+        self.store.path.write_bytes(spaced)
+        self.assertEqual(376, self.store.read()["version"])
+        # A write succeeds and leaves a file the next read accepts.
+        _, row = self.prepare(expected_version=376)
+        self.assertEqual("prepared", row["state"])
+        self.assertLessEqual(self.store.path.stat().st_size, module.MAX_BYTES)
+        self.assertEqual(377, WorkParallelRecoveryStore(self.store.path.with_name("work-parallel.json")).read()["version"])
+
+    def test_write_over_limit_trims_oldest_finished_history_and_keeps_open_attempts(self):
+        import json
+        from ciel_runtime_support import work_parallel_recovery as module
+        state = {"producer": module.PRODUCER, "schema": module.SCHEMA, "version": 5,
+                 "attempts": self._terminal_rows(140)}
+        self.store.path.write_text(json.dumps(state, sort_keys=True, separators=(",", ":")), encoding="utf-8")
+        self.assertGreater(len(json.dumps(state, sort_keys=True, separators=(",", ":"))), module.MAX_BYTES)
+        _, row = self.prepare(expected_version=5)
+        after = self.store.read()
+        self.assertIn(ATTEMPT_ID, after["attempts"])
+        self.assertEqual("prepared", after["attempts"][ATTEMPT_ID]["state"])
+        self.assertLess(len(after["attempts"]), 141)
+        kept_old = sorted(r["created_at"] for k, r in after["attempts"].items() if k != ATTEMPT_ID)
+        self.assertEqual(10.0 + 140 - len(kept_old), kept_old[0])
+        self.assertLessEqual(self.store.path.stat().st_size, module.MAX_BYTES)
+
     def test_corrupt_record_is_left_unchanged(self):
         store = WorkParallelRecoveryStore(Path(self.tmp.name) / "work-parallel.json")
         store.path.write_text("{bad", encoding="utf-8")
