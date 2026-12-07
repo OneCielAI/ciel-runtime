@@ -40,6 +40,35 @@ is one commit on top of 43e063a; this work adds the review fixes on top of it.
 - Web console Side receipt detail shows the H5 fields:
   [receipt-detail.png](evidence/receipt-detail.png)
 
+# Release
+
+- First theta push f7dc3b7: CI 47775239708 failed only `python-minimum` on
+  `test_unreadable_stranded_journal_keeps_the_old_refusal`, an existing
+  fixture whose size depends on timestamps (1 of 40 seeds left a 5 KB gap
+  under the cap, so nothing was refused). Publish was skipped. The case passed
+  5/5 in Python 3.10 and 3.11 containers; cf79071 pins the cap as f69a262 did
+  for the trim cases, 0 failures over 180 seeded runs.
+- Side-related tests outside `test_side_*` (41 files): Linux 922 passed, 50
+  skipped; Windows per file 39 files OK. In both, the only failures are
+  `test_prelaunch_work_settings_pin` under pytest (stdin capture: "redirected
+  stdin is pseudofile, has no fileno()"); it fails the same way at ad2b420 and
+  passes under unittest, which CI uses. `test_work_mod_real_backend.py` hit
+  the 600 s per-file limit on Windows, as in Andy's runs; CI's unit-real-backend
+  job passed.
+
+# Installed
+
+- Pushed cf79071 to theta; CI run 47778977228 succeeded on every job and
+  npm published `0.2.51-theta.20261207-083636.cf79071` (gitHead = cf79071).
+- Source-copy install, hash-verified, no restart: Andy registered HOME, npm
+  global (also refreshed 15 drifted `scripts/` probe files), Celly and Prody
+  — 673 files checked, 13 runtime files changed in each. Prody's VERSION was
+  stamped separately and imported to confirm.
+- Andy's stored `mod_side_default_instruction` override (97a48202…, the older
+  default minus its last line) was reset through the same module ctl's
+  prompt-reset calls, as approved in 170277's deployment order. The queue
+  status exception that the override dropped is in the new default.
+
 # Not verified
 
 - A real Walkie server and a live Andy side event; the first real side ACK is
