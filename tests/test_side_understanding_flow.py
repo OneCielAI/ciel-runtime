@@ -14,7 +14,7 @@ from pathlib import Path
 
 from ciel_runtime_support.side_intake_inbox import SideIntakeInbox
 from ciel_runtime_support.side_intake_processing import claim, fail
-from ciel_runtime_support.side_reply_outbox import FAILURE_TEXT, pending as replies_owed, prepare as reply_prepare
+from ciel_runtime_support.side_reply_outbox import pending as replies_owed, prepare as reply_prepare
 from ciel_runtime_support.work_mcp_tools import dispatch_work_tool
 from ciel_runtime_support.work_plan_store import session_work_plan_store
 
@@ -83,7 +83,9 @@ class UnderstandingFlowTests(unittest.TestCase):
         text = final['arguments']['text']
         self.assertTrue(text.startswith(self.proposal()['understanding'] + '\n\n'), text)
         self.assertIn('새 작업으로 등록했습니다.', text)
-        self.assertIn(' 등록 · P2', text)
+        # 166788 H2: no host queue tail; the queue place stays on the receipt.
+        self.assertNotIn(' 등록 · P2', text)
+        self.assertEqual('P2', result['priority'])
         self.assertNotIn(MESSAGE, text)
         self.assertFalse(text.startswith('ACK'))
 
@@ -214,17 +216,14 @@ class UnderstandingFlowTests(unittest.TestCase):
         self.assertNotIn('arguments', prepared)
         self.assertNotIn(self.key, [row['receipt_id'] for row in replies_owed(self.root, IDENTITY)])
 
-    def test_quarantined_event_gets_a_truthful_failure_reply_once_when_opted_in(self):
+    def test_no_setting_turns_the_public_failure_notice_back_on(self):
+        # 166788 H3 has no opt-in: a quarantined event is main's alone.
         self._quarantine()
-        self.config = {**self.config, 'side_failure_public_reply': True}
-        prepared = reply_prepare(self.root, IDENTITY, self.key, config=self.config)
-        self.assertEqual(FAILURE_TEXT, prepared['arguments']['text'])
-        self.assertFalse(prepared['arguments']['text'].startswith('ACK'))
-        self.assertNotIn(MESSAGE, prepared['arguments']['text'])
-        self.call('work_side_reply', {'receipt_id': self.key, 'state': 'submitted'},
-                  {'attempt_id': prepared['attempt_id']})
-        self.assertNotIn(self.key, [row['receipt_id'] for row in replies_owed(self.root, IDENTITY)])
-        self.assertNotIn('arguments', reply_prepare(self.root, IDENTITY, self.key, config=self.config))
+        for extra in ({'side_failure_public_reply': True}, {}):
+            prepared = reply_prepare(self.root, IDENTITY, self.key, config={**self.config, **extra})
+            self.assertEqual('not_applicable', prepared['state'], extra)
+            self.assertNotIn('arguments', prepared)
+        self.assertTrue(self.inbox._load(self.key).get('main_forward'), 'the original still goes to main')
 
     def test_a_restart_resumes_the_saved_proposal_without_the_model(self):
         # Plan 2026-11-17: after a restart neither the model runs again nor is

@@ -12,10 +12,6 @@ from .work_plan_tree import WorkPlanError
 import heapq
 
 
-FAILURE_TEXT = ('이 메시지는 사이드 처리에서 자동으로 처리하지 못했습니다. 원문을 메인 세션에 그대로 전달했고, '
-                '메인 세션이 직접 확인한 뒤 답변드리겠습니다.')
-
-
 _RECEIPT_VERDICTS = StatVerdictCache()
 
 
@@ -84,27 +80,15 @@ def _closed_source_reply(row, original):
 def _prepare_failure(inbox, receipt_id, row, config):
     """A quarantined event is main's: nothing is posted to the source.
 
-    166788 H3 (Daniel 167049): the public FAILURE_TEXT told people "main will
-    answer" in place of an answer; main already has the original (side_forward)
-    and replies itself. The owed failure reply settles as not_applicable.
+    166788 H3 (Daniel 167049): the public failure notice told people "main
+    will answer" in place of an answer. Main already has the original
+    (side_forward) and replies itself, so the owed failure reply settles as
+    not_applicable. An attempt an older build started stays recordable
+    (record keeps failure_reply).
     """
-    if not (config or {}).get('side_failure_public_reply'):
-        row['outbox'] = {'state': 'not_applicable', 'updated_at': time.time(), 'failure_reply': True}
-        inbox._save_file(inbox._event_path('pending', receipt_id), row)
-        return {'state': 'not_applicable', 'receipt_id': receipt_id}
-    from .side_reply_connector import prepare as connector_prepare
-    original = row.get('text', '')
-    connector = None if _closed_source_reply(row, original) else connector_prepare(
-        config or {}, row.get('route') or {}, receipt_id, FAILURE_TEXT, 'status', original=original)
-    if connector is None:
-        row['outbox'] = {'state': 'not_applicable', 'updated_at': time.time(), 'failure_reply': True}
-        inbox._save_file(inbox._event_path('pending', receipt_id), row)
-        return {'state': 'not_applicable', 'receipt_id': receipt_id}
-    attempt_id = uuid.uuid4().hex
-    row['outbox'] = {'state': 'submitting', 'started_at': time.time(), 'attempt_id': attempt_id,
-                     'failure_reply': True}
+    row['outbox'] = {'state': 'not_applicable', 'updated_at': time.time(), 'failure_reply': True}
     inbox._save_file(inbox._event_path('pending', receipt_id), row)
-    return {'state': 'submitting', 'receipt_id': receipt_id, 'attempt_id': attempt_id, **connector}
+    return {'state': 'not_applicable', 'receipt_id': receipt_id}
 
 
 def outbound_text(row):
@@ -261,7 +245,28 @@ def retry(state_dir, identity, receipt_id, expected_state, confirmed=False, *, a
         return SideIntakeInbox._public_summary(receipt_id, row, now=time.time())
 
 
-def record(state_dir, identity, receipt_id, state, *, attempt_id, source_status=False):
+def _pure_answer(result):
+    """166788 H6: an answer (status or info) that is the person's whole reply."""
+    return (result.get('action') == 'answer' and result.get('kind') in ('status', 'info')
+            and result.get('ask_main') is not True and not result.get('relay')
+            and not result.get('complaint'))
+
+
+def _owe_answer_completion(row, receipt_id, config):
+    """After a pure answer's public reply is submitted, plan its completed status."""
+    result = row.get('result') or {}
+    if row.get('source_status') or not _pure_answer(result):
+        return False
+    from .side_reply_connector import answer_completion_plan
+    plan = answer_completion_plan(config or {}, row.get('route') or {}, row.get('text', ''), receipt_id,
+                                  result.get('work_ack_target'))
+    if not plan:
+        return False
+    row['source_status'] = {'plan': plan, 'phase': 'completed', 'state': 'pending'}
+    return True
+
+
+def record(state_dir, identity, receipt_id, state, *, attempt_id, source_status=False, message_id=None, config=None):
     if state not in ('submitted', 'uncertain', 'failed'):
         raise WorkPlanError('invalid side delivery state')
     inbox = SideIntakeInbox(state_dir, identity)
@@ -272,9 +277,12 @@ def record(state_dir, identity, receipt_id, state, *, attempt_id, source_status=
             if not attempt_id or job.get('attempt_id') != attempt_id or job.get('state') not in ('submitting', 'uncertain'):
                 raise WorkPlanError('stale source status attempt')
             # 166788 H6 (Daniel 167049): registering a request on the board is
-            # not doing it. Its memo says so (side_source_registered_memo), so the
-            # status stops at the ACK; completed is never written for a create.
+            # not doing it. Its memo says so (side_source_registered_memo), so a
+            # create's status stops at the ACK. Only a pure answer's completed
+            # phase (planned after its reply was sent) writes completed.
             job['state'] = state
+            if state == 'submitted' and job.get('phase') == 'completed':
+                job['completed_at'] = time.time()
             inbox._save_file(inbox._event_path('receipts', receipt_id), row)
             return inbox._receipt(receipt_id, row, duplicate=False)
         if not row or row.get('outbox', {}).get('state') != 'submitting':
@@ -288,5 +296,14 @@ def record(state_dir, identity, receipt_id, state, *, attempt_id, source_status=
             inbox._save_file(inbox._event_path('pending', receipt_id), row)
             return inbox._receipt(receipt_id, row, duplicate=False)
         row['result']['delivery'] = state
+        owed = False
+        if state == 'submitted':
+            # 166788 H5: the public reply's own message id, when the send named one.
+            from .side_reply_connector import _walkie_id
+            sent = _walkie_id(message_id)
+            if sent:
+                row['result']['public_reply_message_id'] = sent
+            owed = _owe_answer_completion(row, receipt_id, config)
         inbox._save_file(inbox._event_path('receipts', receipt_id), row)
-        return inbox._receipt(receipt_id, row, duplicate=False)
+        receipt = inbox._receipt(receipt_id, row, duplicate=False)
+        return {**receipt, 'source_status_owed': True} if owed else receipt

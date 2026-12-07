@@ -20,7 +20,8 @@ def schemas():
          'inputSchema': {'type':'object','properties':{'category':{'type':'string','maxLength':80},
              'model':{'type':'string','maxLength':300},'model_fingerprint':{'type':'string','maxLength':128},
              'agent_id':{'type':'string','maxLength':200},'reason':{'type':'string','maxLength':300},
-             'retry_after_seconds':{'type':'integer','minimum':5,'maximum':600}},
+             'retry_after_seconds':{'type':'integer','minimum':5,'maximum':600},
+             'held_decision':{'type':'string','maxLength':4000}},
              'required':['category']}},
         {'name': 'work_side_fallback', 'description': 'Host-only generation-fenced transition of a side-model failure to exact-once main-session delivery.',
          'inputSchema': {'type':'object','properties':{'state':{'type':'string','enum':['prepare','queued','failed']},
@@ -56,7 +57,8 @@ def schemas():
              'required': ['state']}},
         {'name': 'work_side_reply', 'description': 'Host-only prepare or record a correlated side processing-result reply; submission is not proof of human delivery.',
          'inputSchema': {'type': 'object', 'properties': {'receipt_id': {'type': 'string'},
-             'state': {'type': 'string', 'enum': ['prepare', 'submitted', 'uncertain', 'failed']}}, 'required': ['receipt_id', 'state']}},
+             'state': {'type': 'string', 'enum': ['prepare', 'submitted', 'uncertain', 'failed']},
+             'message_id': {'type': 'string', 'maxLength': 20}}, 'required': ['receipt_id', 'state']}},
         {'name': 'work_side_wake', 'description': 'Host-only prepare or record one durable main wake attempt, '
                                                   'or the at-most-once claim of one released-wait notice.',
          'inputSchema': {'type': 'object', 'properties': {'event_id': {'type': 'string'},
@@ -297,8 +299,10 @@ def _complaint_notice(state_dir, receipt_id, result):
 def _settle_side_p0(store, identity, receipt_id, result):
     if result.get('p0_root_id'):
         # The receipt-scoped operation also rolls forward a prior attempt.
+        # 166788 H2: the outcome is the receipt's (result['p0']) and main's
+        # (shareWithMain states "P0 registered" or "P0 not activated: ..."); the
+        # public reply carries no host tail.
         result['p0'] = _activate_side_p0(store, identity, receipt_id, result['p0_root_id'])
-        _p0_readback(result)
     return result
 
 
@@ -325,27 +329,6 @@ def _distinct_billing_parent(config, outcome):
                 and failed in (side_alias, side_model)
                 and main['upstream'] not in (side_model, side_alias)
                 and main.get('model') not in (side_model, side_alias))
-
-
-def _p0_readback(result):
-    """The reply's last line states the P0 the host activated, or why it did not.
-
-    The board stores P0 as canonical P1, so the committed outcome line read
-    "P1" (Walkie 134499, 2026-11-16) even though P0 was active.
-    """
-    from .side_work_decision import outcome_text
-    text = result.get('final_text')
-    if not isinstance(text, str):
-        return
-    line = outcome_text(result)
-    # An answer has no outcome line (166788 H2): nothing to restate.
-    if not line or not text.endswith(line):
-        return
-    p0 = result.get('p0') or {}
-    if p0.get('effective_priority') == 'P0':
-        result['final_text'] = text[:-len(line)] + outcome_text(result, priority='P0')
-    elif p0.get('error'):
-        result['final_text'] = text + '\nP0 적용 실패: ' + str(p0['error'])[:200]
 
 
 def _unsent_to_main(store, state_dir, identity, receipt_id):
@@ -451,6 +434,7 @@ def run(name, args, config, state_dir, identity, store):
             'load_outcome': lambda started: peek_side_outcome(
                 state_dir, identity, str(args.get('agent_id') or ''), str(receipt_id or ''), not_before=started),
             'retry_after_seconds': args.get('retry_after_seconds'),
+            'held_decision': args.get('held_decision'),
             'side_model': _side_model_configured(config),
             'distinct_parent_model': lambda outcome: _distinct_billing_parent(config, outcome)})
         response = {'receipt': receipt, 'main_fallback_eligible': bool((receipt.get('side_failure') or {}).get('main_fallback_eligible'))}
@@ -521,10 +505,14 @@ def run(name, args, config, state_dir, identity, store):
                 _unsent_to_main(store, state_dir, identity, args.get('receipt_id'))
             return prepared
         receipt = record(state_dir, identity, args.get('receipt_id'), args.get('state'),
-                         attempt_id=host.get('attempt_id'), source_status=source_status)
+                         attempt_id=host.get('attempt_id'), source_status=source_status,
+                         message_id=args.get('message_id'), config=config)
         if args.get('state') == 'failed' and not source_status:
             _unsent_to_main(store, state_dir, identity, args.get('receipt_id'))
-        return {'receipt': receipt}
+        owed = receipt.pop('source_status_owed', False) is True
+        # 166788 H6: a pure answer's completed status is owed now; the host
+        # writes it at once (and the claim offers it again if that fails).
+        return {'receipt': receipt, **({'source_status_owed': True} if owed else {})}
     if name == 'work_side_wake':
         from .side_wake import (mark_read, prepare, prepare_prompt, prepare_reappend, reconcile, record,
                                 record_prompt, record_reappend, retry, start)

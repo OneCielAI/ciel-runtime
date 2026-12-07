@@ -2369,8 +2369,13 @@ export async function applyWalkieSourceStatus($,job) {
     : row?.state === 'completed'
   const before = await read()
   if (recorded(before)) return 'submitted'
-  if (!job.send || before?.state !== 'ack' || !Number.isSafeInteger(before.version)
-      || (job.phase === 'completed' && before.memo !== job.memo)) return 'uncertain'
+  // A create's ACK carries the host's own memo, so completed follows only that
+  // ACK. A pure answer's completed (166788 H6, job.after_ack) follows the ACK
+  // with a memo the host wrote and read back before the decision committed.
+  const acked = job.after_ack === true
+    ? before?.state === 'ack' && typeof before.memo === 'string' && before.memo.trim() !== ''
+    : before?.state === 'ack' && (job.phase !== 'completed' || before.memo === job.memo)
+  if (!job.send || !acked || !Number.isSafeInteger(before.version)) return 'uncertain'
   const arguments_ = {...job.target,version:before.version,state:job.phase,
     client_id:job.phase === 'ack' ? job.ack_key : job.complete_key,
     ...(job.phase === 'ack' ? {memo:job.memo} : {})}
@@ -2386,14 +2391,33 @@ async function submitReply($,actor,event) {
     return
   }
   let state = 'uncertain'
+  let sentId = null
   try {
     const server = prepared.server || 'ciel-runtime-router'
     const tool = prepared.tool || 'send_message'
     const sent = await $.mcp.call(server,tool,prepared.arguments)
     state = sent && !sent.isError ? 'submitted' : 'failed'
+    if (state === 'submitted') sentId = sentMessageId(sent)
   } catch { /* Outcome may be unknown after remote acceptance. Never blind resend. */ }
-  const update = await callRouter($,'work_side_reply',{receipt_id:event.receipt_id,state},{attempt_id:prepared.attempt_id},actor.identity)
+  const update = await callRouter($,'work_side_reply',{receipt_id:event.receipt_id,state,
+    ...(sentId ? {message_id:sentId} : {})},{attempt_id:prepared.attempt_id},actor.identity)
   display($,actor.identity,{side_inbox_receipts:[update.receipt]})
+  // 166788 H6: a pure answer's public reply was just confirmed sent; the
+  // router now owes its completed status (source_status phase completed).
+  if (state === 'submitted' && update?.source_status_owed === true) {
+    try { await submitSourceStatus($,actor.identity,event) } catch { /* the claim offers it again */ }
+  }
+}
+// The id of the message a send created ({id, client_id} from Walkie's
+// sendChatMessage), or null when the result names none.
+function sentMessageId(sent) {
+  const text = (sent?.content || []).filter(c => c?.type === 'text').map(c => c.text).join('\n')
+  try {
+    let value = JSON.parse(text)
+    if (!Array.isArray(value) && Array.isArray(value?.content))
+      value = JSON.parse(value.content.filter(c => c?.type === 'text').map(c => c.text).join('\n'))
+    return messageId(value?.id ?? value?.message_id ?? null)
+  } catch { return null }
 }
 async function recordFailure($, actor, event, category, reason = '', extra = {}) {
   const args = {category, model:actor.model || '', model_fingerprint:actor.modelFingerprint || '', agent_id:actor.id || '',
@@ -2980,6 +3004,9 @@ export async function writeHostAck($,ack,memo) {
   const version = Number.isSafeInteger(before?.version) ? before.version : 0
   const text = String(memo || '').trim().slice(0,1000)
   if (!text) return {state:'no_memo'}
+  // Walkie answers 409 for a changed version or a reused client_id with other
+  // content (message-work.ts updateMessageWork). Neither is resent: the read
+  // below decides, and an ACK with a memo found there stands as written.
   try {
     await $.mcp.call(ack.server,'walkie_messages_work_update',{conversation_id:ack.conversation_id,
       message_id:ack.message_id,state:'ack',version,client_id:ack.client_id,memo:text})
@@ -2987,15 +3014,16 @@ export async function writeHostAck($,ack,memo) {
   const after = await ownWorkRow($,ack)
   return ackNoted(after) ? {state:'written',version:after.version ?? null} : {state:'unconfirmed'}
 }
+// 166788 H1: "읽기 실패 또는 미기록이면 공개 전송·processed 처리하지 않으며, 1회
+// 재확인 뒤에도 같으면 메인에 원문 1회 인계". A read that throws is the same
+// as an ACK that was not read back: both are checked once more.
 async function requireAck($,actor,event,memo) {
   const ack = ackRequirement(event)
   if (!ack) return
   let outcome
   try { outcome = await writeHostAck($,ack,memo) }
   catch (error) {
-    try { $.ui.log('Ciel side: ACK read-back for '+event.receipt_id.slice(0,12)+' unavailable ('
-      +line(String(error?.message || error),160)+'); not refused',{to:'debug'}) } catch {}
-    return
+    outcome = {state:'unconfirmed',read_error:line(String(error?.message || error),160)}
   }
   event.ack_outcome = {target:{conversation_id:ack.conversation_id,message_id:ack.message_id},...outcome,
     ...(outcome.state === 'written' || outcome.state === 'present' ? {verified_at:Date.now()/1000} : {})}
@@ -3003,7 +3031,13 @@ async function requireAck($,actor,event,memo) {
   if (outcome.state === 'no_memo') throw new Error('side ACK required: ACK와 note를 먼저 등록하십시오 (ack_memo missing for'
     +' message '+ack.message_id+' in conversation '+ack.conversation_id+')')
   throw new Error('side ACK unconfirmed: host ACK on message '+ack.message_id+' in conversation '
-    +ack.conversation_id+' was not read back')
+    +ack.conversation_id+(outcome.read_error ? ' could not be read ('+outcome.read_error+')' : ' was not read back'))
+}
+// The one re-check H1 allows: a read that answers, and an ACK with a memo in it.
+async function ackRecheck($,event) {
+  const ack = ackRequirement(event)
+  if (!ack) return true
+  try { return await ackRecorded($,ack) } catch { return false }
 }
 // Andy 2026-11-27 (#162105, n2892): Eric reported that SSH card 162105 was
 // already approved. n2892 waited on exactly that approval and carried a
@@ -3206,8 +3240,12 @@ export async function completeSide($,e) {
       // more; if it still is not there, nothing is posted or committed and the
       // original goes to main once (H1: never post without a verified ACK).
       if (shortfalls.some(text => /side ACK unconfirmed/.test(text))) {
-        const again = await (async () => { try { return await ackRecorded($,ackRequirement(event)) } catch { return false } })()
-        if (!again) throw new Error('host ACK unconfirmed after a re-check; '+shortfalls.join('; '))
+        if (!await ackRecheck($,event)) {
+          // H1: nothing is posted or committed. The decision is not lost: it
+          // rides with the original to main (side_forward), which decides.
+          try { event.held_decision = line(JSON.stringify(routerDecision(event,proposal.decision)),4000) } catch {}
+          throw new Error('host ACK unconfirmed after a re-check; '+shortfalls.join('; '))
+        }
         event.ack_outcome = {...(event.ack_outcome || {}),state:'written',verified_at:Date.now()/1000}
         shortfalls.splice(0,shortfalls.length,...shortfalls.filter(text => !/side ACK unconfirmed/.test(text)))
       }
@@ -3235,7 +3273,8 @@ export async function completeSide($,e) {
     // replaying it duplicates those posts (observed 2026-11-07: three extra
     // ACK/reply pairs). Only a turn that errored is retried.
     await recordFailure($,actor,event,e.reason === 'error' ? await sideTurnError($,actor)
-      : e.reason === 'answer' ? 'invalid_answer' : e.reason || 'invalid_answer', reason)
+      : e.reason === 'answer' ? 'invalid_answer' : e.reason || 'invalid_answer', reason,
+      typeof event.held_decision === 'string' && event.held_decision ? {held_decision:event.held_decision} : {})
   }
   actor.resolved = false
   // One event, one agent. TaskStop removes the in-process teammate instead of

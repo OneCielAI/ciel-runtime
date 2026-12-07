@@ -509,6 +509,10 @@ def _record_failure(inbox, receipt_id, generation, row, prior, failure,
         'quarantined': quarantined,
         'typed': bool(outcome),
         'retryable': not permanent and not (hopeless and (billing or prior.get('category') == 'billing_error')),
+        # 166788 H1: a decision held back because its ACK could not be
+        # verified is not lost; main gets it beside the original (side_forward).
+        **({'held_decision': failure['held_decision'][:4000]}
+           if isinstance(failure.get('held_decision'), str) and failure['held_decision'].strip() else {}),
         # Why the host refused a completed turn (observed 2026-11-07: a
         # valid #116841 decision quarantined with no recorded cause).
         **({'reason': reason} if reason else {}),

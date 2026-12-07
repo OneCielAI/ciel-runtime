@@ -18,7 +18,6 @@ KINDS = ('status', 'info', 'request', 'clarify')
 KIND_FOR_ACTION = {'clarify': 'clarify', 'create': 'request', 'update': 'request', 'prioritize': 'request'}
 FIELDS = {'action', 'kind', 'item_id', 'summary', 'reply', 'note', 'title', 'priority', 'queue_position', 'release_waits', 'time_limit',
           'relay', 'ask_main', 'no_reply', 'complaint', 'refs', 'fork_answers', 'stall_notices'}
-NO_QUEUE = '큐에 등록하지 않았습니다.'
 MAX_RELEASES = 100
 # Answers to forks parked on a question (user 2026-11-23): the side quotes a
 # decision already recorded (board progress, approval, thread reply) and the
@@ -462,29 +461,6 @@ def validate(decision, *, source_has_ids=False, strict_releases=False):
     return decision
 
 
-def outcome_text(result, priority=None):
-    """The host-owned last line of the source reply, from committed state only.
-
-    ``priority`` is the effective priority when it differs from the canonical
-    board value: an activated P0 is stored as P1 (Walkie 134499, 2026-11-16:
-    the reply read "P1" for a P0 the host had just activated).
-    """
-
-    if result['action'] in ('answer', 'clarify'):
-        # 166788 H2 (Daniel 167049): the public reply carries only what the
-        # side wrote for the person; "not queued" is host bookkeeping.
-        return ''
-    queue = result.get('queue') or {}
-    verb = '등록' if result['action'] == 'create' else '갱신'
-    shown = priority or queue.get('priority')
-    head = f"{result['item_id']} {verb}" + (f" · {shown}" if shown else '')
-    if queue.get('state') == 'active':
-        return head + ' · 현재 진행 중인 항목입니다.'
-    if queue.get('state') == 'queued':
-        return head + f" · 대기 {queue['position']}번째 (앞 {queue['ahead']}건)."
-    return head + '.'
-
-
 MAX_SIDE_REVIEWS = 50
 
 
@@ -856,16 +832,17 @@ def apply(store, receipt_id, decision, expected_version, *, main_reply=False, ob
         if effective_kind:
             # The receipt ACK and the understanding were already sent (user
             # requirement 2026-11-17); the final reply is the result alone, with
-            # no second "ACK —". The committed outcome, never the model's guess,
-            # closes it.
+            # no second "ACK —". 166788 H2 (Daniel 167049): the public reply
+            # carries only what the side wrote for the person. The committed
+            # queue place, priority and P0 outcome stay on the receipt (result
+            # queue/priority/p0) and main's notices, never in the public text.
             text = decision['reply'].rstrip()
             if unreleased:
                 # Do not publish the actor's claim of release when the board refused it.
                 confirmed = ', '.join(wait['id'] for wait in released) or '없음'
                 held = '; '.join(f"{wait['id']} ({wait['reason']})" for wait in unreleased)
                 text = f'대기 해제 확인: {confirmed}. 해제되지 않은 대기: {held}.'
-            outcome = outcome_text(result, priority='P0' if already_p0 else None)
-            result['final_text'] = text + '\n\n' + outcome if outcome else text
+            result['final_text'] = text
         if asks_main and not main_reply:
             result['ask_main'] = True
             if complaint:

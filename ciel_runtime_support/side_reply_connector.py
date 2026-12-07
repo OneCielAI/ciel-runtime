@@ -250,6 +250,29 @@ def source_status_plan(config, route, original, receipt_id, item_id):
             'complete_key': phase_client_id(receipt_id, 'completed')}
 
 
+def answer_completion_plan(config, route, original, receipt_id, target):
+    """166788 H6: the completed status a pure answer owes once its reply is sent.
+
+    ``target`` is the message the host ACKed and read back (work_ack_target).
+    The status goes on that message, after that ACK, with the event's own
+    completed key; nothing is planned without a verified ACK target.
+    """
+    if not isinstance(target, dict):
+        return None
+    conversation, message = target.get('conversation_id'), target.get('message_id')
+    if (not isinstance(conversation, str) or not _UUID.fullmatch(conversation)
+            or _walkie_id(message) is None):
+        return None
+    binding = binding_for(config, route, original)
+    if not binding or binding.get('preset') != 'walkie' or not _walkie_event(original):
+        return None
+    return {'adapter': 'walkie', 'server': binding['server'],
+            'target': {'conversation_id': conversation, 'message_id': _walkie_id(message)},
+            'memo': None, 'after_ack': True,
+            'ack_key': phase_client_id(receipt_id, 'processing_ack'),
+            'complete_key': phase_client_id(receipt_id, 'completed')}
+
+
 def is_receipt_ack(original):
     """Whether a Walkie event is a Ciel receipt ACK, not a new request.
 

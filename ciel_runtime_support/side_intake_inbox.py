@@ -129,6 +129,14 @@ def _source_bounded(row: dict[str, Any]) -> dict[str, int] | None:
     return {'omitted_replies': omitted} if type(omitted) is int and omitted > 0 else None
 
 
+def _ack_target_text(value: Any) -> str | None:
+    """The message the host ACKed, as "<conversation>/<message>", or None."""
+    if not isinstance(value, dict):
+        return None
+    conversation, message = value.get('conversation_id'), value.get('message_id')
+    return f'{conversation}/{message}' if isinstance(conversation, str) and isinstance(message, str) else None
+
+
 def _retry_pins(row: dict[str, Any]) -> dict[str, Any]:
     """The exact-attempt pins a person-confirmed notice or reply retry must send
     back (one-way refs and counts, never an attempt id)."""
@@ -756,6 +764,13 @@ class SideIntakeInbox:
             'operator_discarded': True if failure.get('operator_discarded') else None,
             'handoff': result.get('handoff'),
             'external_ack': row.get('external_ack', 'not_sent'),
+            # 166788 H5: each observation kept apart (side_reply_outbox,
+            # side_notice, side_intake_mcp._work_ack).
+            'work_ack_target': _ack_target_text(result.get('work_ack_target')),
+            'ack_verified_at': result.get('ack_verified_at'),
+            'public_reply_message_id': result.get('public_reply_message_id'),
+            'main_forward_at': row.get('main_forward_at'),
+            'completed_at': (row.get('source_status') or {}).get('completed_at'),
             'released_waits': redact_public(result.get('released_waits') or [], string_limit=500),
             'recap': _event_recap(row.get('text')),
         }

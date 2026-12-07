@@ -21,13 +21,14 @@ const row=(agent,history)=>({agent_id:agent,display_name:agent===SELF?'Andy Ai':
  memo:history.at(-1)?.state==='ack' ? history.at(-1).memo ?? null : null,history})
 // 166788: Walkie names the ACK target in agent_context.work_ack; for an approval
 // decision with a note it is the note message, not the event's own message.
-function run(label,{guidance=GUIDANCE,work=null,readbackFails=false,expires=false,workAck=null,dropWrite=false}={}){
+function run(label,{guidance=GUIDANCE,work=null,readbackFails=false,expires=false,workAck=null,dropWrite=false,
+ readbackThrowsAfter=null,conflictWith=null}={}){
  let expired=expires
  const calls=[],sends=[],spawns=[],logs=[],writes=[]
  // A live Walkie: the host's messages.work.update lands in this agent's row.
  let mine=[]
  const rows=()=>work ? work(sends.length) : [row(OTHER,[{state:'ack',version:1,at:'z',memo:'other'}]),...(mine.length ? [row(SELF,mine)] : [])]
- let receipt=0
+ let receipt=0,reads=0
  const hostStore=new Map()
  const $={
   state:{get:async ref=>{const held=hostStore.get(ref.plugin+'/'+ref.key);return {value:held?structuredClone(held.value):undefined,version:held?.version||0}},
@@ -41,11 +42,17 @@ function run(label,{guidance=GUIDANCE,work=null,readbackFails=false,expires=fals
    if(server==='walkie'&&name==='walkie_read_messages') return text({messages:[root]})
    if(server==='walkie'&&name==='walkie_identity') return text({user:{id:SELF,display_name:'Andy Ai',principal_type:'agent'},company_id:'c'})
    if(server==='walkie'&&name==='walkie_call_tool'&&args?.operation_id==='messages.work.get'){
+    reads++
     if(readbackFails) return {isError:true,content:[{type:'text',text:'walkie unavailable'}]}
+    // The read answers first, then fails (connection lost): proves nothing.
+    if(readbackThrowsAfter!==null&&reads>readbackThrowsAfter) throw new Error('walkie read lost')
     // walkie_call_tool wraps the operation result in MCP content.
     return text({content:[{type:'text',text:JSON.stringify(rows())}]})}
    if(server==='walkie'&&name==='walkie_messages_work_update'){
     writes.push(args)
+    // Walkie 409 (message-work.ts): another writer (main) put its ACK with a
+    // memo there first; this write changes nothing and is refused.
+    if(conflictWith){mine=[...mine,conflictWith];return {isError:true,content:[{type:'text',text:'409 Work status changed; read the current version'}]}}
     if(!dropWrite) mine=[...mine,{state:args.state,version:args.version+1,at:'w',memo:args.memo ?? null}]
     return text({state:args.state,version:args.version+1})}
    if(server==='walkie'&&name==='walkie_call_tool') return text([])
@@ -111,7 +118,8 @@ async function scenario(label,answers,options){
   readbacks:calls.filter(c=>c.name==='walkie_call_tool'&&c.args?.operation_id==='messages.work.get')
    .map(c=>c.args.arguments),
   resolves:calls.filter(c=>c.name==='work_side_resolve').length,
-  failures:calls.filter(c=>c.name==='work_side_fail').map(c=>({category:c.args.category,reason:c.args.reason}))}
+  failures:calls.filter(c=>c.name==='work_side_fail').map(c=>({category:c.args.category,reason:c.args.reason,
+   held:c.args.held_decision ?? null}))}
 }
 // No ACK of this agent yet (another agent's ACK does not count): one correction
 // naming the ACK, the actor ACKs, and the second answer commits.
@@ -149,4 +157,11 @@ await scenario('work_ack_not_required',[memoed],{workAck:{required:false,message
 await scenario('host_ack_unconfirmed',[memoed],{dropWrite:true})
 // Missing memo: one correction asking only for ack_memo (no direct write), then the memo commits.
 await scenario('memo_after_correction',[good,memoed])
+// 166788 G1: the read-back throws after the write. That is the same as an ACK
+// not read back: one re-check, then nothing posted or committed; the decision
+// goes to main with the original instead of being dropped.
+await scenario('host_ack_read_throws',[memoed],{readbackThrowsAfter:1})
+// 166788 G5: Walkie answers 409 because main ACKed with a memo first. The host
+// re-reads, takes that ACK as present, and writes once only.
+await scenario('host_ack_conflict_present',[memoed],{conflictWith:{state:'ack',version:1,at:'m',memo:'메인이 먼저 확인'}})
 console.log(JSON.stringify(out))

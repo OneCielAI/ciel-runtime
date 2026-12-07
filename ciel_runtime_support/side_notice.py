@@ -218,6 +218,10 @@ def record(inbox, receipt_id, state, attempt_id, *, owner_nonce=None, receipt=No
         notice.update(state=state, updated_at=time.time())
         if receipt is not None:
             notice['receipt'] = receipt
+        if state == 'appended' and not row.get('main_forward_at'):
+            # 166788 H5: when this event's main-only notice (a failed event's
+            # original, ask_main, relay, released wait) reached main.
+            row['main_forward_at'] = notice['updated_at']
         _save(inbox, receipt_id, row)
         _issuing(inbox, receipt_id, None)
         from .side_forward import is_forward

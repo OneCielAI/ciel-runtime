@@ -34,6 +34,11 @@ TEXTS: dict[str, str] = {
     'guard_refused_reason': '요청에 필요한 현재 상태 조건이 충족되지 않았습니다. 원래 오류의 조건을 먼저 확인하십시오.',
     'guard_refused_recovery': 'work_status 또는 work_parallel_status에서 현재 단계·승인·대기·리스·버전을 확인하십시오. 리스 복구가 필요하면 fork_diagnose가 제시한 다음 액션과 필수 인자를 따르십시오. 이 안내는 실행 승인이 아닙니다.',
     'side_source_registered_memo': 'Work 보드에 {item_id} 항목으로 등록했습니다. 업무 자체의 완료를 뜻하지 않습니다.',
+    # 166788 H1: the decision a side actor made but the host did not commit,
+    # because the Walkie ACK could not be verified after one re-check. Main
+    # gets it beside the original; nothing was posted or committed.
+    'side_forward_held_decision': ('호스트가 원본의 ACK를 다시 읽어 확인하지 못해 아래 사이드 결정을 커밋하지도 공개하지도 '
+                                   '않았습니다. 판단 참고용입니다: {decision}'),
     # 166788 (Daniel 167049; self-repair 170277/170607): the side actor cannot
     # write to Walkie (ciel-work-gate SIDE_WALKIE_READS), so the ACK it was told
     # to send never happened. The actor now puts its one-line ACK memo in the

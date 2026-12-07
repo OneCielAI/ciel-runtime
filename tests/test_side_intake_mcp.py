@@ -662,9 +662,8 @@ class SideMcpTests(unittest.TestCase):
             root = next(node for node in self.store.read()['nodes'] if node['id'] == item)
             self.assertEqual(('P1', 'P0', 'P0'), (root['priority'], p0_store(ledger).effective_priority(self.identity, root),
                                                  result['priority']))
-            outcome = result['final_text'].rsplit('\n', 1)[-1]
-            self.assertTrue(outcome.startswith(step + ' 갱신 · P0 · '), outcome)
-            self.assertNotIn('P1', outcome)
+            # 166788 H2: the P0 is the receipt's priority; the public reply is the side's text.
+            self.assertEqual('Recorded the correction', result['final_text'])
             self.assertFalse(result['execution_approved'])
         self.assertEqual(1, len(p0_store(ledger).read()['clears']), 'already P0: no second activation')
 
@@ -886,8 +885,9 @@ class SideMcpTests(unittest.TestCase):
         self.assertEqual(('P0', 'not_required'), (data['priority'], data['handoff']))
         # Walkie 134499 (2026-11-16): the reply's last line read "P1" for the
         # P0 just activated. The readback states the effective priority.
-        self.assertIn(item + ' 갱신 · P0 ·', data['final_text'])
-        self.assertNotIn(' · P1 ', data['final_text'])
+        # 166788 H2 keeps the effective priority on the receipt, out of the public reply.
+        self.assertEqual(('P0', 'P0'), (data['priority'], data['p0']['effective_priority']))
+        self.assertEqual('Raised', data['final_text'])
 
     def test_side_p0_activation_failure_is_stated_in_the_reply(self):
         from unittest.mock import patch
@@ -904,7 +904,9 @@ class SideMcpTests(unittest.TestCase):
         with patch('ciel_runtime_support.side_intake_mcp._activate_side_p0',
                    return_value={'root_id': item, 'error': 'ledger unavailable'}):
             data = json.loads(self.invoke('work_side_resolve', args, host)['text'])['result']
-        self.assertTrue(data['final_text'].endswith('\nP0 적용 실패: ledger unavailable'), data['final_text'])
+        # 166788 H2: the failure is the receipt's (and main's notice), not a public tail.
+        self.assertEqual('ledger unavailable', data['p0']['error'])
+        self.assertEqual('Raised', data['final_text'])
 
     def test_refused_answer_keeps_its_reason_and_is_never_replayed(self):
         event=json.loads(self.invoke('work_side_claim',{'owner':'actor'})['text'])['claim']

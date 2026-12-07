@@ -1,0 +1,70 @@
+{
+ "walkie_events": [
+  {
+   "key": "256a28fd-f1c3-443a-9782-19405288a8d3/172058",
+   "client_id": "c11a6c35-b128-42fb-8bb6-2878ee87d1fa",
+   "state": "ack",
+   "version": 1,
+   "memo": "export 완료 여부 문의로 이해했고 상태를 확인해 답합니다"
+  },
+  {
+   "key": "256a28fd-f1c3-443a-9782-19405288a8d3/172058",
+   "client_id": "ca35d686-1e36-412c-ad48-581588faf382",
+   "state": "completed",
+   "version": 2,
+   "memo": null
+  }
+ ],
+ "walkie_sent": [
+  {
+   "id": "172099",
+   "text": "export가 끝났는지 묻는 상태 문의입니다.\n\nexport는 10:00에 끝났습니다.",
+   "reply_to": "172036"
+  }
+ ],
+ "walkie_calls": [
+  "walkie_identity",
+  "walkie_call_tool:messages.work.get",
+  "walkie_messages_work_update",
+  "walkie_call_tool:messages.work.get",
+  "walkie_send_message",
+  "walkie_identity",
+  "walkie_call_tool:messages.work.get",
+  "walkie_messages_work_update",
+  "walkie_call_tool:messages.work.get"
+ ],
+ "receipt": {
+  "stage": "processed",
+  "delivery": "submitted",
+  "final_text": "export는 10:00에 끝났습니다.",
+  "work_ack_target": {
+   "conversation_id": "256a28fd-f1c3-443a-9782-19405288a8d3",
+   "message_id": "172058"
+  },
+  "ack_state": "written",
+  "ack_verified_at": 1796629293.683,
+  "public_reply_message_id": "172099",
+  "source_status": {
+   "plan": {
+    "adapter": "walkie",
+    "server": "walkie",
+    "target": {
+     "conversation_id": "256a28fd-f1c3-443a-9782-19405288a8d3",
+     "message_id": "172058"
+    },
+    "memo": null,
+    "after_ack": true,
+    "ack_key": "18f992b0-a18b-4189-a526-e9ae4f2e37b2",
+    "complete_key": "ca35d686-1e36-412c-ad48-581588faf382"
+   },
+   "phase": "completed",
+   "state": "submitted",
+   "attempt_id": "c978a4435734476e85b911d594795b08",
+   "checks": 1,
+   "completed_at": 1796629294.331614
+  },
+  "side_failure": null
+ },
+ "side_model_calls": 1,
+ "guard_unchanged": true
+}

@@ -91,9 +91,14 @@ class SideAckGateTests(unittest.TestCase):
         row = self.result['expired_before_prepare']
         self.assertEqual(([], 1, []), (row['sends'], row['resolves'], row['failures']))
 
-    def test_an_unavailable_readback_does_not_block_the_decision(self):
+    def test_an_unreadable_ack_posts_and_commits_nothing_and_hands_the_decision_to_main(self):
+        # 166788 H1/G1: "읽기 실패 ... 공개 전송·processed 처리하지 않으며, 1회 재확인
+        # 뒤에도 같으면 메인에 원문 1회 인계". The decision rides with the original.
         row = self.result['readback_unavailable']
-        self.assertEqual(([], 1, []), (row['sends'], row['resolves'], row['failures']))
+        self.assertEqual(([], 0), (row['writes'], row['resolves']))
+        self.assertEqual(1, len(row['failures']))
+        self.assertIn('could not be read', row['failures'][0]['reason'])
+        self.assertIn('"action":"create"', row['failures'][0]['held'])
 
     # 166788 H1 (Daniel 167049): the host writes the ACK the actor cannot.
     def test_the_host_writes_the_first_ack_with_the_actors_memo_and_reads_it_back(self):
@@ -125,6 +130,23 @@ class SideAckGateTests(unittest.TestCase):
         self.assertEqual(0, row['resolves'])
         self.assertEqual(1, len(row['failures']))
         self.assertIn('host ACK unconfirmed', row['failures'][0]['reason'])
+        # Not dropped: main gets the decision beside the original.
+        self.assertIn('"title":"CSV export"', row['failures'][0]['held'])
+
+    def test_a_read_that_throws_after_the_write_is_rechecked_then_handed_to_main(self):
+        row = self.result['host_ack_read_throws']
+        self.assertEqual(1, len(row['writes']), 'written once, never blindly resent')
+        self.assertEqual((0, 1), (row['resolves'], len(row['failures'])))
+        self.assertIn('host ACK unconfirmed after a re-check', row['failures'][0]['reason'])
+        self.assertTrue(row['failures'][0]['held'])
+
+    def test_a_409_from_a_concurrent_ack_with_memo_counts_as_present(self):
+        # 166788 G5: Walkie answers 409 (version changed); the ACK main left
+        # first is read back and stands. One write, no loop, the decision commits.
+        row = self.result['host_ack_conflict_present']
+        self.assertEqual(1, len(row['writes']))
+        self.assertEqual((1, []), (row['resolves'], row['failures']))
+        self.assertEqual('written', row['resolveAck']['state'])
 
     def test_a_memo_given_after_the_correction_is_written_then_commits(self):
         row = self.result['memo_after_correction']

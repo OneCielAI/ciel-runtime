@@ -45,7 +45,8 @@ class SideDecisionTests(unittest.TestCase):
         # is the result alone, never a second "ACK —" (user requirement 2026-11-17).
         self.assertTrue(created['final_text'].startswith('The answer'))
         self.assertNotIn('ACK', created['final_text'])
-        self.assertIn(created['item_id'] + ' 등록 · P2 · 대기 1번째 (앞 0건).', created['final_text'])
+        # 166788 H2: the queue place stays on the receipt, not in the public reply.
+        self.assertEqual('The answer', created['final_text'])
 
     def test_existing_request_can_update_priority_and_queue_place_atomically(self):
         doc, active = self.store.transaction(lambda d: tree.add_node(d, None, 'active'))
@@ -57,7 +58,7 @@ class SideDecisionTests(unittest.TestCase):
         self.assertEqual(active, self.store.read()['active_root'])
         self.assertEqual([first, last, target], [n['id'] for n in tree.queued_roots(self.store.read())])
         self.assertEqual(('P1', 3, 2), (result['priority'], result['queue']['position'], result['queue']['ahead']))
-        self.assertIn(target + ' 갱신 · P1 · 대기 3번째 (앞 2건).', result['final_text'])
+        self.assertEqual('The answer', result['final_text'])
 
     def test_create_rechecks_once_when_unfinished_goals_changed(self):
         from ciel_runtime_support.side_work_decision import WorkChanged, unfinished_digest
