@@ -1,0 +1,98 @@
+{
+  "scratch": "<isolated-temp>",
+  "source": "<worktree>",
+  "checks": {
+    "fork_running_with_slot": true,
+    "fork_turn_in_flight_at_exit": true,
+    "owner_dead_after_exit": true,
+    "lease_not_orphaned_while_away": true,
+    "resume_bound_same_session": true,
+    "no_orphan_release_for_lease": true,
+    "recovery_request_reached_fork": true,
+    "same_lease_submitted": true,
+    "same_host_id": true,
+    "same_workspace": true,
+    "no_second_generation_lease": true,
+    "guard_unchanged": true
+  },
+  "session_id": "claude:9ad32d64-244b-414c-b7cc-35726eb47a6f",
+  "lease_before": {
+    "id": "ad10373275d343ab993de66d19003177",
+    "scope": "claude:9ad32d64-244b-414c-b7cc-35726eb47a6f",
+    "item_id": "n3",
+    "state": "running",
+    "slot": true,
+    "host_id": "a2b8480238d244608",
+    "agent_name": "work-auto-mxdcmdbx-eh0p8chg9e5",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-7e3cf1a9601128238ce3367c",
+    "owner_pid": 50908,
+    "owner_identity": true
+  },
+  "orphan_lines_phase1": [],
+  "owner_identity_after_exit": "",
+  "lease_after_exit": {
+    "id": "ad10373275d343ab993de66d19003177",
+    "scope": "claude:9ad32d64-244b-414c-b7cc-35726eb47a6f",
+    "item_id": "n3",
+    "state": "running",
+    "slot": true,
+    "host_id": "a2b8480238d244608",
+    "agent_name": "work-auto-mxdcmdbx-eh0p8chg9e5",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-7e3cf1a9601128238ce3367c",
+    "owner_pid": 50908,
+    "owner_identity": true
+  },
+  "lease_after": {
+    "id": "ad10373275d343ab993de66d19003177",
+    "scope": "claude:9ad32d64-244b-414c-b7cc-35726eb47a6f",
+    "item_id": "n3",
+    "state": "submitted",
+    "slot": false,
+    "host_id": "a2b8480238d244608",
+    "agent_name": "work-auto-mxdcmdbx-eh0p8chg9e5",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-7e3cf1a9601128238ce3367c",
+    "owner_pid": 50908,
+    "owner_identity": true
+  },
+  "lease_count_after": 1,
+  "orphan_lines_after": [],
+  "stub_events": [
+    {
+      "fork": false,
+      "recovery": false,
+      "at": 1796652685.9634962,
+      "marker_present": false,
+      "ack_present": false
+    },
+    {
+      "fork": false,
+      "recovery": false,
+      "at": 1796652686.2214556,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": false,
+      "recovery": false,
+      "at": 1796652686.4387612,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796652688.3058114,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": true,
+      "at": 1796652761.1275115,
+      "marker_present": true,
+      "ack_present": false
+    }
+  ],
+  "success": true,
+  "fork_in_flight": true
+}

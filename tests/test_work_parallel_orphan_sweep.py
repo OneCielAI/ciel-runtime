@@ -71,6 +71,39 @@ class OrphanSweepTests(unittest.TestCase):
             self.assertTrue(leases[ident]["slot"], ident)
         self.assertEqual([], result["kept"])
 
+    def test_running_worker_of_a_served_conversation_keeps_exact_lease_for_restart_recovery(self):
+        # 2026-12-07 (Andy n3145/n3364): /exit kills the recorded owner by
+        # design. The launch sweep orphaned both running leases before the new
+        # host's restart recovery could resume them, and the pump started a
+        # fresh generation in a new worktree.
+        self.router("9505-a", "claude", "a", 21)
+        served = self.reserve("served-running", "claude:a", owner={"session_pid": 11, "identity": "birth-11"})
+        unserved = self.reserve("unserved-running", "claude:ended", owner={"session_pid": 11, "identity": "birth-11"})
+        scopes = sweep_module.live_router_scopes(self.root, {11: "", 21: "router-live"}.get)
+        with patch("ciel_runtime_support.work_parallel_mcp.process_identity", {11: "", 21: "router-live"}.get):
+            result = sweep_module.sweep(self.store, scopes, _orphan_preview)
+        self.assertEqual([unserved], [row["lease_id"] for row in result["released"]])
+        leases = self.store.read()["leases"]
+        self.assertEqual(("running", True, "host-served-running"),
+                         (leases[served]["state"], leases[served]["slot"], leases[served]["host_id"]))
+        self.assertEqual("orphaned", leases[unserved]["state"])
+
+    def test_live_scopes_include_the_launching_routers_flat_instance_directory(self):
+        # An isolated layout keeps the router instance at the config root
+        # (runtime_paths: ROUTER_INSTANCE_DIR == CONFIG_DIR), and a launch
+        # replaces the router before the launch sweep: router.pid already names
+        # the new live router while compaction-scope.json still names the
+        # conversation the previous router served — the one this relaunch
+        # continues. The sweep must see that conversation as served.
+        (self.root / "compaction-scope.json").write_text(
+            json.dumps({"runtime": "claude", "session_id": "continued"}), encoding="utf-8")
+        (self.root / "router.pid").write_text("31", encoding="utf-8")
+        scopes = sweep_module.live_router_scopes(self.root, {31: "router-live"}.get,
+                                                 current_instance_dir=self.root)
+        self.assertEqual({"claude:continued"}, scopes)
+        self.assertEqual(set(), sweep_module.live_router_scopes(self.root, {31: ""}.get,
+                                                                 current_instance_dir=self.root))
+
     def test_dead_parked_worker_keeps_exact_lease_for_resume(self):
         leases = {}
         for name, pid in (("dead", 11), ("live", 12), ("unknown", 13), ("legacy", None)):

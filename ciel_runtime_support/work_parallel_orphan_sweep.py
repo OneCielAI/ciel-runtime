@@ -13,6 +13,13 @@ the orphans the operator preview would release on its own evidence:
 - ``legacy_no_owner``: a lease an older build wrote without an owner record,
   only when no running router serves that lease's conversation.
 
+A running or parked lease of a conversation a router still serves is never
+finished here. Its recorded owner is the launcher of the previous claude.exe,
+which is dead by design after /exit; the new host's restart recovery
+(parallelRecoverWorkers) resumes that exact lease. Terminating it first left a
+fresh generation in a new worktree instead (recorded twice: 2026-11-20 and
+2026-12-07). Dead-owner leases of conversations no router serves still release.
+
 Live and unknown owners are kept, and so is any lease the ledger refuses to
 release (a submitted result waiting for its review). A failure never blocks
 the launch; it is only counted.
@@ -44,19 +51,31 @@ LEGACY_OBSERVATION = {"owner_state": "legacy_no_owner", "host_dead": True,
                       "scope_board_missing": True, "pid_absent": True}
 
 
-def live_router_scopes(config_dir: Path, process_identity: Callable[[int], str | None]) -> set[str]:
+def live_router_scopes(config_dir: Path, process_identity: Callable[[int], str | None],
+                       *, current_instance_dir: Path | None = None) -> set[str]:
     """Conversations served by a router process that is not positively dead.
 
     A router instance directory holds ``router.pid`` and the conversation it
     serves in ``compaction-scope.json``. An unreadable pid or an unknown
     process counts as live, so a doubtful scope keeps its leases.
+
+    A launch replaces its router before the launch sweep runs, and the new
+    router process rewrites ``router.pid`` at startup. The scope file it
+    inherits still names the conversation the previous router served until the
+    next ``bind()`` — exactly the conversation a plain relaunch or a
+    ``--continue``/``--resume`` continues. The launching (or any running)
+    router must therefore see its own instance directory even when an isolated
+    layout keeps it at the config root instead of ``router-instances/<id>``.
     """
     scopes: set[str] = set()
-    base = Path(config_dir) / "router-instances"
+    config_dir = Path(config_dir)
+    instances: list[Path] = []
     try:
-        instances = [path for path in base.iterdir() if path.is_dir()]
+        instances = [path for path in (config_dir / "router-instances").iterdir() if path.is_dir()]
     except OSError:
-        return scopes
+        pass
+    if current_instance_dir is not None:
+        instances.append(Path(current_instance_dir))
     for instance in instances:
         try:
             scope = json.loads((instance / "compaction-scope.json").read_text(encoding="utf-8"))
@@ -91,8 +110,14 @@ def sweep(store: Any, live_scopes: set[str], preview: Callable[[Any], dict[str, 
         def awaiting_resume(item):
             lease = leases.get(item["lease_id"]) or {}
             # An absent launcher is not evidence that the native fork cannot
-            # resume. A parked worker already holds no execution slot.
-            return lease.get("state") == "waiting_input" and not lease.get("slot") and lease.get("host_id")
+            # resume. A parked worker already holds no execution slot. A running
+            # worker holds one, but while a router still serves the
+            # conversation its new host resumes that exact lease; terminating
+            # it first made the restart recovery see only orphaned leases.
+            if lease.get("state") == "waiting_input" and not lease.get("slot") and lease.get("host_id"):
+                return True
+            return (lease.get("state") == "running" and lease.get("slot") and lease.get("host_id")
+                    and item["scope"] in live_scopes)
 
         row = next((item for item in current["leases"] if item["lease_id"] not in tried
                     and not awaiting_resume(item) and (
@@ -136,10 +161,11 @@ def sweep_at_launch(log: Callable[[str, str], Any]) -> dict[str, int]:
     released here leaves exactly such halves behind.
     """
     try:
-        from .runtime_paths import CONFIG_DIR
+        from .runtime_paths import CONFIG_DIR, ROUTER_INSTANCE_DIR
         from .work_parallel_mcp import _orphan_preview, ledger, process_identity
         store = ledger()
-        result = sweep(store, live_router_scopes(Path(CONFIG_DIR), process_identity),
+        result = sweep(store, live_router_scopes(Path(CONFIG_DIR), process_identity,
+                                                 current_instance_dir=Path(ROUTER_INSTANCE_DIR)),
                        lambda current: _orphan_preview(current, include_dead_parked=True))
     except Exception as error:  # noqa: BLE001 - a sweep failure must not block the launch
         log("WARN", f"work_orphan_sweep_failed error={type(error).__name__}")
