@@ -210,8 +210,18 @@ class StallWatchMcpTests(unittest.TestCase):
 
     def test_a_stalled_fork_is_checked_and_main_is_told_once(self):
         from unittest.mock import patch
+
+        _original_tick = gate.tick_event
+
+        def _manual_fixture(*a, **kw):
+            result = _original_tick(*a, **kw)
+            for event in result["events"]:
+                event["event_key"] = "gate-check:manual:" + event["event_key"][11:]
+            return result
+
         with patch("ciel_runtime_support.work_parallel_mcp.ledger", return_value=self.ledger), \
-                patch("ciel_runtime_support.work_parallel_mcp.finalization", return_value=self.reviews):
+                patch("ciel_runtime_support.work_parallel_mcp.finalization", return_value=self.reviews), \
+                patch.object(gate, "tick_event", side_effect=_manual_fixture):
             queued = json.loads(self.invoke("work_side_gate_check", {"idle": True, "forks_running": 0})["text"])
             self.assertTrue(queued.get("queued"), queued)
             self.assertEqual(["L1"], queued["stalled"])
