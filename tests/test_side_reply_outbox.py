@@ -53,14 +53,16 @@ class SideReplyTests(unittest.TestCase):
             self.assertFalse(resumed['source_status']['send'])
             self.assertEqual('ack', resumed['source_status']['phase'])
             mark('submitted', resumed['attempt_id'])
-            done = prepare(root, identity, key, source_status=True)
-            self.assertEqual('completed', done['source_status']['phase'])
-            self.assertNotEqual(out['attempt_id'], done['attempt_id'])
+            # 166788 H6 (Daniel 167049): registering is not doing the work, so
+            # the source status stops at the ACK; no completed phase follows.
+            self.assertEqual([], pending(root, identity))
+            settled = prepare(root, identity, key, source_status=True)
+            self.assertEqual('submitted', settled['state'])
+            self.assertNotIn('source_status', settled)
+            row = SideIntakeInbox(root, identity)._load(key)['source_status']
+            self.assertEqual(('ack', 'submitted'), (row['phase'], row['state']))
             with self.assertRaisesRegex(Exception, 'stale source status attempt'):
                 mark('submitted', out['attempt_id'])
-            mark('submitted', done['attempt_id'])
-            self.assertEqual([], pending(root, identity))
-            self.assertNotIn('source_status', prepare(root, identity, key, source_status=True))
 
     def test_turn_investigation_reply_is_not_applicable(self):
         with tempfile.TemporaryDirectory() as raw:

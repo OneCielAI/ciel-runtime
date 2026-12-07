@@ -468,7 +468,7 @@ class SideMcpTests(unittest.TestCase):
         from ciel_runtime_support.side_review import SENT, UNSENT
         self.assertNotIn('not_applicable',SENT+UNSENT)
 
-    def test_new_contract_status_reply_says_no_queue_item(self):
+    def test_new_contract_status_reply_carries_no_queue_tail(self):
         event=self._claim()
         result=self.invoke('work_side_resolve',{'decision':{'action':'answer','kind':'status',
             'summary':'current state','reply':'현재 n1을 진행 중입니다.'},'expected_version':event['workload']['version']},
@@ -476,9 +476,33 @@ class SideMcpTests(unittest.TestCase):
              'work_digest':event['work_digest']})
         self.assertFalse(result['error'], result)
         result=json.loads(result['text'])
-        self.assertEqual('현재 n1을 진행 중입니다.\n\n큐에 등록하지 않았습니다.',result['result']['final_text'])
+        # 166788 H2: no host NO_QUEUE tail on the public reply.
+        self.assertEqual('현재 n1을 진행 중입니다.',result['result']['final_text'])
         self.assertIsNone(result['receipt']['item_id'])
         self.assertEqual([],self.store.read()['nodes'])
+
+    def test_host_verified_ack_is_recorded_on_the_receipt_apart_from_the_reply(self):
+        # 166788 H5 (Daniel 167049): target and read-back time of the host ACK.
+        event=self._claim()
+        ack={'target':{'conversation_id':'34886995-4a66-4527-a618-814e9cb0a5bf','message_id':'172058'},
+             'state':'written','verified_at':1796613000.5}
+        result=self.invoke('work_side_resolve',{'decision':{'action':'answer','kind':'status',
+            'summary':'current state','reply':'확인했습니다.','no_reply':True},'expected_version':event['workload']['version']},
+            {'token':'x'*40,'receipt_id':event['receipt_id'],'generation':event['generation'],
+             'work_digest':event['work_digest'],'work_ack':ack})
+        self.assertFalse(result['error'], result)
+        stored=SideIntakeInbox(self.root,self.identity)._load(event['receipt_id'])['result']
+        self.assertEqual(({'conversation_id':'34886995-4a66-4527-a618-814e9cb0a5bf','message_id':'172058'},
+                          'written',1796613000.5),
+                         (stored['work_ack_target'],stored['ack_state'],stored['ack_verified_at']))
+
+    def test_an_unverified_or_malformed_host_ack_is_not_recorded(self):
+        from ciel_runtime_support.side_intake_mcp import _work_ack
+        target={'conversation_id':'c','message_id':'1'}
+        for value in (None,'x',{'target':target,'state':'unconfirmed','verified_at':1.0},
+                      {'target':target,'state':'written'},{'target':{'conversation_id':'c','message_id':'x1'},
+                       'state':'written','verified_at':1.0}):
+            self.assertEqual({},_work_ack(value),value)
 
     def test_changed_create_is_released_once_for_fresh_deduplication(self):
         from ciel_runtime_support import work_plan_tree as tree

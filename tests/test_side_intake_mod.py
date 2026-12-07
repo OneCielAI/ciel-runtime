@@ -1237,7 +1237,8 @@ class SideModTests(unittest.TestCase):
         self.assertTrue(row['spawns'])
         for spawn in row['spawns']:
             instruction = spawn['prompt']['instruction']
-            for phrase in ('ACK + 메모', '원문', 'relay=true', 'ask_main=true',
+            # 166788: the actor gives "ACK 메모" (ack_memo) and the host writes the ACK.
+            for phrase in ('ACK 메모', 'ack_memo', '원문', 'relay=true', 'ask_main=true',
                            '새 작업 요청만', 'completed', 'Work 직접 변경', '메시지 ID와 핵심 요약'):
                 self.assertIn(phrase, instruction)
             self.assertNotIn('walkie_call_tool', instruction)

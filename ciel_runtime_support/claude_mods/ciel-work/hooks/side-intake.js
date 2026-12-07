@@ -2816,7 +2816,9 @@ async function commitProposal($,actor,event,proposal,sentVia,usage) {
     expected_version:proposal.expected_version,usage:usage || null},
     {receipt_id:event.receipt_id,generation:event.generation,
       work_digest:event.work_digest,
-      reported_sends:Array.isArray(sentVia) ? sentVia : []},actor.identity)
+      reported_sends:Array.isArray(sentVia) ? sentVia : [],
+      ...(event.ack_outcome?.verified_at ? {work_ack:{target:event.ack_outcome.target,state:event.ack_outcome.state,
+        verified_at:event.ack_outcome.verified_at}} : {})},actor.identity)
   display($,actor.identity,{side_inbox_receipts:[value.receipt]})
   // A create whose candidate set changed is returned to pending once. This
   // actor is done, but the receipt is not failed and sends no stale reply.
@@ -2913,14 +2915,24 @@ async function resumeSide($,identity,event) {
 // shows no ACK with a memo refuses; an unreadable status proves nothing.
 const ACK_GUIDANCE = /messages\.work\.update/
 const ACK_STATE = /state\s*=\s*["'“]?ack\b/i
-function ackRequirement(event) {
+// 166788 item 2 (Daniel 167049): Walkie names the message to ACK in
+// agent_context.work_ack ({required, message_id, conversation_id}); for an
+// approval, review or choice decision that is the person's note message
+// (e.g. 172036 approved with note 172058), not the request itself. Older
+// servers send no work_ack; the event's own message stays the target there.
+export function ackRequirement(event) {
   let data
   try { data = JSON.parse(String(event?.text || ''))?.data } catch { return null }
-  const guidance = data?.agent_context?.guidance
-  if (typeof guidance !== 'string' || !ACK_GUIDANCE.test(guidance) || !ACK_STATE.test(guidance)) return null
+  const agent = data?.agent_context
+  const workAck = agent?.work_ack && typeof agent.work_ack === 'object' ? agent.work_ack : null
+  const guidance = agent?.guidance
+  const guided = typeof guidance === 'string' && ACK_GUIDANCE.test(guidance) && ACK_STATE.test(guidance)
+  if (workAck ? workAck.required !== true : !guided) return null
   const spec = event?.source_read || {}
-  const conversation_id = String(data.conversation || data.conversation_id || spec.conversation_id || '')
-  const message_id = String(data.message_id ?? spec.target_message_id ?? '')
+  const conversation_id = String((workAck && workAck.conversation_id) || data.conversation || data.conversation_id
+    || spec.conversation_id || '')
+  const message_id = String((workAck && workAck.message_id != null ? workAck.message_id : null)
+    ?? data.message_id ?? spec.target_message_id ?? '')
   if (!WALKIE_UUID.test(conversation_id) || !messageId(message_id)) return null
   return {server:String(spec.server || 'walkie'),conversation_id,message_id,client_id:ackClientId(event.receipt_id)}
 }
@@ -2935,7 +2947,7 @@ function ackClientId(receipt) {
     +hex.slice(17,20)+'-'+hex.slice(20,32)
 }
 const walkieSelf = new Map()
-async function ackRecorded($,ack) {
+async function ownWorkRow($,ack) {
   let self = walkieSelf.get(ack.server)
   if (!self) {
     self = (await approvalReadWalkie($,ack.server,'walkie_identity',{}))?.user?.id
@@ -2946,22 +2958,52 @@ async function ackRecorded($,ack) {
     arguments:{conversation_id:ack.conversation_id,message_id:ack.message_id}})
   const rows = Array.isArray(value) ? value : value?.rows ?? value?.result
   if (!Array.isArray(rows)) throw new Error('messages.work.get rows malformed')
-  const own = rows.find(row => row?.agent_id === self)
-  const noted = entry => entry?.state === 'ack' && typeof entry.memo === 'string' && entry.memo.trim() !== ''
-  return Boolean(own && (noted(own) || (Array.isArray(own.history) && own.history.some(noted))))
+  return rows.find(row => row?.agent_id === self) || null
 }
-async function requireAck($,actor,event) {
+const notedAck = entry => entry?.state === 'ack' && typeof entry.memo === 'string' && entry.memo.trim() !== ''
+function ackNoted(own) {
+  return Boolean(own && (notedAck(own) || (Array.isArray(own.history) && own.history.some(notedAck))))
+}
+async function ackRecorded($,ack) { return ackNoted(await ownWorkRow($,ack)) }
+// 166788 H1 (Daniel 167049): the side actor cannot write to Walkie (the side
+// gate allows reads only), so the ACK the guidance asks for was never written
+// and the decision committed without it. The host writes it now, before the
+// decision commits or anything is posted: state "ack" with the actor's
+// ack_memo on the work_ack target, the event's own client_id (a retry reuses
+// it), even when this agent has no status there yet (version 0). An ACK with a
+// memo main or an earlier attempt already left stands. The write is confirmed
+// only by reading it back; a timeout may still have been applied, so it is
+// read, never blindly resent.
+export async function writeHostAck($,ack,memo) {
+  const before = await ownWorkRow($,ack)
+  if (ackNoted(before)) return {state:'present',version:before.version ?? null}
+  const version = Number.isSafeInteger(before?.version) ? before.version : 0
+  const text = String(memo || '').trim().slice(0,1000)
+  if (!text) return {state:'no_memo'}
+  try {
+    await $.mcp.call(ack.server,'walkie_messages_work_update',{conversation_id:ack.conversation_id,
+      message_id:ack.message_id,state:'ack',version,client_id:ack.client_id,memo:text})
+  } catch { /* Outcome unknown: the read below decides. */ }
+  const after = await ownWorkRow($,ack)
+  return ackNoted(after) ? {state:'written',version:after.version ?? null} : {state:'unconfirmed'}
+}
+async function requireAck($,actor,event,memo) {
   const ack = ackRequirement(event)
   if (!ack) return
-  let recorded
-  try { recorded = await ackRecorded($,ack) }
+  let outcome
+  try { outcome = await writeHostAck($,ack,memo) }
   catch (error) {
     try { $.ui.log('Ciel side: ACK read-back for '+event.receipt_id.slice(0,12)+' unavailable ('
       +line(String(error?.message || error),160)+'); not refused',{to:'debug'}) } catch {}
     return
   }
-  if (!recorded) throw new Error('side ACK required: ACK와 note를 먼저 등록하십시오 (messages.work.update state="ack"'
-    +' with memo on message '+ack.message_id+' in conversation '+ack.conversation_id+')')
+  event.ack_outcome = {target:{conversation_id:ack.conversation_id,message_id:ack.message_id},...outcome,
+    ...(outcome.state === 'written' || outcome.state === 'present' ? {verified_at:Date.now()/1000} : {})}
+  if (outcome.state === 'written' || outcome.state === 'present') return
+  if (outcome.state === 'no_memo') throw new Error('side ACK required: ACK와 note를 먼저 등록하십시오 (ack_memo missing for'
+    +' message '+ack.message_id+' in conversation '+ack.conversation_id+')')
+  throw new Error('side ACK unconfirmed: host ACK on message '+ack.message_id+' in conversation '
+    +ack.conversation_id+' was not read back')
 }
 // Andy 2026-11-27 (#162105, n2892): Eric reported that SSH card 162105 was
 // already approved. n2892 waited on exactly that approval and carried a
@@ -3144,7 +3186,7 @@ export async function completeSide($,e) {
         }
         if (!parsed) throw parseError
       }
-      const {sent_via, understanding, ...proposal} = parsed
+      const {sent_via, understanding, ack_memo, ...proposal} = parsed
       // The version only records which snapshot the decision saw; the host
       // re-validates against the current board, so a missing one is not fatal.
       if (!Number.isInteger(proposal.expected_version)) proposal.expected_version = event.workload?.version ?? null
@@ -3154,8 +3196,21 @@ export async function completeSide($,e) {
       // correction, and reached main 12 minutes late as raw text. These gates
       // ask once; a second answer without them still commits its decision.
       const shortfalls = []
-      try { await requireAck($,actor,event) } catch (error) { shortfalls.push(String(error?.message || error)) }
+      // 166788 H1: the host writes the ACK with the actor's memo. The memo of
+      // the held decision counts when the correction's answer lacks one.
+      const memo = typeof ack_memo === 'string' && ack_memo.trim() ? ack_memo
+        : typeof actor.gateHeld?.ack_memo === 'string' ? actor.gateHeld.ack_memo : ''
+      try { await requireAck($,actor,event,memo) } catch (error) { shortfalls.push(String(error?.message || error)) }
       try { requireWaitCheck(event,parsed) } catch (error) { shortfalls.push(String(error?.message || error)) }
+      // A host ACK that was written but cannot be read back is checked once
+      // more; if it still is not there, nothing is posted or committed and the
+      // original goes to main once (H1: never post without a verified ACK).
+      if (shortfalls.some(text => /side ACK unconfirmed/.test(text))) {
+        const again = await (async () => { try { return await ackRecorded($,ackRequirement(event)) } catch { return false } })()
+        if (!again) throw new Error('host ACK unconfirmed after a re-check; '+shortfalls.join('; '))
+        event.ack_outcome = {...(event.ack_outcome || {}),state:'written',verified_at:Date.now()/1000}
+        shortfalls.splice(0,shortfalls.length,...shortfalls.filter(text => !/side ACK unconfirmed/.test(text)))
+      }
       if (shortfalls.length && !actor.gateCorrected) {
         actor.gateHeld = parsed
         throw new Error(shortfalls.join('; '))

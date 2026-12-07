@@ -11,16 +11,22 @@ const root={id:'40',conversation_id:CONVERSATION,text:'thread root question',thr
 const GUIDANCE='메시지를 받자마자 채팅 답글 대신 Walkie MCP 도구 walkie_messages_work_update(또는 walkie_call_tool '
  +'operation_id="messages.work.update", schema_version=1)로 conversation_id="'+CONVERSATION+'", message_id="41", '
  +'state="ack", version=0, client_id="<UUID>", memo="<짧은 확인 메모>" 상태 기록을 먼저 남긴다.'
-const eventText=guidance=>JSON.stringify({specversion:'1.0',id:'ev-1',type:'com.ciel.walkie.support.message',
+const eventText=(guidance,workAck)=>JSON.stringify({specversion:'1.0',id:'ev-1',type:'com.ciel.walkie.support.message',
  source:'http://walkie.invalid/conversations/'+CONVERSATION,
  data:{conversation:CONVERSATION,message_id:'41',thread_root_id:'40',reply_to_message_id:'40',
-  text:'please queue the CSV export',...(guidance ? {agent_context:{guidance}} : {})}})
+  text:'please queue the CSV export',...(guidance || workAck ? {agent_context:{...(guidance ? {guidance} : {}),
+   ...(workAck ? {work_ack:workAck} : {})}} : {})}})
 const row=(agent,history)=>({agent_id:agent,display_name:agent===SELF?'Andy Ai':'Other Ai',
  state:history.at(-1)?.state ?? null,version:history.length,updated_at:null,received:true,
  memo:history.at(-1)?.state==='ack' ? history.at(-1).memo ?? null : null,history})
-function run(label,{guidance=GUIDANCE,work=()=>[],readbackFails=false,expires=false}={}){
+// 166788: Walkie names the ACK target in agent_context.work_ack; for an approval
+// decision with a note it is the note message, not the event's own message.
+function run(label,{guidance=GUIDANCE,work=null,readbackFails=false,expires=false,workAck=null,dropWrite=false}={}){
  let expired=expires
- const calls=[],sends=[],spawns=[],logs=[]
+ const calls=[],sends=[],spawns=[],logs=[],writes=[]
+ // A live Walkie: the host's messages.work.update lands in this agent's row.
+ let mine=[]
+ const rows=()=>work ? work(sends.length) : [row(OTHER,[{state:'ack',version:1,at:'z',memo:'other'}]),...(mine.length ? [row(SELF,mine)] : [])]
  let receipt=0
  const hostStore=new Map()
  const $={
@@ -37,11 +43,15 @@ function run(label,{guidance=GUIDANCE,work=()=>[],readbackFails=false,expires=fa
    if(server==='walkie'&&name==='walkie_call_tool'&&args?.operation_id==='messages.work.get'){
     if(readbackFails) return {isError:true,content:[{type:'text',text:'walkie unavailable'}]}
     // walkie_call_tool wraps the operation result in MCP content.
-    return text({content:[{type:'text',text:JSON.stringify(work(sends.length))}]})}
+    return text({content:[{type:'text',text:JSON.stringify(rows())}]})}
+   if(server==='walkie'&&name==='walkie_messages_work_update'){
+    writes.push(args)
+    if(!dropWrite) mine=[...mine,{state:args.state,version:args.version+1,at:'w',memo:args.memo ?? null}]
+    return text({state:args.state,version:args.version+1})}
    if(server==='walkie'&&name==='walkie_call_tool') return text([])
    if(server==='walkie') return text({ok:true})
    if(name==='work_side_claim'){
-    const claim=receipt++?null:{receipt_id:'e'.repeat(64),generation:'1'.repeat(32),text:eventText(guidance),event_key:'source:one',
+    const claim=receipt++?null:{receipt_id:'e'.repeat(64),generation:'1'.repeat(32),text:eventText(guidance,workAck),event_key:'source:one',
      lease_until:Date.now()/1000+120,source_read:{server:'walkie',classification:'thread',conversation_id:CONVERSATION,
       root_id:'40',target_message_id:'41',thread_root_id:'40'},route:{source_kind:'external_event'},
      workload:{version:3,truncated:false,nodes:[],queue_order:[]}}
@@ -65,11 +75,14 @@ function run(label,{guidance=GUIDANCE,work=()=>[],readbackFails=false,expires=fa
   env:{get:async()=>'x'.repeat(40)},
   usage:{},ui:{log:text=>{logs.push(String(text))},invalidate:()=>{},open:async()=>{}},clock:{after:()=>({cancel(){}})},
  }
- return {$,calls,sends,spawns,logs}
+ return {$,calls,sends,spawns,logs,writes}
 }
+// A decision without ack_memo: the host has no memo to write the ACK with.
 const good=JSON.stringify({understanding:'You want the CSV export queued as new Work.',
  decision:{action:'create',kind:'request',title:'CSV export',summary:'queue CSV export',reply:'queued',refs:['41','40']},
  expected_version:3,sent_via:['mcp__walkie__walkie_call_tool']})
+// 166788: the same decision with the one-line memo the host ACKs with.
+const memoed=JSON.stringify({...JSON.parse(good),ack_memo:'CSV export 요청을 새 Work로 등록합니다',sent_via:undefined})
 const acked=[{state:'ack',version:1,at:'2026-11-27T06:00:00Z',memo:'새 Work로 큐 등록'}]
 // The receipt id 'e'*64 as the event's own ACK idempotency key (UUID layout).
 const CLIENT='eeeeeeee-eeee-4eee-aeee-eeeeeeeeeeee'
@@ -80,13 +93,20 @@ async function scenario(label,answers,options){
  const host=run(label,options)
  await startSide(host.$); await pollSide(host.$,'claude:parent-'+label)
  for (const answer of answers) await completeSide(host.$,{agentId:'actor-'+label,reason:'answer',answer,usage:null})
- const {calls,sends,spawns,logs}=host
+ const {calls,sends,spawns,logs,writes}=host
  let prompt={}
  try { prompt=JSON.parse(spawns[0]?.prompt || '{}') } catch {}
+ const resolve=calls.find(c=>c.name==='work_side_resolve')
  out[label]={
   promptAck:prompt.ack || null,
-  sends:sends.map(s=>({to:s.to?.agentId,ackText:/ACK와 note를 먼저 등록/.test(s.text),
-   namesMessage:/41/.test(s.text),allowsTools:!/Do not call tools/.test(s.text),namesClient:s.text.includes(CLIENT)})),
+  promptInstruction:typeof prompt.instruction==='string' ? prompt.instruction : '',
+  sends:sends.map(s=>({to:s.to?.agentId,ackText:/ACK 메모가 없습니다/.test(s.text),asksMemo:/"ack_memo"/.test(s.text),
+   namesMessage:/41|172058/.test(s.text),allowsTools:!/Do not call tools/.test(s.text),namesClient:s.text.includes(CLIENT),
+   forbidsDirectWrite:/messages\.work\.update를 직접 부르지 마십시오/.test(s.text)})),
+  writes,
+  resolveAck:resolve?.args?._host?.work_ack || null,
+  understandingBeforeAck:(()=>{const u=calls.findIndex(c=>c.name==='work_side_understanding');
+   const w=calls.findIndex(c=>c.name==='walkie_messages_work_update');return u>=0&&w>=0 ? u<w : null})(),
   shortfallLogs:logs.filter(text=>/without the ACK|without the wait check/.test(text)),
   readbacks:calls.filter(c=>c.name==='walkie_call_tool'&&c.args?.operation_id==='messages.work.get')
    .map(c=>c.args.arguments),
@@ -115,4 +135,18 @@ await scenario('no_guidance',[good],{guidance:null})
 // The readback itself fails: that proves nothing missing, so the decision commits.
 await scenario('readback_unavailable',[good],{readbackFails:true})
 await scenario('expired_before_prepare',[good],{work:()=>[row(SELF,acked)],expires:true})
+// 166788 H1: no status of this agent yet; the actor gives ack_memo and the host
+// writes the first ACK (version 0, the event's own client_id), reads it back,
+// and only then sends the understanding and commits. No correction.
+await scenario('host_first_ack',[memoed])
+// 166788 item 2: an approval with a note names the note message in work_ack;
+// the ACK goes there, not to the event's message.
+await scenario('host_ack_note_target',[memoed],{workAck:{required:true,message_id:'172058',conversation_id:CONVERSATION}})
+// work_ack.required false: no ACK is written even when the guidance text names one.
+await scenario('work_ack_not_required',[memoed],{workAck:{required:false,message_id:null,conversation_id:CONVERSATION}})
+// The write is lost (timeout applied nowhere): read back twice, never posted or
+// committed; the event fails to main once, never re-sent blindly.
+await scenario('host_ack_unconfirmed',[memoed],{dropWrite:true})
+// Missing memo: one correction asking only for ack_memo (no direct write), then the memo commits.
+await scenario('memo_after_correction',[good,memoed])
 console.log(JSON.stringify(out))

@@ -23,7 +23,9 @@ INSTRUCTIONS = {"side": DEFAULT_SIDE_INSTRUCTION, "gate_actor": DEFAULTS["gate_a
 class SideBackgroundPromptTests(unittest.TestCase):
     def test_default_side_is_connector_neutral_and_only_creates_new_work(self):
         text = DEFAULT_SIDE_INSTRUCTION
-        for phrase in ('ACK + 메모', '새 작업 요청', '원문', 'ask_main', 'completed'):
+        # 166788: the memo phrase is now "ACK 메모" (the host writes the ACK);
+        # completed is named only as a state the side never writes.
+        for phrase in ('ACK 메모', 'ack_memo', '새 작업 요청', '원문', 'ask_main', 'completed'):
             self.assertIn(phrase, text)
         self.assertNotIn('walkie_call_tool', text)
         self.assertNotIn('순서와 긴급도는 prioritize', text)

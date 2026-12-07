@@ -14,6 +14,8 @@ from . import work_plan_tree as tree
 
 ACTIONS = ('answer', 'clarify', 'update', 'create', 'prioritize', 'advise')
 KINDS = ('status', 'info', 'request', 'clarify')
+# The one valid kind of each action that has exactly one (see validate).
+KIND_FOR_ACTION = {'clarify': 'clarify', 'create': 'request', 'update': 'request', 'prioritize': 'request'}
 FIELDS = {'action', 'kind', 'item_id', 'summary', 'reply', 'note', 'title', 'priority', 'queue_position', 'release_waits', 'time_limit',
           'relay', 'ask_main', 'no_reply', 'complaint', 'refs', 'fork_answers', 'stall_notices'}
 NO_QUEUE = '큐에 등록하지 않았습니다.'
@@ -298,6 +300,14 @@ def validate(decision, *, source_has_ids=False, strict_releases=False):
         decision['action'], decision['kind'] = decision['kind'], decision['action']
     if decision.get('action') not in ACTIONS:
         raise tree.WorkPlanError('invalid side decision action')
+    # 166788 H4 (Daniel 167049): an event type or decision word in kind
+    # (message.approved, review, choice, decision) is not a classification.
+    # Where the action fixes the only valid kind, use it; an answer's
+    # status/info choice stays ambiguous and is still refused for one correction.
+    if decision.get('kind') not in (None, *KINDS) and isinstance(decision.get('kind'), str):
+        fixed = KIND_FOR_ACTION.get(decision['action'])
+        if fixed:
+            decision['kind'] = fixed
     if decision.get('kind', 'request') not in KINDS:
         raise tree.WorkPlanError('invalid side decision kind')
     for key in ('summary', 'reply'):
@@ -461,7 +471,9 @@ def outcome_text(result, priority=None):
     """
 
     if result['action'] in ('answer', 'clarify'):
-        return NO_QUEUE
+        # 166788 H2 (Daniel 167049): the public reply carries only what the
+        # side wrote for the person; "not queued" is host bookkeeping.
+        return ''
     queue = result.get('queue') or {}
     verb = '등록' if result['action'] == 'create' else '갱신'
     shown = priority or queue.get('priority')
@@ -852,7 +864,8 @@ def apply(store, receipt_id, decision, expected_version, *, main_reply=False, ob
                 confirmed = ', '.join(wait['id'] for wait in released) or '없음'
                 held = '; '.join(f"{wait['id']} ({wait['reason']})" for wait in unreleased)
                 text = f'대기 해제 확인: {confirmed}. 해제되지 않은 대기: {held}.'
-            result['final_text'] = text + '\n\n' + outcome_text(result, priority='P0' if already_p0 else None)
+            outcome = outcome_text(result, priority='P0' if already_p0 else None)
+            result['final_text'] = text + '\n\n' + outcome if outcome else text
         if asks_main and not main_reply:
             result['ask_main'] = True
             if complaint:

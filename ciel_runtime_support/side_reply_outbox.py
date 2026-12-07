@@ -82,7 +82,16 @@ def _closed_source_reply(row, original):
 
 
 def _prepare_failure(inbox, receipt_id, row, config):
-    """The source learns the truth: not processed, handed to main (no ACK prefix)."""
+    """A quarantined event is main's: nothing is posted to the source.
+
+    166788 H3 (Daniel 167049): the public FAILURE_TEXT told people "main will
+    answer" in place of an answer; main already has the original (side_forward)
+    and replies itself. The owed failure reply settles as not_applicable.
+    """
+    if not (config or {}).get('side_failure_public_reply'):
+        row['outbox'] = {'state': 'not_applicable', 'updated_at': time.time(), 'failure_reply': True}
+        inbox._save_file(inbox._event_path('pending', receipt_id), row)
+        return {'state': 'not_applicable', 'receipt_id': receipt_id}
     from .side_reply_connector import prepare as connector_prepare
     original = row.get('text', '')
     connector = None if _closed_source_reply(row, original) else connector_prepare(
@@ -262,11 +271,10 @@ def record(state_dir, identity, receipt_id, state, *, attempt_id, source_status=
             job = (row or {}).get('source_status', {})
             if not attempt_id or job.get('attempt_id') != attempt_id or job.get('state') not in ('submitting', 'uncertain'):
                 raise WorkPlanError('stale source status attempt')
-            if state == 'submitted' and job['phase'] == 'ack':
-                job.update(phase='completed', state='pending', checks=0)
-                job.pop('attempt_id')
-            else:
-                job['state'] = state
+            # 166788 H6 (Daniel 167049): registering a request on the board is
+            # not doing it. Its memo says so (side_source_registered_memo), so the
+            # status stops at the ACK; completed is never written for a create.
+            job['state'] = state
             inbox._save_file(inbox._event_path('receipts', receipt_id), row)
             return inbox._receipt(receipt_id, row, duplicate=False)
         if not row or row.get('outbox', {}).get('state') != 'submitting':

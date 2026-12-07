@@ -29,12 +29,13 @@ class SideAckGateTests(unittest.TestCase):
                                   encoding='utf8', check=True, timeout=60)
         cls.result = json.loads(done.stdout)
 
-    def test_a_missing_ack_is_corrected_with_the_ack_instruction_then_commits(self):
+    def test_a_missing_ack_memo_is_corrected_asking_only_for_the_memo_then_commits(self):
+        # 166788: the side gate refuses side Walkie writes, so the correction
+        # asks for ack_memo and never tells the actor to call messages.work.update.
         row = self.result['missing_then_acked']
-        self.assertEqual([{'to': 'actor-missing_then_acked', 'ackText': True, 'namesMessage': True,
-                           'allowsTools': True, 'namesClient': True}], row['sends'])
+        self.assertEqual([{'to': 'actor-missing_then_acked', 'ackText': True, 'asksMemo': True, 'namesMessage': True,
+                           'allowsTools': True, 'namesClient': False, 'forbidsDirectWrite': True}], row['sends'])
         self.assertEqual((1, []), (row['resolves'], row['failures']))
-        self.assertEqual(2, len(row['readbacks']))
         self.assertEqual({'conversation_id': '34886995-4a66-4527-a618-814e9cb0a5bf', 'message_id': '41'},
                          row['readbacks'][0])
 
@@ -93,6 +94,50 @@ class SideAckGateTests(unittest.TestCase):
     def test_an_unavailable_readback_does_not_block_the_decision(self):
         row = self.result['readback_unavailable']
         self.assertEqual(([], 1, []), (row['sends'], row['resolves'], row['failures']))
+
+    # 166788 H1 (Daniel 167049): the host writes the ACK the actor cannot.
+    def test_the_host_writes_the_first_ack_with_the_actors_memo_and_reads_it_back(self):
+        row = self.result['host_first_ack']
+        self.assertEqual([{'conversation_id': '34886995-4a66-4527-a618-814e9cb0a5bf', 'message_id': '41',
+                           'state': 'ack', 'version': 0, 'client_id': 'eeeeeeee-eeee-4eee-aeee-eeeeeeeeeeee',
+                           'memo': 'CSV export 요청을 새 Work로 등록합니다'}], row['writes'])
+        self.assertEqual(([], 1, []), (row['sends'], row['resolves'], row['failures']))
+        # Read before the write and after it (readback), then the commit.
+        self.assertEqual(2, len(row['readbacks']))
+        self.assertEqual({'conversation_id': '34886995-4a66-4527-a618-814e9cb0a5bf', 'message_id': '41'},
+                         row['resolveAck']['target'])
+        self.assertEqual('written', row['resolveAck']['state'])
+        self.assertIsInstance(row['resolveAck']['verified_at'], (int, float))
+
+    def test_the_ack_goes_to_the_work_ack_note_message(self):
+        row = self.result['host_ack_note_target']
+        self.assertEqual(['172058'], [write['message_id'] for write in row['writes']])
+        self.assertEqual('172058', row['promptAck']['message_id'])
+        self.assertEqual((1, []), (row['resolves'], row['failures']))
+
+    def test_no_ack_when_work_ack_says_none_is_required(self):
+        row = self.result['work_ack_not_required']
+        self.assertEqual(([], [], None, 1), (row['writes'], row['readbacks'], row['promptAck'], row['resolves']))
+
+    def test_an_unconfirmed_host_ack_posts_and_commits_nothing(self):
+        row = self.result['host_ack_unconfirmed']
+        self.assertEqual(1, len(row['writes']), 'written once, never blindly resent')
+        self.assertEqual(0, row['resolves'])
+        self.assertEqual(1, len(row['failures']))
+        self.assertIn('host ACK unconfirmed', row['failures'][0]['reason'])
+
+    def test_a_memo_given_after_the_correction_is_written_then_commits(self):
+        row = self.result['memo_after_correction']
+        self.assertEqual(1, len(row['sends']))
+        self.assertTrue(row['sends'][0]['asksMemo'])
+        self.assertEqual(['ack'], [write['state'] for write in row['writes']])
+        self.assertEqual((1, []), (row['resolves'], row['failures']))
+
+    def test_the_actor_prompt_asks_for_ack_memo_and_forbids_direct_walkie_writes(self):
+        text = self.result['host_first_ack']['promptInstruction']
+        self.assertIn('"ack_memo"', text)
+        self.assertIn('messages.work.update를 직접 부르지 마십시오', text)
+        self.assertNotIn('complete(completed) 처리하십시오', text)
 
 
 if __name__ == '__main__':

@@ -34,19 +34,28 @@ TEXTS: dict[str, str] = {
     'guard_refused_reason': '요청에 필요한 현재 상태 조건이 충족되지 않았습니다. 원래 오류의 조건을 먼저 확인하십시오.',
     'guard_refused_recovery': 'work_status 또는 work_parallel_status에서 현재 단계·승인·대기·리스·버전을 확인하십시오. 리스 복구가 필요하면 fork_diagnose가 제시한 다음 액션과 필수 인자를 따르십시오. 이 안내는 실행 승인이 아닙니다.',
     'side_source_registered_memo': 'Work 보드에 {item_id} 항목으로 등록했습니다. 업무 자체의 완료를 뜻하지 않습니다.',
+    # 166788 (Daniel 167049; self-repair 170277/170607): the side actor cannot
+    # write to Walkie (ciel-work-gate SIDE_WALKIE_READS), so the ACK it was told
+    # to send never happened. The actor now puts its one-line ACK memo in the
+    # decision JSON (ack_memo) and the host writes and reads back the ACK.
     'mod_side_default_instruction': (
-        '사이드 액터의 일은 접수, 전달, 접수 완료뿐입니다.\n'
-        '1. 최초 ACK + 메모(note/readback): 원본 메시지에 즉시 ACK하고 받은 요청을 한 줄로 복기하십시오. 확인에 다시 ACK하지 마십시오.\n'
+        '사이드 액터의 일은 접수와 전달뿐입니다. Walkie에 직접 쓰지 않습니다(게이트가 거부합니다).\n'
+        '1. ACK 메모: 이벤트에 ack 블록이 있으면 결정 JSON 최상위에 "ack_memo"(이해한 요청과 다음 단계 한 줄, 비어 있지 않게)를 넣으십시오. '
+        'ACK는 호스트가 ack 블록의 대상(conversation_id, message_id)에 이 메모로 기록하고 다시 읽어 확인합니다. '
+        'messages.work.update를 직접 부르지 마십시오. 승인·반려·검수·선택 결정에 의견 글이 있으면 그 의견 글이 ACK 대상이며, 호스트가 ack 블록에 이미 넣어 둡니다. '
+        '루트·카드 등 다른 글을 대상으로 적지 마십시오.\n'
         '2. 메시지·부모·스레드 ID를 Work ref/refs에 대조하십시오. 담당 포크의 실행이 확인되면 원문을 그대로 전달하십시오 '
         '(action=update, kind=request, item_id, refs, relay=true, no_reply=true). 포크가 실행 중이 아니거나 확실하지 않으면 '
-        '메인에 메시지 ID와 핵심 요약을 보고하십시오(action=answer, kind=info, ask_main=true). 포크를 시작하거나 재개하지 마십시오. '
+        '메인에 메시지 ID와 핵심 요약을 보고하고 공개 답글은 쓰지 마십시오(action=answer, kind=info, ask_main=true, no_reply=true). '
+        '메인에게 하는 보고, Work 대기열 상태, "큐에 등록하지 않았습니다" 같은 말을 공개 reply에 쓰지 마십시오. 포크를 시작하거나 재개하지 마십시오. '
         '명확한 새 작업 요청만 기존 항목이 없을 때 한 건 생성하십시오(action=create, kind=request, refs). '
         'source_priority는 P0~P5 힌트이며 신규 요청의 source_priority가 P0이면 유지하십시오. 잘린 원문은 추정하지 마십시오.\n'
-        '3. 처리 ACK + 메모(note/readback): 실제로 전달하거나 등록한 결과를 원본에 다시 ACK하고 기록하십시오. '
-        '그 다음 Walkie 원본 메시지를 complete(completed) 처리하십시오. 다른 출처도 지원하는 완료 기능만 사용하십시오. '
-        '등록된 연동과 그 스키마만 사용하고, 미확인 전달·등록·ACK·완료를 성공으로 쓰지 마십시오.\n'
-        '결정은 현재 이벤트의 JSON 하나(understanding, decision, expected_version, 필요하면 sent_via)로 남기십시오. '
-        'decision에는 action, kind, summary, reply와 해당 항목의 필드만 넣으십시오. Work 직접 변경, 업무 실행·승인, 본답변은 하지 마십시오.\n'
+        '3. 업무 상태(processing·on_hold·completed)는 사이드가 쓰지 않습니다. 완료는 순수 답변의 공개 답글이 전송된 뒤 호스트만 기록합니다. '
+        '등록·전달·인계는 완료가 아니니 "완료했다"고 쓰지 마십시오. 등록된 연동과 그 스키마만 사용하고, 미확인 전달·등록을 성공으로 쓰지 마십시오.\n'
+        '결정은 현재 이벤트의 JSON 하나(understanding, ack_memo, decision, expected_version)로 남기십시오. '
+        'decision에는 action, kind, summary, reply와 해당 항목의 필드만 넣으십시오. kind는 status·info·request·clarify 중 하나만 쓰고 '
+        '(answer+status|info, clarify+clarify, create|update|prioritize+request), 이벤트 종류(message.approved 등)나 review·choice·decision을 넣지 마십시오. '
+        'Work 직접 변경, 업무 실행·승인, 본답변은 하지 마십시오.\n'
         '단순히 Work 보드 큐 상태만 묻는 질문은 예외입니다: work_status로 읽기 전용 조회 후 확인한 상태만 직접 답변할 수 있습니다(action=answer, kind=status).'),
     # Shown when the Work status cannot be read.
     'mod_status_unavailable': (
@@ -177,21 +186,23 @@ TEXTS: dict[str, str] = {
     # memo first, when the host's read-back found none (Daniel 2026-11-27).
     # {message} and {conversation} are the source message and room; {client} is
     # the event's own ACK idempotency key (side-intake.js ackClientId).
+    # 166788: the host writes this ACK itself (the side gate refuses side
+    # Walkie writes), so the actor is asked only for the memo.
     'mod_side_ack_required': (
-        "Ciel side host: ACK와 note를 먼저 등록하십시오. 이 이벤트의 Walkie 안내는 처리 전에 메시지 {message}"
-        "(대화 {conversation})에 ACK와 memo를 남기라고 요구하지만, 호스트가 messages.work.get으로 확인한 당신의"
-        " 상태에는 memo가 있는 ACK가 없습니다. 그래서 답이 거부됐고 아무것도 커밋하거나 보내지 않았습니다.\n"
-        "지금 walkie_call_tool로 messages.work.get(conversation_id, message_id)을 불러 당신 행의 현재 version을"
-        " 읽고(상태가 없으면 0), messages.work.update(conversation_id, message_id, state=\"ack\", version,"
-        " client_id=\"{client}\", memo=\"이 이벤트를 어떻게 처리하는지 한 줄\")를 보내십시오. client_id는 이 이벤트"
-        " 전용 값이니 그대로 쓰고 새로 만들지 마십시오. 서버 성공을 확인한 뒤 같은 JSON 객체 하나로 다시 답하고"
-        " \"sent_via\"에 보낸 도구 이름을 적으십시오. 그 밖의 글은 보내지 마십시오."),
-    # The rule beside the prompt's "ack" block (Andy 2026-11-27: actors made up
-    # textbook UUIDs as client_id, one was reused and Walkie answered 409).
+        "Ciel side host: ACK 메모가 없습니다. 이 이벤트의 Walkie 안내는 처리 전에 메시지 {message}"
+        "(대화 {conversation})에 ACK와 memo를 남기라고 요구합니다. 호스트가 그 ACK를 대신 기록하고 다시 읽어"
+        " 확인하는데, 당신의 답에 \"ack_memo\"가 없어 기록하지 못했습니다. 그래서 답이 거부됐고 아무것도 커밋하거나"
+        " 보내지 않았습니다.\n같은 JSON 객체 하나로 다시 답하되 최상위에 \"ack_memo\": \"이해한 요청과 다음 단계 한 줄\"을"
+        " 넣으십시오. messages.work.update를 직접 부르지 마십시오(사이드의 Walkie 쓰기는 게이트가 거부합니다)."
+        " 그 밖의 글은 보내지 마십시오."),
+    # The rule beside the prompt's "ack" block. client_id stays the event's own
+    # key (Andy 2026-11-27: invented UUIDs collided and Walkie answered 409);
+    # the host uses it for the ACK write and every retry of it.
     'mod_side_ack_client': (
-        "ack는 이 이벤트의 Walkie 안내가 요구하는 ACK의 대상입니다. messages.work.update를 보낼 때 client_id에는"
-        " ack.client_id를 그대로 쓰십시오. 이 이벤트 전용 값이라 다른 이벤트의 ACK와 겹치지 않고, 같은 전송을"
-        " 다시 보낼 때도 같은 값입니다. UUID를 새로 만들지 마십시오."),
+        "ack는 이 이벤트의 Walkie 안내가 요구하는 ACK의 대상입니다. 승인·검수·선택 결정에 의견 글이 있으면"
+        " 그 의견 글이 대상입니다. 이 ACK는 호스트가 당신의 결정 JSON 최상위 \"ack_memo\"(이해한 요청과 다음 단계"
+        " 한 줄)로 ack.client_id를 써서 기록하고 다시 읽어 확인합니다. ack_memo를 반드시 넣고,"
+        " messages.work.update를 직접 부르지 마십시오."),
     # Correction to a side actor whose answer the host refused for its shape
     # ({reason} is the exact error). Read-only lookups stay allowed (Andy
     # 2026-11-27 #162105: "Do not call tools" here left the actor unable to

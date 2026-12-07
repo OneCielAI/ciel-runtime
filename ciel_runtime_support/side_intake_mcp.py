@@ -125,6 +125,26 @@ def _reported_sends(value):
     return names
 
 
+def _work_ack(value):
+    """The host-verified Walkie ACK of a side event (166788 H5), else {}.
+
+    ``work_ack_target`` is the message ACKed ({conversation_id, message_id});
+    ``ack_verified_at`` the host's read-back time; ``ack_state`` written or
+    present (an ACK with a memo that was already there).
+    """
+    if not isinstance(value, dict):
+        return {}
+    target = value.get('target') if isinstance(value.get('target'), dict) else {}
+    conversation, message = target.get('conversation_id'), target.get('message_id')
+    state, at = value.get('state'), value.get('verified_at')
+    if (not isinstance(conversation, str) or not 0 < len(conversation) <= 64
+            or not isinstance(message, str) or not message.isdigit() or len(message) > 20
+            or state not in ('written', 'present') or type(at) not in (int, float)):
+        return {}
+    return {'work_ack_target': {'conversation_id': conversation, 'message_id': message},
+            'ack_state': state, 'ack_verified_at': float(at)}
+
+
 def _followup(event_id, answer, original):
     """The exact follow-up text and route, or None when one record cannot hold it.
 
@@ -318,7 +338,8 @@ def _p0_readback(result):
     if not isinstance(text, str):
         return
     line = outcome_text(result)
-    if not text.endswith(line):
+    # An answer has no outcome line (166788 H2): nothing to restate.
+    if not line or not text.endswith(line):
         return
     p0 = result.get('p0') or {}
     if p0.get('effective_priority') == 'P0':
@@ -868,6 +889,11 @@ def run(name, args, config, state_dir, identity, store):
                 # Legacy decisions only: what the side AI says it sent itself. New
                 # actors have no send tool; the host sends final_text.
                 result['reported_sends'] = _reported_sends(host.get('reported_sends'))
+                # 166788 H5: the ACK the host wrote and read back, kept apart
+                # from the public reply and any main handoff.
+                acked = _work_ack(host.get('work_ack'))
+                if acked:
+                    result.update(acked)
     if investigation_notice is not None:
         receipt = finish(state_dir, identity, key, generation, result, main_notice=investigation_notice, config=config)
         return {'receipt': receipt, 'result': result, 'main_notice': investigation_notice}

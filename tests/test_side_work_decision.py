@@ -30,7 +30,8 @@ class SideDecisionTests(unittest.TestCase):
     def test_new_contract_composes_no_queue_and_committed_queue_messages(self):
         answered = apply(self.store, self.key, {**self.base, 'kind': 'status'}, 0)
         self.assertEqual([], self.store.read()['nodes'])
-        self.assertEqual('The answer\n\n큐에 등록하지 않았습니다.', answered['final_text'])
+        # 166788 H2: an answer's public reply is the side's text alone (no NO_QUEUE tail).
+        self.assertEqual('The answer', answered['final_text'])
         self.assertNotIn('queue', answered)
 
         doc, active = self.store.transaction(lambda d: tree.add_node(d, None, 'active'))
@@ -364,7 +365,7 @@ class SideDecisionTests(unittest.TestCase):
         self.assertEqual(('answer', 'status', 'not_required'),
                          (result['action'], result['kind'], result['handoff']))
         self.assertEqual('done', self.store.read()['nodes'][0]['status'])
-        self.assertEqual('The answer\n\n큐에 등록하지 않았습니다.', result['final_text'])
+        self.assertEqual('The answer', result['final_text'])
 
     def test_classification_used_as_action_is_normalized_to_answer(self):
         for kind in ('status', 'info'):
@@ -372,6 +373,18 @@ class SideDecisionTests(unittest.TestCase):
             result = apply(self.store, key, {**self.base, 'action': kind, 'kind': kind},
                            self.store.read()['version'])
             self.assertEqual(('answer', kind), (result['action'], result['kind']))
+
+    def test_event_type_in_kind_is_normalized_only_where_the_action_decides(self):
+        # 166788 H4 (Daniel 167049): message.approved/review/choice in kind.
+        from ciel_runtime_support.side_work_decision import validate
+        for word in ('message.approved', 'review', 'choice', 'decision'):
+            self.assertEqual('request', validate({'action': 'create', 'kind': word, 'summary': 's', 'reply': 'r',
+                                                  'refs': ['1']})['kind'])
+            self.assertEqual('clarify', validate({'action': 'clarify', 'kind': word, 'summary': 's',
+                                                  'reply': 'r'})['kind'])
+            # An answer's status/info is ambiguous: still refused (one correction).
+            with self.assertRaisesRegex(tree.WorkPlanError, 'invalid side decision kind'):
+                validate({'action': 'answer', 'kind': word, 'summary': 's', 'reply': 'r'})
 
     def test_status_answer_ignores_copied_work_edit_fields(self):
         result = apply(self.store, self.key, {**self.base, 'kind': 'status', 'item_id': 'n1',

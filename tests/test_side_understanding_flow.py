@@ -174,11 +174,14 @@ class UnderstandingFlowTests(unittest.TestCase):
                         self.assertEqual('not_applicable', reply_prepare(root, IDENTITY, linked, config=self.config)['state'])
                     from unittest.mock import patch
                     from ciel_runtime_support import side_reply_connector
+                    # 166788 H3: a quarantined (failed) event never posts to
+                    # its source by default, whatever the thread state.
+                    silent = suppress or failed
                     with patch.object(side_reply_connector, 'prepare', wraps=side_reply_connector.prepare) as connector:
                         prepared = reply_prepare(root, IDENTITY, key, config=self.config)
-                        self.assertEqual(0 if suppress else 1, connector.call_count)
-                    self.assertEqual(not suppress, 'arguments' in prepared)
-                    if suppress:
+                        self.assertEqual(0 if silent else 1, connector.call_count)
+                    self.assertEqual(not silent, 'arguments' in prepared)
+                    if silent:
                         self.assertEqual('not_applicable', prepared['state'])
                         self.assertEqual('not_applicable', reply_prepare(root, IDENTITY, key, config=self.config)['state'])
                         self.assertNotIn(key, [row['receipt_id'] for row in replies_owed(root, IDENTITY)])
@@ -188,7 +191,7 @@ class UnderstandingFlowTests(unittest.TestCase):
                         else:
                             self.assertEqual('status recorded', row['result']['reply'])
 
-    def test_quarantined_event_gets_a_truthful_failure_reply_once(self):
+    def _quarantine(self):
         stamp = 1_000_000.0
         for attempt in range(6):
             leased = claim(self.root, IDENTITY, 'side-x', now=stamp)
@@ -197,6 +200,23 @@ class UnderstandingFlowTests(unittest.TestCase):
             stamp += 400
         self.assertTrue(self.inbox._load(self.key)['side_failure']['quarantined'])
         self.assertIn(self.key, [row['receipt_id'] for row in replies_owed(self.root, IDENTITY)])
+
+    def test_quarantined_event_posts_nothing_to_its_source_by_default(self):
+        # 166788 H3 (Daniel 167049): main has the original and answers itself;
+        # the public "main will answer" notice is off unless opted in.
+        self._quarantine()
+        from unittest.mock import patch
+        from ciel_runtime_support import side_reply_connector
+        with patch.object(side_reply_connector, 'prepare', wraps=side_reply_connector.prepare) as connector:
+            prepared = reply_prepare(self.root, IDENTITY, self.key, config=self.config)
+        self.assertEqual(0, connector.call_count)
+        self.assertEqual('not_applicable', prepared['state'])
+        self.assertNotIn('arguments', prepared)
+        self.assertNotIn(self.key, [row['receipt_id'] for row in replies_owed(self.root, IDENTITY)])
+
+    def test_quarantined_event_gets_a_truthful_failure_reply_once_when_opted_in(self):
+        self._quarantine()
+        self.config = {**self.config, 'side_failure_public_reply': True}
         prepared = reply_prepare(self.root, IDENTITY, self.key, config=self.config)
         self.assertEqual(FAILURE_TEXT, prepared['arguments']['text'])
         self.assertFalse(prepared['arguments']['text'].startswith('ACK'))
