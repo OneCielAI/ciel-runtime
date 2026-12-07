@@ -155,7 +155,11 @@ class FinalizationRetentionTests(unittest.TestCase):
         self.near_cap()
         (self.dir / "work-parallel-stranded-v1.json").write_text("{not json", encoding="utf-8")
         store = self.store()
-        with self.assertRaisesRegex(WorkParallelError, "finalization byte limit"):
+        # Pin the cap just above the fixture (as f69a262 did for the trim
+        # cases): timestamp widths left a 5 KB gap on 1 of 40 seeds, so the
+        # new row fit and nothing was refused (CI 47775239708, python-minimum).
+        with patch.object(fin, "MAX_BYTES", self.path.stat().st_size + 1), \
+                self.assertRaisesRegex(WorkParallelError, "finalization byte limit"):
             store.pending(facts("new-lease", filler=3900), expected_version=store.read()["version"])
 
     def test_nothing_trimmable_still_refuses(self):
@@ -163,7 +167,8 @@ class FinalizationRetentionTests(unittest.TestCase):
         recent = [finalized(row, at=self.now - 30) for row in rows]
         self.seed(recent)
         store = self.store()
-        with self.assertRaisesRegex(WorkParallelError, "finalization byte limit"):
+        with patch.object(fin, "MAX_BYTES", self.path.stat().st_size + 1), \
+                self.assertRaisesRegex(WorkParallelError, "finalization byte limit"):
             store.pending(facts("new-lease", filler=3900), expected_version=store.read()["version"])
 
     def test_a_write_under_the_cap_trims_nothing(self):
