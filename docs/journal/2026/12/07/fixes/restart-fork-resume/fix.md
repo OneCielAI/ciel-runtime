@@ -80,6 +80,18 @@ judging on `_orphan_preview`, and `orphan_release` is unchanged.
   (`ad103732…`), host id and worktree reached `submitted`; no second-generation
   lease was created. User-settings guard hashes were unchanged.
 
+# Installed
+
+- Pushed 57c6e76 to theta; CI run 47854366355 succeeded on every job and npm
+  published `0.2.51-theta.20261207-154735.57c6e76`.
+- Source-copy install, hash-verified, no restart: Andy registered HOME, npm
+  global, Celly and Prody — 673 files checked, 2 changed in each
+  (`runtime_constants.py`, `work_parallel_orphan_sweep.py`). Prody's VERSION
+  was stamped separately. Each install imported back with the published
+  version and the new `live_router_scopes(current_instance_dir=...)`.
+- The fix applies at a session's next launch: the launch sweep runs in the
+  launcher before the CLI starts.
+
 # Not verified
 
 - A live Andy restart on the installed build. Andy reads back fork resumption
