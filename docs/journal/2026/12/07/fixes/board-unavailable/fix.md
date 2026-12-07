@@ -47,5 +47,12 @@ mod; only unified rounds and an operator-requested one-off report are eligible.
 - The retired-lane Python tests verify an automatic receipt is not claimed,
   while the explicit operator report still is. The native mod suite accepts
   only the unified checker and still rejects the retired investigator.
+- The first full CI run exposed three report fixtures that still claimed an
+  automatic legacy round. They now build explicit operator-requested manual
+  fixtures and do not change persisted receipt identities.
+- Local Windows and Linux related regressions passed, then the full theta CI
+  and npm publish succeeded; the artifact's gitHead is 8918204d30c474c9d1e247b652c8e7ae5f367839.
+- The published `0.2.51-theta.20261207-043945.8918204` artifact was installed,
+  hash-verified, and not restarted on Andy, Celly, and Prody.
 - This is release/install verification only; code activation needs an operator
   restart of the router and session.
