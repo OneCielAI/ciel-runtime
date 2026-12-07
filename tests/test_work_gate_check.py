@@ -245,7 +245,20 @@ class GateCheckMcpTests(unittest.TestCase):
                                   respond=lambda _id, text, error=False: {'text': text, 'error': error})
 
     def check(self, **args):
-        result = self.invoke('work_side_gate_check', {'idle': True, 'forks_running': 0, **args})
+        # Preserve legacy scheduling/report regression coverage with operator
+        # fixture events. Automatic legacy admission is separately denied by
+        # test_retired_gate_lane; never rewrite a persisted receipt's identity.
+        from unittest.mock import patch
+        original = gate.tick_event
+
+        def manual_fixture(*a, **kw):
+            result = original(*a, **kw)
+            for event in result['events']:
+                event['event_key'] = 'gate-check:manual:' + event['event_key'][11:]
+            return result
+
+        with patch.object(gate, 'tick_event', side_effect=manual_fixture):
+            result = self.invoke('work_side_gate_check', {'idle': True, 'forks_running': 0, **args})
         self.assertFalse(result['error'], result)
         return json.loads(result['text'])
 
@@ -260,7 +273,7 @@ class GateCheckMcpTests(unittest.TestCase):
         return body
 
     def claim(self, owner):
-        """One side claim, reassembled when the router paged it (host_result_pages)."""
+        """One side claim, reassembled when the router paged it."""
         return self.value('work_side_claim', {'owner': owner})['claim']
 
     def notice(self, receipt_id):

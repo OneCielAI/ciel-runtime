@@ -40,7 +40,7 @@ const $ = {
     let value = {}
     if (name === 'work_side_claim') {
       const claim = claimed ? null : {receipt_id:'e'.repeat(64),generation:'10000000000000000000000000000005',
-        text:'Ciel 게이트 재확인',event_key:'gate-check:abc:1:1:deadbeef',lease_until:Date.now()/1000+120,
+        text:'Ciel 게이트 재확인',event_key:'gate-check:manual:abc:1:1:deadbeef',lease_until:Date.now()/1000+120,
         route:{source_kind:'gate_check'},decision_fields:['action','kind','item_id','summary','reply','ask_main','fork_answers','stall_notices'],
         workload:{version:4,truncated:false,active_root:'n1',queue_order:[],
           nodes:[{id:'n1',parent_id:null,title:'goal'},{id:'n2',parent_id:'n1',title:'merge PR 221'}]}}

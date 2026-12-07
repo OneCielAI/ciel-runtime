@@ -18,7 +18,7 @@ if(scenario==='labels') {
  queue[0].route={source_kind:'turn_investigation'}
  queue[0].event_key='investigation:fixture'
  queue[1].route={source_kind:'external_event'}
- queue[2].route={source_kind:'gate_check'}
+ queue[2].route={source_kind:'gate_check',unified:true,round_id:'fixture-round'}
 }
 const calls=[],spawns=[],timers=[],logs=[]
 const hostStore=new Map()

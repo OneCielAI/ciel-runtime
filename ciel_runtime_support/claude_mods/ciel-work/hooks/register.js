@@ -503,6 +503,26 @@ async function readSnapshotValue($, identity) {
       && typeof s.active_root.title === 'string')))) throw readFailure('snapshot-schema')
   return s
 }
+// A caller's own verified snapshot, or the newest verified one another read
+// cached. A read is superseded when another read starts meanwhile (display
+// generation moved), and callers that only report the board (prompt summary,
+// work-mode commands) then saw "Work status unavailable" while every read had
+// succeeded (Celly, measured 2026-12-07). A newer read may itself fail and clear
+// the stale cache, so read a fresh verified snapshot before reporting
+// unavailable.
+async function readForReport($) {
+  const lifecycle = starts
+  const identity = await sessionId($)
+  const s = await refresh($)
+  if (lifecycle !== starts || await sessionId($) !== identity) return null
+  if (s) return s
+  // Display generations are not read failures. Retry independently without
+  // borrowing a possibly stale cache or changing any approval gate.
+  try {
+    const fallback = await readSnapshot($, identity)
+    return lifecycle === starts && await sessionId($) === identity ? fallback : null
+  } catch { return null }
+}
 async function refresh($) {
   const ticket = ++generation
   try {
@@ -1775,7 +1795,7 @@ function startPeriodicPump($) {
 async function workPromptSubmit($, e, next) {
   continuationVersion = null; unchangedContinuations = 0
   if (!e.isMeta) stopNoticeKey = ''
-  const s = await refresh($)
+  const s = await readForReport($)
   if (s?.enabled === false || (!s && !enabled)) return next(e)
   return next({ ...e, context: [...(e.context || []), T('mod_instructions')
     + (routerCapabilities.has('execute_root') ? '\n\n' + T('mod_instructions_execute_root') : '')
@@ -6617,7 +6637,7 @@ export function register(on) {
         : opened === 'off' ? 'Ciel Work mode is off. Turn it on: ciel-runtime menu → LLM options → Work mode, or ask the agent (work_mode_set).'
           : T('mod_status_unavailable') + ' The pane was not opened; retry /work-mode view.' }
     }
-    const s = await refresh($)
+    const s = await readForReport($)
     if (!s) return { text: T('mod_status_unavailable') }
     if (!s.enabled) return { text: 'Ciel Work mode is off. Turn it on: ciel-runtime menu → LLM options → Work mode, or ask the agent (work_mode_set).' }
     if (arg === 'tree') {

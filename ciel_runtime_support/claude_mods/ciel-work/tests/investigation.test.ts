@@ -61,7 +61,7 @@ test('gate checker and SSE use separate types while retired investigator never s
     {
       claim: {
         receipt_id: '1'.repeat(64), generation: 'a'.repeat(32), lease_until: Math.floor(Date.now() / 1000) + 180,
-        text: 'gate check payload', route: { source_kind: 'gate_check' }, workload,
+        text: 'gate check payload', route: { source_kind: 'gate_check', unified: true, round_id: 'r1' }, workload,
       },
       settings: { session: 'fresh', gate_instruction: 'Gate checker instruction' },
     },

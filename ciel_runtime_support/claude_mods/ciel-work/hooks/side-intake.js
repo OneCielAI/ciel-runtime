@@ -2135,6 +2135,10 @@ export async function pollSide($, identity) {
     const sourceKind = event.route?.source_kind
     const gateCheck = sourceKind === 'gate_check'
     if (sourceKind === 'turn_investigation') throw new Error('Retired investigator receipt; use the unified gate checker')
+    // A legacy automatic round queued before the unified gate existed ran
+    // under the new router while a Work fork was running (Andy 2026-12-07).
+    if (gateCheck && event.route?.unified !== true && !String(event.event_key || '').startsWith('gate-check:manual:'))
+      throw new Error('Retired automatic gate receipt; use the unified gate checker')
     const roleKind = gateCheck ? 'gate_check' : 'side'
     const freshType = gateCheck ? FRESH_CHECKER_TYPE : FRESH_SIDE_TYPE
     const agentType = (gateCheck || settings.session === 'fresh') && await freshSideType($, roleKind)

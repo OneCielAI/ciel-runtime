@@ -135,7 +135,7 @@ import {startSide,pollSide,completeSide,decisionOf} from './side-intake.js'
     mcp:{connect:async()=>({}),call:async(server,name,args)=>{
       const text = v => ({content:[{type:'text',text:JSON.stringify(v)}]})
       if (name === 'work_side_claim') {
-        const claim = bgClaimed ? null : {receipt_id:'5'.repeat(64),generation:'e'.repeat(32),text:'gate',event_key:'gate-check:1',lease_until:Date.now()/1000+120,route:{source_kind:'gate_check'},workload:{version:11809,truncated:false,nodes:[],queue_order:[]}}
+        const claim = bgClaimed ? null : {receipt_id:'5'.repeat(64),generation:'e'.repeat(32),text:'gate',event_key:'gate-check:manual:1',lease_until:Date.now()/1000+120,route:{source_kind:'gate_check'},workload:{version:11809,truncated:false,nodes:[],queue_order:[]}}
         bgClaimed = true
         return text({claim,settings:{max_active:1,session:'fresh'},handoff_replies:[],main_wakes:[]})
       }

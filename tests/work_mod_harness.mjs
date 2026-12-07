@@ -732,7 +732,7 @@ const scenarios = {
           if (claimed) return text({ claim:null, settings:{ max_active:1 } })
           claimed = true
           return text({ claim:{ receipt_id:id, generation:'1000000000000000000000000000000'+(parent ? 'a' : 'b'), text:'event',
-            route:role === 'gate_check' ? { source_kind:'gate_check' } : {},
+            route:role === 'gate_check' ? { source_kind:'gate_check', unified:true, round_id:'fixture-round' } : {},
             lease_until:Date.now() / 1000 + 600, use_parent_model:parent,
             workload:{ version:5, truncated:false, nodes:[], queue_order:[] } }, settings:{ max_active:1 } })
         }

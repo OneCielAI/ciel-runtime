@@ -372,9 +372,12 @@ def run(name, args, config, state_dir, identity, store):
             except WorkPlanError:
                 return False
             return gate_enabled(config) and minutes(config) > 0 and not page['cancelled']
-        # Explicit/manual legacy reports remain supported during migration.
-        # Automatic host ticks select maintenance_only and cannot produce these.
-        return True
+        # Legacy automatic rounds (Andy 2026-12-07: one queued before a restart
+        # ran under the new router while a Work fork was running) ran whenever
+        # they were due, regardless of main or fork activity, so they never
+        # claim. Only an event an operator explicitly requested (gate_check_run,
+        # event key "manual:") is a legacy report that may still run.
+        return str((row or {}).get('event_key') or '').startswith('gate-check:manual:')
     gate_only = config.get('work_side_intake', {}).get('enabled') is not True
     if gate_only and name != 'work_side_claim':
         if name in ('work_side_understanding', 'work_side_resolve', 'work_side_renew', 'work_side_fail'):
