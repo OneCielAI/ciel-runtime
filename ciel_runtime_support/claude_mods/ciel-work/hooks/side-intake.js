@@ -698,8 +698,7 @@ const freshRegistered = new Set()
 // system prompt (prompt.compose, every section joined) and no tool list, so it
 // has every tool the session has, its MCP servers included. False: unavailable.
 async function freshSideType($, kind = 'side') {
-  const name = kind === 'gate_check' ? FRESH_CHECKER_NAME
-    : kind === 'turn_investigation' ? FRESH_INVESTIGATOR_NAME : FRESH_SIDE_NAME
+  const name = kind === 'gate_check' ? FRESH_CHECKER_NAME : FRESH_SIDE_NAME
   if (freshRegistered.has(name)) return true
   try {
     const composed = await $.prompt.compose()
@@ -1952,7 +1951,7 @@ export async function sideRecordStopWake($,identity,presentation) {
 // leaving the rest of a burst for the next periodic tick.
 // The router's own refusals of a heartbeat (side_intake_processing.renew and
 // verify_claim): the claim is gone, taken by another claim, or settled.
-const RENEW_REFUSED = /work_side_renew: (side receipt missing|stale side claim|side claim expired|side claim already settled|side claim quarantined)/
+const RENEW_REFUSED = /work_side_renew: (side receipt missing|stale side claim|side claim expired|side claim already settled|side claim quarantined|side processing is disabled)/
 export async function pollSide($, identity) {
   let claimed = null
   let claimedActor = null
@@ -1963,19 +1962,24 @@ export async function pollSide($, identity) {
     // while no other claim took the event; otherwise it refuses and the actor
     // is stopped below, as before.
     let refused = false
+    let disabled = false
     if (actor.current && actor.current.lease_until*1000 - Date.now() < 90000) {
       try {
         const renewed = await callRouter($,'work_side_renew',{},
           {receipt_id:actor.current.receipt_id,generation:actor.current.generation},actor.identity)
         if (actor.current && Number.isFinite(renewed?.lease_until)) actor.current.lease_until = renewed.lease_until
-      } catch (error) { refused = RENEW_REFUSED.test(String(error?.message || error)) }
+      } catch (error) {
+        const message = String(error?.message || error)
+        refused = RENEW_REFUSED.test(message)
+        disabled = /work_side_renew: side processing is disabled/.test(message)
+      }
     }
     // A lapsed lease stops the actor only when the router said the claim is
     // gone. A renew with no answer (the engine's MCP client gives up after
     // about 60 s; real-engine run 2026-11-23) keeps the working actor: its
     // completion stays fenced by its generation, and the router hands this
     // host its own claim back instead of starting the event again.
-    if (actor.current && actor.current.lease_until*1000 <= Date.now() && refused) {
+    if (actor.current && (disabled || (actor.current.lease_until*1000 <= Date.now() && refused))) {
       retire($,actor)
       /* Expired leases remain visible in the side pane, never the main log. */
     }
@@ -2130,14 +2134,13 @@ export async function pollSide($, identity) {
     // inherits main's whole conversation. A failed registration keeps fork.
     const sourceKind = event.route?.source_kind
     const gateCheck = sourceKind === 'gate_check'
-    const investigator = sourceKind === 'turn_investigation'
-    const roleKind = gateCheck ? 'gate_check' : investigator ? 'turn_investigation' : 'side'
-    const freshType = gateCheck ? FRESH_CHECKER_TYPE
-      : investigator ? FRESH_INVESTIGATOR_TYPE : FRESH_SIDE_TYPE
-    const agentType = (gateCheck || investigator || settings.session === 'fresh') && await freshSideType($, roleKind)
+    if (sourceKind === 'turn_investigation') throw new Error('Retired investigator receipt; use the unified gate checker')
+    const roleKind = gateCheck ? 'gate_check' : 'side'
+    const freshType = gateCheck ? FRESH_CHECKER_TYPE : FRESH_SIDE_TYPE
+    const agentType = (gateCheck || settings.session === 'fresh') && await freshSideType($, roleKind)
       ? freshType : 'fork'
-    if ((gateCheck || investigator) && agentType === 'fork')
-      throw new Error((gateCheck ? 'Fresh gate-check' : 'Fresh investigator') + ' actor unavailable; no fork fallback')
+    if (gateCheck && agentType === 'fork')
+      throw new Error('Fresh gate-check actor unavailable; no fork fallback')
     const mainTranscript = await mainTranscriptPath($)
     // Waiting items this event concerns (Andy 2026-11-27 #162105): named in the
     // prompt with the rule, and held to it at the answer (requireWaitCheck).

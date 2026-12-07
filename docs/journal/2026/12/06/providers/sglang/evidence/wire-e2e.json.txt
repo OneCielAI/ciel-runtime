@@ -1,0 +1,237 @@
+{
+  "base_url_lines": [
+    "Base URL for sglang set to http://127.0.0.1:59906/v1.",
+    "Model selection was reset because the provider endpoint changed.",
+    "Endpoint auto-detected (Anthropic Messages route detected); Native compatibility enabled.",
+    "Model auto-selected from provider list: qwen4-test.",
+    "Model context size from provider specs: 32K (32,768 tokens).",
+    "Auto timeout: 300000ms for context 32K.",
+    "stream_idle_timeout_ms: 300000"
+  ],
+  "native_compat_after_detect": true,
+  "current_model_after_base_url": "qwen4-test",
+  "native_base": "http://127.0.0.1:59906",
+  "context_limit": 32768,
+  "probe_lines": [
+    "Endpoint probes:",
+    "- Anthropic Messages (/v1/messages): available (http://127.0.0.1:59906/v1/messages)",
+    "- OpenAI Chat (/v1/chat/completions): available (http://127.0.0.1:59906/v1/chat/completions)"
+  ],
+  "auth_header_present": true,
+  "x_api_key_present": false,
+  "label": "SGLang",
+  "menu_provider_row": [
+    "* SGLang           sglang          http://127.0.0.1:59906/v1"
+  ],
+  "cli_test_smoke_exit": 0,
+  "cli_test_smoke_output": [
+    "Testing provider: sglang",
+    "Test mode: smoke",
+    "Mode: sglang-native",
+    "Claude API URL: http://127.0.0.1:59906/v1/messages",
+    "Model: qwen4-test",
+    "Runtime models URL: http://127.0.0.1:59906/v1/models",
+    "Runtime model id: qwen4-test",
+    "Runtime max_model_len: 32768",
+    "Configured context_window: 32768",
+    "Configured max_output_tokens: 4096",
+    "Runtime mode note: native mode sends Claude Code requests directly; ciel-runtime cannot shrink max_tokens per request.",
+    "Endpoint probes:",
+    "- Anthropic Messages (/v1/messages): available (http://127.0.0.1:59906/v1/messages)",
+    "- OpenAI Chat (/v1/chat/completions): available (http://127.0.0.1:59906/v1/chat/completions)",
+    "Text response: running",
+    "Text response: OK",
+    "Stop reason: end_turn",
+    "Content blocks: text",
+    "Tokens: in=3, out=2",
+    "Tool use: running",
+    "Tool use: OK",
+    "Stop reason: tool_use",
+    "Content blocks: tool_use",
+    "Tokens: in=3, out=2",
+    "Compatibility: OK",
+    "Note: smoke mode checked text and tool_use only; run `ciel-runtime test 180 full` for tool_result round trip."
+  ],
+  "cli_test_full_exit": 0,
+  "cli_test_full_output": [
+    "Testing provider: sglang",
+    "Test mode: full",
+    "Mode: sglang-native",
+    "Claude API URL: http://127.0.0.1:59906/v1/messages",
+    "Model: qwen4-test",
+    "Runtime models URL: http://127.0.0.1:59906/v1/models",
+    "Runtime model id: qwen4-test",
+    "Runtime max_model_len: 32768",
+    "Configured context_window: 32768",
+    "Configured max_output_tokens: 4096",
+    "Runtime mode note: native mode sends Claude Code requests directly; ciel-runtime cannot shrink max_tokens per request.",
+    "Endpoint probes:",
+    "- Anthropic Messages (/v1/messages): available (http://127.0.0.1:59906/v1/messages)",
+    "- OpenAI Chat (/v1/chat/completions): available (http://127.0.0.1:59906/v1/chat/completions)",
+    "Text response: running",
+    "Text response: OK",
+    "Stop reason: end_turn",
+    "Content blocks: text",
+    "Tokens: in=3, out=2",
+    "Tool use: running",
+    "Tool use: OK",
+    "Stop reason: tool_use",
+    "Content blocks: tool_use",
+    "Tokens: in=3, out=2",
+    "Tool result: running",
+    "Tool result: OK",
+    "Stop reason: end_turn",
+    "Content blocks: text",
+    "Tokens: in=3, out=2",
+    "Tool result text: FINAL_OK",
+    "Compatibility: OK"
+  ],
+  "stub_requests": [
+    {
+      "method": "POST",
+      "path": "/v1/messages",
+      "auth": null,
+      "x_api_key": null,
+      "body_keys": []
+    },
+    {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": null,
+      "x_api_key": null,
+      "body_keys": []
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models",
+      "auth": null,
+      "x_api_key": null
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models",
+      "auth": null,
+      "x_api_key": null
+    },
+    {
+      "method": "POST",
+      "path": "/v1/messages",
+      "auth": "Bearer not-used",
+      "x_api_key": null,
+      "body_keys": []
+    },
+    {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "Bearer not-used",
+      "x_api_key": null,
+      "body_keys": []
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models",
+      "auth": null,
+      "x_api_key": null
+    },
+    {
+      "method": "POST",
+      "path": "/v1/messages",
+      "auth": "Bearer not-used",
+      "x_api_key": null,
+      "body_keys": []
+    },
+    {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "Bearer not-used",
+      "x_api_key": null,
+      "body_keys": []
+    },
+    {
+      "method": "POST",
+      "path": "/v1/messages",
+      "auth": "Bearer not-used",
+      "x_api_key": null,
+      "body_keys": [
+        "max_tokens",
+        "messages",
+        "model",
+        "stream"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/v1/messages",
+      "auth": "Bearer not-used",
+      "x_api_key": null,
+      "body_keys": [
+        "max_tokens",
+        "messages",
+        "model",
+        "stream",
+        "tool_choice",
+        "tools"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models",
+      "auth": null,
+      "x_api_key": null
+    },
+    {
+      "method": "POST",
+      "path": "/v1/messages",
+      "auth": "Bearer not-used",
+      "x_api_key": null,
+      "body_keys": []
+    },
+    {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "Bearer not-used",
+      "x_api_key": null,
+      "body_keys": []
+    },
+    {
+      "method": "POST",
+      "path": "/v1/messages",
+      "auth": "Bearer not-used",
+      "x_api_key": null,
+      "body_keys": [
+        "max_tokens",
+        "messages",
+        "model",
+        "stream"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/v1/messages",
+      "auth": "Bearer not-used",
+      "x_api_key": null,
+      "body_keys": [
+        "max_tokens",
+        "messages",
+        "model",
+        "stream",
+        "tool_choice",
+        "tools"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/v1/messages",
+      "auth": "Bearer not-used",
+      "x_api_key": null,
+      "body_keys": [
+        "max_tokens",
+        "messages",
+        "model",
+        "stream",
+        "tools"
+      ]
+    }
+  ]
+}
+RESULT PASS

@@ -190,7 +190,7 @@ function renderStorage(panel,data){
   }
   const writes=el('div','actions');
   for(const [label,kind,message] of [
-    ['Apply cleanup','maintenance-apply','Archive completed Side history older than the retention policy and purge expired archives? Open, undecided, referenced and uncertain-delivery records are kept.'],
+    ['Apply cleanup','maintenance-apply','Archive completed Side history older than the retention policy, purge expired archives, and remove clean worktrees of Work items completed longer ago than the worktree retention setting (their branch is kept at the worktree HEAD)? Open, undecided, referenced and uncertain-delivery records and dirty or active worktrees are kept. Preview cleanup lists each candidate first.'],
     ['Back up now','backup','Write a consistent SQLite backup of the workspace and device databases? Older backups beyond the policy are pruned.'],
     ['Checkpoint WAL','checkpoint','Checkpoint the SQLite write-ahead log now? Busy databases are left unchanged.'],
     ['Reclaim space','reclaim','Return free SQLite pages to the file system now?'],

@@ -137,6 +137,10 @@ PROVIDER_NOTES = {
             "vLLM: Anthropic Messages API is the default; OpenAI-only chat completions endpoints are auto-detected.",
             "If auto-detection finds only /v1/chat/completions, ciel-runtime disables Native compatibility and routes through the local converter.",
         ],
+        "sglang": [
+            "SGLang: uses the server's Anthropic Messages /v1/messages endpoint by default (enabled on every SGLang server).",
+            "Base URL is the server root (default http://127.0.0.1:30000). Start it with the model's --tool-call-parser and --reasoning-parser so tool calls and thinking come back as blocks.",
+        ],
         "lm-studio": [
             "LM Studio: uses the local Anthropic-compatible /v1/messages server by default.",
             "Start LM Studio's Local Server and use http://127.0.0.1:1234/v1 as the base URL; set native=false only for router fallback.",
@@ -170,6 +174,10 @@ PROVIDER_NOTES = {
         "vllm": [
             "vLLM: Anthropic Messages API를 기본값으로 사용합니다. OpenAI 전용 chat completions endpoint는 자동 감지합니다.",
             "자동 감지가 /v1/chat/completions만 찾으면 Native compatibility를 끄고 로컬 변환 라우터를 사용합니다.",
+        ],
+        "sglang": [
+            "SGLang: 서버의 Anthropic Messages /v1/messages endpoint를 기본으로 사용합니다(모든 SGLang 서버에 기본 등록).",
+            "Base URL은 서버 root입니다(기본 http://127.0.0.1:30000). 도구 호출과 thinking이 블록으로 오도록 모델에 맞는 --tool-call-parser와 --reasoning-parser로 서버를 실행하세요.",
         ],
         "lm-studio": [
             "LM Studio: 기본적으로 로컬 Anthropic 호환 /v1/messages 서버를 직접 사용합니다.",
@@ -205,6 +213,10 @@ PROVIDER_NOTES = {
             "vLLM: Anthropic Messages APIを既定にします。OpenAI専用chat completions endpointは自動検出します。",
             "自動検出で/v1/chat/completionsのみ見つかった場合、Native compatibilityを無効にしてローカル変換routerを使います。",
         ],
+        "sglang": [
+            "SGLang: サーバーの Anthropic Messages /v1/messages endpoint を既定で使用します（すべての SGLang サーバーに標準で登録）。",
+            "Base URL はサーバー root です（既定 http://127.0.0.1:30000）。ツール呼び出しと thinking をブロックで返すため、モデルに合った --tool-call-parser と --reasoning-parser で起動してください。",
+        ],
         "lm-studio": [
             "LM Studio: 既定ではローカルのAnthropic互換 /v1/messages サーバーを直接使います。",
             "LM StudioのLocal Serverを起動し、base URLは http://127.0.0.1:1234/v1 を使ってください。router fallbackが必要な時だけnative=falseにします。",
@@ -238,6 +250,10 @@ PROVIDER_NOTES = {
         "vllm": [
             "vLLM: 默认使用 Anthropic Messages API。仅 OpenAI chat completions 的端点会自动检测。",
             "如果自动检测只发现 /v1/chat/completions，ciel-runtime 会关闭 Native compatibility 并使用本地转换路由。",
+        ],
+        "sglang": [
+            "SGLang: 默认使用服务器的 Anthropic Messages /v1/messages endpoint（每个 SGLang 服务器默认注册）。",
+            "Base URL 为服务器 root（默认 http://127.0.0.1:30000）。请使用与模型匹配的 --tool-call-parser 和 --reasoning-parser 启动，以便工具调用和 thinking 以 block 返回。",
         ],
         "lm-studio": [
             "LM Studio: 默认直接使用本地 Anthropic-compatible /v1/messages 服务器。",

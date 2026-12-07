@@ -222,6 +222,8 @@ def run_compatibility_test(
         mode = "nim-native"
     elif nvidia_hosted_native_compat_enabled(provider, pcfg):
         mode = "nvidia-native"
+    elif provider_native:
+        mode = f"{provider}-native"
     else:
         mode = "ciel-runtime-router"
     print(f"Mode: {mode}")

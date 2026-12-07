@@ -25,6 +25,7 @@ from .providers.lm_studio import LMStudioProviderAdapter
 from .providers.nim import SelfHostedNimProviderAdapter
 from .providers.nvidia import NvidiaHostedProviderAdapter
 from .providers.vllm import VllmProviderAdapter
+from .providers.sglang import SglangProviderAdapter
 from .providers.deepseek import DeepSeekProviderAdapter
 from .providers.zai import (
     ZaiApiProviderAdapter,
@@ -85,6 +86,9 @@ PROVIDER_DESCRIPTORS = ProviderDescriptorRegistry(
             aliases=("zai-start",),
         ),
         ProviderDescriptor("vllm", "vLLM", VllmProviderAdapter),
+        ProviderDescriptor(
+            "sglang", "SGLang", SglangProviderAdapter, aliases=("sgl", "sglang-local")
+        ),
         ProviderDescriptor("lm-studio", "LM Studio", LMStudioProviderAdapter),
         ProviderDescriptor("nvidia-hosted", "Nvidia Hosted", NvidiaHostedProviderAdapter),
         ProviderDescriptor("self-hosted-nim", "Self Hosted NIM", SelfHostedNimProviderAdapter),
@@ -220,6 +224,7 @@ __all__ = [
     "OpenRouterProviderAdapter",
     "SelfHostedNimProviderAdapter",
     "VllmProviderAdapter",
+    "SglangProviderAdapter",
     "XaiProviderAdapter",
     "ZaiProviderAdapter",
     "ZaiApiProviderAdapter",

@@ -373,7 +373,7 @@ def apply_preset_to_provider(
         if provider == "lm-studio":
             server_limit = provider_model_context_capacity(provider, pcfg)
         else:
-            server_limit = upstream_model_context_limit(provider, pcfg) if provider in ("vllm", "self-hosted-nim") else None
+            server_limit = upstream_model_context_limit(provider, pcfg) if provider in ("vllm", "sglang", "self-hosted-nim") else None
         if provider == "nvidia-hosted":
             tokens_by_preset = {
                 "balanced": [
@@ -728,18 +728,18 @@ def apply_preset_to_provider(
         f"Provider: {provider}; {ui_text('model_family', lang)}: {model_family_text(family, lang)}",
     ]
     lines.extend(context_msgs)
-    if provider in ("vllm", "lm-studio", "nvidia-hosted", "self-hosted-nim"):
+    if provider in ("vllm", "sglang", "lm-studio", "nvidia-hosted", "self-hosted-nim"):
         server_limit = provider_model_context_capacity(provider, pcfg) if provider == "lm-studio" else upstream_model_context_limit(provider, pcfg)
         required_context = required_context_for_preset(preset_id, provider) or 65536
         if server_limit:
             label = "Model max context" if provider == "lm-studio" else "Server max_model_len"
             lines.append(f"{label}: {server_limit}")
             if preset_id in CONTEXT_HEAVY_PRESETS and server_limit < required_context:
-                lines.append(f"This preset requires restarting the server with --max-model-len {required_context} or higher.")
+                lines.append(f"This preset requires restarting the server with a context limit of {required_context} or higher (vLLM --max-model-len, SGLang --context-length).")
                 lines.append("Client settings were capped to the server-reported context length.")
         elif preset_id in CONTEXT_HEAVY_PRESETS and provider != "lm-studio":
-            lines.append("Could not verify server max_model_len; vLLM/NIM must be started with a matching context limit.")
-    if provider in ("vllm", "lm-studio", "nvidia-hosted", "self-hosted-nim"):
+            lines.append("Could not verify server max_model_len; vLLM/SGLang/NIM must be started with a matching context limit.")
+    if provider in ("vllm", "sglang", "lm-studio", "nvidia-hosted", "self-hosted-nim"):
         lines.append(
             "Applied options: "
             f"context_window={pcfg.get('context_window', 'default')}, "

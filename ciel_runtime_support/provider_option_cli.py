@@ -112,7 +112,7 @@ DEFAULT_PROVIDER_NOTES: Mapping[str, Sequence[str]] = {
 }
 DEFAULT_UNSUPPORTED_MESSAGE = (
     "Provider options are available for anthropic, ollama, ollama-cloud, "
-    "cielairouter, deepseek, opencode, opencode-go, kimi, meta, z.ai, fireworks, vllm, "
+    "cielairouter, deepseek, opencode, opencode-go, kimi, meta, z.ai, fireworks, vllm, sglang, "
     "lm-studio, nvidia-hosted, self-hosted-nim, and openrouter."
 )
 

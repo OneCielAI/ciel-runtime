@@ -257,6 +257,9 @@ class WorkPlanStore:
                 )
             working = copy.deepcopy(current)
             result = mutate(working)
+            if semantic and not audit_only:
+                from .work_wait_clock import stamp_transitions
+                stamp_transitions(current, working, now=time.time())
             if audit_only and working != current:
                 before_masked, after_masked = copy.deepcopy(current), copy.deepcopy(working)
                 for document in (before_masked, after_masked):

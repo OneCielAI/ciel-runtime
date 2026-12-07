@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 
 const T = 'mcp__ciel-runtime-router__'
 
-test('gate check instructions_required appends main instruction request once and main can store instructions', async ($, on) => {
+test('retired investigation instruction packets do not wake main; compatibility instructions remain callable', async ($, on) => {
   const clock = mock.clock(on)
   const appends = []
   const hostCalls = []
@@ -44,9 +44,7 @@ test('gate check instructions_required appends main instruction request once and
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
   await clock.advance(60000)
   await clock.advance(60000)
-  expect(appends.length).toBe(1)
-  expect(appends[0]).toContain('Main must supply per-item lookup criteria.')
-  expect(appends[0]).toContain('"item_id":"n1"')
+  expect(appends.length).toBe(0)
 
   const saved = await $.tool.call({ tool: T + 'work_side_investigation', operation: 'instructions', expected_version: 1,
     entries: [{ item_id: 'n1', item_pin: 'a'.repeat(64), objective: 'o', lookup: 'l', criteria: 'c', limits: 'read only' }] })
@@ -54,7 +52,7 @@ test('gate check instructions_required appends main instruction request once and
   expect(hostCalls.some(c => c.tool === 'work_side_investigation' && c.args.session_id === 'claude:andy-session')).toBe(true)
 })
 
-test('gate checker, investigator, and side SSE request distinct registered agent types', async ($, on) => {
+test('gate checker and SSE use separate types while retired investigator never spawns', async ($, on) => {
   const clock = mock.clock(on)
   const registered = []
   const spawned = []
@@ -125,14 +123,14 @@ test('gate checker, investigator, and side SSE request distinct registered agent
 
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
   for (let i = 0; i < 6; i++) await clock.advance(2000)
-  expect(registered).toEqual(['gate-checker-fresh', 'investigator-fresh', 'side-fresh'])
+  expect(registered).toEqual(['gate-checker-fresh', 'side-fresh'])
   // The role names the actor (2026-12-05): the gate reads the prefix to give
   // the checker and the investigator the side-fork model.
   expect(spawned).toEqual([
     { subagentType: 'ciel-work:gate-checker-fresh', description: 'Side gate-check 111111111111' },
-    { subagentType: 'ciel-work:investigator-fresh', description: 'Side investigation 222222222222' },
     { subagentType: 'ciel-work:side-fresh', description: 'Side SSE 333333333333' },
   ])
   expect(failReasons.length).toBeGreaterThan(0)
-  expect(failReasons.every(reason => reason === 'fixture dispatch observed')).toBe(true)
+  expect(failReasons.some(reason => reason.includes('Retired investigator receipt'))).toBe(true)
+  expect(failReasons.filter(reason => !reason.includes('Retired investigator receipt')).every(reason => reason === 'fixture dispatch observed')).toBe(true)
 })

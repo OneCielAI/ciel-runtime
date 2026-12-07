@@ -19,7 +19,7 @@ class OpenAIContextBudgetPolicy:
         configured = self.positive_int(config.get("context_window")) or self.positive_int(
             config.get("max_model_len")
         )
-        if provider in ("vllm", "self-hosted-nim"):
+        if provider in ("vllm", "sglang", "self-hosted-nim"):
             runtime = self.runtime_capacity(provider, config)
             if configured and str(config.get("llm_preset") or "").strip():
                 return min(configured, runtime) if runtime else configured

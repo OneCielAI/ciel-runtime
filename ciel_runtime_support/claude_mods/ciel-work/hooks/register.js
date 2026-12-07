@@ -316,6 +316,7 @@ let idleReminderTurn = null
 let idleInputEpoch = 0
 let idleForkEpoch = 0
 let idleForkStarting = 0
+const gateInstructionNoticed = new Map()
 function cancelIdleReminder() {
   idleInputEpoch++
   const row = idleReminder
@@ -325,11 +326,6 @@ function cancelIdleReminder() {
 function idleReminderCurrent(row) {
   return row === idleReminder && row.lifecycle === starts && row.turn === mainTurnEpoch
     && interactive && !working && enabled && !compacting(row.identity)
-}
-function idleReminderText(continuation) {
-  const waits = [...new Set([...(continuation?.waiting || []), ...(continuation?.blocked_items || [])]
-    .map(row => clipped(row.id, 64) + ': ' + clipped(row.waiting_on || '', 200)))].sort()
-  return waits.length ? T('mod_stop_recheck_waits', { waits: clipped(waits.join('; '), 1200) }) : null
 }
 async function idleReminderTick($, row) {
   row.timer = null
@@ -348,22 +344,40 @@ async function idleReminderTick($, row) {
       if (idleReminder === row) cancelIdleReminder()
       return
     }
-    const minutes = values?.find(x => x.key === 'work_idle_reminder_minutes')?.value
+    const minutes = values?.find(x => x.key === 'work_gate_check_minutes')?.value
     if (!current() || !Number.isFinite(now) || !noActiveWorkFork(parallel) || !Array.isArray(native)
-        || native.some(x => ['pending','running'].includes(x?.status) && !sideOwned(x)
-          && (x.spawnedBy === 'ciel-work' || workForkName(x.name) || parallelBound.has(x.id) || workflowAgents.has(x.id)))
-        || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) { row.since = null; return }
+        || native.some(x => ['pending','starting','running','resuming'].includes(x?.status) && !sideOwned(x))
+        || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+      row.since = null
+      await parallelCall($, 'work_side_gate_check', {
+        unified:true, operation:'poll', idle:!working, forks_running:0,
+        forks:Array.isArray(native) && native.some(x => !sideOwned(x) && ['pending','starting','running','resuming'].includes(x?.status))
+          ? native.filter(x => !sideOwned(x)).map(x => ({status:x.status})) : null,
+        activity_epoch:String(idleInputEpoch), fork_epoch:String(idleForkEpoch),
+      }, {}, row.identity)
+      return
+    }
     if (row.forkEpoch !== forkEpoch || row.since === null) { row.since = now; row.forkEpoch = forkEpoch }
-    const remaining = row.since + minutes * 60000 - now
-    if (remaining > 0) { delay = Math.min(delay, remaining); return }
-    const board = await readSnapshot($, row.identity)
-    if (await sessionId($) !== row.identity || !current()) return
-    const text = board.enabled && board.auto_continue === true && !(board.continuation?.actionable > 0)
-      ? idleReminderText(board.continuation) : null
-    if (!text) { cancelIdleReminder(); return }
-    row.issued = true
-    idleReminderSubmission = {text, current}
-    await sidePromptSubmit($, 'work-idle-reminder:' + row.identity + ':' + row.key, text, {beforeSubmit:current})
+    const check = await parallelCall($, 'work_side_gate_check', {
+      unified:true, operation:'poll', idle:true, forks_running:0, forks:[],
+      activity_epoch:String(idleInputEpoch), fork_epoch:String(idleForkEpoch),
+    }, {}, row.identity)
+    if (!current()) return
+    // One delivered request per instruction epoch and host process. Main's own
+    // reply turn re-arms the idle row; it must not request the same epoch again.
+    if (['instructions_required', 'awaiting_instructions'].includes(check?.state)
+        && gateInstructionNoticed.get(row.identity) !== check.instruction_epoch) {
+      const texts = await parallelCall($, 'work_side_texts')
+      const instruction = texts?.texts?.gate_idle_instructions
+      if (!instruction) throw new Error('managed gate instruction unavailable')
+      if (await hostNoticeToMain($, instruction + '\n' + JSON.stringify(check),
+        'gate-instructions:' + row.identity + ':' + check.instruction_epoch, instruction))
+        gateInstructionNoticed.set(row.identity, check.instruction_epoch)
+    }
+    if (check?.queued) {
+      sideStatusDirty = true
+      void runSidePump($, row.identity).catch(() => {})
+    }
   } catch { row.since = null }
   finally {
     if (idleReminderCurrent(row) && !row.issued) row.timer = $.clock.after(delay, () => idleReminderTick($, row))
@@ -376,10 +390,16 @@ async function armIdleReminder($, turn, idleFence) {
   cancelIdleReminder()
   const row = {identity, turn, lifecycle:starts, since, forkEpoch:idleForkEpoch, key:crypto.randomUUID(), timer:null}
   idleReminder = row
-  row.timer = $.clock.after(IDLE_REMINDER_POLL_MS, () => idleReminderTick($, row))
+  await idleReminderTick($, row)
 }
 async function idleTrackedSpawn($, options) {
   idleForkEpoch++; idleForkStarting++
+  try {
+    await parallelCall($, 'work_side_gate_check', {
+      unified:true,operation:'poll',idle:!working,forks_running:1,forks:[{status:'starting'}],
+      activity_epoch:String(idleInputEpoch),fork_epoch:String(idleForkEpoch),
+    })
+  } catch { /* The next authoritative observation repeats the invalidation. */ }
   try { return await $.agent.spawn(options) }
   finally { idleForkStarting--; idleForkEpoch++ }
 }
@@ -1414,11 +1434,10 @@ async function sessionStartHost($, ticket, isInteractive, identity) {
 }
 async function workTurnComplete($, e, next) {
   const turn = mainTurnEpoch
-  const ownReminder = idleReminderTurn === turn
   const result = await next(e)
   if (e.agentId === undefined && turn === mainTurnEpoch) {
     working = false
-    if (e.reason === 'answer' && !e.isAborted && !ownReminder && interactive) {
+    if (e.reason === 'answer' && !e.isAborted && interactive) {
       const idleFence = idleInputEpoch
       void armIdleReminder($, turn, idleFence).catch(() => {})
     }
@@ -1508,23 +1527,15 @@ function scheduleGateCheck($, identity) {
       // too, not only at a turn end (an idle main has no turn end).
       if (!working) remindPendingReviews($)
       const end = turnEnd === true ? { turn_end: true } : {}
-      const first = await parallelCall($, 'work_side_gate_check', { idle: !working, forks_running: forks, thread_reads: true, ...end })
+      const first = await parallelCall($, 'work_side_gate_check', { maintenance_only:true, idle: !working, forks_running: forks, thread_reads: true, ...end })
       let value = first
-      if (first?.investigation?.state === 'instructions_required') {
-        const texts = await parallelCall($, 'work_side_texts')
-        const instruction = texts?.texts?.investigation_instructions || ''
-        if (!instruction) throw new Error('managed investigation instruction unavailable')
-        await hostNoticeToMain($, instruction + '\n' + JSON.stringify(first.investigation),
-          'investigation-instructions:' + identity + ':' + first.investigation.version,
-          instruction)
-      }
       const threads = first?.reason === 'read_threads' && Array.isArray(first.read_threads) ? first.read_threads.slice(0, 200) : []
       const approvals = Array.isArray(first?.approvals_due) ? first.approvals_due.slice(0, 32) : []
       const reads = []
       for (const thread of threads) reads.push(await sideThreadReadAfter($, thread))
       const approvalReads = approvals.length ? await workflowApprovalReads($, approvals) : { checks: [] }
       if (threads.length || approvalReads.checks.length) {
-        const second = await parallelCall($, 'work_side_gate_check', { idle: !working, forks_running: forks, thread_reads: true, ...end,
+        const second = await parallelCall($, 'work_side_gate_check', { maintenance_only:true, idle: !working, forks_running: forks, thread_reads: true, ...end,
           ...(threads.length ? { threads_read: reads } : {}),
           ...(approvalReads.checks.length ? { approvals_read: approvalReads.checks } : {}) })
         workflowApprovalResults($, second?.approval_results)
@@ -1532,7 +1543,6 @@ function scheduleGateCheck($, identity) {
         // the workflow rows the router handed out stay the first call's.
         value = { ...(threads.length ? second : first),
           queued: Boolean(first?.queued || second?.queued),
-          investigation_lane: first?.investigation_lane,
           gate_lane: threads.length ? second?.gate_lane : first?.gate_lane,
           workflow_delegations: first?.workflow_delegations,
           approval_results: second?.approval_results }
@@ -2263,8 +2273,25 @@ function failureTag(text) {
   }
   return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0')
 }
-function parallelDeny(e, next, scope) {
+// A direct resume (the person typing to the fork, or a model's message) of a
+// Work fork parked on a question with its slot released carries no recovery
+// authorization. The refusal names the exact recovery call with the host's
+// current values for that lease (Celly n284 2026-12-06), not the dispatch hint.
+function parkedResumeDeny(state, agentId) {
+  if (!agentId) return null
+  const lease = Object.values(state?.leases || {}).find(row => row.host_id === agentId)
+  if (!lease) return null
+  const run = (state?.coordination?.runs || []).find(row => row.lease_id === lease.id)
+  rememberParallelFailure('agent-spawn', 'direct resume of ' + lease.state + ' lease ' + clipped(lease.id, 64))
+  return T('mod_resume_parked_denied', { agent: clipped(agentId, 120), item: clipped(lease.item_id, 64),
+    lease: clipped(lease.id, 64), state: clipped(lease.state, 40), slot: lease.slot ? 'held' : 'released',
+    generation: Number.isSafeInteger(run?.generation) ? run.generation : '<generation from fork_diagnose>',
+    digest: /^[0-9a-f]{64}$/.test(run?.exit?.digest || '') ? run.exit.digest : '<detail_digest from fork_diagnose>' })
+}
+function parallelDeny(e, next, scope, state) {
   const reasons = []
+  const parked = e.resume?.agentId ? parkedResumeDeny(state, e.resume.agentId) : null
+  if (parked) return parked
   if (e.resume?.agentId) reasons.push('no persisted Work recovery authorization matches resumed agent ' + clipped(e.resume.agentId, 120))
   else if (!e.name) reasons.push('the Agent call omitted the exact name returned by work_parallel_run')
   else if (!parallelPending.has(e.name)) reasons.push('no pending work_parallel_run dispatch matches Agent name ' + clipped(e.name, 120))
@@ -4314,7 +4341,7 @@ async function parallelAgentSpawn($, e, next) {
         && e.parentAgentId === undefined && e.fork === true && e.subagentType === 'fork') return next(e)
     if (!request || request.scope !== scope || e.parentAgentId !== undefined
         || e.fork !== true || e.subagentType !== 'fork' || !['engine', 'ciel-work'].includes(next.origin?.plugin)) {
-      return { deny: parallelDeny(e, next, scope) }
+      return { deny: parallelDeny(e, next, scope, s) }
     }
     const { scope: _pendingScope, ...args } = request
     const repo = { root: await workspaceRepoRoot($) }
@@ -6373,6 +6400,10 @@ export function register(on) {
     if (e.agentId === undefined) {
       idleReminderTurn = idleReminderSubmission?.text === e.text ? mainTurnEpoch + 1 : null
       cancelIdleReminder()
+      void parallelCall($, 'work_side_gate_check', {
+        unified:true,operation:'poll',idle:false,forks_running:0,forks:null,
+        activity_epoch:String(idleInputEpoch),fork_epoch:String(idleForkEpoch),
+      }).catch(() => {})
     } else if (parallelBound.has(e.agentId) || ownedParallelAgents.has(e.agentId) || workflowAgents.has(e.agentId)) idleForkEpoch++
     if (e.agentId === undefined) { mainTurnId = e.turnId ?? null; mainStepIndex = -1; sidePromptTurnStart(); await sideMainTurnStart($, e.text) }
     // The gate check keeps running through main's turn (KOBE hotfix 2026-11-18).

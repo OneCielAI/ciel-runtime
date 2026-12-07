@@ -48,6 +48,7 @@ class ProviderContractMatrixTests(unittest.TestCase):
             "ollama-cloud": "ollama_chat",
             "openrouter": "openai_chat",
             "vllm": "openai_chat",
+            "sglang": "openai_chat",
             "lm-studio": "openai_chat",
             "nvidia-hosted": "openai_chat",
             "self-hosted-nim": "openai_chat",
@@ -72,7 +73,7 @@ class ProviderContractMatrixTests(unittest.TestCase):
                 self.assertEqual("openai_chat", adapter.select_protocol("openai_responses", configured))
 
     def test_openai_compatible_native_mode_selection(self):
-        for provider in ("vllm", "lm-studio", "nvidia-hosted", "self-hosted-nim", "openrouter"):
+        for provider in ("vllm", "sglang", "lm-studio", "nvidia-hosted", "self-hosted-nim", "openrouter"):
             adapter = PROVIDER_ADAPTERS.create(provider)
             with self.subTest(provider=provider):
                 self.assertEqual(
@@ -174,6 +175,7 @@ class ProviderContractMatrixTests(unittest.TestCase):
     def test_catalog_model_selection_policy_is_adapter_owned(self):
         expected = {
             "vllm": {"", "model", "my-model"},
+            "sglang": {"", "model"},
             "lm-studio": {"", "model", "local-model"},
             "self-hosted-nim": {"", "model"},
         }
@@ -417,6 +419,7 @@ class ProviderContractMatrixTests(unittest.TestCase):
             "ollama": ("ollama", "ollama"),
             "ollama-cloud": ("ollama", "ollama"),
             "vllm": ("remote_first", "standard"),
+            "sglang": ("remote_first", "standard"),
             "self-hosted-nim": ("remote_first", "standard"),
             "nvidia-hosted": ("nvidia", "standard"),
             "kimi": ("hint_first", "standard"),
@@ -437,6 +440,7 @@ class ProviderContractMatrixTests(unittest.TestCase):
             "ollama": "ollama_budget",
             "ollama-cloud": "ollama_budget",
             "vllm": "openai_budget",
+            "sglang": "openai_budget",
             "lm-studio": "openai_budget",
             "nvidia-hosted": "openai_budget",
             "self-hosted-nim": "openai_budget",
@@ -473,7 +477,7 @@ class ProviderContractMatrixTests(unittest.TestCase):
         self.assertEqual("", zai.tool_use_blocker("glm-5.2"))
 
     def test_compatibility_runtime_metadata_matrix(self):
-        enabled = {"lm-studio", "vllm", "self-hosted-nim"}
+        enabled = {"lm-studio", "vllm", "sglang", "self-hosted-nim"}
         for provider in PROVIDER_ADAPTERS.names():
             policy = PROVIDER_COMPATIBILITY.resolve(provider)
             with self.subTest(provider=provider):
@@ -503,6 +507,7 @@ class ProviderContractMatrixTests(unittest.TestCase):
         runtime_cases = {
             "lm-studio": "lm_studio",
             "vllm": "openai",
+            "sglang": "openai",
             "self-hosted-nim": "openai",
             "ollama": "",
         }
@@ -555,6 +560,7 @@ class ProviderContractMatrixTests(unittest.TestCase):
             "tabitoken",
             "cielairouter",
             "self-hosted-nim",
+            "sglang",
             "vllm",
             "zai",
             "zai-coding-plan",
@@ -656,6 +662,7 @@ class ProviderContractMatrixTests(unittest.TestCase):
             "ollama-cloud": "Start Ollama",
             "self-hosted-nim": "Start NIM",
             "vllm": "vLLM must be reachable",
+            "sglang": "Start the SGLang server",
         }
         for provider, expected_text in cases.items():
             adapter = PROVIDER_ADAPTERS.create(provider)

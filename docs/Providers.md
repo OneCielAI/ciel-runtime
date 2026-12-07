@@ -20,6 +20,7 @@
 | `zai-coding-plan` | Z.AI Coding Plan | Anthropic Messages / OpenAI Chat | `https://api.z.ai/api/coding/paas/v4` |
 | `zai-start-plan` | Z.AI Start Plan | Anthropic Messages | `https://zcode.z.ai/api/v1/zcode-plan/anthropic` |
 | `vllm` | vLLM | OpenAI Chat | 로컬/원격 vLLM |
+| `sglang` | SGLang | Anthropic Messages / OpenAI Chat | `http://127.0.0.1:30000` (로컬/원격 SGLang 서버 root) |
 | `lm-studio` | LM Studio | OpenAI Chat | 로컬 LM Studio |
 | `nvidia-hosted` | Nvidia Hosted | OpenAI Chat | NVIDIA NIM Cloud |
 | `self-hosted-nim` | Self Hosted NIM | OpenAI Chat | 로컬 NIM |
@@ -137,7 +138,8 @@ Imagine image/video, Voice, STT/TTS 모델 ID는 text LLM 선택 메뉴에 섞�
 다수의 별칭이 정규 ID로 매핑된다.  
 예: `claude`, `native`, `claude-code` → `anthropic`  
 예: `ds`, `deepseek.com`, `deepseek-api` → `deepseek`  
-예: `or`, `openrouter.ai` → `openrouter`
+예: `or`, `openrouter.ai` → `openrouter`  
+예: `sgl`, `sglang-local` → `sglang`
 
 ---
 
@@ -309,6 +311,24 @@ ZCode 버전의 선택된 Desktop provider는 fallback으로만 읽는다. 두 �
 - OpenAI 호환 로컬 서버.
 - LM Studio 최소 컨텍스트: 32,768 토큰.
 - LM Studio 기본 컨텍스트: 65,536 토큰.
+
+---
+
+## SGLang
+
+- 내부 ID `sglang`, 별칭 `sgl`, `sglang-local`. 기본 Base URL은 서버 root
+  `http://127.0.0.1:30000`이며 끝의 `/v1`은 Anthropic 경로에서 제거된다.
+- SGLang 서버는 플래그 없이 Anthropic Messages(`/v1/messages`)를 등록한다. 기본은
+  native(`native_compat=true`)로 Claude Code 요청을 그대로 보내고, Base URL 설정 시
+  `/v1/messages`가 없고 `/v1/chat/completions`만 있으면 native를 끄고 라우터 변환을 쓴다.
+- 서버는 모델 하나를 띄운다. `/v1/models`의 모델을 자동 선택하고, 카드의
+  `max_model_len`(서버 `--context-length`)으로 컨텍스트 상한과 출력 예산을 맞춘다.
+- 인증은 `Authorization: Bearer`만 읽는다. `--api-key` 없이 띄운 서버에는 키 없이
+  `Bearer not-used`를 보낸다. `x-api-key`는 보내지 않는다.
+- 도구 호출이 `tool_use` 블록으로 오려면 서버를 모델에 맞는 `--tool-call-parser`로,
+  thinking은 `--reasoning-parser`로 띄워야 한다. 없으면 도구 호출이 텍스트로 온다.
+- 서버의 채팅 템플릿 제약 때문에 대화 중간의 system 메시지는 최상위 `system`으로 옮긴다.
+- 출처: [SGLang Anthropic-Compatible API](https://docs.sglang.io/docs/basic_usage/anthropic_api.md).
 
 ---
 

@@ -16,6 +16,7 @@ from .lm_studio import LMStudioProviderAdapter
 from .nim import SelfHostedNimProviderAdapter
 from .nvidia import NvidiaHostedProviderAdapter
 from .vllm import VllmProviderAdapter
+from .sglang import SglangProviderAdapter
 from .deepseek import DeepSeekProviderAdapter
 from .fireworks import FireworksProviderAdapter
 from .zai import (
@@ -69,6 +70,7 @@ __all__ = [
     "NvidiaHostedProviderAdapter",
     "SelfHostedNimProviderAdapter",
     "VllmProviderAdapter",
+    "SglangProviderAdapter",
     "DeepSeekProviderAdapter",
     "FireworksProviderAdapter",
     "ZaiProviderAdapter",

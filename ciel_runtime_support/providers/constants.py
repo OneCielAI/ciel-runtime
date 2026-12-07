@@ -18,6 +18,7 @@ PROVIDER_DEFAULT_BASE_URLS: dict[str, str] = {
     "zai-coding-plan": "https://api.z.ai/api/coding/paas/v4",
     "zai-start-plan": "https://zcode.z.ai/api/v1/zcode-plan",
     "vllm": "http://127.0.0.1:8000",
+    "sglang": "http://127.0.0.1:30000",
     "lm-studio": "http://127.0.0.1:1234/v1",
     "nvidia-hosted": "https://integrate.api.nvidia.com/v1",
     "self-hosted-nim": "http://127.0.0.1:8000",

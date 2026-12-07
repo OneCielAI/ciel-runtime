@@ -70,6 +70,19 @@ def _vllm_failure_diagnosis(code: int | None, message: str) -> str | None:
     )
 
 
+def _sglang_failure_diagnosis(code: int | None, message: str) -> str | None:
+    del code
+    lower = message.lower()
+    if "tool" not in lower and "parse" not in lower and "parser" not in lower:
+        return None
+    return (
+        "Diagnosis: SGLang returns tool calls as tool_use blocks only when the server runs with a "
+        "--tool-call-parser matching the model (for example qwen, glm47); without it tool calls come "
+        "back as plain text. Restart the server with the model's parser (and --reasoning-parser for "
+        "reasoning models)."
+    )
+
+
 def _nvidia_failure_diagnosis(code: int | None, message: str) -> str | None:
     lower = message.lower()
     if code == 404:
@@ -144,6 +157,10 @@ PROVIDER_COMPATIBILITY = ProviderCompatibilityRegistry(
         "vllm": ProviderCompatibilityPolicy(
             runtime_model_info_strategy="openai",
             failure_diagnosis=_vllm_failure_diagnosis,
+        ),
+        "sglang": ProviderCompatibilityPolicy(
+            runtime_model_info_strategy="openai",
+            failure_diagnosis=_sglang_failure_diagnosis,
         ),
         "nvidia-hosted": ProviderCompatibilityPolicy(
             advisor_transport="openai-compatible",

@@ -112,6 +112,18 @@ TEXTS: dict[str, str] = {
         "{answer}\n"
         "Continue the approved assignment under lease {lease} in the same workspace, then report through "
         "work_parallel_report with the worker_token from your original assignment. This is not new execution approval."),
+    # Refusal of a direct resume (a person's or model's message to the fork) of a
+    # Work fork parked on a question with its slot released (Celly n284
+    # 2026-12-06). {item} {lease} {agent} {state} {slot} {generation} {digest}
+    # come from the host's Work status for that exact lease.
+    'mod_resume_parked_denied': (
+        "Work fork {agent} (item {item}, lease {lease}) was not resumed: it is {state} with slot {slot}, and a "
+        "direct message carries no Work recovery authorization. Nothing changed. Main resumes it with "
+        "work_parallel_event {event: 'recover_parked_worker', lease_id: '{lease}', generation: {generation}, "
+        "detail_digest: '{digest}', evidence: '<answer for the worker>'}, which reacquires a slot and delivers "
+        "the answer. work_parallel_event {event: 'fork_diagnose', lease_id: '{lease}'} shows the current values "
+        "if they changed. If recovery reports 'Work state unreadable', check work_storage(action=integrity, "
+        "target=all) and the router version; /work-mode parallel shows the last failure."),
     # Main's notice for side answers the host could not deliver; {lines} lists each fork.
     'mod_parked_answer_undelivered': (
         "Ciel side answered parked Work forks, but the host did not deliver these answers (event {event}):\n"
@@ -154,21 +166,6 @@ TEXTS: dict[str, str] = {
     'mod_stop_approval': (
         "Ciel Work stopped: the plan is ready and waits for your approval before execution. Ask the model to "
         "execute it (you approve in the Work dialog) or request changes. /work-mode tree"),
-    'mod_stop_recheck_waits': (
-        "No Work fork is active after dispatch. Recheck the board once before stopping. "
-        "This preview is not exhaustive: {waits}. Use work_status with all_goals=true (text) to find the active "
-        "and queued goals, then read each unfinished goal with work_status using root_id and detail=true. "
-        "Report every waiting or blocked item, including inherited holds, with its Work ID, title, exact "
-        "blocking condition, and the signal or evidence needed to proceed. If any goal or item could not be read, "
-        "state the coverage gap rather than claiming the list is complete. "
-        "Use the newest authoritative evidence available (linked thread, PR or CI status, result receipt, or local records). "
-        "If evidence proves a dependency is satisfied, clear that exact wait. If only a later step depends on it, "
-        "separate the already-approved independent step and leave the true dependency on the later step. "
-        "Preserve unverified waits and approval boundaries. Do not duplicate active work or restart a blocked operation. "
-        "If nothing can move, first publish this report in the main conversation, then call "
-        "mcp__ciel-runtime-router__compact_session once with reason 'Work idle after blocker inventory'. "
-        "A queued result is not completed compaction. If the tool is unavailable, say so and stop without polling. "
-        "Do not request compaction if a Work fork has started or work can now proceed."),
     # Wake prompt after a workflow host message.
     # Wake prompt for an idle main after the side actor's escalation notice
     # (ask_main, a complaint included); {id} is the event ref, {source} its source line.

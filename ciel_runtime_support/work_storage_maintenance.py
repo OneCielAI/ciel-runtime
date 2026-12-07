@@ -39,13 +39,15 @@ def _board_for(state_dir, identity):
         return None
 
 
-def run(state_dir, config_dir, *, dry_run=True, now=None):
+def run(state_dir, config_dir, *, dry_run=True, now=None, config=None):
     from .side_retention import run as side_run
     from .side_sqlite_repository import purge_tombstones, sessions
+    from .work_worktree_retention import sweep_completed_worktrees
     stamp = time.time() if now is None else now
     workspace_db = storage.workspace_db_path(state_dir)
     device_db = storage.device_db_path(config_dir)
-    result = {'dry_run': dry_run, 'side': [], 'archives': {}, 'tombstones': {}, 'space': {}}
+    result = {'dry_run': dry_run, 'side': [], 'archives': {}, 'tombstones': {}, 'space': {},
+              'worktrees': sweep_completed_worktrees(state_dir, config_dir, config=config, dry_run=dry_run, now=stamp)}
     policy = storage.read_policy(workspace_db)
     for identity in sessions(state_dir):
         board = _board_for(state_dir, identity)

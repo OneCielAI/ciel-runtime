@@ -36,6 +36,7 @@ function setup(on, extra = {}) {
       if (s.failEvent === e.args?.event && (s.failEventLeft || 0) > 0) { s.failEventLeft--; return { deny: 'router-auth' } }
       // A test may answer the gate check or parallel status itself.
       const reply = e.tool === 'work_side_gate_check' && s.gateReply ? s.gateReply(e.args)
+        : e.tool === 'work_side_texts' && s.textReply ? s.textReply
         : e.tool === 'work_parallel_status' && s.parallelStatus ? s.parallelStatus(e.args)
         : e.tool === 'work_parallel_event' && s.parallelEvent ? s.parallelEvent(e.args)
         : HOST_REPLIES[e.tool]
@@ -119,6 +120,31 @@ test('main resumes its approved parked worker even when the active goal is plann
   expect(lease.state).toBe('running')
   expect(lease.slot).toBe(true)
   expect(s.tools.some(e => e.tool === 'Agent')).toBe(false)
+})
+
+test('a direct resume of a parked fork is refused with its exact recovery call, not the dispatch hint', async ($, on) => {
+  // Celly n284 2026-12-06: the person typed into the parked fork's view; the
+  // refusal said "call work_parallel_run", which cannot resume a parked worker.
+  const s = setup(on, { phase: 'executing' })
+  const digest = 'e'.repeat(64)
+  const lease = { id:'parked-lease', item_id:'n284', role:'worker', state:'waiting_input', slot:false,
+    host_id:'a690f32e4689d0dfd', agent_name:'work-auto-mxc27dma-ga6y0oqmfnk', plan_version:1, owner_process:'own' }
+  s.parallelStatus = () => ({ version:1, policy:{enabled:true,paused:false}, leases:{[lease.id]:lease},
+    coordination:{runs:[{lease_id:lease.id,agent_id:lease.host_id,generation:3,state:'waiting',
+      exit:{kind:'question',digest}}]} })
+  let started = false
+  on('agent.spawn', () => { started = true; return { agentId: lease.host_id } })
+  const answer = await $.agent.spawn({ tool_use_id:'', prompt:'진행사항은?', description:'Work n284',
+    subagentType:'fork', provider:{ plugin:'engine', tier:'core' }, parentModel:'fixture', background:true,
+    fork:true, resume:{ agentId: lease.host_id }, name: lease.agent_name })
+  expect(started).toBe(false)
+  expect(answer.deny).toContain("recover_parked_worker")
+  expect(answer.deny).toContain("lease_id: 'parked-lease'")
+  expect(answer.deny).toContain('generation: 3')
+  expect(answer.deny).toContain(digest)
+  expect(answer.deny).toContain('fork_diagnose')
+  expect(answer.deny).not.toContain('work_parallel_run')
+  expect(lease.state).toBe('waiting_input')
 })
 
 test('main recovers a projected P0 rework through its existing child, not generic durable recovery', async ($, on) => {
@@ -455,11 +481,11 @@ function continuing(on, extra = {}) {
   on('classic.Stop', () => s.stopResult)
   return s
 }
-test('idle wait reminder waits five minutes and restarts after a new conversation turn', async ($, on) => {
+test('unified idle checker polls after completion without submitting the retired reminder', async ($, on) => {
   const s = continuing(on, { continuation: { actionable: 0, next: null,
     waiting: [{ id: 'n586', waiting_on: 'connector' }], blocked: 0 } })
   const clock = mock.clock(on)
-  s.liveSettings = [{ key: 'work_idle_reminder_minutes', value: 5 }]
+  s.liveSettings = [{ key: 'work_gate_check_minutes', value: 10 }]
   s.parallelStatus = () => ({ ...HOST_REPLIES.work_parallel_status, forks: { available: true, confirmed_count: 0 } })
   const prompts = s.promptTexts = [] as string[]
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
@@ -475,12 +501,54 @@ test('idle wait reminder waits five minutes and restarts after a new conversatio
   await clock.advance(299999)
   expect(prompts).toEqual([])
   await clock.advance(1)
-  expect(prompts).toHaveLength(1)
-  expect(prompts[0]).toContain('n586: connector')
-  await $.turn.start({ turnId: 'reminder', text: prompts[0] })
-  await $.turn.complete({ ...TURN_DONE, turnId: 'reminder' })
+  expect(prompts).toHaveLength(0)
+  const polls = s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.unified && e.args.idle)
+  expect(polls.length).toBeGreaterThan(0)
+  expect(polls.every(e => Array.isArray(e.args.forks) && e.args.forks.length === 0)).toBe(true)
   await clock.advance(360000)
-  expect(prompts).toHaveLength(1)
+  expect(prompts).toHaveLength(0)
+})
+test('unified instruction request wakes main once without spawning an investigator', async ($, on) => {
+  const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
+  const clock = mock.clock(on)
+  const appends = []
+  on('session.append', (_,e,next) => { appends.push(e.message.content[0].text); return next(e) })
+  s.liveSettings = [{key:'work_gate_check_minutes',value:10}]
+  s.parallelStatus = () => ({...HOST_REPLIES.work_parallel_status,forks:{available:true,confirmed_count:0}})
+  s.textReply = {texts:{gate_idle_instructions:'Read every instruction inventory page.'},fingerprint:'unified'}
+  let requested = false
+  s.gateReply = args => {
+    if (!args.unified || !args.idle) return {queued:false,state:'main_active'}
+    const state = requested ? 'awaiting_instructions' : 'instructions_required'
+    requested = true
+    return {state,instruction_epoch:0,total:501,version:1}
+  }
+  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  await $.turn.start({turnId:'t',text:'work'})
+  await $.turn.complete({...TURN_DONE,turnId:'t'})
+  await clock.advance(60000)
+  expect(appends.filter(text => text.includes('Read every instruction inventory page.')).length).toBe(1)
+  expect(appends.join(' ')).toContain('"total":501')
+  // Main's reply turn without storing instructions must not trigger a second request.
+  await $.turn.start({turnId:'reply',text:'reading'})
+  await $.turn.complete({...TURN_DONE,turnId:'reply'})
+  await clock.advance(600000)
+  expect(appends.filter(text => text.includes('Read every instruction inventory page.')).length).toBe(1)
+})
+test('unified gate withholds idle admission while a native fork is resuming', async ($, on) => {
+  const s = continuing(on, { continuation: { actionable: 0, waiting: [{id:'n1',waiting_on:'CI'}] } })
+  const clock = mock.clock(on)
+  s.liveSettings = [{key:'work_gate_check_minutes',value:10}]
+  s.parallelStatus = () => ({...HOST_REPLIES.work_parallel_status,forks:{available:true,confirmed_count:0}})
+  s.agents = [{id:'native-fork',type:'fork',status:'resuming',spawnedBy:'engine'}]
+  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  await $.turn.start({turnId:'t',text:'work'})
+  await $.turn.complete({...TURN_DONE,turnId:'t'})
+  await clock.advance(600000)
+  const polls = s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.unified && e.args.idle)
+  expect(polls.length).toBeGreaterThan(0)
+  expect(polls.every(e => e.args.forks === null || e.args.forks.some(f => f.status === 'resuming'))).toBe(true)
+  expect(s.promptTexts || []).toEqual([])
 })
 test('background work does not suppress one bounded wait reassessment', async ($, on) => {
   continuing(on, { discovery: { enabled: false }, continuation: { actionable: 0, next: null,
@@ -1142,7 +1210,7 @@ test('idle refresh pauses in a main turn but not a child turn, and stops at end 
   expect(s.calls.length).toBe(busy + 1) // reconciliation checks live Work enablement
   await $.turn.complete(TURN_DONE)
   await clock.advance(1000)
-  expect(s.calls.length).toBe(busy + 3) // live check plus resumed idle refresh
+  expect(s.calls.length).toBe(busy + 4) // live check, resumed refresh and unified gate settings
   s.snapshot.enabled = false
   await clock.advance(2000)
   const disabled = s.calls.length
@@ -1157,7 +1225,7 @@ test('idle refresh pauses in a main turn but not a child turn, and stops at end 
 })
 test('gate re-check asks once a minute, also while main is busy and while Work forks run', async ($, on) => {
   const s = hints(on); const clock = mock.clock(on)
-  const gateCalls = () => s.hostCalls.filter(c => c.tool === 'work_side_gate_check')
+  const gateCalls = () => s.hostCalls.filter(c => c.tool === 'work_side_gate_check' && !c.args.unified)
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
   await clock.advance(59000)
   expect(gateCalls().length).toBe(0)
@@ -1203,7 +1271,7 @@ test('gate re-check asks once a minute, also while main is busy and while Work f
 })
 test('KOBE: the gate check is armed before the start phase and fires while that phase is still held', async ($, on) => {
   const s = hints(on); const clock = mock.clock(on)
-  const gateCalls = () => s.hostCalls.filter(c => c.tool === 'work_side_gate_check')
+  const gateCalls = () => s.hostCalls.filter(c => c.tool === 'work_side_gate_check' && !c.args.unified)
   // The board read of the start phase never answers: the start used to wait on it.
   let release
   s.waitStatus = () => new Promise(resolve => { release = resolve })

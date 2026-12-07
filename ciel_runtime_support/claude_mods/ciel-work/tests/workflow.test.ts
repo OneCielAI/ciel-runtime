@@ -53,7 +53,7 @@ function setup(on) {
   on('tool.call', () => ({ result: 'ok' }))
   return s
 }
-const gateCalls = s => s.hostCalls.filter(c => c.tool === 'work_side_gate_check' && !c.args.host_report)
+const gateCalls = s => s.hostCalls.filter(c => c.tool === 'work_side_gate_check' && !c.args.host_report && !c.args.unified)
 
 test('a slow start host phase does not hold session.start or commands; the gate check is armed first', async ($, on) => {
   const s = setup(on); const clock = mock.clock(on)

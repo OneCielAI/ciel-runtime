@@ -338,14 +338,14 @@ class GateCheckMcpTests(unittest.TestCase):
         from ciel_runtime_support.work_mcp_tools import work_tool_schemas
         from ciel_runtime_support.work_settings_menu import DESCRIPTIONS
         schema = next(row for row in work_tool_schemas(enabled=True) if row['name'] == 'work_side_gate_check')
-        self.assertIn('also while main is busy', schema['description'])
-        self.assertIn('P0 first, then P1', schema['description'])
-        self.assertNotIn('main idle', schema['description'])
+        self.assertIn('main turn ended', schema['description'])
+        self.assertIn('default 10 minutes', schema['description'])
+        self.assertIn('maintenance_only', schema['description'])
         english, korean = DESCRIPTIONS['work_gate_check_minutes'][:2]
-        self.assertIn('also while main is busy', english)
-        self.assertIn('P0 first, then P1', english)
-        self.assertNotIn('While main is idle', english)
-        self.assertIn('메인이 작업 중', korean)
+        self.assertIn('main turn ends', english)
+        self.assertIn('no active or starting forks', english)
+        self.assertIn('Repeats at this interval', english)
+        self.assertIn('메인 턴 종료', korean)
 
     def test_main_busy_no_longer_defers_the_check(self):
         # KOBE 2026-11-18: main stayed busy and no check ran for over an hour. The

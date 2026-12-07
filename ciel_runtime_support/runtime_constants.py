@@ -150,7 +150,7 @@ DEFAULT_BLOCKED_TOOLS_NON_ANTHROPIC = (
 )
 CLAUDE_SERVER_SIDE_WEB_TOOLS = ("WebSearch", "WebFetch")
 OPENAI_COMPATIBLE_ROUTER_PROVIDERS = (
-    "vllm", "lm-studio", "nvidia-hosted", "self-hosted-nim", "openrouter"
+    "vllm", "sglang", "lm-studio", "nvidia-hosted", "self-hosted-nim", "openrouter"
 )
 CODEX_OPENAI_COMPATIBLE_ROUTER_PROVIDERS = (
     *OPENAI_COMPATIBLE_ROUTER_PROVIDERS,
@@ -160,7 +160,7 @@ CODEX_OPENAI_COMPATIBLE_ROUTER_PROVIDERS = (
     "zai-coding-plan",
     "zai-start-plan",
 )
-AUTO_DETECT_NATIVE_COMPAT_PROVIDERS = ("vllm", "lm-studio", "self-hosted-nim")
+AUTO_DETECT_NATIVE_COMPAT_PROVIDERS = ("vllm", "sglang", "lm-studio", "self-hosted-nim")
 CLAUDE_ANTHROPIC_ENDPOINT_PROVIDERS = (
     "deepseek",
     "kimi",

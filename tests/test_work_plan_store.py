@@ -41,6 +41,17 @@ class WorkPlanStoreTests(unittest.TestCase):
                 self.store.transaction(lambda d: t.remove_node(d, 'n1'))
         self.assertEqual(before, self.path.read_bytes())
 
+    def test_direct_wait_writes_share_persisted_transition_clock(self):
+        self.store.transaction(lambda d: t.add_node(d, None, 'goal'))
+        with patch('ciel_runtime_support.work_plan_store.time.time', return_value=100):
+            self.store.transaction(lambda d: d['nodes'][0].update(waiting_on='CI'))
+        self.assertEqual(100, self.store.read()['nodes'][0]['wait_condition_since'])
+        with patch('ciel_runtime_support.work_plan_store.time.time', return_value=200):
+            self.store.transaction(lambda d: d['nodes'][0].update(progress='note only'))
+        self.assertEqual(100, WorkPlanStore(self.path).read()['nodes'][0]['wait_condition_since'])
+        self.store.transaction(lambda d: d['nodes'][0].update(waiting_on=''))
+        self.assertNotIn('wait_condition_since', self.store.read()['nodes'][0])
+
     def test_missing_is_empty(self):
         self.assertEqual(self.store.read(), t.empty_document())
         self.assertFalse(self.path.exists())

@@ -357,15 +357,24 @@ def run(name, args, config, state_dir, identity, store):
     if host.get('agent_id') is not None:
         raise WorkPlanError('side coordinator bridge required')
     from .work_gate_check import is_gate_receipt
-    from .work_turn_investigation import enabled as _investigation_enabled
 
     def background_receipt(row):
         # Independent lanes: gate checks and enabled turn investigations stay
         # runnable while external SSE side intake is off.
-        return is_gate_receipt(row) or (
-            _investigation_enabled(config, identity)
-            and ((row or {}).get('route') or {}).get('source_kind') == 'turn_investigation'
-            and str((row or {}).get('event_key') or '').startswith('investigation:'))
+        if not is_gate_receipt(row):
+            return False
+        route = (row or {}).get('route') or {}
+        if route.get('unified') is True:
+            from .work_gate_cycle import GateCycle
+            from .work_gate_check import enabled as gate_enabled, minutes
+            try:
+                page = GateCycle(state_dir, identity).report_page(round_id=route.get('round_id'), limit=1)
+            except WorkPlanError:
+                return False
+            return gate_enabled(config) and minutes(config) > 0 and not page['cancelled']
+        # Explicit/manual legacy reports remain supported during migration.
+        # Automatic host ticks select maintenance_only and cannot produce these.
+        return True
     gate_only = config.get('work_side_intake', {}).get('enabled') is not True
     if gate_only and name != 'work_side_claim':
         if name in ('work_side_understanding', 'work_side_resolve', 'work_side_renew', 'work_side_fail'):
@@ -402,6 +411,10 @@ def run(name, args, config, state_dir, identity, store):
                                  args.get('expected_state'), args.get('confirmed', False),
                                  attempt_ref=args.get('attempt_ref'), revision=args.get('revision'))}
     if name == 'work_side_renew':
+        renewing = SideIntakeInbox(state_dir, identity)._load(host.get('receipt_id'))
+        if (((renewing or {}).get('route') or {}).get('source_kind') in ('gate_check', 'turn_investigation')
+                and not background_receipt(renewing)):
+            raise WorkPlanError('side processing is disabled; gate round cancelled or retired; stop the actor and reread gate status')
         from .side_intake_processing import renew
         return renew(state_dir, identity, host.get('receipt_id'), host.get('generation'),
                      source_bounded=args.get('source_bounded'))
@@ -594,7 +607,9 @@ def run(name, args, config, state_dir, identity, store):
             state_dir, identity, args.get('owner'),
             model_fingerprint=NATIVE_SIDE_FINGERPRINTS,
             workflow_events=not gate_only and _workflow_on(config),
-            eligible=background_receipt if gate_only else None)
+            eligible=background_receipt if gate_only else lambda row: (
+                background_receipt(row) if ((row or {}).get('route') or {}).get('source_kind')
+                in ('gate_check', 'turn_investigation') else True))
         recovered = None
         if active:
             # A board commit can survive a later receipt-write failure. Recover
@@ -681,7 +696,8 @@ def run(name, args, config, state_dir, identity, store):
         # the response over the page size (24 kB) and paged all claims.
         if isinstance(active, dict) and (active.get('route') or {}).get('source_kind') in ('gate_check', 'turn_investigation'):
             from .work_workflow_prompts import effective as _prompt_text
-            names = (('investigation_actor',) if (active.get('route') or {}).get('source_kind') == 'turn_investigation'
+            names = (('gate_idle_event',) if (active.get('route') or {}).get('unified') is True
+                     else ('investigation_actor',) if (active.get('route') or {}).get('source_kind') == 'turn_investigation'
                      else ('gate_actor', 'gate_verification_contract'))
             settings['gate_instruction'] = '\n\n'.join(_prompt_text(state_dir, name) for name in names)
         # wake_protocol 2: main_wakes lists every appended row main has not read.
@@ -773,7 +789,18 @@ def run(name, args, config, state_dir, identity, store):
                 raise WorkPlanError('gate check report requires a summary')
             if not isinstance(reply, str) or not reply.strip():
                 reply = summary
-            investigation_notice = 'Ciel side asks main — Work 대기 재검사 보고 (검토용, 상태 변경 없음):\n' + reply.strip()[:4000]
+            if route.get('unified') is True:
+                from .work_gate_cycle import GateCycle
+                from .work_workflow_prompts import effective
+                cycle = GateCycle(state_dir, identity)
+                page = cycle.report_page(round_id=route.get('round_id'), limit=1)
+                if page['cancelled'] or not page['finished']:
+                    raise WorkPlanError('gate report is cancelled or incomplete; reread gate status and finish every manifest item before resolving')
+                investigation_notice = (effective(state_dir, 'gate_idle_report') + '\n'
+                                        + json.dumps({'round_id': route['round_id'], 'total': page['total']})
+                                        + '\n' + reply.strip()[:2000])
+            else:
+                investigation_notice = 'Ciel side asks main — Work 대기 재검사 보고 (검토용, 상태 변경 없음):\n' + reply.strip()[:4000]
             result = {'action': 'answer', 'kind': 'info', 'ask_main': True,
                       'summary': summary.strip()[:2000], 'reply': investigation_notice}
             changed = None

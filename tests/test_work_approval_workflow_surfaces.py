@@ -106,7 +106,9 @@ class SurfaceTests(WorkflowCase):
         from ciel_runtime_support.work_settings_menu import choices, description
         self.assertIn('on', choices(self.config, 'work_workflow_enabled')[1])
         self.assertIn('Walkie', description(self.config, 'work_workflow_enabled'))
-        self.assertIn('also while main', description(self.config, 'work_gate_check_minutes'))
+        # Unified idle gate (2026-12-06): only after main's turn ends with no active or starting forks.
+        self.assertIn('after the main turn ends, with no active or starting forks',
+                      description(self.config, 'work_gate_check_minutes'))
         # REST settings_update (web Settings tab) uses the same key.
         from ciel_runtime_support.work_live_settings import settings_fingerprint
         result = self.ctl.post(self.identity, 'settings-update', {

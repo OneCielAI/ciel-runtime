@@ -88,6 +88,17 @@ class WorkRetentionService:
             self.log("INFO", f"work_storage_maintenance side_archived={archived} archives_purged={purged} "
                              f"tombstones_purged={result['tombstones'].get('tombstones', 0)}")
 
+    def _worktree_maintenance(self, config: dict[str, Any]) -> None:
+        from .runtime_paths import CONFIG_DIR
+        from .work_worktree_retention import sweep_completed_worktrees
+        result = sweep_completed_worktrees(self.root.parent, CONFIG_DIR, config=config, dry_run=False)
+        if result["removed"] or result["errors"]:
+            self.log(
+                "INFO",
+                f"work_worktree_retention removed={len(result['removed'])} "
+                f"retained={len(result['retained'])} errors={len(result['errors'])}",
+            )
+
     def bind_lifecycle(self, start: Callable[[], Any], stop: Callable[[], Any]) -> tuple[Callable[[], None], Callable[[], None]]:
         def start_services() -> None:
             self.start()
@@ -108,11 +119,13 @@ class WorkRetentionService:
                     now = time.monotonic()
                     if self.expire_ledger is not None and now >= self._next_ledger_sweep:
                         self._next_ledger_sweep = now + 3600
-                        if retention_enabled(self.load_config()):
+                        cfg = self.load_config()
+                        if retention_enabled(cfg):
                             removed = self.expire_ledger(time.time())
                             if removed:
                                 self.log("INFO", f"work_ledger_history_expired leases={removed}")
                             self._storage_maintenance()
+                        self._worktree_maintenance(cfg)
                 except Exception as error:
                     self.log("WARN", f"work_retention_failed error={type(error).__name__}")
                 self._stop.wait(self.interval)

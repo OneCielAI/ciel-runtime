@@ -548,6 +548,14 @@ class WorkParallelStore:
             return []
         return self._backend().archived_leases(scope=scope, item_id=item_id, lease_id=lease_id, limit=limit)
 
+    def archived_leases_in_state(self, state, *, limit=500):
+        """Archived leases of every conversation in one state, for device maintenance only."""
+        from .work_parallel_sqlite import sqlite_path_for
+
+        if not sqlite_path_for(self.path).is_file():
+            return []
+        return self._backend().archived_leases_in_state(state, limit=limit)
+
     def archive_terminal_lease(self, scope, lease_id, *, expected_version, preview=False):
         from .work_parallel_sqlite import sqlite_path_for
 

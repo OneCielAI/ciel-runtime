@@ -8,7 +8,7 @@ accepted words come from work_setting_values.
 from .work_parallel_menu import KEYS, UNREADABLE, apply, values as parallel_values
 from .work_plan_tree import WorkPlanError
 from .work_setting_values import (INJECTION_MODES, SettingValueError, injection_mode, injection_settings,
-                                  integer_in, switch)
+                                  switch)
 from .recent_menu_text import menu_text
 
 BASIC = ('work_mode', 'work_plan_approval_ask', 'work_auto_continue', 'work_completed_auto_delete')
@@ -16,7 +16,7 @@ INJECTION_KEY = 'sse_injection_mode'
 SIDE_KEYS = ('work_side_intake_enabled', 'work_side_intake_type')
 DISCOVERY_FILE_KEY = 'work_discovery_file_path'
 IDLE_REMINDER_KEY = 'work_idle_reminder_minutes'
-IDLE_REMINDER_DEFAULT = 5
+IDLE_REMINDER_DEFAULT = 10
 IDLE_REMINDER_RANGE = (1, 1440)
 PARALLEL_KINDS = {
     **{key: 'boolean' for key in ('work_parallel_enabled', 'work_parallel_paused', 'work_discovery_enabled',
@@ -32,8 +32,9 @@ def known_keys():
     from .side_intake_settings import PREFIX, FIELDS
     from .work_fork_models import KEYS as MODEL_KEYS
     from .work_gate_check import ENABLED_KEY as GATE_ENABLED, KEY as GATE_KEY
+    from .work_worktree_retention import KEY as WORKTREE_RETENTION_KEY
     from .work_workflow import KEYS as WORKFLOW_KEYS, MENU_KEYS as WORKFLOW_MENU_KEYS
-    return (*BASIC, INJECTION_KEY, *CLAUDE_KEYS, *KEYS, *MODEL_KEYS, DISCOVERY_FILE_KEY, *SIDE_KEYS, GATE_KEY, GATE_ENABLED, IDLE_REMINDER_KEY, 'work_turn_investigation_scopes',
+    return (*BASIC, INJECTION_KEY, *CLAUDE_KEYS, *KEYS, *MODEL_KEYS, DISCOVERY_FILE_KEY, *SIDE_KEYS, GATE_KEY, GATE_ENABLED, IDLE_REMINDER_KEY, WORKTREE_RETENTION_KEY, 'work_turn_investigation_scopes',
             *(PREFIX + name for name in FIELDS), *WORKFLOW_KEYS, *WORKFLOW_MENU_KEYS)
 
 
@@ -73,25 +74,25 @@ def _set(config, key, value, save):
                 raise WorkPlanError(key + ' is a menu row: use the menu, the web Workflow tab, REST '
                                     'workflow-resolve/workflow-prompt-set or ciel-runtimectl')
         elif key == 'work_turn_investigation_scopes':
-            import json
-            from .work_turn_investigation import SCOPE
-            try:
-                scopes = json.loads(value) if isinstance(value, str) else value
-            except ValueError:
-                raise WorkPlanError('exact conversation scope JSON list required') from None
-            if (not isinstance(scopes, list) or len(scopes) > 200
-                    or any(not isinstance(s, str) or not SCOPE.fullmatch(s) for s in scopes)
-                    or len(set(scopes)) != len(scopes)):
-                raise WorkPlanError('exact conversation scope list required')
-            config['work_turn_investigation'] = {**(config.get('work_turn_investigation') or {}), 'enabled_scopes': scopes}
-            save(config)
+            # Retired with the separate turn-end investigator (unified gate,
+            # 2026-12-06). The stored list is kept untouched and has no effect.
+            raise WorkPlanError(
+                'work_turn_investigation_scopes is retired: the turn-end investigator was merged into the idle '
+                'gate checker, so this list no longer starts anything and was not changed. Use '
+                'work_gate_check_enabled (on/off) and work_gate_check_minutes (default 10, 0 = off) in '
+                'work_live_settings; main writes the gate instructions with work_side_investigation '
+                '(unified=true, operation=instructions) and reads results with operation=report-page.')
         elif key == 'work_gate_check_enabled':
             config['work_gate_check'] = {**(config.get('work_gate_check') or {}), 'enabled': switch(value, reset=False)}
             save(config)
-        elif key == IDLE_REMINDER_KEY:
-            config[key] = integer_in(value, *IDLE_REMINDER_RANGE, key)
+        elif key == 'work_worktree_retention_days':
+            from .work_worktree_retention import set_retention_days
+            try:
+                set_retention_days(config, value)
+            except ValueError as error:
+                raise WorkPlanError(str(error)) from None
             save(config)
-        elif key == 'work_gate_check_minutes':
+        elif key in (IDLE_REMINDER_KEY, 'work_gate_check_minutes'):
             from .work_gate_check import set_minutes
             try:
                 set_minutes(config, value)
@@ -267,19 +268,14 @@ def settings(config, args, save, *, load=None):
                       'choices': list(INJECTION_MODES)})
     projected.append({'key': 'work_side_intake_enabled', 'label': menu_text('work_side_intake_enabled', language),
                       'value': config.get('work_side_intake', {}).get('enabled') is True, 'kind': 'boolean'})
-    import json
-    projected.append({'key': 'work_turn_investigation_scopes', 'label': menu_text('work_turn_investigation_scopes', language),
-                      'value': json.dumps((config.get('work_turn_investigation') or {}).get('enabled_scopes', [])),
-                      'kind': 'text', 'status': 'next_gate_check'})
-    delay = config.get(IDLE_REMINDER_KEY)
-    delay = delay if type(delay) is int and IDLE_REMINDER_RANGE[0] <= delay <= IDLE_REMINDER_RANGE[1] else IDLE_REMINDER_DEFAULT
-    projected.append({'key': IDLE_REMINDER_KEY, 'label': menu_text(IDLE_REMINDER_KEY, language),
-                      'value': delay, 'kind': 'number', 'status': 'next_idle_check'})
     from .work_gate_check import enabled as gate_enabled, minutes as gate_minutes
     projected.append({'key': 'work_gate_check_enabled', 'label': menu_text('work_gate_check_enabled', language),
                       'value': gate_enabled(config), 'kind': 'boolean', 'status': 'next_idle_check'})
     projected.append({'key': 'work_gate_check_minutes', 'label': menu_text('work_gate_check_minutes', language),
                       'value': gate_minutes(config), 'kind': 'number', 'status': 'next_idle_check'})
+    from .work_worktree_retention import KEY as WORKTREE_RETENTION_KEY, retention_days as worktree_retention_days
+    projected.append({'key': WORKTREE_RETENTION_KEY, 'label': menu_text(WORKTREE_RETENTION_KEY, language),
+                      'value': worktree_retention_days(config), 'kind': 'number', 'status': 'next_retention_sweep'})
     from .work_workflow import setting_value as workflow_value
     projected.append({'key': 'work_workflow_enabled', 'label': menu_text('work_workflow_enabled', language),
                       'value': workflow_value(config, 'work_workflow_enabled'), 'kind': 'boolean',

@@ -242,6 +242,27 @@ class SqliteStateBackend:
             return [{'archived_at': stamp, 'lease': json.loads(body, object_pairs_hook=unique_object)}
                     for stamp, body in rows]
 
+    def archived_leases_in_state(self, state, *, limit=500):
+        """Device maintenance read across conversations (worktree retention).
+
+        Oldest archive rows first; never joined into admission. The archive
+        keeps no state column, so the lease body's own state is matched.
+        """
+        require(isinstance(state, str) and bool(state), 'archive state required')
+        require(integer(limit, 1, 1000), 'archive limit must be 1–1000')
+        with self._transaction() as db:
+            table = db.execute("SELECT 1 FROM sqlite_master WHERE name='leases_archive' AND type='table'").fetchone()
+            if not table:
+                return []
+            rows = []
+            for stamp, body in db.execute('SELECT archived_at,body FROM leases_archive ORDER BY archived_at,id'):
+                lease = json.loads(body, object_pairs_hook=unique_object)
+                if lease.get('state') == state:
+                    rows.append({'archived_at': stamp, 'lease': lease})
+                    if len(rows) >= limit:
+                        break
+            return rows
+
     def change(self, fn, version):
         require(integer(version), 'expected_version required')
         with self._transaction(write=True) as db:

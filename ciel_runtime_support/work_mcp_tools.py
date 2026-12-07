@@ -77,7 +77,9 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
             "(options.store_name/query/limit; this conversation's archived records), archive-get "
             "(options.archive_id, target workspace|device; redacted body), maintenance-preview, "
             "migration-preview. Writes need confirmed=true: maintenance-apply (archive completed history by "
-            "age/count; open, referenced and uncertain-delivery state is kept), policy-update (options.patch), "
+            "age/count; open, referenced and uncertain-delivery state is kept; also removes clean worktrees of "
+            "Work items completed longer than work_worktree_retention_days ago, keeping their branch; preview "
+            "first: results.worktrees lists candidates and retained reasons), policy-update (options.patch), "
             "checkpoint (options.mode PASSIVE|FULL|RESTART|TRUNCATE), reclaim (options.full_vacuum), backup, "
             "migration-apply (imports every Work/Side JSON store once no other router of this device runs)."),
          "inputSchema": {"type": "object", "properties": {
@@ -103,11 +105,25 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
          "inputSchema": {"type": "object", "properties": {}}},
         {"name": "work_side_drain", "description": "Coordinator-only: retry pending durable side inbox admission without approving execution. Full board remains queued.",
          "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 100}}}},
-        {"name": "work_side_investigation", "description": "Main-only investigation instructions/status. Research actors report evidence; main decides and executes all Work actions.",
-         "inputSchema": {"type": "object", "properties": {"operation": {"type": "string", "enum": ["status", "instructions"]},
+        {"name": "work_side_investigation", "description": "Coordinator investigation instructions/status. unified=true selects the unified idle gate instruction contract.",
+         "inputSchema": {"type": "object", "properties": {"operation": {"type": "string", "enum": ["status", "instructions", "instruction-page", "report-page", "page", "report", "finish"]},
+             "offset": {"type": "integer", "minimum": 0},
+             "limit": {"type": "integer", "minimum": 1, "maximum": 100},
+             "unified": {"type": "boolean"}, "epoch": {"type": "integer", "minimum": 0},
+             "text": {"type": "string"}, "round_id": {"type": "string"},
              "entries": {"type": "array", "items": {"type": "object"}}, "expected_version": {"type": "integer"}}, "required": ["operation"]}},
-        {"name": "work_side_gate_check", "description": "Host-only: queue one side gate re-check of blocked/waiting Work (P0 first, then P1, then the rest) when it is due, also while main is busy and Work forks run; one round at a time. Or claim/record the host's own round (host_report). idle reports whether main's turn has ended; it no longer defers the check.",
-         "inputSchema": {"type": "object", "properties": {"idle": {"type": "boolean"}, "forks_running": {"type": "integer", "minimum": 0},
+        {"name": "work_side_gate_check", "description": "Host-only unified idle gate: main turn ended, configured inactivity (default 10 minutes), no active/starting/resuming forks. All waits/blocks, one round at a time; unchanged cycles repeat at that interval. maintenance_only preserves non-AI approval/workflow recovery while main is busy. Legacy manual reports remain compatible.",
+         "inputSchema": {"type": "object", "properties": {
+                                                          "maintenance_only": {"type": "boolean"},
+                                                          "unified": {"type": "boolean"},
+                                                          "operation": {"type": "string", "enum": ["poll", "status", "page", "report", "report-page", "finish"]},
+                                                          "activity_epoch": {"type": "string"}, "fork_epoch": {"type": "string"},
+                                                          "forks": {"type": ["array", "null"], "items": {"type": "object"}},
+                                                          "round_id": {"type": "string"},
+                                                          "offset": {"type": "integer", "minimum": 0},
+                                                          "limit": {"type": "integer", "minimum": 1, "maximum": 100},
+                                                          "entries": {"type": "array", "items": {"type": "object"}},
+                                                          "idle": {"type": "boolean"}, "forks_running": {"type": "integer", "minimum": 0},
                                                           "host_report": {"type": "object"},
                                                           "thread_reads": {"type": "boolean", "description": "The host reads each gate thread after its cursor (two calls per tick)."},
                                                           "threads_read": {"type": "array", "items": {"type": "object"}},
@@ -452,6 +468,30 @@ def dispatch_work_tool(
             if host.get('agent_id') is not None or not _host_verified(args, config):
                 raise tree.WorkPlanError('investigation instructions require coordinator host')
             scoped = store or session_work_plan_store(state_dir, identity, log=log)
+            if args.get('unified') is True:
+                from .work_gate_cycle import GateCycle
+                cycle = GateCycle(state_dir, identity)
+                if args.get('operation') == 'status':
+                    value = cycle.status()
+                elif args.get('operation') == 'page':
+                    value = cycle.page(round_id=args.get('round_id'), offset=args.get('offset', 0),
+                                       limit=args.get('limit', 20))
+                elif args.get('operation') == 'report':
+                    value = cycle.report(round_id=args.get('round_id'), entries=args.get('entries'))
+                elif args.get('operation') == 'finish':
+                    value = cycle.finish(round_id=args.get('round_id'))
+                elif args.get('operation') == 'report-page':
+                    value = cycle.report_page(round_id=args.get('round_id'), offset=args.get('offset', 0),
+                                              limit=args.get('limit', 20))
+                elif args.get('operation') == 'instruction-page':
+                    value = cycle.instruction_page(epoch=args.get('epoch'), offset=args.get('offset', 0),
+                                                   limit=args.get('limit', 20))
+                elif args.get('operation') == 'instructions':
+                    value = cycle.instructions(epoch=args.get('epoch'), text=args.get('text'),
+                                               expected_version=args.get('expected_version'))
+                else:
+                    raise tree.WorkPlanError('unknown gate instruction operation')
+                return respond(request_id, json.dumps(value, ensure_ascii=False))
             service = InvestigationStore(state_dir, identity)
             try:
                 if args.get('operation') == 'status':
@@ -657,50 +697,65 @@ def dispatch_work_tool(
             host, _ = host_context(args, config)
             if host.get("agent_id") is not None:
                 raise tree.WorkPlanError("gate check requires coordinator host")
-            from .work_turn_investigation import InvestigationStore, enabled as investigation_enabled
+            if args.get('unified') is True:
+                from .work_gate_cycle import GateCycle
+                import time
+                cycle = GateCycle(state_dir, identity)
+                operation = args.get('operation', 'poll')
+                if operation == 'status':
+                    answer = cycle.status()
+                elif operation == 'page':
+                    answer = cycle.page(round_id=args.get('round_id'), offset=args.get('offset', 0),
+                                        limit=args.get('limit', 20))
+                elif operation == 'report-page':
+                    answer = cycle.report_page(round_id=args.get('round_id'), offset=args.get('offset', 0),
+                                               limit=args.get('limit', 20))
+                elif operation == 'report':
+                    answer = cycle.report(round_id=args.get('round_id'), entries=args.get('entries'))
+                elif operation == 'finish':
+                    answer = cycle.finish(round_id=args.get('round_id'))
+                elif operation == 'poll':
+                    if not all(isinstance(args.get(key), str) and args[key]
+                               for key in ('activity_epoch', 'fork_epoch')):
+                        raise tree.WorkPlanError('gate observations require activity_epoch and fork_epoch; refresh host observations')
+                    forks = args.get('forks')
+                    if forks is not None and (not isinstance(forks, list) or any(
+                            not isinstance(row, dict) or not isinstance(row.get('status'), str) for row in forks)):
+                        raise tree.WorkPlanError('invalid fork observations; refresh native and ledger status or pass null when unavailable')
+                    scoped = store or session_work_plan_store(state_dir, identity, log=log)
+                    answer = cycle.poll(scoped.read(), now=time.time(), activity_epoch=args['activity_epoch'],
+                                        fork_epoch=args['fork_epoch'], main_idle=args.get('idle') is True,
+                                        forks=forks, idle_minutes=minutes(config),
+                                        enabled=gate_enabled(config) and minutes(config) > 0)
+                    if answer['state'] == 'ready':
+                        from .side_intake_service import receive
+                        from .work_workflow_prompts import effective
+                        packet = {'round_id': answer['round_id'], 'total': answer['total'],
+                                  'instruction_epoch': answer['instruction_epoch'], 'reasons': answer['reasons']}
+                        try:
+                            receipt = receive(state_dir, identity,
+                                              effective(state_dir, 'gate_idle_event') + '\n' + json.dumps(packet),
+                                              'gate-check:unified:' + answer['round_id'], admit=False,
+                                              route={'source_kind': 'gate_check', 'unified': True,
+                                                     'round_id': answer['round_id']})
+                            if not receipt.get('receipt_id'):
+                                raise tree.WorkPlanError('gate inbox admission failed; retry unified poll after inspecting side status')
+                        except Exception:
+                            cycle.cancel(round_id=answer['round_id'])
+                            raise
+                        answer.update(queued=True, receipt_id=receipt['receipt_id'])
+                else:
+                    raise tree.WorkPlanError('unknown gate operation; use status, poll, page, report or finish')
+                return respond(request_id, json.dumps(answer, ensure_ascii=False))
+            # The turn-end investigator lane is retired (unified gate, 2026-12-06):
+            # this tick queues the gate round only, whatever work_turn_investigation holds.
             interval = minutes(config) if gate_enabled(config) else 0
             side_on = (config.get("work_side_intake") or {}).get("enabled") is True
             status = {"interval_minutes": interval, "queued": False, "side_intake": side_on}
-            investigation_status = None
-            first_phase = (args.get("host_report") is None and args.get("threads_read") is None
-                           and args.get("approvals_read") is None)
-            if first_phase and not investigation_enabled(config, identity) and (config.get("work_turn_investigation") or {}).get("enabled_scopes"):
-                investigation_status = {"queued": False, "reason": "scope_disabled"}
-            elif first_phase and investigation_enabled(config, identity) and interval > 0:
-                # The investigator is its own role. It no longer replaces the
-                # periodic gate round, and it runs while external SSE side is off.
-                scoped = store or session_work_plan_store(state_dir, identity, log=log)
-                service = InvestigationStore(state_dir, identity)
-                leases, reviews, priority = _investigation_context(identity)
-                active_in_inbox = _investigation_receipt_active(state_dir, identity, service.read().get('round'))
-                try:
-                    packet = service.prepare(scoped.read(), interval=interval * 60, leases=leases,
-                                             reviews=reviews, priority=priority, active_in_inbox=active_in_inbox)
-                except ValueError as error:
-                    raise tree.WorkPlanError(str(error)) from None
-                if packet['state'] == 'ready':
-                    from .side_intake_service import receive
-                    from .work_workflow_prompts import effective
-                    event_key = 'investigation:' + packet['round_id']
-                    receipt = receive(state_dir, identity,
-                                      effective(state_dir, 'investigation_event') + '\n' + json.dumps(packet, ensure_ascii=False),
-                                      event_key, admit=False,
-                                      route={'source_kind': 'turn_investigation', 'round_id': packet['round_id']})
-                    service.record_receipt(packet['round_id'], receipt.get('receipt_id'))
-                    investigation_status = {'queued': True, 'receipt_id': receipt.get('receipt_id'), 'investigation': packet}
-                else:
-                    investigation_status = {'queued': False, 'reason': packet['state'], 'investigation': packet}
-            if investigation_status is not None:
-                status["investigation_lane"] = investigation_status
-                status.update({k: v for k, v in investigation_status.items() if k in ('investigation', 'receipt_id')})
-                status["queued"] = investigation_status.get("queued") is True
-                if not investigation_status.get("queued"):
-                    status["reason"] = investigation_status.get("reason")
 
             def gate_reply(gate_reason, **extra):
                 body = {**status, **extra, "gate_lane": {"queued": False, "reason": gate_reason}}
-                if gate_reason == "read_threads" or investigation_status is None:
-                    body["reason"] = gate_reason
+                body["reason"] = gate_reason
                 return respond(request_id, json.dumps(body, ensure_ascii=False))
             if isinstance(args.get("approvals_read"), list):
                 # Approval workflow 4.4.1, one batch per tick (2026-11-18): the
@@ -716,8 +771,11 @@ def dispatch_work_tool(
                     # This tick's gate part was answered by its first call.
                     return respond(request_id, json.dumps({**status, "reason": "approvals_checked"},
                                                           ensure_ascii=False))
-            if interval == 0:
+            if interval == 0 and args.get('maintenance_only') is not True:
                 return respond(request_id, json.dumps({**status, "reason": "off"}))
+            # Disabling AI checks never disables deterministic approval recovery.
+            if args.get('maintenance_only') is True:
+                interval = 1
             # Stage 3 (2026-11-17): the check also runs while Work forks run and
             # with side intake off. KOBE hotfix (2026-11-18): main's busy turn no
             # longer defers it either; it backs up approvals lost on the network.
@@ -769,6 +827,8 @@ def dispatch_work_tool(
                     status["workflow_delegations"] = delegations_due(
                         store or session_work_plan_store(state_dir, identity, log=log), state_dir, config,
                         now=time.time())
+                if args.get('maintenance_only') is True:
+                    return respond(request_id, json.dumps({**status, 'reason': 'maintenance_only'}, ensure_ascii=False))
                 # One round at a time: a new round waits until every event of the
                 # last one has finished, so a slow side queue never piles up.
                 from .side_intake_inbox import SideIntakeInbox

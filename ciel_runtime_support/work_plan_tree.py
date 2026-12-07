@@ -254,6 +254,11 @@ def normalize_document(raw: Any) -> dict[str, Any]:
         }
         if item.get('release_hint') is not None:
             node['release_hint'] = normalize_release_hint(item['release_hint'])
+        if 'wait_condition_since' in item:
+            value = item['wait_condition_since']
+            if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+                raise WorkPlanError('invalid wait condition timestamp; reread work_status before retrying')
+            node['wait_condition_since'] = value
         if "completed_at" in item:
             value = item["completed_at"]
             if value is not None and (type(value) not in (int, float) or not math.isfinite(value) or value < 0):

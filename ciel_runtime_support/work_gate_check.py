@@ -101,7 +101,8 @@ def is_gate_receipt(row):
 
 def minutes(config: Mapping[str, Any]) -> int:
     """The stored interval; 0 turns the check off."""
-    value = (config.get("work_gate_check") or {}).get("minutes", DEFAULT_MINUTES)
+    value = (config.get("work_gate_check") or {}).get(
+        "minutes", config.get("work_idle_reminder_minutes", DEFAULT_MINUTES))
     return value if type(value) is int and (value == 0 or RANGE[0] <= value <= RANGE[1]) else DEFAULT_MINUTES
 
 
@@ -118,6 +119,9 @@ def set_minutes(config: dict[str, Any], raw: str) -> None:
             raise ValueError(f"gate check interval must be off or {RANGE[0]}-{RANGE[1]} minutes") from None
         if not RANGE[0] <= value <= RANGE[1]:
             raise ValueError(f"gate check interval must be off or {RANGE[0]}-{RANGE[1]} minutes")
+    # One stored setting. Explicit writes migrate the legacy idle alias; a
+    # read gives an existing canonical value precedence without rewriting it.
+    config.pop("work_idle_reminder_minutes", None)
     stored = dict(config.get("work_gate_check") or {})
     if value == DEFAULT_MINUTES:
         stored.pop("minutes", None)

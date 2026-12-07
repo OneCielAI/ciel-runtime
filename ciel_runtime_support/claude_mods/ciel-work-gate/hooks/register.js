@@ -487,6 +487,15 @@ export function register(on) {
     // own hooks never run in forks it spawned, so the read carried no session
     // and was refused; the gate names main's conversation here and drops any
     // model-supplied identity or host field. A list read shows every goal.
+    if (e.tool === PREFIX + 'work_side_investigation' && e.unified === true
+        && ['status','page','report','finish'].includes(e.operation)) {
+      const fork = await classify($, e.agentId)
+      if (fork.kind === 'side') {
+        const {tool,tool_use_id,agentId,session_id,_host,...args} = e
+        try { return {result:JSON.stringify(await routerJson($, 'work_side_investigation', args))} }
+        catch (error) { return {deny:String(error?.message || error)} }
+      }
+    }
     const boardRead = e.tool === PREFIX + 'work_status'
     const parallelRead = e.tool === PREFIX + 'work_parallel_status'
     if (boardRead || parallelRead) {
