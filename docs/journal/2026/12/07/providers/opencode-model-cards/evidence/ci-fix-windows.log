@@ -1,0 +1,16 @@
+Running unit test group (1 files)
+........................
+----------------------------------------------------------------------
+Ran 24 tests in 1.733s
+
+OK
+Running router test group (2 files)
+..........................................................................
+----------------------------------------------------------------------
+Ran 74 tests in 0.811s
+
+OK
+All checks passed!
+warning: in the working copy of 'ciel_runtime.py', CRLF will be replaced by LF the next time Git touches it
+
+[exited with code 0]

@@ -1,0 +1,21 @@
+Running unit test group (1 files)
+........................
+----------------------------------------------------------------------
+Ran 24 tests in 0.734s
+
+OK
+{
+  "success": true,
+  "home_unchanged": true,
+  "models": [
+    "glm-5.4",
+    "minimax-m4",
+    "step-5",
+    "gpt-6.2-sol",
+    "gemini-4-neon"
+  ],
+  "routes": 12,
+  "stub_requests": 24
+}
+
+[exited with code 0]
