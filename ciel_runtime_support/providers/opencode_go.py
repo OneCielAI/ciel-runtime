@@ -40,6 +40,16 @@ class OpenCodeGoProviderAdapter(OpenCodeProviderAdapter):
     def documented_model_protocols(self) -> Mapping[str, MessageProtocol]:
         return OPENCODE_GO_MODEL_PROTOCOLS
 
+    def legacy_model_protocols(self) -> Mapping[str, MessageProtocol]:
+        from .opencode_catalog import OPENCODE_GO_LEGACY_MODEL_PROTOCOLS
+
+        return OPENCODE_GO_LEGACY_MODEL_PROTOCOLS
+
+    def documented_model_metadata(self):
+        from .opencode_catalog import OPENCODE_GO_MODEL_METADATA
+
+        return OPENCODE_GO_MODEL_METADATA
+
     api_key_launch_error_value: str = (
         "Launch blocked: OpenCode Go requires a OpenCode Go API key."
     )

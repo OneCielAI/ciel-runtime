@@ -1,25 +1,734 @@
-"""Official OpenCode model snapshot (OpenCode Console and OpenCode Go, 2026-11-15).
+"""Official OpenCode Console and Go chat metadata captured on 2026-12-07.
 
-Sources: the live catalogs https://opencode.ai/inference/v1/models (Console,
-pay-as-you-go) and https://opencode.ai/inference/go/v1/models (Go
-subscription), each model's single ``api`` entry giving its native protocol,
-cross-checked with https://opencode.ai/docs/zen/ and https://opencode.ai/docs/go/.
-Where the documents and the catalog differ, the catalog wins: Go answers 410
-ModelDeprecated for mimo-v2.5 and mimo-v2.5-pro, which the Go page still lists.
-Live model discovery remains authoritative for availability; this snapshot
-provides offline choices and exact per-plan protocol routing. No model capacity
-or sampling parameters are inferred from model names.
+Sources: public, unauthenticated https://opencode.ai/inference/v1/models and
+https://opencode.ai/inference/go/v1/models. Console has 111 rows (84 chat), Go
+has 36 rows (30 chat). Only exact ``type == "chat"`` entries are choices.
+``limit``, API key names and ``recommended_api`` are preserved verbatim; no
+model-specific endpoint URLs or model-name-derived limits are used. Full minimal
+source rows, including excluded types, live in the dated test fixture.
+
+Live discovery is authoritative for availability. Legacy 2026-11-15 protocol
+maps preserve routing for stored/custom models absent from today's catalogs and
+freeze the input to the historical 2026-11-15 configuration migration.
 """
 
-# Union Alpha left both catalogs; its published limits stay for configurations
-# that still name it (https://models.dev/api.json).
+# Union Alpha's historical published limits (https://models.dev/api.json).
 OPENCODE_UNION_ALPHA_CONTEXT_WINDOW = 262144
 OPENCODE_UNION_ALPHA_MAX_OUTPUT_TOKENS = 131072
 
-# OpenCode Console (formerly OpenCode Zen): every chat model of the catalog.
-# The System One decision models (jev, gpt-6-luna-decision, gemini-decision-1)
-# take a different request shape and are not chat models, so they are absent.
+OPENCODE_API_PROTOCOLS = {
+    "chat-completions": "openai_chat",
+    "messages": "anthropic_messages",
+    "responses": "openai_responses",
+    "generate-content": "google_generative",
+    "interactions": "google_generative",
+}
+
+OPENCODE_CONSOLE_MODEL_METADATA = {
+    "big-pickle": {
+        "type": "chat",
+        "limit": {"context": 200000, "input": 160000, "output": 32000},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "mimo-v2.6-flash-free": {
+        "type": "chat",
+        "limit": {"context": 200000, "output": 32000},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "deepseek-v4.1-flash-free": {
+        "type": "chat",
+        "limit": {"context": 200000, "output": 32000},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "claude-fable-5": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 128000},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "claude-fable-5-1": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 128000},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "claude-haiku-4-5": {
+        "type": "chat",
+        "limit": {"context": 200000, "output": 64000},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "claude-haiku-5-5": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 128000},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "claude-opus-4-5": {
+        "type": "chat",
+        "limit": {"context": 200000, "output": 64000},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "claude-opus-4-6": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 128000},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "claude-opus-4-7": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 128000},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "claude-opus-4-8": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 128000},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "claude-opus-5": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 128000},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "claude-opus-5-5": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 128000},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "claude-sonnet-4-6": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 128000},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "claude-sonnet-5": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 128000},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "claude-sonnet-5-5": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 128000},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "deepseek-v4.1-flash": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 384000},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "deepseek-v4-pro": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 384000},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "gemini-3.5-flash": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 65536},
+        "api": {"generate-content": {}, "interactions": {}},
+        "recommended_api": "interactions",
+    },
+    "gemini-3.5-flash-lite": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 65536},
+        "api": {"generate-content": {}, "interactions": {}},
+        "recommended_api": "interactions",
+    },
+    "gemini-3.6-flash": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 65536},
+        "api": {"generate-content": {}, "interactions": {}},
+        "recommended_api": "interactions",
+    },
+    "gemini-3.7-flash": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 65536},
+        "api": {"generate-content": {}, "interactions": {}},
+        "recommended_api": "interactions",
+    },
+    "gemini-3.8-flash": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 65536},
+        "api": {"generate-content": {}, "interactions": {}},
+        "recommended_api": "interactions",
+    },
+    "gemini-4-argon": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 65536},
+        "api": {"generate-content": {}, "interactions": {}},
+        "recommended_api": "interactions",
+    },
+    "glm-5.3": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 131072},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "glm-5.3-flash": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 131072},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "gpt-5": {
+        "type": "chat",
+        "limit": {"context": 400000, "input": 272000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-5-codex": {
+        "type": "chat",
+        "limit": {"context": 400000, "input": 272000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-5-nano": {
+        "type": "chat",
+        "limit": {"context": 400000, "input": 272000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-5.1": {
+        "type": "chat",
+        "limit": {"context": 400000, "input": 272000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-5.1-codex": {
+        "type": "chat",
+        "limit": {"context": 400000, "input": 272000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-5.1-codex-max": {
+        "type": "chat",
+        "limit": {"context": 400000, "input": 272000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-5.1-codex-mini": {
+        "type": "chat",
+        "limit": {"context": 400000, "input": 272000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-5.2": {
+        "type": "chat",
+        "limit": {"context": 400000, "input": 272000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-5.2-codex": {
+        "type": "chat",
+        "limit": {"context": 400000, "input": 272000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-5.3-codex": {
+        "type": "chat",
+        "limit": {"context": 400000, "input": 272000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-5.3-codex-spark": {
+        "type": "chat",
+        "limit": {"context": 128000, "input": 128000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-5.4": {
+        "type": "chat",
+        "limit": {"context": 1050000, "input": 922000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-5.4-mini": {
+        "type": "chat",
+        "limit": {"context": 400000, "input": 272000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-5.4-nano": {
+        "type": "chat",
+        "limit": {"context": 400000, "input": 272000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-5.4-pro": {
+        "type": "chat",
+        "limit": {"context": 1050000, "input": 922000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-5.5": {
+        "type": "chat",
+        "limit": {"context": 1050000, "input": 922000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-5.5-pro": {
+        "type": "chat",
+        "limit": {"context": 1050000, "input": 922000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-5.6-luna": {
+        "type": "chat",
+        "limit": {"context": 1050000, "input": 922000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-5.6-sol": {
+        "type": "chat",
+        "limit": {"context": 1050000, "input": 922000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-6-astra": {
+        "type": "chat",
+        "limit": {"context": 1050000, "input": 922000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-6-sol": {
+        "type": "chat",
+        "limit": {"context": 1050000, "input": 922000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-6.1-sol": {
+        "type": "chat",
+        "limit": {"context": 1050000, "input": 922000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-6-luna": {
+        "type": "chat",
+        "limit": {"context": 1050000, "input": 922000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-5.6-terra": {
+        "type": "chat",
+        "limit": {"context": 1050000, "input": 922000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "grok-4.5": {
+        "type": "chat",
+        "limit": {"context": 500000, "output": 500000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "grok-4.6": {
+        "type": "chat",
+        "limit": {"context": 500000, "output": 500000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "grok-4.7": {
+        "type": "chat",
+        "limit": {"context": 500000, "output": 500000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "grok-build-0.1": {
+        "type": "chat",
+        "limit": {"context": 256000, "output": 256000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "kimi-k3": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 1048576},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "minimax-m2.5": {
+        "type": "chat",
+        "limit": {"context": 204800, "output": 131072},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "minimax-m2.7": {
+        "type": "chat",
+        "limit": {"context": 204800, "output": 131072},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "minimax-m3": {
+        "type": "chat",
+        "limit": {"context": 512000, "output": 128000},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "muse-spark-1.2": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 131072},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "muse-spark-1.3": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 131072},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "muse-wonder-1.0": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 131072},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "mistral-large-4": {
+        "type": "chat",
+        "limit": {"context": 524288, "output": 262144},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "qwen3.5-plus": {
+        "type": "chat",
+        "limit": {"context": 262144, "output": 65536},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "qwen3.6-plus": {
+        "type": "chat",
+        "limit": {"context": 262144, "output": 65536},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "qwen3.8-flash": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 131072},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "qwen3.8-max": {
+        "type": "chat",
+        "limit": {"context": 262144, "output": 131072},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "iceman-free": {
+        "type": "chat",
+        "limit": {"context": 262144, "output": 131072},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "flint-40b-free": {
+        "type": "chat",
+        "limit": {"context": 262144, "output": 65536},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "nemotron-3.5-super-vl-free": {
+        "type": "chat",
+        "limit": {"context": 1048576, "input": 1048576, "output": 131072},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "nemotron-3.5-lightning-free": {
+        "type": "chat",
+        "limit": {"context": 262144, "output": 262144},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "muse-ember-1.0": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 270000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "claude-fable-5-2": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 128000},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "gemini-4-carbon": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 65536},
+        "api": {"generate-content": {}, "interactions": {}},
+        "recommended_api": "interactions",
+    },
+    "gemini-4-hydrogen": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 65536},
+        "api": {"generate-content": {}, "interactions": {}},
+        "recommended_api": "interactions",
+    },
+    "hy4-flash-free": {
+        "type": "chat",
+        "limit": {"context": 1048576, "input": 983040, "output": 65536},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "gpt-6.2-sol": {
+        "type": "chat",
+        "limit": {"context": 1050000, "input": 922000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-6.2-astra": {
+        "type": "chat",
+        "limit": {"context": 1050000, "input": 922000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gemini-4-neon": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 65536},
+        "api": {"generate-content": {}, "interactions": {}},
+        "recommended_api": "interactions",
+    },
+    "kimi-k3.1-pro": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 1048576},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "seaglass-alpha-free": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 131072},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "subq-savant-1.4-free": {
+        "type": "chat",
+        "limit": {"context": 4194304, "output": 4194304},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "tinsel-alpha-free": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 524288},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "deepseek-v4.1-flash-ultra-fast": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 384000},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "amazon-ergo-1.0": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 131072},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+}
+
+OPENCODE_GO_MODEL_METADATA = {
+    "deepseek-v4.1-flash": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 384000},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "deepseek-v4-pro": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 384000},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "glm-5.3": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 131072},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "grok-4.7": {
+        "type": "chat",
+        "limit": {"context": 500000, "output": 500000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "muse-spark-1.2-contributor": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 131072},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "muse-spark-1.3-contributor": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 131072},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "glm-5.3-flash": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 131072},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "gpt-5.6-luna": {
+        "type": "chat",
+        "limit": {"context": 1050000, "input": 922000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "gpt-6-luna": {
+        "type": "chat",
+        "limit": {"context": 1050000, "input": 922000, "output": 128000},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+    "claude-haiku-5-5": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 128000},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "kimi-k3": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 1048576},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "mimo-v2.6-flash": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 131072},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "mimo-v2.6-pro": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 131072},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "minimax-m3": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 131072},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "minimax-m3.1-flash": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 524288},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "qwen3.8-max": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 131072},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "qwen3.8-flash": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 131072},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "qwen3.7-plus": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 65536},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "kimi-k3.1-pro": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 1048576},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "iceman-contributor-free": {
+        "type": "chat",
+        "limit": {"context": 262144, "output": 131072},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "gemini-4-argon": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 65536},
+        "api": {"generate-content": {}, "interactions": {}},
+        "recommended_api": "interactions",
+    },
+    "hy4": {
+        "type": "chat",
+        "limit": {"context": 1048576, "input": 983040, "output": 65536},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "qwen4-max": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 262144},
+        "api": {"messages": {}},
+        "recommended_api": "messages",
+    },
+    "longcat-2.5": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 262144},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "step-5": {
+        "type": "chat",
+        "limit": {"context": 1000000, "input": 1000000, "output": 65536},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "hy4-flash": {
+        "type": "chat",
+        "limit": {"context": 1048576, "input": 983040, "output": 65536},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "beam-contributor": {
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 131072},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "glm-5.4": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 131072},
+        "api": {"chat-completions": {}},
+        "recommended_api": "chat-completions",
+    },
+    "minimax-m4": {
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 262144},
+        "api": {"chat-completions": {}, "messages": {}},
+        "recommended_api": "chat-completions",
+    },
+    "subq-savant-1.4-free": {
+        "type": "chat",
+        "limit": {"context": 4194304, "output": 4194304},
+        "api": {"responses": {}},
+        "recommended_api": "responses",
+    },
+}
+
+# The provider identifier retains its historical Zen spelling.
+OPENCODE_ZEN_MODEL_METADATA = OPENCODE_CONSOLE_MODEL_METADATA
+
+# The recommendation selects the native protocol even when a model offers more
+# than one API (for example Go minimax-m4 recommends chat-completions).
 OPENCODE_ZEN_MODEL_PROTOCOLS = {
+    model: OPENCODE_API_PROTOCOLS[metadata["recommended_api"]]
+    for model, metadata in OPENCODE_CONSOLE_MODEL_METADATA.items()
+}
+OPENCODE_GO_MODEL_PROTOCOLS = {
+    model: OPENCODE_API_PROTOCOLS[metadata["recommended_api"]]
+    for model, metadata in OPENCODE_GO_MODEL_METADATA.items()
+}
+
+OPENCODE_ZEN_LEGACY_MODEL_PROTOCOLS = {
     "big-pickle": "openai_chat",
     "mimo-v2.6-flash-free": "openai_chat",
     "deepseek-v4.1-flash-free": "openai_chat",
@@ -108,7 +817,7 @@ OPENCODE_ZEN_MODEL_PROTOCOLS = {
     "gemini-4-hydrogen": "google_generative",
 }
 
-OPENCODE_GO_MODEL_PROTOCOLS = {
+OPENCODE_GO_LEGACY_MODEL_PROTOCOLS = {
     "deepseek-v4.1-flash": "openai_chat",
     "deepseek-v4-pro": "openai_chat",
     "glm-5.2": "openai_chat",

@@ -1026,7 +1026,7 @@ class OpenCodeProviderTests(unittest.TestCase):
             obj["description"],
         )
         self.assertEqual("openai-responses", obj["ciel_runtime"]["opencode_endpoint"])
-        self.assertFalse(obj["ciel_runtime"]["router_supported"])
+        self.assertTrue(obj["ciel_runtime"]["router_supported"])
 
     def test_go_model_object_reports_endpoint_metadata(self):
         obj = ciel_runtime.model_object("opencode-go", "glm-5.1")

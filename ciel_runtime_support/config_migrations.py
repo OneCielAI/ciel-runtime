@@ -907,17 +907,22 @@ def apply_config_migrations(cfg: dict[str, Any], *, policy: ConfigMigrationPolic
         # the live catalogs no longer list leave the offline choices, the new
         # ones join them, and a removed current model falls back to the plan
         # default (Go: kimi-k3, the user's choice; qwen3.6-plus answers 400).
-        from .providers.opencode_catalog import OPENCODE_GO_MODEL_PROTOCOLS, OPENCODE_ZEN_MODEL_PROTOCOLS
+        # Freeze this historical migration's catalog. Refreshing today's
+        # snapshot must not broaden a pre-2026-11-15 config's destructive edits.
+        from .providers.opencode_catalog import (
+            OPENCODE_GO_LEGACY_MODEL_PROTOCOLS,
+            OPENCODE_ZEN_LEGACY_MODEL_PROTOCOLS,
+        )
         providers = cfg.get("providers") if isinstance(cfg.get("providers"), dict) else {}
         plans = {
             "opencode": ("https://opencode.ai/zen", "https://opencode.ai/inference", "claude-sonnet-4-6",
-                         OPENCODE_ZEN_MODEL_PROTOCOLS,
+                         OPENCODE_ZEN_LEGACY_MODEL_PROTOCOLS,
                          ("deepseek-v4-flash", "deepseek-v4-flash-vision-exp", "gemini-3-flash", "gemini-3.1-pro",
                           "ling-3.0-flash-fin-free", "mimo-v2.5-free", "muse-spark-1.3-contributor-free",
                           "nemotron-3-ultra-free", "qwen3.7-max", "qwen3.7-plus", "union-alpha",
                           "x-preview-f-free")),
             "opencode-go": ("https://opencode.ai/zen/go", "https://opencode.ai/inference/go", "kimi-k3",
-                            OPENCODE_GO_MODEL_PROTOCOLS,
+                            OPENCODE_GO_LEGACY_MODEL_PROTOCOLS,
                             ("deepseek-v4-flash", "deepseek-v4-flash-vision-exp", "glm-5.1", "grok-4.6",
                              "kimi-k2.6", "mimo-v2.5", "mimo-v2.5-pro", "minimax-m2.5", "minimax-m2.7",
                              "qwen3.6-plus", "qwen3.7-max", "union-alpha", "ox-alpha-free")),
@@ -945,5 +950,33 @@ def apply_config_migrations(cfg: dict[str, Any], *, policy: ConfigMigrationPolic
             if current and normalize_model_id(provider_name, current) in gone:
                 pcfg["current_model"] = default_model
         migrations[marker] = True
+
+    marker = "opencode_chat_catalog_additive_20261207"
+    if not migrations.get(marker):
+        from .providers.opencode_catalog import (
+            OPENCODE_GO_MODEL_PROTOCOLS,
+            OPENCODE_ZEN_MODEL_PROTOCOLS,
+        )
+        providers = cfg.get("providers") if isinstance(cfg.get("providers"), dict) else {}
+        for provider_name, catalog in (
+            ("opencode", OPENCODE_ZEN_MODEL_PROTOCOLS),
+            ("opencode-go", OPENCODE_GO_MODEL_PROTOCOLS),
+        ):
+            pcfg = providers.get(provider_name)
+            if not isinstance(pcfg, dict):
+                continue
+            custom = pcfg.get("custom_models")
+            if custom is None:
+                custom = []
+                pcfg["custom_models"] = custom
+            if not isinstance(custom, list):
+                continue
+            known = {normalize_model_id(provider_name, str(model)) for model in custom}
+            custom.extend(
+                model for model in catalog
+                if normalize_model_id(provider_name, model) not in known
+            )
+        migrations[marker] = True
+
 
 __all__ = ["ConfigMigrationPolicy", "apply_config_migrations"]

@@ -197,7 +197,7 @@ Anthropic thinking 객체나 문서로 확인되지 않은 GLM-5.2 effort 문자
 ## OpenCode (Console / Go)
 
 OpenCode의 유료 서비스는 두 가지이고, ciel-runtime은 각각을 별도 provider로 둔다
-(공식 문서 https://opencode.ai/docs/zen/ , https://opencode.ai/docs/go/ , 2026-11-15 확인).
+(공식 문서 https://opencode.ai/docs/zen/ , https://opencode.ai/docs/go/ , 모델 카탈로그 2026-12-07 확인).
 
 | provider | 서비스 | 과금 | 기본 URL | 기본 모델 |
 |----------|--------|------|----------|-----------|
@@ -208,11 +208,21 @@ OpenCode의 유료 서비스는 두 가지이고, ciel-runtime은 각각을 별�
   저장한 설정은 마이그레이션 `opencode_console_go_inference_20261115`가 새 주소로 옮긴다.
   직접 지정한 주소는 바꾸지 않는다.
 - 모델 목록과 모델별 프로토콜은 공식 live catalog(`/inference/v1/models`,
-  `/inference/go/v1/models`)의 `api` 항목을 따른다(`providers/opencode_catalog.py`).
-  문서와 catalog가 다르면 catalog를 따른다. 예: Go 문서에 남아 있는 `mimo-v2.5`,
-  `mimo-v2.5-pro`는 요청하면 410 ModelDeprecated를 돌려준다.
-- 같은 마이그레이션이 catalog에서 빠진 모델(Go의 `qwen3.6-plus` 등)을 오프라인 선택
-  목록에서 지우고 새 모델을 추가한다. 현재 모델이 빠진 모델이면 plan 기본 모델로 바꾼다.
+  `/inference/go/v1/models`)의 `api`·`recommended_api`를 따른다(`providers/opencode_catalog.py`).
+  2026-12-07 snapshot: Console 전체111행 중 chat84개, Go 전체36행 중 chat30개.
+  decision·embedding·image 등 명시적 비-chat 항목은 선택 목록에서 제외한다.
+  새 모델에는 Console의 GPT-6.2 Sol/Astra·Kimi K3.1 Pro·SubQ Savant 1.4 Free,
+  Go의 GLM-5.4·MiniMax M4·Qwen4 Max·Step-5·Hy4 Flash 등이 포함된다.
+- `limit.context/input/output`를 모델별 metadata와 확인된 출력 상한으로 반영한다.
+  최대 출력 한도와 사용자가 지정한 실제 출력값은 별개이며 명시 출력값을 덮어쓰지 않는다.
+  같은 모델도 plan별 프로토콜·한도가 다를 수 있다. endpoint override가 최우선이다.
+  복수 API는 실제 광고된 지원 API 중 recommended를 우선하며 Gemini·interactions는
+  새로 중계하지 않는다. 모델 제공 여부는 계정별 이용 권한을 보장하지 않는다.
+- 기존 `20261115` 마이그레이션의 퇴역 모델 처리 범위는 당시 snapshot으로 고정한다.
+  새 `opencode_chat_catalog_additive_20261207`은 새 모델만 중복 없이 추가하며,
+  저장된 현재 모델·사용자 모델·URL·endpoint override·키를 변경하지 않는다.
+  live 목록에 없다는 이유만으로 과거 저장 모델을 삭제하지 않으며, 그 모델의 과거
+  프로토콜도 보존한다. 따라서 오프라인/사용자 모델을 합친 메뉴 수는 snapshot 수와 다르다.
 - Console 문서 기준으로 무료 모델은 OpenCode 클라이언트 전용이며, 다른 클라이언트는
   유료 모델이나 Go를 쓰도록 안내한다. Go는 클라이언트 고유 User-Agent와 대화별 고정
   세션 ID(`x-opencode-session`, Claude Code·Codex는 자체 세션 헤더 인식)를 요구한다.

@@ -4,7 +4,7 @@ import secrets
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Mapping
+from typing import Any, Mapping
 
 from ..architecture import (
     MessageProtocol,
@@ -23,6 +23,13 @@ from .base import (
     provider_configuration,
 )
 from .constants import DEFAULT_REQUEST_TIMEOUT_MS, PROVIDER_DEFAULT_BASE_URLS
+from .opencode_model_catalog import (
+    ROUTED_PROTOCOLS,
+    catalog_protocol,
+    positive_int,
+    project_metadata,
+    select_entries,
+)
 from .opencode_catalog import (
     OPENCODE_UNION_ALPHA_CONTEXT_WINDOW,
     OPENCODE_UNION_ALPHA_MAX_OUTPUT_TOKENS,
@@ -149,6 +156,57 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
         )
     )
 
+    def legacy_model_protocols(self) -> Mapping[str, MessageProtocol]:
+        from .opencode_catalog import OPENCODE_ZEN_LEGACY_MODEL_PROTOCOLS
+
+        return OPENCODE_ZEN_LEGACY_MODEL_PROTOCOLS
+
+    def documented_model_metadata(self) -> Mapping[str, Mapping[str, Any]]:
+        from .opencode_catalog import OPENCODE_ZEN_MODEL_METADATA
+
+        return OPENCODE_ZEN_MODEL_METADATA
+
+    def select_model_catalog_entries(self, config: ProviderConfig, data: Any) -> Any:
+        del config
+        return select_entries(data)
+
+    def project_model_metadata(self, raw: Mapping[str, Any]) -> Mapping[str, Any]:
+        return {**super().project_model_metadata(raw), **project_metadata(raw)}
+
+    def catalog_model_configuration(
+        self, config: ProviderConfig, info: Mapping[str, Any]
+    ) -> tuple[Mapping[str, Any], str | None]:
+        model = self._catalog_model_id(config.model)
+        selected = dict(project_metadata(self.documented_model_metadata().get(model, {})))
+        selected.update(info)
+        if not selected and not config.options.get("opencode_catalog_model"):
+            return {}, None
+        cap = positive_int(selected.get("max_output_tokens"))
+        context = positive_int(selected.get("max_model_len"))
+        updates: dict[str, Any] = {
+            "catalog_max_output_tokens": cap,
+            "opencode_catalog_model": model,
+            "opencode_catalog_protocol": catalog_protocol(selected),
+            "opencode_catalog_max_input_tokens": positive_int(selected.get("max_input_tokens")),
+        }
+        # Capacity is not the user's chosen input budget or output setting.
+        if context:
+            updates["max_model_len"] = context
+        elif config.options.get("opencode_catalog_model"):
+            legacy_profile, _ = self.model_configuration_profile(config)
+            if "max_model_len" not in legacy_profile:
+                updates["max_model_len"] = None
+        detail = f"Model context size from provider specs: {context:,} tokens. " if context else ""
+        return updates, detail + f"OpenCode catalog limits applied for {model}."
+
+    @staticmethod
+    def _catalog_model_id(model: str) -> str:
+        normalized = str(model).split("[", 1)[0].lower()
+        for prefix in ("ciel-runtime-opencode-go-", "ciel-runtime-opencode-"):
+            if normalized.startswith(prefix):
+                return normalized[len(prefix):]
+        return normalized
+
     def context_policy(self, config: ProviderConfig) -> ProviderContextPolicy:
         del config
         return ProviderContextPolicy(
@@ -257,6 +315,19 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
         protocol: MessageProtocol | None,
     ) -> Mapping[str, object]:
         normalized = dict(super().normalize_request_options_for_protocol(config, request, protocol))
+        requested_model = self._catalog_model_id(str(normalized.get("model") or config.model))
+        selected_model = self._catalog_model_id(config.model)
+        cap = None
+        if requested_model == selected_model and config.options.get("opencode_catalog_model") == selected_model:
+            cap = positive_int(config.options.get("catalog_max_output_tokens"))
+        if cap is None:
+            official = self.documented_model_metadata().get(requested_model, {})
+            cap = positive_int(project_metadata(official).get("max_output_tokens"))
+        if cap:
+            for key in ("max_tokens", "max_completion_tokens", "max_output_tokens"):
+                value = positive_int(normalized.get(key))
+                if value and value > cap:
+                    normalized[key] = cap
         tools = normalized.get("tools")
         if tools is None:
             # Requests without a tools array (title generation, compaction
@@ -490,14 +561,20 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
             }.get(key)
             if mapped is not None:
                 return mapped
-        normalized = raw_model.split("[", 1)[0].lower()
-        for prefix in ("ciel-runtime-opencode-go-", "ciel-runtime-opencode-"):
-            if normalized.startswith(prefix):
-                normalized = normalized[len(prefix) :]
-                break
+        normalized = self._catalog_model_id(raw_model)
+        if config.options.get("opencode_catalog_model") == normalized:
+            cached = config.options.get("opencode_catalog_protocol")
+            if cached in ROUTED_PROTOCOLS or cached == "google_generative":
+                return cached
+        official = catalog_protocol(self.documented_model_metadata().get(normalized, {}))
+        if official:
+            return official
         documented = self.documented_model_protocols().get(normalized)
         if documented is not None:
             return documented
+        legacy = self.legacy_model_protocols().get(normalized)
+        if legacy is not None:
+            return legacy
         if self.name == "opencode-go":
             if normalized.startswith(("gpt-", "grok-", "muse-spark-")):
                 return "openai_responses"
@@ -566,7 +643,7 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
         label = {
             "anthropic_messages": "messages",
             "openai_chat": "chat",
-            "openai_responses": "responses unsupported",
+            "openai_responses": "responses",
             "google_generative": "gemini unsupported",
         }.get(protocol, str(protocol))
         overrides = config.options.get("model_endpoints")
@@ -586,7 +663,7 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
         }.get(protocol, str(protocol).replace("_", "-"))
         return {
             "opencode_endpoint": endpoint,
-            "router_supported": protocol in {"anthropic_messages", "openai_chat"},
+            "router_supported": protocol in ROUTED_PROTOCOLS,
         }
 
     def configuration_policy(

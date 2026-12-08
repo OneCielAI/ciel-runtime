@@ -1,0 +1,320 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\opencode-catalog-e2e-rhlfzap6",
+  "commands": [
+    {
+      "args": [
+        "models",
+        "opencode-go"
+      ],
+      "exit": 0,
+      "stdout": "opencode-go: 38 models\nciel-runtime-opencode-go-beam-contributor\tbeam-contributor\nciel-runtime-opencode-go-beam-free\tbeam-free\nciel-runtime-opencode-go-claude-haiku-5-5\tclaude-haiku-5-5\nciel-runtime-opencode-go-deepseek-v4-pro\tdeepseek-v4-pro\nciel-runtime-opencode-go-deepseek-v4.1-flash\tdeepseek-v4.1-flash\nciel-runtime-opencode-go-gemini-4-argon\tgemini-4-argon\nciel-runtime-opencode-go-glm-5.2\tglm-5.2\nciel-runtime-opencode-go-glm-5.3\tglm-5.3\nciel-runtime-opencode-go-glm-5.3-flash\tglm-5.3-flash\nciel-runtime-opencode-go-glm-5.4\tglm-5.4\nciel-runtime-opencode-go-gpt-5.6-luna\tgpt-5.6-luna\nciel-runtime-opencode-go-gpt-6-luna\tgpt-6-luna\nciel-runtime-opencode-go-grok-4.7\tgrok-4.7\nciel-runtime-opencode-go-hy3\thy3\nciel-runtime-opencode-go-hy4\thy4\nciel-runtime-opencode-go-hy4-flash\thy4-flash\nciel-runtime-opencode-go-hy4-preview\thy4-preview\nciel-runtime-opencode-go-iceman-contributor-free\ticeman-contributor-free\nciel-runtime-opencode-go-kimi-k2.7-code\tkimi-k2.7-code\nciel-runtime-opencode-go-kimi-k3\tkimi-k3\nciel-runtime-opencode-go-kimi-k3.1-pro\tkimi-k3.1-pro\nciel-runtime-opencode-go-longcat-2.0\tlongcat-2.0\nciel-runtime-opencode-go-longcat-2.5\tlongcat-2.5\nciel-runtime-opencode-go-longcat-2.5-free\tlongcat-2.5-free\nciel-runtime-opencode-go-mimo-v2.6-flash\tmimo-v2.6-flash\nciel-runtime-opencode-go-mimo-v2.6-pro\tmimo-v2.6-pro\nciel-runtime-opencode-go-minimax-m3\tminimax-m3\nciel-runtime-opencode-go-minimax-m3.1-flash\tminimax-m3.1-flash\nciel-runtime-opencode-go-minimax-m4\tminimax-m4\nciel-runtime-opencode-go-muse-spark-1.2-contributor\tmuse-spark-1.2-contributor\nciel-runtime-opencode-go-muse-spark-1.3-contributor\tmuse-spark-1.3-contributor\nciel-runtime-opencode-go-qwen3.7-plus\tqwen3.7-plus\nciel-runtime-opencode-go-qwen3.8-flash\tqwen3.8-flash\nciel-runtime-opencode-go-qwen3.8-max\tqwen3.8-max\nciel-runtime-opencode-go-qwen4-max\tqwen4-max\nciel-runtime-opencode-go-step-5\tstep-5\nciel-runtime-opencode-go-step-5-preview\tstep-5-preview\nciel-runtime-opencode-go-subq-savant-1.4-free\tsubq-savant-1.4-free\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "model",
+        "glm-5.4"
+      ],
+      "exit": 0,
+      "stdout": "Model for opencode-go set to glm-5.4.\nClaude Code alias: ciel-runtime-opencode-go-glm-5.4\nModel context size from provider specs: 1,000,000 tokens. OpenCode catalog limits applied for glm-5.4.\nStart a new session after changing models to avoid context-cache re-prefill overhead.\nModel context size: 1,000,000 (1,000,000 tokens).\nProvider/model defaults retained. Optional recommended LLM preset: Ultra context 1M.\nAuto timeout: 300000ms for context 64K.\nstream_idle_timeout_ms: 300000\nGateway model cache cleared. Run /model to refresh if needed.\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "models",
+        "opencode-go"
+      ],
+      "exit": 0,
+      "stdout": "opencode-go: 38 models\nciel-runtime-opencode-go-beam-contributor\tbeam-contributor\nciel-runtime-opencode-go-beam-free\tbeam-free\nciel-runtime-opencode-go-claude-haiku-5-5\tclaude-haiku-5-5\nciel-runtime-opencode-go-deepseek-v4-pro\tdeepseek-v4-pro\nciel-runtime-opencode-go-deepseek-v4.1-flash\tdeepseek-v4.1-flash\nciel-runtime-opencode-go-gemini-4-argon\tgemini-4-argon\nciel-runtime-opencode-go-glm-5.2\tglm-5.2\nciel-runtime-opencode-go-glm-5.3\tglm-5.3\nciel-runtime-opencode-go-glm-5.3-flash\tglm-5.3-flash\nciel-runtime-opencode-go-glm-5.4\tglm-5.4\nciel-runtime-opencode-go-gpt-5.6-luna\tgpt-5.6-luna\nciel-runtime-opencode-go-gpt-6-luna\tgpt-6-luna\nciel-runtime-opencode-go-grok-4.7\tgrok-4.7\nciel-runtime-opencode-go-hy3\thy3\nciel-runtime-opencode-go-hy4\thy4\nciel-runtime-opencode-go-hy4-flash\thy4-flash\nciel-runtime-opencode-go-hy4-preview\thy4-preview\nciel-runtime-opencode-go-iceman-contributor-free\ticeman-contributor-free\nciel-runtime-opencode-go-kimi-k2.7-code\tkimi-k2.7-code\nciel-runtime-opencode-go-kimi-k3\tkimi-k3\nciel-runtime-opencode-go-kimi-k3.1-pro\tkimi-k3.1-pro\nciel-runtime-opencode-go-longcat-2.0\tlongcat-2.0\nciel-runtime-opencode-go-longcat-2.5\tlongcat-2.5\nciel-runtime-opencode-go-longcat-2.5-free\tlongcat-2.5-free\nciel-runtime-opencode-go-mimo-v2.6-flash\tmimo-v2.6-flash\nciel-runtime-opencode-go-mimo-v2.6-pro\tmimo-v2.6-pro\nciel-runtime-opencode-go-minimax-m3\tminimax-m3\nciel-runtime-opencode-go-minimax-m3.1-flash\tminimax-m3.1-flash\nciel-runtime-opencode-go-minimax-m4\tminimax-m4\nciel-runtime-opencode-go-muse-spark-1.2-contributor\tmuse-spark-1.2-contributor\nciel-runtime-opencode-go-muse-spark-1.3-contributor\tmuse-spark-1.3-contributor\nciel-runtime-opencode-go-qwen3.7-plus\tqwen3.7-plus\nciel-runtime-opencode-go-qwen3.8-flash\tqwen3.8-flash\nciel-runtime-opencode-go-qwen3.8-max\tqwen3.8-max\nciel-runtime-opencode-go-qwen4-max\tqwen4-max\nciel-runtime-opencode-go-step-5\tstep-5\nciel-runtime-opencode-go-step-5-preview\tstep-5-preview\nciel-runtime-opencode-go-subq-savant-1.4-free\tsubq-savant-1.4-free\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "model",
+        "qwen4-max"
+      ],
+      "exit": 0,
+      "stdout": "Model for opencode-go set to qwen4-max.\nClaude Code alias: ciel-runtime-opencode-go-qwen4-max\nModel context size from provider specs: 1,000,000 tokens. OpenCode catalog limits applied for qwen4-max.\nStart a new session after changing models to avoid context-cache re-prefill overhead.\nModel context size: 1,000,000 (1,000,000 tokens).\nProvider/model defaults retained. Optional recommended LLM preset: Ultra context 1M.\nAuto timeout: 300000ms for context 64K.\nstream_idle_timeout_ms: 300000\nGateway model cache cleared. Run /model to refresh if needed.\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "models",
+        "opencode-go"
+      ],
+      "exit": 0,
+      "stdout": "opencode-go: 38 models\nciel-runtime-opencode-go-beam-contributor\tbeam-contributor\nciel-runtime-opencode-go-beam-free\tbeam-free\nciel-runtime-opencode-go-claude-haiku-5-5\tclaude-haiku-5-5\nciel-runtime-opencode-go-deepseek-v4-pro\tdeepseek-v4-pro\nciel-runtime-opencode-go-deepseek-v4.1-flash\tdeepseek-v4.1-flash\nciel-runtime-opencode-go-gemini-4-argon\tgemini-4-argon\nciel-runtime-opencode-go-glm-5.2\tglm-5.2\nciel-runtime-opencode-go-glm-5.3\tglm-5.3\nciel-runtime-opencode-go-glm-5.3-flash\tglm-5.3-flash\nciel-runtime-opencode-go-glm-5.4\tglm-5.4\nciel-runtime-opencode-go-gpt-5.6-luna\tgpt-5.6-luna\nciel-runtime-opencode-go-gpt-6-luna\tgpt-6-luna\nciel-runtime-opencode-go-grok-4.7\tgrok-4.7\nciel-runtime-opencode-go-hy3\thy3\nciel-runtime-opencode-go-hy4\thy4\nciel-runtime-opencode-go-hy4-flash\thy4-flash\nciel-runtime-opencode-go-hy4-preview\thy4-preview\nciel-runtime-opencode-go-iceman-contributor-free\ticeman-contributor-free\nciel-runtime-opencode-go-kimi-k2.7-code\tkimi-k2.7-code\nciel-runtime-opencode-go-kimi-k3\tkimi-k3\nciel-runtime-opencode-go-kimi-k3.1-pro\tkimi-k3.1-pro\nciel-runtime-opencode-go-longcat-2.0\tlongcat-2.0\nciel-runtime-opencode-go-longcat-2.5\tlongcat-2.5\nciel-runtime-opencode-go-longcat-2.5-free\tlongcat-2.5-free\nciel-runtime-opencode-go-mimo-v2.6-flash\tmimo-v2.6-flash\nciel-runtime-opencode-go-mimo-v2.6-pro\tmimo-v2.6-pro\nciel-runtime-opencode-go-minimax-m3\tminimax-m3\nciel-runtime-opencode-go-minimax-m3.1-flash\tminimax-m3.1-flash\nciel-runtime-opencode-go-minimax-m4\tminimax-m4\nciel-runtime-opencode-go-muse-spark-1.2-contributor\tmuse-spark-1.2-contributor\nciel-runtime-opencode-go-muse-spark-1.3-contributor\tmuse-spark-1.3-contributor\nciel-runtime-opencode-go-qwen3.7-plus\tqwen3.7-plus\nciel-runtime-opencode-go-qwen3.8-flash\tqwen3.8-flash\nciel-runtime-opencode-go-qwen3.8-max\tqwen3.8-max\nciel-runtime-opencode-go-qwen4-max\tqwen4-max\nciel-runtime-opencode-go-step-5\tstep-5\nciel-runtime-opencode-go-step-5-preview\tstep-5-preview\nciel-runtime-opencode-go-subq-savant-1.4-free\tsubq-savant-1.4-free\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "model",
+        "subq-savant-1.4-free"
+      ],
+      "exit": 0,
+      "stdout": "Model for opencode-go set to subq-savant-1.4-free.\nClaude Code alias: ciel-runtime-opencode-go-subq-savant-1.4-free\nModel context size from provider specs: 4,194,304 tokens. OpenCode catalog limits applied for subq-savant-1.4-free.\nStart a new session after changing models to avoid context-cache re-prefill overhead.\nModel context size: 4M (4,194,304 tokens).\nProvider/model defaults retained. Optional recommended LLM preset: Ultra context 1M.\nAuto timeout: 300000ms for context 64K.\nstream_idle_timeout_ms: 300000\nGateway model cache cleared. Run /model to refresh if needed.\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "models",
+        "opencode-go"
+      ],
+      "exit": 0,
+      "stdout": "opencode-go: 39 models\nciel-runtime-opencode-go-beam-contributor\tbeam-contributor\nciel-runtime-opencode-go-beam-free\tbeam-free\nciel-runtime-opencode-go-claude-haiku-5-5\tclaude-haiku-5-5\nciel-runtime-opencode-go-deepseek-v4-pro\tdeepseek-v4-pro\nciel-runtime-opencode-go-deepseek-v4.1-flash\tdeepseek-v4.1-flash\nciel-runtime-opencode-go-gemini-4-argon\tgemini-4-argon\nciel-runtime-opencode-go-glm-5.2\tglm-5.2\nciel-runtime-opencode-go-glm-5.3\tglm-5.3\nciel-runtime-opencode-go-glm-5.3-flash\tglm-5.3-flash\nciel-runtime-opencode-go-glm-5.4\tglm-5.4\nciel-runtime-opencode-go-gpt-5.6-luna\tgpt-5.6-luna\nciel-runtime-opencode-go-gpt-6-luna\tgpt-6-luna\nciel-runtime-opencode-go-grok-4.7\tgrok-4.7\nciel-runtime-opencode-go-hy3\thy3\nciel-runtime-opencode-go-hy4\thy4\nciel-runtime-opencode-go-hy4-flash\thy4-flash\nciel-runtime-opencode-go-hy4-preview\thy4-preview\nciel-runtime-opencode-go-iceman-contributor-free\ticeman-contributor-free\nciel-runtime-opencode-go-kimi-k2.7-code\tkimi-k2.7-code\nciel-runtime-opencode-go-kimi-k3\tkimi-k3\nciel-runtime-opencode-go-kimi-k3.1-pro\tkimi-k3.1-pro\nciel-runtime-opencode-go-longcat-2.0\tlongcat-2.0\nciel-runtime-opencode-go-longcat-2.5\tlongcat-2.5\nciel-runtime-opencode-go-longcat-2.5-free\tlongcat-2.5-free\nciel-runtime-opencode-go-mimo-v2.6-flash\tmimo-v2.6-flash\nciel-runtime-opencode-go-mimo-v2.6-pro\tmimo-v2.6-pro\nciel-runtime-opencode-go-minimax-m3\tminimax-m3\nciel-runtime-opencode-go-minimax-m3.1-flash\tminimax-m3.1-flash\nciel-runtime-opencode-go-minimax-m4\tminimax-m4\nciel-runtime-opencode-go-muse-spark-1.2-contributor\tmuse-spark-1.2-contributor\nciel-runtime-opencode-go-muse-spark-1.3-contributor\tmuse-spark-1.3-contributor\nciel-runtime-opencode-go-private-user-model\tprivate-user-model\nciel-runtime-opencode-go-qwen3.7-plus\tqwen3.7-plus\nciel-runtime-opencode-go-qwen3.8-flash\tqwen3.8-flash\nciel-runtime-opencode-go-qwen3.8-max\tqwen3.8-max\nciel-runtime-opencode-go-qwen4-max\tqwen4-max\nciel-runtime-opencode-go-step-5\tstep-5\nciel-runtime-opencode-go-step-5-preview\tstep-5-preview\nciel-runtime-opencode-go-subq-savant-1.4-free\tsubq-savant-1.4-free\n",
+      "stderr": ""
+    }
+  ],
+  "routes": [
+    {
+      "model": "glm-5.4",
+      "endpoint": "/v1/chat/completions",
+      "wire_output": 32000,
+      "catalog_output": 131072,
+      "context": 1000000,
+      "explicit_output": 32000,
+      "reply": {
+        "id": "msg_ollama_1796694173109",
+        "type": "message",
+        "role": "assistant",
+        "model": "glm-5.4",
+        "content": [
+          {
+            "type": "text",
+            "text": "STUB_OK"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 4,
+          "output_tokens": 2
+        }
+      }
+    },
+    {
+      "model": "qwen4-max",
+      "endpoint": "/v1/messages",
+      "wire_output": 262144,
+      "catalog_output": 262144,
+      "context": 1000000,
+      "explicit_output": 32000,
+      "reply": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "qwen4-max",
+        "content": [
+          {
+            "type": "text",
+            "text": "STUB_OK"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 4,
+          "output_tokens": 2
+        }
+      }
+    },
+    {
+      "model": "subq-savant-1.4-free",
+      "endpoint": "/v1/responses",
+      "wire_output": 4194304,
+      "catalog_output": 4194304,
+      "context": 4194304,
+      "explicit_output": 32000,
+      "reply": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "subq-savant-1.4-free",
+        "content": [
+          {
+            "type": "text",
+            "text": "STUB_OK"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 4,
+          "output_tokens": 2,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          }
+        }
+      }
+    }
+  ],
+  "offline_fallback": true,
+  "home_unchanged": false,
+  "stub_requests": [
+    {
+      "method": "GET",
+      "path": "/v1/models"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "body": {
+        "model": "glm-5.4",
+        "messages": [
+          {
+            "role": "system",
+            "content": "Claude Code execution reminder: when the user asks to create, edit, or run code, use the available tools such as Write, Edit, Read, and Bash. Do not stop after saying you will run something. Do not present a code block as a substitute for creating the file unless the user explicitly asks for code only. Exception: while Claude Code is in Plan Mode, do not implement normal project files; explore as needed, write or update the plan file, then call ExitPlanMode when the plan is ready for approval."
+          },
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "stream": false,
+        "max_tokens": 32000,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "bash",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/messages",
+      "body": {
+        "model": "qwen4-max",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "max_tokens": 262144,
+        "stream": false,
+        "tools": [
+          {
+            "name": "bash",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "input_schema": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "read",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "input_schema": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/responses",
+      "body": {
+        "model": "subq-savant-1.4-free",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "hello"
+              }
+            ]
+          }
+        ],
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "store": false,
+        "stream": false,
+        "max_output_tokens": 4194304,
+        "tools": [
+          {
+            "type": "function",
+            "name": "bash",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "parameters": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "strict": true
+          },
+          {
+            "type": "function",
+            "name": "read",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "parameters": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "strict": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models"
+    },
+    {
+      "method": "GET",
+      "path": "/models"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models"
+    }
+  ]
+}

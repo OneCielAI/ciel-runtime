@@ -387,7 +387,10 @@ def fetch_upstream_model_ids(provider: str, pcfg: dict[str, Any], force_refresh:
                     data = fetch_model_list_with_retry(lambda: http_json(
                         join_url(base, "/v1/models"), headers=public_headers, timeout=MODEL_LIST_TIMEOUT_SECONDS, provider=provider, pcfg=pcfg
                     ))
-                    ids = model_ids_from_response(data)
+                    data = services.response_codec.select_entries(provider, pcfg, data)
+                    left_out = data.get("excluded_models") if isinstance(data, dict) else None
+                    excluded = {str(k): str(v) for k, v in left_out.items()} if isinstance(left_out, dict) else {}
+                    ids = [normalize_model_id(provider, mid) for mid in model_ids_from_response(data)]
                     model_info.update(model_info_from_response(provider, data))
                     fetched = True
                 except Exception as exc:
@@ -441,12 +444,12 @@ def fetch_upstream_model_ids(provider: str, pcfg: dict[str, Any], force_refresh:
             ids.append(mid)
     for mid in pcfg.get("custom_models", []) or []:
         mid = normalize_model_id(provider, mid)
-        if mid and mid not in ids:
+        if mid and mid not in ids and mid not in excluded:
             ids.append(mid)
     cur = normalize_model_id(provider, pcfg.get("current_model") or "")
     if cur and catalog_policy.kind != "nvidia" and cur.startswith(f"ciel-runtime-{provider}-"):
         pass
-    elif cur and cur not in ids and not (catalog_policy.kind == "nvidia" and cur.startswith("claude-")):
+    elif cur and cur not in ids and cur not in excluded and not (catalog_policy.kind == "nvidia" and cur.startswith("claude-")):
         ids.insert(0, cur)
     if catalog_policy.kind == "nvidia" and cur and cur not in ids:
         ids.insert(0, cur)
@@ -454,7 +457,8 @@ def fetch_upstream_model_ids(provider: str, pcfg: dict[str, Any], force_refresh:
     sorted_ids = unique_model_ids(provider, ids)
     if catalog_policy.kind != "anthropic":
         sorted_ids = sorted_model_ids(sorted_ids)
-    metadata = {"model_info": model_info} if model_info else None
+    metadata = {**({"model_info": model_info} if model_info else {}),
+                **({"excluded_models": excluded} if excluded else {})} or None
     write_model_list_cache(provider, pcfg, sorted_ids, metadata)
     return sorted_ids
 
