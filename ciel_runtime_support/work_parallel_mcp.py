@@ -2197,6 +2197,11 @@ def request_review_launch_resolve(store, identity, lease_id, launch_ref, *,
     return {**result, "review_journal": "finalization"}
 
 
+def review_decision_id(lease_id, decision):
+    """The decision id used when the caller sends none (host, REST and router agree)."""
+    return "review:" + lease_id + ":" + decision
+
+
 def _main_review(store, board_store, identity, host, args):
     """Run or resume the cross-store main review saga without a spanning lock.
 
@@ -2205,6 +2210,10 @@ def _main_review(store, board_store, identity, host, args):
     semantic fact and every cross-row admission/approval/workspace invariant is
     re-read before decide; the durable write still pins the fresh file version.
     """
+    decision_id = args.get("decision_id")
+    if ((not isinstance(decision_id, str) or not decision_id)
+            and isinstance(args.get("lease_id"), str) and isinstance(args.get("decision"), str)):
+        args = {**args, "decision_id": review_decision_id(args["lease_id"], args["decision"])}
     if host.get("agent_id") is not None and not _workflow_review_fork(store, board_store, host, args):
         raise WorkParallelError("main-session item review required")
     if isinstance(args.get("workflow_review_fork"), str) and host.get("agent_id") is None:

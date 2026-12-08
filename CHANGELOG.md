@@ -18,6 +18,18 @@ capability, followed by the complete commit ledger merged into each release.
   One session's fork evidence stopped being recorded for almost ten hours while
   another session wrote its own every 18–20 seconds; its stopped forks were not
   retried automatically and kept their priority slots.
+- `work_parallel_item_review` no longer requires `decision_id`; without one the
+  router uses `review:<lease_id>:<decision>`, the same id the ciel-work mod and the
+  web console send. The review text names only the other fields, and the router
+  dropped every call that followed it (59 in one session), so main's reviews never
+  reached the host.
+- When the router drops a streamed tool call for missing required arguments, the
+  turn now says which call was not run and what it lacked. Before, the turn ended
+  with the model's own text ("approving now"), and the model repeated the same
+  call until Claude Code's nine-block Stop limit.
+- Thinking hidden from the client is handed back only to the reply it came with.
+  One router serves main, its forks and compaction, and their reasoning was
+  attached to main's newest messages in arrival order.
 
 ### Beta: side actors cannot edit the Work board, and their gates keep decisions
 

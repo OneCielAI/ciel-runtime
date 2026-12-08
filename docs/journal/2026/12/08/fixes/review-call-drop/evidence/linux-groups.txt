@@ -1,0 +1,25 @@
+=== GROUP unit 20:57:49
+FAIL: test_isolated_flag_rejects_inherited_live_profile (test_runtime_paths.RuntimePathsTest.test_isolated_flag_rejects_inherited_live_profile)
+FAIL: test_loose_test_entrypoint_isolates_even_without_the_flag (test_runtime_paths.RuntimePathsTest.test_loose_test_entrypoint_isolates_even_without_the_flag)
+Ran 5939 tests in 1753.517s
+FAILED (failures=2, skipped=205)
+=== EXIT unit 1 21:27:06
+=== GROUP router 21:27:06
+Ran 1751 tests in 294.375s
+OK (skipped=2)
+=== EXIT router 0 21:32:02
+=== GROUP channel 21:32:02
+Ran 649 tests in 19.354s
+OK (skipped=81)
+=== EXIT channel 0 21:32:22
+=== GROUP runtime 21:32:22
+Ran 460 tests in 17.407s
+OK (skipped=19)
+=== EXIT runtime 0 21:32:40
+ALLDONE
+/work/l2-router.log:Ran 1751 tests in 294.375s
+/work/l2-router.log:OK (skipped=2)
+/work/l2-channel.log:Ran 649 tests in 19.354s
+/work/l2-channel.log:OK (skipped=81)
+/work/l2-runtime.log:Ran 460 tests in 17.407s
+/work/l2-runtime.log:OK (skipped=19)

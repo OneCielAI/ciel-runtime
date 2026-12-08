@@ -1276,9 +1276,9 @@ class WorkHttpController:
         pin = body.get("expected_review_pin")
         if pin is not None and (not isinstance(pin, str) or re.fullmatch(r"rp1:[0-9a-f]{64}", pin) is None):
             raise tree.WorkPlanError("expected_review_pin must be the review_pin shown for this row")
-        from .work_parallel_mcp import _main_review
+        from .work_parallel_mcp import _main_review, review_decision_id
         return _main_review(self.services.parallel_store(), self._store(identity), identity, {}, {
-            "lease_id": lease_id, "decision": decision, "decision_id": "review:" + lease_id + ":" + decision,
+            "lease_id": lease_id, "decision": decision, "decision_id": review_decision_id(lease_id, decision),
             "evidence": evidence[:2000], "expected_finalization_version": expected,
             **({"expected_review_pin": pin} if pin is not None else {})})
 

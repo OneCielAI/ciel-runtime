@@ -128,6 +128,30 @@ def copy_thinking_blocks(blocks: Any) -> list[dict[str, Any]]:
     ]
 
 
+def visible_content_identity(blocks: Any) -> tuple[frozenset[str], str]:
+    """(tool_use ids, whitespace-free text) of the visible part of an assistant reply.
+
+    Suppressed thinking is stored with the identity of the reply it came with
+    and handed back only to the history message carrying that same reply. One
+    router serves the main conversation, its forks and compaction requests, so
+    "the latest N records for the latest N messages" mixed their reasoning.
+    """
+
+    if not isinstance(blocks, list):
+        return frozenset(), ""
+    tool_ids: set[str] = set()
+    text: list[str] = []
+    for block in blocks:
+        if not isinstance(block, dict):
+            continue
+        block_type = block.get("type")
+        if block_type == "tool_use" and isinstance(block.get("id"), str) and block["id"]:
+            tool_ids.add(block["id"])
+        elif block_type == "text" and isinstance(block.get("text"), str):
+            text.append(block["text"])
+    return frozenset(tool_ids), "".join("".join(text).split())
+
+
 @dataclass(frozen=True, slots=True)
 class ThinkingPolicyPorts:
     preserves_contract: Callable[[str, dict[str, Any]], bool]
@@ -157,9 +181,26 @@ class SuppressedThinkingRepository:
     def clear(self) -> None:
         self._records.clear()
 
-    def remember(self, provider: str, model: str, blocks: list[Any]) -> int:
+    def remember(
+        self, provider: str, model: str, blocks: list[Any], visible: list[Any] | None = None
+    ) -> int:
+        """Store the thinking of one reply keyed by that reply's visible content.
+
+        ``visible`` is what the client received; without it the non-thinking
+        blocks of ``blocks`` are used. A reply with no visible identity is not
+        stored: nothing could tell which history message it belongs to.
+        """
+
         copied = copy_thinking_blocks(blocks)
         if not copied:
+            return 0
+        tool_ids, text = visible_content_identity(
+            visible if visible is not None else [
+                block for block in blocks
+                if not (isinstance(block, dict) and block.get("type") in THINKING_BLOCK_TYPES)
+            ]
+        )
+        if not tool_ids and not text:
             return 0
         self._records.append(
             {
@@ -167,17 +208,35 @@ class SuppressedThinkingRepository:
                 "provider": provider,
                 "model": model,
                 "blocks": copied,
+                "tool_ids": tool_ids,
+                "text": text,
             }
         )
         capacity = max(1, self._capacity())
         del self._records[:-capacity]
         return len(copied)
 
-    def recent_for(self, provider: str, limit: int) -> list[dict[str, Any]]:
-        if limit <= 0:
-            return []
-        matches = [record for record in self._records if record.get("provider") == provider]
-        return matches[-limit:]
+    def match(
+        self, provider: str, tool_ids: frozenset[str], text: str, used: set[int]
+    ) -> dict[str, Any] | None:
+        """Newest unused record of this provider for the reply with this identity.
+
+        A reply with tool calls matches by any shared tool_use id (a client may
+        split one reply across messages); a text-only reply matches a text-only
+        record with the same text.
+        """
+
+        for position in range(len(self._records) - 1, -1, -1):
+            record = self._records[position]
+            if id(record) in used or record.get("provider") != provider:
+                continue
+            record_tools = record.get("tool_ids") or frozenset()
+            if tool_ids:
+                if record_tools & tool_ids:
+                    return record
+            elif text and not record_tools and record.get("text") == text:
+                return record
+        return None
 
     def __len__(self) -> int:
         return len(self._records)
@@ -258,8 +317,10 @@ class AnthropicThinkingPolicy:
         )
         return {**message, "content": filtered or [{"type": "text", "text": ""}]}
 
-    def remember(self, provider: str, model: str, blocks: list[Any]) -> None:
-        copied = self._repository.remember(provider, model, blocks)
+    def remember(
+        self, provider: str, model: str, blocks: list[Any], visible: list[Any] | None = None
+    ) -> None:
+        copied = self._repository.remember(provider, model, blocks, visible)
         if copied:
             self._ports.log(
                 "WARN",
@@ -291,17 +352,22 @@ class AnthropicThinkingPolicy:
                 or (isinstance(message.get("content"), str) and bool(message["content"]))
             )
         ]
-        records = self._repository.recent_for(provider, len(indices))
-        if not records:
-            return body
-        selected = indices[-len(records) :]
         projected = list(messages)
         inserted = 0
-        for index, record in zip(selected, records):
+        selected: list[int] = []
+        used: set[int] = set()
+        # Newest first, so repeated identical replies take the newest records.
+        for index in reversed(indices):
             message = projected[index]
+            tool_ids, text = visible_content_identity(message_content_blocks(message))
+            record = self._repository.match(provider, tool_ids, text, used)
+            if record is None:
+                continue
+            used.add(id(record))
             blocks = copy_thinking_blocks(record.get("blocks"))
             if not isinstance(message, dict) or not blocks:
                 continue
+            selected.append(index)
             content = message.get("content")
             if isinstance(content, list):
                 new_content = blocks + list(content)

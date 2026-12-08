@@ -1,0 +1,16 @@
+=== GROUP unit 14:57:23
+Ran 5939 tests in 3437.086s
+OK (skipped=130)
+=== EXIT unit 0 15:54:55
+=== GROUP router 15:54:55
+Ran 1751 tests in 526.589s
+OK (skipped=1)
+=== EXIT router 0 16:03:46
+=== GROUP channel 16:03:46
+Ran 649 tests in 28.267s
+OK (skipped=80)
+=== EXIT channel 0 16:04:16
+=== GROUP runtime 16:04:16
+Ran 460 tests in 39.858s
+OK (skipped=19)
+=== EXIT runtime 0 16:04:58

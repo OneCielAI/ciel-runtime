@@ -12,6 +12,10 @@ import json
 
 TEXTS: dict[str, str] = {
     'launch_probe_timeout_recovery': 'The model-list probe timed out; endpoint validity is inconclusive. Retry the launch after checking provider availability and model-list response latency. Do not change the Base URL based on this timeout alone.',
+    # Router stream relay: every tool call of a response was dropped because the
+    # model left out required arguments, so nothing ran. Without this the turn
+    # ended silently and the model repeated the same call (kimbob 2026-12-08).
+    'router_dropped_tool_call_notice': '[ciel-runtime] Not run: these tool calls left out required arguments, so nothing was executed.\n{calls}\nCall the tool again with every required argument from its schema.',
     'guard_version_reason': '다른 요청이 먼저 상태를 변경했습니다. 현재 버전을 다시 읽기 전에는 덮어쓰지 않습니다.',
     'guard_version_recovery': 'work_status 또는 work_parallel_status로 최신 버전을 읽고 변경이 여전히 필요한지 확인한 뒤 새 expected_version으로 재시도하십시오.',
     'guard_busy_reason': '저장소 쓰기 잠금 또는 SQLite 트랜잭션이 진행 중입니다. 이 요청은 상태를 변경하지 못했습니다.',

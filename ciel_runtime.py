@@ -713,14 +713,15 @@ def _validate_and_fix_tool_input(tool_name: str, input_dict: dict[str, Any], sou
         repair=lambda name, value: _tool_schema_validate_and_fix(name, value, source_body, log=router_log),
     )
     return dict(dialect.repair_tool_input(tool_name, input_dict))
-def should_drop_emitted_tool_call(tool_name: str, tool_input: dict[str, Any], raw_name: str = "", source_body: dict[str, Any] | None = None, supplied_input: dict[str, Any] | None = None) -> bool:
+def should_drop_emitted_tool_call(tool_name: str, tool_input: dict[str, Any], raw_name: str = "", source_body: dict[str, Any] | None = None, supplied_input: dict[str, Any] | None = None) -> list[str]:
     # Judge completeness against what the model actually emitted. `tool_input`
     # has already been through _validate_and_fix_tool_input, which injects a
     # typed empty value for every absent required field, so checking it here
     # would only ever re-detect the repair layer's own placeholders.
+    # Returns the missing required fields (empty: keep the call).
     missing = _missing_required_tool_fields(tool_name, tool_input if supplied_input is None else supplied_input, source_body)
     if not missing:
-        return False
+        return []
     router_log(
         "WARN",
         f"dropped emitted tool call with missing required fields raw_name={raw_name or tool_name!r} "
@@ -735,7 +736,7 @@ def should_drop_emitted_tool_call(tool_name: str, tool_input: dict[str, Any], ra
             "emitted_input": tool_input,
         },
     )
-    return True
+    return list(missing)
 
 def side_effect_tool_call_dedupe_key(tool_name: str, tool_input: dict[str, Any]) -> str | None: return tool_side_effect_dedupe_service().key(tool_name, tool_input)
 def should_drop_duplicate_side_effect_tool_call(tool_name: str, tool_input: dict[str, Any], raw_name: str = "", source_body: dict[str, Any] | None = None) -> bool: return tool_side_effect_dedupe_service().should_drop(tool_name, tool_input, raw_name, source_body)
@@ -1135,7 +1136,7 @@ def normalize_tool_choice_for_provider(provider: str, pcfg: dict[str, Any], body
 def normalize_response_thinking_for_non_anthropic_provider(provider: str, pcfg: dict[str, Any], message: dict[str, Any], model: str | None = None) -> dict[str, Any]: return anthropic_thinking_policy().normalize_response(provider, pcfg, message, model)
 clear_suppressed_thinking_passback_cache = SUPPRESSED_THINKING_REPOSITORY.clear
 _copy_thinking_blocks = project_copy_thinking_blocks
-def remember_suppressed_thinking_passback(provider: str, model: str, blocks: list[Any]) -> None: anthropic_thinking_policy().remember(provider, model, blocks)
+def remember_suppressed_thinking_passback(provider: str, model: str, blocks: list[Any], visible: list[Any] | None = None) -> None: anthropic_thinking_policy().remember(provider, model, blocks, visible)
 def rehydrate_suppressed_thinking_passback(provider: str, pcfg: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]: return anthropic_thinking_policy().rehydrate(provider, pcfg, body)
 
 def conversation_turn_policy() -> ConversationTurnPolicy:

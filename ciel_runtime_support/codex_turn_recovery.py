@@ -53,6 +53,25 @@ RUNTIME_REPEATED_TOOL_NOTICE_PREFIX = (
     "[ciel-runtime] Stopped an identical completed tool call from repeating."
 )
 
+def dropped_tool_call_notice(calls: list[tuple[str, list[str]]]) -> str:
+    """Model-visible notice for tool calls dropped for missing required arguments.
+
+    The wording is the managed text ``router_dropped_tool_call_notice``.
+    """
+    lines = "\n".join(
+        f"- {name}: missing {', '.join(fields) if fields else 'required arguments'}"
+        for name, fields in calls
+    )
+    from .runtime_paths import WORKSPACE_STATE_DIR
+    from .work_workflow_prompts import render
+    try:
+        text, _ = render(WORKSPACE_STATE_DIR, "router_dropped_tool_call_notice", calls=lines)
+    except Exception:
+        from .work_texts import TEXTS
+        text = TEXTS["router_dropped_tool_call_notice"].replace("{calls}", lines)
+    return text
+
+
 RUNTIME_CONTROL_MESSAGE_KEY = "ciel_runtime_control"
 RUNTIME_REPEATED_TOOL_RECOVERY = "repeated_tool_call_recovery"
 

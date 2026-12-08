@@ -332,6 +332,7 @@ class ThinkingPassthroughTests(unittest.TestCase):
             "self-hosted-nim",
             "model",
             [{"type": "thinking", "thinking": "private reasoning", "signature": "sig"}],
+            [{"type": "text", "text": "visible answer"}],
         )
         body = {
             "messages": [
@@ -360,6 +361,7 @@ class ThinkingPassthroughTests(unittest.TestCase):
                     "self-hosted-nim",
                     "model",
                     [{"type": "thinking", "thinking": f"private reasoning {index}", "signature": f"sig-{index}"}],
+                    [{"type": "text", "text": f"visible {index}"}],
                 )
             body = {
                 "messages": [

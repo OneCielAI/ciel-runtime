@@ -570,6 +570,26 @@ class MainReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(WorkParallelError, "decided differently"):
             self.review(reserve["lease_id"], "rework", decision_id="second")
 
+    def test_decision_id_is_optional_and_derived(self):
+        # kimbob 2026-12-08: the schema required decision_id while the review
+        # text named only lease_id, decision, evidence, version and pin. The
+        # router dropped 59 such calls before they reached the host.
+        schema = next(s for s in m.schemas() if s["name"] == "work_parallel_item_review")
+        self.assertNotIn("decision_id", schema["inputSchema"]["required"])
+        self.assertIn("decision_id", schema["inputSchema"]["properties"])
+        reserve, workspace, artifact = self.completed()
+        self.idle(reserve["lease_id"])
+        result = self.call("item_review", {}, lease_id=reserve["lease_id"], decision="approve",
+                           evidence="main verified", expected_finalization_version=self.pending_version())
+        self.assertEqual("finalized", result["state"])
+        row = self.review_row(reserve["lease_id"])
+        self.assertEqual(m.review_decision_id(reserve["lease_id"], "approve"), row["decision_id"])
+        # The same decision again (as the mod's derived id) is idempotent.
+        again = self.call("item_review", {}, lease_id=reserve["lease_id"], decision="approve",
+                          decision_id="review:" + reserve["lease_id"] + ":approve",
+                          evidence="main verified", expected_finalization_version=self.pending_version())
+        self.assertEqual("finalized", again["state"])
+
     def test_an_oversized_evidence_refusal_names_the_field_and_its_limit(self):
         # Celly 2026-11-27 19:24:27Z (lease 72f4006b, n1669): a 2,181-character
         # evidence was refused as "work_parallel_item_review: review decision".

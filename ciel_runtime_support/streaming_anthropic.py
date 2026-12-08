@@ -428,6 +428,11 @@ def rebatch_anthropic_sse_text(
     suppressed_thinking_blocks: dict[int, dict[str, Any]] = {}
     suppressed_thinking_passback_blocks: list[dict[str, Any]] = []
     buffered_tool_uses: dict[int, dict[str, Any]] = {}
+    # (tool name, missing required fields) of calls dropped before emit.
+    dropped_incomplete_calls: list[tuple[str, list[str]]] = []
+    # What the client received; suppressed thinking is stored under it.
+    client_visible_text: list[str] = []
+    client_tool_ids: list[str] = []
     held_pseudo_tool_text: dict[int, str] = {}
     pending_message_delta: tuple[str | None, str] | None = None
     pending_message_stop: tuple[str | None, str] | None = None
@@ -474,6 +479,24 @@ def rebatch_anthropic_sse_text(
         if runaway_verdict is None:
             runaway_verdict = detector.feed(text)
 
+    def note_client_content(event_type: str | None, data_str: str) -> None:
+        """Remember the text and tool_use ids the client received (thinking passback key)."""
+
+        if event_type == "content_block_delta" and '"text_delta"' in data_str:
+            try:
+                delta = json.loads(data_str).get("delta") or {}
+            except (ValueError, AttributeError):
+                return
+            if isinstance(delta, dict) and delta.get("type") == "text_delta" and isinstance(delta.get("text"), str):
+                client_visible_text.append(delta["text"])
+        elif event_type == "content_block_start" and '"tool_use"' in data_str:
+            try:
+                block = json.loads(data_str).get("content_block") or {}
+            except (ValueError, AttributeError):
+                return
+            if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("id"):
+                client_tool_ids.append(str(block["id"]))
+
     def emit_raw(event_type: str | None, data_str: str) -> None:
         try:
             if event_type:
@@ -483,6 +506,8 @@ def rebatch_anthropic_sse_text(
             handler.wfile.flush()
         except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError) as exc:
             raise ClientStreamDisconnected(f"{type(exc).__name__}: {exc}") from exc
+        if not preserve_thinking:
+            note_client_content(event_type, data_str)
 
     def emit_suppressed_keepalive(force: bool = False) -> None:
         nonlocal last_suppressed_keepalive_at
@@ -708,7 +733,10 @@ def rebatch_anthropic_sse_text(
             )
             suppressed_thinking_passback_blocks.clear()
             return
-        remember_suppressed_thinking_passback(provider, model, suppressed_thinking_passback_blocks)
+        visible = [{"type": "text", "text": "".join(client_visible_text)}] + [
+            {"type": "tool_use", "id": tool_id} for tool_id in client_tool_ids
+        ]
+        remember_suppressed_thinking_passback(provider, model, suppressed_thinking_passback_blocks, visible)
         suppressed_thinking_passback_blocks.clear()
 
     def patched_message_delta(stop_reason: str) -> str:
@@ -1006,7 +1034,10 @@ def rebatch_anthropic_sse_text(
         # Plan mode can retarget the call at a different tool, and then the
         # original arguments no longer describe the schema being checked.
         supplied_input = parsed_args if matched_name == emitted_name else None
-        if should_drop_emitted_tool_call(matched_name, fixed_input, raw_name, source_body, supplied_input):
+        missing_fields = should_drop_emitted_tool_call(matched_name, fixed_input, raw_name, source_body, supplied_input)
+        if missing_fields:
+            dropped_incomplete_calls.append(
+                (matched_name, [str(f) for f in missing_fields] if isinstance(missing_fields, (list, tuple)) else []))
             return
         if should_drop_duplicate_side_effect_tool_call(matched_name, fixed_input, raw_name, source_body):
             return
@@ -1221,6 +1252,20 @@ def rebatch_anthropic_sse_text(
                     f"downgraded malformed Anthropic-compatible tool_use stop without emitted tool "
                     f"provider={provider} model={model} text_len={len(text_so_far.strip())}",
                 )
+                if dropped_incomplete_calls:
+                    # Nothing ran. Say so in the turn, or the model only sees its
+                    # own text, assumes the call happened and repeats it.
+                    from .codex_turn_recovery import dropped_tool_call_notice
+
+                    notice = dropped_tool_call_notice(dropped_incomplete_calls)
+                    router_log(
+                        "WARN",
+                        f"anthropic_dropped_tool_call_notice provider={provider} model={model} "
+                        f"calls={len(dropped_incomplete_calls)}",
+                    )
+                    emit_text_block(next_content_index, ("\n\n" if text_so_far.strip() else "") + notice)
+                    next_content_index += 1
+                    text_so_far = text_so_far + notice
                 pending_message_delta = (
                     event_type,
                     patched_message_delta("end_turn"),
