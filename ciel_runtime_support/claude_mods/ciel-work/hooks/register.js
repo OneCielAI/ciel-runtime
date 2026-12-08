@@ -1808,9 +1808,12 @@ async function gateHostRound($, identity, check, forks) {
   round.attention = Array.isArray(diagnosis?.attention) ? diagnosis.attention.slice(0, 7) : []
   round.summary = clipped(diagnosis?.summary || '', 300)
   try { await report({ round }) } catch { /* the next interval records again */ }
-  $.ui.log('Work gate check (host round): ' + (round.repumped ? 're-pumped' : 'pump failed')
-    + (round.attention.length ? ' · attention ' + round.attention.join(',') : '')
-    + (check.host_only ? ' · side intake off' : ''))
+  const gateItems = Number.isInteger(check.gate_item_count) ? check.gate_item_count
+    : Array.isArray(check.gates) ? check.gates.length : 0
+  if (gateItems > 0)
+    $.ui.log('Work gate check (host round): ' + (round.repumped ? 're-pumped' : 'pump failed')
+      + (round.attention.length ? ' · attention ' + round.attention.join(',') : '')
+      + (check.host_only ? ' · side intake off' : ''))
   return round
 }
 // Stage 3 (user requirement 2026-11-17): a periodic pump that also runs while

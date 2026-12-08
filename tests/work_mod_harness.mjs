@@ -5275,6 +5275,8 @@ Object.assign(scenarios, {
   // gate check runs with a fork running and side intake off: the host round
   // re-pumps, reads the diagnosis, claims one notice and records what it did.
   async 'stage3-periodic-pump-and-gate-host-round'() {
+    const noWaits = ['no-waits', 'count-zero'].includes(process.argv[3])
+    const countOnly = ['count-zero', 'count-positive'].includes(process.argv[3])
     const timers = [], gate = [], statusAt = []
     const diagnosis = { rows:[{ priority:'P1', limit:3, active:1, free:2, candidates:2, state:'can_fill', reason:'2 runnable' },
       { priority:'P2', limit:2, active:0, free:2, candidates:0, state:'no_candidates', reason:'free slot but no runnable item (goal in planning 1)' }],
@@ -5290,7 +5292,7 @@ Object.assign(scenarios, {
         gate.push(args)
         const report = args.host_report
         if (!report) return text({ interval_minutes:5, queued:false, side_intake:false, host_only:true, host_due:true,
-          reason:'side_intake_off', gates:['n3'] })
+          reason:'side_intake_off', ...(countOnly ? {gate_item_count:noWaits ? 0 : 1} : {gates:noWaits ? [] : ['n3']}) })
         if (report.claim === 'diagnosis') return text({ claimed: gate.filter(g => g.host_report?.claim === 'diagnosis').length === 1 })
         if (report.claim === 'discovery') return text({ claimed:false })
         return text({ recorded:true, host_round:report.round })

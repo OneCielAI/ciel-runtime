@@ -2,6 +2,7 @@
 
 - [Fix](fix.md) — remove rework count enforcement and make the idle gate follow native forks
 - [Release](release.md) — explicit theta deployment order, verification and retained limits
+- [Silent host rounds](quiet-host-round.md) — no recurring message without waiting/blocked items
 - [Audit](audit.md) — deduplicated blocker candidates and verification status
 - [Router recovery blockers](router-blockers.okf) — isolated guards, exact corrupt archives/fences, public recovery surfaces and actual browser/CLI/TLS proof
 - [Output-token investigation](output-token-investigation.okf) — Celly report, cached cards and isolated preset precedence reproduction

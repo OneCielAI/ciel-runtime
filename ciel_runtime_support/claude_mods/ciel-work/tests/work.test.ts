@@ -1195,6 +1195,24 @@ function hints(on, extra = {}) {
   on('ui.toast', (_, e) => { s.toasts.push(e.text); return { value: undefined } })
   return s
 }
+test('host gate rounds are silent without waiting or blocked items', async ($, on) => {
+  const s = hints(on, {phase:'executing',total:0,active_root:null})
+  const clock = mock.clock(on)
+  let count = 0, rounds = 0
+  s.gateReply = args => {
+    if (args.host_report) { rounds++; return {recorded:true} }
+    return {interval_minutes:1,queued:false,host_due:true,gate_item_count:count}
+  }
+  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  await clock.settle()
+  await clock.advance(120000)
+  expect(rounds).toBeGreaterThan(0)
+  expect(s.logs.filter(text => text.includes('Work gate check (host round):'))).toEqual([])
+  count = 1
+  await clock.advance(60000)
+  expect(s.logs.some(text => text.includes('Work gate check (host round):'))).toBe(true)
+})
+
 test('interactive start logs one person-facing notice; -p and off do not', async ($, on) => {
   // KOBE hotfix 2026-11-18: the start's board read runs after the hook returns.
   const s = hints(on); const clock = mock.clock(on)

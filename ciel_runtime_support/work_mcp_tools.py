@@ -835,7 +835,8 @@ def dispatch_work_tool(
                         store or session_work_plan_store(state_dir, identity, log=log), state_dir, config,
                         now=time.time())
                 if args.get('maintenance_only') is True:
-                    return respond(request_id, json.dumps({**status, 'reason': 'maintenance_only'}, ensure_ascii=False))
+                    return respond(request_id, json.dumps({**status, 'reason': 'maintenance_only',
+                                                          'gate_item_count': len(gates(doc))}, ensure_ascii=False))
                 # One round at a time: a new round waits until every event of the
                 # last one has finished, so a slow side queue never piles up.
                 from .side_intake_inbox import SideIntakeInbox

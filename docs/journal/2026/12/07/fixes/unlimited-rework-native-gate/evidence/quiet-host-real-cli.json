@@ -1,0 +1,11 @@
+{
+  "scratch": "/tmp/native-gate-08sqgt66",
+  "success": true,
+  "host_home_mounted": false,
+  "empty_board": true,
+  "host_maintenance_observed": true,
+  "recurring_terminal_messages": [],
+  "observed_seconds": 80,
+  "root": "/tmp/native-gate-08sqgt66",
+  "source": "/tmp/unlimited-final-20261207"
+}

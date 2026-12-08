@@ -50,8 +50,26 @@ class UnifiedGateMcpTests(unittest.TestCase):
         result = self.call(unified=False, maintenance_only=True)
         self.assertFalse(result['queued'])
         self.assertEqual('maintenance_only', result['reason'])
+        self.assertEqual(0, result['gate_item_count'])
         from ciel_runtime_support.side_intake_inbox import SideIntakeInbox
         self.assertEqual([], SideIntakeInbox(Path(self.tmp.name), 'claude:unified-test').pending())
+
+    def test_maintenance_count_is_only_current_unfinished_waits_or_blocks(self):
+        from ciel_runtime_support.work_plan_store import session_work_plan_store
+        from ciel_runtime_support import work_plan_tree as tree
+        board = session_work_plan_store(Path(self.tmp.name), 'claude:unified-test')
+        def seed(doc):
+            tree.set_plan(doc, {'title': 'Fixture', 'children': [
+                {'title': 'Ready'}, {'title': 'Waiting', 'waiting_on': 'fixture CI'},
+                {'title': 'Blocked'}, {'title': 'Finished'}]}, None)
+            blocked = next(row['id'] for row in doc['nodes'] if row['title'] == 'Blocked')
+            finished = next(row['id'] for row in doc['nodes'] if row['title'] == 'Finished')
+            tree.update_node(doc, blocked, status='blocked')
+            tree.update_node(doc, finished, status='done', evidence='fixture verification passed')
+        board.transaction(seed)
+        result = self.call(unified=False, maintenance_only=True)
+        self.assertEqual(2, result['gate_item_count'])
+        self.assertFalse(result['queued'])
 
     def test_unknown_forks_never_interpreted_as_zero(self):
         result = self.call(activity_epoch='a', fork_epoch='f', forks=None)

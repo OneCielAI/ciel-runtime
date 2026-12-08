@@ -69,6 +69,17 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertGreaterEqual(row['rounds'], 2)
         self.assertTrue(any('side intake off' in line for line in row['logs']), row['logs'])
 
+    def test_host_gate_round_is_silent_without_waiting_or_blocked_items(self):
+        for mode in ('no-waits', 'count-zero'):
+            with self.subTest(mode=mode):
+                row = self.run_scenario('stage3-periodic-pump-and-gate-host-round', mode)
+                self.assertTrue(row['periodicPumped'], row)
+                self.assertGreaterEqual(row['rounds'], 2, row)
+                self.assertEqual([], row['logs'], row)
+                self.assertEqual('', row['wake'], row)
+        active = self.run_scenario('stage3-periodic-pump-and-gate-host-round', 'count-positive')
+        self.assertTrue(active['logs'], active)
+
     def test_recovered_fork_checks_its_independent_goal_phase(self):
         self.assertEqual({'scenario': 'recovered-fork-independent-phase', 'check': 'allow', 'call': 'allow'},
                          self.run_scenario('recovered-fork-independent-phase'))
