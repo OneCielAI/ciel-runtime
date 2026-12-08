@@ -890,9 +890,8 @@ class WorkModRealBackendTests(unittest.TestCase):
 
     def assert_stranded_row(self, row, kind):
         stranded = row["stranded"]
-        self.assertEqual({"kind": kind, "approve": "refused", "rework": "fresh_workspace",
-                          "counts_against_rework_limit": False},
-                         {key: stranded[key] for key in ("kind", "approve", "rework", "counts_against_rework_limit")}, row)
+        self.assertEqual({"kind": kind, "approve": "refused", "rework": "fresh_workspace"},
+                         {key: stranded[key] for key in ("kind", "approve", "rework")}, row)
         self.assertTrue(isinstance(stranded["reason"], str) and 0 < len(stranded["reason"]) <= 300, row)
         # stranded-v1 contract: an undecided stranded row is phase pending, state pending.
         self.assertEqual(("pending", "pending"), (stranded.get("phase"), row["state"]), row)
@@ -920,7 +919,7 @@ class WorkModRealBackendTests(unittest.TestCase):
         text = result["statusText"]
         self.assertIn("approve refused", text)
         self.assertIn("rework starts in a fresh workspace", text)
-        self.assertIn("does not count against the rework limit", text)
+        self.assertNotIn("rework limit", text)
         # Main's review message carries the same, and the stranded facts it may rely on.
         self.assertEqual(1, len(result["appended"]), result["appended"])
         appended = result["appended"][0]
@@ -934,7 +933,7 @@ class WorkModRealBackendTests(unittest.TestCase):
         self.assertEqual(1, len(web), result["web"])
         # The sidecar's pending phase is exported as a fixed word (stranded-v1).
         self.assertEqual({"kind": kind, "approve": "refused", "rework": "fresh_workspace",
-                          "counts_against_rework_limit": False, "phase": "pending"}, web[0]["stranded"], web[0])
+                          "phase": "pending"}, web[0]["stranded"], web[0])
         self.assertEqual({"code": kind}, web[0]["blocked"], web[0])
         self.assertFalse({"dirty", "changed_files", "changed_count", "diff_stat"} & set(web[0].get("workspace", {})), web[0])
         self.assertNotIn(broken_path, json.dumps(result["web"]))
@@ -995,9 +994,9 @@ class WorkModRealBackendTests(unittest.TestCase):
         before = result["before"]
         self.assertEqual([{"state": "pending", "phase": "pending"}], before["rows"], before)
         self.assertGreaterEqual(before["appended"], 1, before)
-        # User 2026-11-18 (8c9387d): Stop never holds or messages main; the
-        # review reaches main through its appended row above, never a Stop block.
-        self.assertFalse(before["stopShows"], before)
+        # An undecided review now holds Stop through the bounded review gate.
+        # Once superseded below it is audit-only and must no longer hold Stop.
+        self.assertTrue(before["stopShows"], before)
         self.assertIn("ok", result["beta"][0], result["beta"])
         self.assertIsInstance(beta, str)
         after = result["after"]
@@ -1226,7 +1225,7 @@ class WorkModRealBackendTests(unittest.TestCase):
         self.run_no_report("stranded-no-report")
 
     def test_stranded_no_report_rework_works_at_the_rework_limit(self):
-        self.run_no_report("stranded-no-report-at-limit")
+        self.run_no_report("stranded-no-report")
 
     def test_rework_predecessor_leaves_terminal_web_mod_and_model_review_views(self):
         result = self.run_scenario("rework-review-lifecycle")

@@ -394,9 +394,9 @@ class WorkCtl:
                 if not isinstance(options, dict):
                     raise CtlError("storage options must be a JSON object")
                 for key, item in options.items():
-                    if key not in ("target", "store_name", "scope_key", "query", "limit", "archive_id"):
+                    if key not in ("target", "store_name", "scope_key", "query", "limit", "archive_id", "record_key"):
                         raise CtlError("unsupported storage read option " + key + " (target, store_name, scope_key, "
-                                       "query, limit, archive_id)")
+                                       "query, limit, archive_id, record_key)")
                     query[key] = str(item)
             elif value:
                 query["target"] = value
@@ -729,11 +729,11 @@ class WorkCtl:
         if action == "workflow-resolve":
             # The web Workflow tab's buttons: cancel, resend, escalate_main, escalate_model=MODEL.
             choice, _, model = (value or "").partition("=")
-            if not target or choice not in ("cancel", "resend", "escalate_main", "escalate_model"):
-                raise CtlError("work workflow-resolve ROOT cancel|resend|escalate_main|escalate_model=MODEL --session S")
+            if not target or choice not in ("cancel", "reopen", "resend", "escalate_main", "escalate_model"):
+                raise CtlError("work workflow-resolve ROOT cancel|reopen|resend|escalate_main|escalate_model=MODEL --session S")
             goal = self.get(session, "/ca/work/api/v1/workflow", root_id=target).get("goal") or {}
             body = {"root_id": target, "action": choice, **({"model": model} if model else {})}
-            if choice in ("cancel", "escalate_model", "escalate_main"):
+            if choice in ("cancel", "reopen", "escalate_model", "escalate_main"):
                 gate(action, body, action=choice, root=target, title=goal.get("title") or "", state=goal.get("state"))
             return self.post(session, "workflow-resolve", body, op)
         if action == "workflow-delegate":

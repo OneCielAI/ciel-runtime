@@ -117,7 +117,11 @@ def cap_output_tokens(
     positive_int: Callable[[Any], int | None],
 ) -> int | None:
     value = positive_int(configured)
-    if not value or policy.settings_strategy == "managed":
+    if (
+        not value
+        or policy.settings_strategy == "managed"
+        or not policy.uses_output_context_ratio_cap
+    ):
         return value
     cap = small_context_output_token_cap(
         context_window,
@@ -134,7 +138,7 @@ def cap_output_settings(
     positive_int: Callable[[Any], int | None],
     format_context: Callable[[int | None], str],
 ) -> list[str]:
-    if policy.settings_strategy == "managed":
+    if policy.settings_strategy == "managed" or not policy.uses_output_context_ratio_cap:
         return []
     cap = small_context_output_token_cap(
         context_window,

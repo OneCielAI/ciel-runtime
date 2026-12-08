@@ -111,6 +111,18 @@ class WorkHttpParallelReviewTests(unittest.TestCase):
                        'f' * 64, 'stages', 'replacement_lease_id', 'decision_id'):
             self.assertNotIn(leaked, raw)
 
+    def test_unavailable_review_queue_is_not_exported_as_empty_success(self):
+        self.reviews = {'version': None, 'pending': [], 'unavailable': True,
+                        'error': 'SECRET private cause', 'recovery_tools': [{'tool': 'unsafe', 'args': {}}]}
+        status, body = self.request('/ca/work/api/v1/parallel')
+        self.assertEqual(200, status)
+        self.assertTrue(body.get('reviews_unavailable'))
+        self.assertEqual([{'tool': 'work_storage', 'args': {'action': 'integrity', 'target': 'all'}},
+                          {'tool': 'work_storage', 'args': {'action': 'status', 'target': 'all'}}],
+                         body.get('review_recovery_tools'))
+        self.assertNotIn('SECRET', json.dumps(body))
+        self.assertNotIn('unsafe', json.dumps(body))
+
     def test_parallel_preserves_approval_changed_on_the_public_review(self):
         self.reviews['pending'][0]['approval_changed'] = True
         status, body = self.request('/ca/work/api/v1/parallel')
@@ -162,16 +174,14 @@ class WorkHttpParallelReviewTests(unittest.TestCase):
         self.reviews = {'version': 4, 'truncated': False, 'pending': [review_row(
             artifact=None, completion_receipt=None, coverage=[],
             summary='No worker report: the native fork ended without a durable exit receipt.',
-            stranded={'kind': 'no_report', 'reason': reason, 'approve': 'refused', 'rework': 'fresh_workspace',
-                      'counts_against_rework_limit': False},
+            stranded={'kind': 'no_report', 'reason': reason, 'approve': 'refused', 'rework': 'fresh_workspace'},
             blocked={'code': 'no_report', 'message': reason},
             workspace={'path': 'C:/secret/repo/.wt/n2', 'branch': 'work/n2', 'head': 'abc123',
                        'unavailable': True, 'reason': reason})]}
         status, body = self.request('/ca/work/api/v1/parallel')
         self.assertEqual(200, status, body)
         row = body['parallel_reviews'][0]
-        self.assertEqual({'kind': 'no_report', 'approve': 'refused', 'rework': 'fresh_workspace',
-                          'counts_against_rework_limit': False}, row['stranded'])
+        self.assertEqual({'kind': 'no_report', 'approve': 'refused', 'rework': 'fresh_workspace'}, row['stranded'])
         self.assertEqual({'code': 'no_report'}, row['blocked'])
         self.assertEqual({'branch': 'work/n2', 'head': 'abc123'}, row['workspace'])
         self.assertNotIn('artifact', row)
@@ -199,7 +209,7 @@ class WorkHttpParallelReviewTests(unittest.TestCase):
                                    summary='Stranded result superseded by another execution of this Work item.',
                                    verification='Not decidable: another execution owns this item.',
                                    stranded={'kind': 'no_report', 'phase': 'superseded', 'approve': 'refused',
-                                             'rework': 'fresh_workspace', 'counts_against_rework_limit': False,
+                                             'rework': 'fresh_workspace',
                                              'superseding_lease_id': 'beta' + str(index) + 'f' * 28,
                                              'superseding_state': 'absent' if index % 2 else 'running',
                                              'observed_at': 1794529000.0 + index, 'reason': 'C:/secret/x'},
@@ -243,7 +253,7 @@ class WorkHttpParallelReviewTests(unittest.TestCase):
                     'evidence': None, 'blocked': None, 'item_title': 'Webhook', 'item_ref': '', 'goal_title': 'Goal',
                     'item_path': ['Goal', 'Webhook'], 'coverage_count': 0, 'changed_before_bind': 'not_applicable',
                     'stranded': {'kind': 'no_report', 'phase': 'superseded', 'approve': 'refused',
-                                 'rework': 'fresh_workspace', 'counts_against_rework_limit': False,
+                                 'rework': 'fresh_workspace',
                                  'superseding_lease_id': winner, 'observed_at': at, 'superseding_state': state}}
         self.reviews = {'version': 4, 'truncated': False, 'pending': [review_row(lease_id='live')],
                         'ended': [ended_row('E1', 'w' * 32, 'absent', 1794529500.0),

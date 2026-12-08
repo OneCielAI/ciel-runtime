@@ -9,7 +9,7 @@ from typing import Any
 
 from .channel_message_repository import exclusive_file_lock
 from .work_gate_check_record import GateCheckRecord
-from .work_gate_policy import due, observe, waiting_items
+from .work_gate_policy import due, forks_known, observe, waiting_items
 from .work_plan_tree import WorkPlanError
 
 
@@ -41,7 +41,7 @@ class GateCycle:
             state.clear()
             state.update(observed)
             # A running round cannot retain authority across resumed work.
-            if (not enabled or not main_idle or activity_changed or forks is None
+            if (not enabled or not main_idle or activity_changed or not forks_known(forks)
                     or any(f.get('status') in ('pending', 'starting', 'running', 'resuming') for f in forks)
                     or int(state.get('instruction_epoch', 0)) != previous_epoch):
                 if state.get('active_round'):

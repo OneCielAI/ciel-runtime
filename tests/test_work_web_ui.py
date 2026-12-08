@@ -53,6 +53,59 @@ class WorkWebUiTests(unittest.TestCase):
                       self.html)
         self.assertIn(".toast{white-space:pre-line;", self.html)
 
+    def test_unavailable_wait_state_never_claims_ordinary_order(self):
+        self.assertNotIn('Released-wait state is unreadable; ordinary order applies.', self.html)
+        self.assertIn('Released-wait state unavailable. State is preserved; dispatch eligibility is not verified.', self.html)
+        start = self.html.index('function renderWaitBoost(')
+        end = self.html.index('\nfunction ', start + 1)
+        renderer = self.html[start:end]
+        self.assertIn("boost.unavailable===true||boost.reason==='unavailable'", renderer)
+        self.assertIn("action('Inspect storage',()=>showTab('storage'))", renderer)
+
+    def test_unavailable_wait_renderer_uses_warning_and_storage_action(self):
+        node = shutil.which('node')
+        if not node:
+            self.skipTest('node is required to run the renderer')
+        script = self.html.split('<script>', 1)[1].split('</script>', 1)[0]
+        start = script.index('function renderWaitBoost(')
+        renderer = script[start:script.index('\nfunction ', start + 1)]
+        harness = """
+const document={createElement:tag=>({tag,children:[],dataset:{},className:'',textContent:'',
+append(...rows){this.children.push(...rows)}})};
+const el=(tag,cls='',text='')=>{const n=document.createElement(tag);n.className=cls;n.textContent=text;return n};
+let opened=null;
+const showTab=name=>{opened=name};
+const action=(label,fn)=>({tag:'button',textContent:label,click:fn,children:[]});
+const put=(n,...rows)=>{n.append(...rows);return n};
+const text=n=>(n.textContent||'')+(n.children||[]).map(text).join(' ');
+const priorityChip=()=>null;
+""" + renderer + """
+const warning=renderWaitBoost({wait_boost:{unavailable:true,eligible:false,reason:'unavailable'}});
+const list=warning.children[2];const button=list.children.find(n=>n.tag==='button');button.click();
+const ordinary=renderWaitBoost({wait_boost:{eligible:false,reason:'none'}});
+console.log(JSON.stringify({warning:text(warning),warnClass:list.children[0].className,opened,ordinary:text(ordinary)}));
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'wait-render.js'
+            path.write_text(harness, encoding='utf-8')
+            done = subprocess.run([node, str(path)], capture_output=True, text=True, encoding='utf-8', timeout=30)
+        self.assertEqual(0, done.returncode, done.stderr)
+        result = json.loads(done.stdout)
+        self.assertEqual('warn', result['warnClass'])
+        self.assertEqual('storage', result['opened'])
+        self.assertIn('dispatch eligibility is not verified', result['warning'])
+        self.assertNotIn('ordinary order applies', result['warning'])
+        self.assertIn('No released wait is waiting for a slot.', result['ordinary'])
+
+    def test_terminal_workflow_reopen_requires_fresh_proposal_and_confirmation(self):
+        start = self.html.index('function wfGoal(')
+        renderer = self.html[start:self.html.index('\nfunction ', start + 1)]
+        self.assertIn("if(['completed','cancelled'].includes(goal.state))button('Reopen for a new proposal'", renderer)
+        self.assertIn("action:'reopen',confirmed:true", renderer)
+        self.assertIn('fresh proposal and approval?', renderer)
+        self.assertIn('Prior results and approvals remain history, not permission to execute.', renderer)
+        self.assertNotIn('Grant one more rework', renderer)
+
     def test_storage_tab_lists_and_opens_archived_records(self):
         self.assertIn("['Archived records','archives']", self.html)
         self.assertIn("'/storage?action=archive-get&target='+archiveTarget.value+'&archive_id='+id", self.html)
@@ -224,9 +277,17 @@ class WorkWebUiTests(unittest.TestCase):
         self.assertIn("inlineNote(item,'Required rework',note=>reviewDecision(data,row,'rework',note))", self.html)
         self.assertNotIn("'reviewer'", self.html)
 
+    def test_unavailable_review_queue_names_the_failure_and_storage_action(self):
+        self.assertIn("if(data.reviews_unavailable===true)", self.html)
+        self.assertIn('Review queue unavailable. Results are preserved; an empty queue is not verified.', self.html)
+        self.assertIn("action('Inspect storage',()=>showTab('storage'))", self.html)
+        function = self.html.split('function renderMainReviews(data){', 1)[1].split('\n', 1)[0]
+        unavailable = function.split('if(data.reviews_unavailable===true){', 1)[1].split('}if(!rows.length)', 1)[0]
+        self.assertIn('return section', unavailable)
+        self.assertNotIn('No worker result is awaiting main review.', unavailable)
+
     def test_stranded_review_card_refuses_approve_and_offers_fresh_workspace_rework(self):
         for marker in ("function strandedText(s){", "' Approve is refused.'", "' Rework starts in a fresh workspace'",
-                       "' and does not count against the rework limit.'",
                        "reviewField(details,'Stranded',strandedText(row.stranded))",
                        "row.stranded?'Unavailable'+(ws.branch?' · recorded '+ws.branch",
                        "if(status==='awaiting_main_review'&&row.stranded){",
@@ -263,7 +324,7 @@ class WorkWebUiTests(unittest.TestCase):
         # A superseded row sent inside parallel_reviews is still never a review card.
         misplaced = {"lease_id": "L9", "item_id": "n249", "item_title": "Misplaced", "priority": "P2", "state": "superseded",
                      "stranded": {"kind": "no_report", "phase": "superseded", "approve": "refused",
-                                  "rework": "fresh_workspace", "counts_against_rework_limit": False}}
+                                  "rework": "fresh_workspace"}}
         parallel = {"schema_version": 2, "version": 7, "review_version": 6, "policy": {"enabled": True, "paused": False},
                     "forks": {"schema": "native-fork-evidence/1", "available": True, "confirmed_count": 0, **empty},
                     "device": {"active_slots": 1, "capacity": 4, "priority_limits": {"P1": 4}},
@@ -556,7 +617,7 @@ class WorkWebUiTests(unittest.TestCase):
         stranded = {"lease_id": "S1", "item_id": "n250", "item_title": "Broken worktree", "priority": "P1",
                     "state": "rework_ready", "decision": "rework", "review_journal": "stranded",
                     "stranded": {"kind": "workspace_unavailable", "phase": "recovered", "approve": "refused",
-                                 "rework": "fresh_workspace", "counts_against_rework_limit": False},
+                                 "rework": "fresh_workspace"},
                     "launch": {"state": "launch_intent", "attempt": 1, "launch_ref": "d" * 32,
                                "unresolved_seconds": 95, "stuck": True}}
         normal = {"lease_id": "F1", "item_id": "n251", "item_title": "Retry", "priority": "P2", "state": "rework_ready",

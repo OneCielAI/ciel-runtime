@@ -37,6 +37,36 @@ class SqliteMigrationTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
 
+    def test_failed_initial_import_is_retried_from_retained_json_on_read(self):
+        path = self.root / 'parallel.json'
+        path.write_text('{bad', encoding='utf-8')
+        store = WorkParallelStore(path)
+        with self.assertRaises(WorkParallelStateUnavailable):
+            store.migrate_storage()
+        self.assertTrue(sqlite_path_for(path).exists())
+        self.assertEqual('{bad', path.read_text(encoding='utf-8'))
+        original = _doc({'kept': _lease('kept')}, version=7)
+        path.write_text(json.dumps(original), encoding='utf-8')
+        self.assertEqual(original, store.read())
+        self.assertFalse(path.exists())
+        store.bind('kept', 'host-1', expected_version=7)
+        self.assertEqual('running', store.read()['leases']['kept']['state'])
+
+    def test_empty_db_left_by_another_store_does_not_hide_legacy_ledger(self):
+        from contextlib import closing
+        import sqlite3
+        path = self.root / 'parallel.json'
+        original = _doc({'kept': _lease('kept')}, version=8)
+        path.write_text(json.dumps(original), encoding='utf-8')
+        with closing(sqlite3.connect(sqlite_path_for(path))) as db:
+            db.execute('CREATE TABLE unrelated (id INTEGER PRIMARY KEY)')
+            db.commit()
+        store = WorkParallelStore(path)
+        store.bind('kept', 'host-1', expected_version=8)
+        self.assertEqual('running', store.read()['leases']['kept']['state'])
+        with closing(sqlite3.connect(sqlite_path_for(path))) as db:
+            self.assertEqual([], db.execute('SELECT * FROM unrelated').fetchall())
+
     def test_legacy_json_is_migrated_once_then_removed(self):
         path = self.root / "parallel.json"
         row = _lease("a")

@@ -1,0 +1,111 @@
+---
+type: verification
+title: Scoped offline storage recovery and remaining evidence gaps
+description: Two narrowly proved JSON and SQLite repairs executed through the shared application and prelaunch menu, with all other corruption classes explicitly retained as blockers.
+timestamp: 2026-12-07
+tags: [storage, recovery, offline, integrity, receipts]
+---
+
+# Status and safety
+
+Partial implementation only. This does not close audit candidates 1, 4, 5, 6, 7, 8, 11 or 12 as broad corruption families. Read-only inspection and typed-unavailable diagnostics from the earlier worker are preserved. No commit, push, live restart, actual credential, whole-database restore, implicit authority switch or receipt deletion was performed.
+
+Two evidence-backed cases now have explicit `repair-preview` and confirmed `repair-apply` in WorkStorageApplication. Both are workspace-scoped, offline-only and derive file/database paths from the configured roots; no replacement document, arbitrary path, state, source value or authority choice is accepted from the caller.
+
+# Executed repairs
+
+## Candidate 6 subset: operator intent source enum
+
+A source enum outside web/rest/ctl previously made the entire authoritative operator-intent document unavailable. The repair requires a current strictly validated board and an explicit valid source on that exact receipt's board mirror. Every field other than source must equal the authoritative intent exactly, including state, digest, command, request, response, origin, receipt_version, reconcile and resolution. Missing source is not guessed as rest. Any disagreement, missing mirror, second corrupt intent or malformed document refuses unchanged.
+
+The source alone is copied from that proved mirror. `prepared` remains prepared (unknown outcome), receipt_version stays unchanged, and neither effects nor operation reconciliation/release executes. The sidecar document version advances beyond its body and SQLite column floors. Board bytes, board CAS version, workflows, approvals and lease state are not modified. A new approval is therefore neither inferred nor invalidated by this audit-only change.
+
+## Candidate 4 subset: invalid document phase, already-planning roots
+
+Only the board metadata/document phase may be corrected to planning, and only when that phase is invalid and every root already explicitly says planning. All nodes, ordering, receipt fields and schema must validate with that single correction. A missing root phase is not inferred. An executing root, invalid node status/order/JSON, unknown version floor or other schema corruption refuses unchanged.
+
+The original raw document is copied, only phase and monotonic document version change; normalization is validation, not a rewritten replacement. Unknown extra top-level and node fields are retained. SQLite node records are never rewritten. Since no root approval changes from planning, this does not create or revoke an execution approval. Body version and SQLite column floor are both respected; column40 repairs to version41, not a reconstructed low version.
+
+# Preservation, scope and write fencing
+
+- Caller conversation scope is SHA256(server-derived identity). An explicit different scope refuses. The offline local menu requires one exact 64-hex folder scope; it does not search, merge or select a different board.
+- Digest CAS covers exact corrupt bytes, store, scope, key, backend, SQLite column version and the full validated proof board or raw node-row map. A changed mirror/source/pin refuses and requires a new explicit preview.
+- Existing linked/reparse/hardlinked/special paths, including DB/WAL/SHM and lock targets, refuse. No caller-supplied filesystem target is accepted.
+- Apply keeps the router registry's existing O_EXCL launch lock until completion and refuses actual live/unknown router instances and live/unknown workspace reservations. The exact current PID plus observed process birth identity may identify the prelaunch menu's own reservation; that does not exempt any actual router PID/client evidence. A reused/different-birth reservation stays blocked.
+- The same board-then-intent file-lock ordering as existing operator writes is used, together with an immediate SQLite write transaction. This is cooperative repository locking, not a claim to stop arbitrary external/manual filesystem writers.
+- Original exact bytes enter a private `work_repair_originals` SQLite BLOB table before any JSON replacement, or in the same transaction as SQLite repair. This is a separate table, not public archive-get content or ordinary retention history. No raw receipt/secret is returned in preview/apply. Existing local state filesystem protection applies; no credential or ACL policy is weakened.
+- JSON archive failure leaves source exact; JSON replace failure retains exact source plus durable original. SQLite update failure rolls archive/table creation and source update back together. Physical DB corruption refuses before any successful repair is claimed.
+- No blanket backup restore or deletion occurs. The original table has no automatic purge path; permanent original evidence is intentionally not subject to normal completed-history eviction.
+
+# Surfaces and real execution
+
+Shared action registration is used by MCP, REST, ctl and menu. GET REST/ctl can preview corrupt operator state because the storage read does not traverse the corrupt intent audit. REST storage-manage still goes through ordinary operator receipts; no audit bypass was added. Online apply refuses. Actual repair is performed only after writers stop through the existing prelaunch Storage Edit row, with `confirm:` followed by request JSON containing action, target and options.
+
+Example shape, using the exact scope and digest observed locally:
+
+```json
+{"action":"repair-preview","target":"workspace","options":{"store_name":"operator_intents","scope_key":"64-hex-conversation-folder","record_key":"exact-operation-id"}}
+```
+
+After inspecting the preview, the offline local operator uses the same JSON prefixed with `confirm:`, action `repair-apply`, and adds `options.expected_digest`. Board subset uses `store_name=boards, record_key=metadata`. Neither example supplies replacement state.
+
+The Work Storage web tab exposes receipt preview and exact offline menu instructions. Actual Edge interaction served the real Work UI plus WorkHttpController on an owned loopback socket: Storage tab -> operation id -> Preview receipt repair -> HTTP200 -> expected_digest visible. Browser page errors were zero. The screenshot was opened and inspected. Then that temporary server was shut down and the same preview pin was applied through the shared menu entry; strict intent read succeeded and the prepared unknown-outcome receipt was unchanged.
+
+Evidence:
+- [Actual browser screenshot](evidence/storage-recovery-ui.png)
+- [HTTP preview, visible UI, offline menu result](evidence/storage-recovery-ui.json)
+- [Final regression log](evidence/storage-recovery-tests.txt)
+
+The smoke driver was TEMP-isolated and explicitly bound runtime_paths constants to the temporary profile. Its first offline attempts were correctly refused by the temporary prelaunch process's own registered launch lease. This observation exposed and reproduced the need for the narrow PID+birth-pinned prelaunch exception above; it was not evidence of live-state mutation. The initial hypothesis that CONFIG_DIR was not temporary was disproved by printed TEMP paths and zero temporary router instances and was corrected immediately.
+
+# RED and GREEN
+
+Initial operator repair suite: 6 tests, FAILED(errors=6), unknown action plus the subsequent SQLite fixture depending on the failed JSON repair. After implementation: 6 tests passed.
+
+Added board phase repair: RED 2 suberrors (unsupported store, subsequent migration of still-corrupt JSON). After implementation: 7 tests passed. Further tests expanded guards and surface execution.
+
+Final exact command (inherited CIEL_RUNTIME_* removed; runner creates TEMP config and sets CIEL_RUNTIME_TEST_ISOLATED=1):
+
+`python scripts/run_test_group.py unit --only test_work_storage_recovery.py --only test_work_storage_recovery_http.py --only test_work_storage_repair.py --only test_work_storage_migration.py --only test_work_state_unavailable.py --only test_work_ctl_parity.py --only test_work_web_ui.py --only test_work_plan_store.py --only test_work_mcp_tools.py --only test_work_guard_diagnostics.py`
+
+```text
+Running unit test group (10 files)
+Ran 232 tests in 33.651s
+OK (skipped=11)
+```
+
+Eleven opt-in browser tests remain skipped in that broad suite; the separately executed actual Edge interaction and screenshot are not a claim that those 11 tests ran. Focused new tests include JSON/SQLite effects, exact original evidence, floor monotonicity, unknown fields, schema/mirror refusal, stale digest, other scope, hardlink, unknown router, launch-lock contention, reused PID, exact prelaunch birth, archive failure, JSON replace failure, SQLite trigger rollback, retention preservation, real loopback REST, ctl and actual menu entry.
+
+Scoped ruff for work_storage_recovery.py, work_storage_application.py and the two new tests reports All checks passed. Scoped git diff --check passed before final journal write; existing CRLF-to-LF warnings were informational.
+
+# Final boundary follow-up
+
+The lead identified that the initial recovery input check accidentally reused the operator document's 512 KiB bound for boards. A 600 KiB board with preserved opaque future evidence reproduced RED (`22 tests, errors=1`). Recovery now uses the existing board `MAX_WORK_PLAN_BYTES` (32 MiB), keeps operator intents at their existing 512 KiB, and checks repaired output too. The fixture executes preview/apply and retains the whole opaque field. Registry lock targets now receive the same explicit safe-path check as registry content; a hardlinked registry lock is refused without changing its unrelated alias. The latest 232-test log above includes these checks. SQLite-trigger rollback and durable-original-before-JSON-replace failure tests remain GREEN.
+
+# Remaining exact blockers, not exemptions
+
+| Candidate | Not repaired here | Evidence needed before safe implementation |
+|---|---|---|
+| 1 P0 | Corrupt roots/intents/sends/clear rows; no replacement/reset is offered. | An exact valid original row plus pinned current root/ledger/launch-generation/clear/send receipt relations and proof no later native effect occurred. Whole-document P0 validation cross-checks those relationships; correcting state by guess could mint launch authorization or remove uncertain-send fences. |
+| 4 Board | Invalid nodes, ordering, raw JSON, executing-root phase or broader metadata corruption. | Authenticated exact node/document recovery material, complete non-rollback version floor and explicit approval review/invalidation contract. Retained migration JSON is historical, not proof of current approval or receipts. Only already-planning phase case above is proved. |
+| 5 Lineage/two boards | Invalid canonical mapping and two populated boards remain fail-closed. | Native parked-handoff authority proof for exact source/target identities, both original boards and receipt histories, cross-store lease ownership and explicit operator-selected conflict policy preserving both. Filename or latest-version selection alone does not prove authority. |
+| 6 Operator intents | Missing/corrupt digest, command, outcome/state, origin, request/response, receipt_version or mismatched/missing board mirror. | Independent exact current receipt evidence and outcome observation/reconciliation contract. A valid but stale mirror cannot replace a newer authoritative effect receipt. No unknown receipt is released/deleted. |
+| 7 Wait boost | Corrupt rows/sagas/workspaces/cleanups/history; no reset. | Exact matching ledger versions, release/send/native/rollback/assignment receipt and manifest digests for the affected row plus schema-valid whole-store transition. validate() enforces parent/child and discriminated proof manifests; no independent source was demonstrated. |
+| 8 Historical divergence | Preexisting JSON/SQLite coordination conflict still preserves both and refuses choosing authority. | Explicitly authenticated authority selection and current complete run/completion/detail receipt evidence with version floors; a merge that drops either set of completion/replay receipts is unsafe. Existing atomic import prevention is retained. |
+| 11 Shared DB | Physically unreadable DB, WAL, SHM; no whole DB restore. | Offline forensic preservation of the complete DB/WAL/SHM set; verified recoverable records and monotonic per-store receipt/approval floors from after any backup; platform writer fencing. A stale verified backup alone cannot prove prepared/committed effects did not occur later. SQLite quick_check cannot prove semantic/replay safety. |
+| 12 Existing key | invalid_bytes/ACL-invalid/unreadable existing assignment key remains unchanged; missing-key verified snapshot path belongs to prior worker. | Exact original key recovered independently from authenticated encrypted material, proof it is the existing dependency key, platform ACL identity evidence and key-only non-rollback recovery contract. Replacing a present unknown key or restoring a whole stale state snapshot was not justified by this task's fixtures. |
+
+# Changed files from this worker
+
+- ciel_runtime_support/work_storage_recovery.py (new)
+- ciel_runtime_support/work_storage_application.py (registered shared dispatch; independent StorageRequestError extraction by another agent preserved)
+- ciel_runtime_support/work_http_controller.py (read record_key allowlist only)
+- ciel_runtime_support/work_ctl.py (same read option)
+- ciel_runtime_support/work_settings_menu.py (existing storage Edit accepts exact request JSON; confirm prefix retained)
+- ciel_runtime_support/work_mcp_tools.py (shared action enum/description)
+- ciel_runtime_support/work_web_ui.py (offline scoped preview/instructions)
+- ciel_runtime_support/work_texts.py (single managed storage recovery string)
+- tests/test_work_storage_recovery.py (new)
+- tests/test_work_storage_recovery_http.py (new)
+
+Other workers' concurrent changes in these shared files were not reverted. No large generic replacement/restore API was introduced.

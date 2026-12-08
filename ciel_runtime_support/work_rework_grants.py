@@ -1,10 +1,8 @@
-"""Reworks granted past max_rework, per Work item (approval workflow escalation).
+"""Legacy rework-grant storage compatibility, unused by current execution.
 
-When a workflow step reaches its rework limit the goal is escalated, and main
-may choose another model for one more rework (spec 4.8). The grant lives in a
-sidecar beside the device ledger, not in the ledger's lease rows: the ledger's
-lease fields are validated exactly by every installed build, and an older
-router on the same machine must keep reading the ledger.
+Current Work rework is unlimited. The old helpers remain importable for
+historical integrations, but current admission, workflow and migration paths
+never call them. Existing sidecars and SQLite records are retained as evidence.
 """
 from __future__ import annotations
 

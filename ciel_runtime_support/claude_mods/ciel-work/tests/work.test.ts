@@ -75,7 +75,10 @@ function setup(on, extra = {}) {
     : e.name === 'CIEL_WORK_HOST_PROCESS_NONCE' ? 'a'.repeat(32) : 'fixture-host-token' }))
   // No native agents run in these sessions (the host start phase lists them),
   // unless a test sets s.agents.
-  on('agent.list', () => ({ value: s.agents || [] }))
+  on('agent.list', () => {
+    if (s.agentsError) throw s.agentsError
+    return { value: s.agents || [] }
+  })
   on('ui.log', (_, e) => { if (s.logs) s.logs.push(e.text); return { value: undefined } })
   on('tool.call', ($, e) => {
     s.tools.push(e)
@@ -122,6 +125,16 @@ test('main resumes its approved parked worker even when the active goal is plann
   expect(s.tools.some(e => e.tool === 'Agent')).toBe(false)
 })
 
+test('ordinary native specialist agents are not forced through Work dispatch', async ($, on) => {
+  const s = setup(on, {phase:'executing'})
+  s.parallelStatus = () => ({version:1,policy:{enabled:true,paused:false},leases:{}})
+  let started = false
+  on('agent.spawn', () => { started = true; return { model:'fixture' } })
+  await $.agent.spawn({tool_use_id:'',prompt:'Read source only',description:'Inspect implementation',
+    subagentType:'Explore',provider:{plugin:'engine',tier:'core'},parentModel:'fixture',background:true,
+    fork:false})
+  expect(started).toBe(true)
+})
 test('a direct resume of a parked fork is refused with its exact recovery call, not the dispatch hint', async ($, on) => {
   // Celly n284 2026-12-06: the person typed into the parked fork's view; the
   // refusal said "call work_parallel_run", which cannot resume a parked worker.
@@ -508,6 +521,22 @@ test('unified idle checker polls after completion without submitting the retired
   await clock.advance(360000)
   expect(prompts).toHaveLength(0)
 })
+test('unified idle gate uses native zero despite stale validating ledger work', async ($, on) => {
+  const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n446',waiting_on:'CI'}]}})
+  const clock = mock.clock(on)
+  s.liveSettings = [{key:'work_gate_check_minutes',value:10}]
+  s.parallelStatus = () => ({...HOST_REPLIES.work_parallel_status,forks:{
+    available:true,confirmed_count:0,validating:[{item_id:'n425',state:'accepted',native:{status:'idle'}}],
+  }})
+  s.agents = []
+  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  await $.turn.start({turnId:'t',text:'work'})
+  await $.turn.complete({...TURN_DONE,turnId:'t'})
+  await clock.advance(60000)
+  const polls = s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.unified && e.args.idle)
+  expect(polls.length).toBeGreaterThan(0)
+  expect(polls.every(e => Array.isArray(e.args.forks) && e.args.forks.length === 0)).toBe(true)
+})
 test('unified instruction request wakes main once without spawning an investigator', async ($, on) => {
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
   const clock = mock.clock(on)
@@ -549,6 +578,63 @@ test('unified gate withholds idle admission while a native fork is resuming', as
   expect(polls.length).toBeGreaterThan(0)
   expect(polls.every(e => e.args.forks === null || e.args.forks.some(f => f.status === 'resuming'))).toBe(true)
   expect(s.promptTexts || []).toEqual([])
+})
+test('unified gate treats an unknown native status as unknown, not zero', async ($, on) => {
+  const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
+  const clock = mock.clock(on)
+  s.liveSettings = [{key:'work_gate_check_minutes',value:10}]
+  s.agents = [{id:'future-fork',type:'fork',status:'unrecognized',spawnedBy:'engine'}]
+  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  await $.turn.start({turnId:'t',text:'work'})
+  await $.turn.complete({...TURN_DONE,turnId:'t'})
+  await clock.advance(60000)
+  const polls = s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.unified && e.args.idle)
+  expect(polls.length).toBeGreaterThan(0)
+  expect(polls.every(e => e.args.forks === null)).toBe(true)
+})
+test('native evidence never marks a listed unsupported-state fork missing', async ($, on) => {
+  const s = hints(on); const clock = mock.clock(on)
+  s.agents = [{id:'transition-fork',type:'fork',status:'resuming',name:'work-auto-transition'}]
+  s.parallelStatus = () => ({...HOST_REPLIES.work_parallel_status,
+    leases:{transition:{id:'transition',scope:'claude:session-a',item_id:'n1',state:'running',
+      slot:true,host_id:'transition-fork',owner_process:'own'}},
+    coordination:{runs:[],receipts:[]}})
+  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  await clock.advance(16000)
+  const observations = s.hostCalls.filter(e => e.tool === 'work_parallel_event' && e.args.event === 'native_observation')
+  expect(observations.length).toBeGreaterThan(0)
+  expect(observations.every(e => e.args.complete === false)).toBe(true)
+})
+test('periodic native observation retries after a failed list while main is busy', async ($, on) => {
+  const s = hints(on); const clock = mock.clock(on)
+  s.agents = [{id:'retry-fork',type:'fork',status:'running',name:'work-auto-retry'}]
+  s.parallelStatus = () => ({...HOST_REPLIES.work_parallel_status,
+    leases:{retry:{id:'retry',scope:'claude:session-a',item_id:'n1',state:'running',
+      slot:true,host_id:'retry-fork',owner_process:'own'}},
+    coordination:{runs:[],receipts:[]}})
+  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  await $.turn.start({turnId:'busy-native-retry',text:'working'})
+  await clock.advance(16000)
+  s.agentsError = new Error('temporary native outage')
+  await clock.advance(16000)
+  const before = s.hostCalls.filter(e => e.tool === 'work_parallel_event' && e.args.event === 'native_observation').length
+  s.agentsError = null
+  await clock.advance(16000)
+  const after = s.hostCalls.filter(e => e.tool === 'work_parallel_event' && e.args.event === 'native_observation').length
+  expect(after).toBeGreaterThan(before)
+})
+test('unified gate reports a failed native list as unknown, never zero', async ($, on) => {
+  const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
+  const clock = mock.clock(on)
+  s.liveSettings = [{key:'work_gate_check_minutes',value:10}]
+  s.agentsError = new Error('engine list unavailable')
+  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  await $.turn.start({turnId:'t',text:'work'})
+  await $.turn.complete({...TURN_DONE,turnId:'t'})
+  await clock.advance(60000)
+  const polls = s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.unified)
+  expect(polls.some(e => e.args.forks === null)).toBe(true)
+  expect(polls.some(e => Array.isArray(e.args.forks) && e.args.forks.length === 0)).toBe(false)
 })
 test('background work does not suppress one bounded wait reassessment', async ($, on) => {
   continuing(on, { discovery: { enabled: false }, continuation: { actionable: 0, next: null,
@@ -2249,7 +2335,7 @@ test('exit-contract salvage never sends a second message that revives a revoked 
 // pending because main cannot approve it and rework is refused. Stop must not
 // loop across turns or unrelated finalization_version bumps, while normal
 // pending reviews still gate Stop.
-test('rework-limit-exhausted pending review does not loop Stop across turns or version bumps', { timeoutMs: 30000 }, async ($, on) => {
+test('legacy rework exhaustion metadata cannot suppress pending review wakes', { timeoutMs: 30000 }, async ($, on) => {
   const s = hints(on); const clock = mock.clock(on)
   on('classic.Stop', () => ({}))
   s.gateReply = () => ({ interval_minutes: 999, queued: false, reason: 'no_gates' })
@@ -2284,22 +2370,18 @@ test('rework-limit-exhausted pending review does not loop Stop across turns or v
   })
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
   await clock.advance(1)
-  // Exhausted review does not schedule a review wake or block Stop.
-  expect(wakes).toEqual([])
+  // Legacy exhaustion metadata must no longer suppress a review wake or gate.
+  expect(wakes).toEqual(['353d1ea71a275a9bd22d77398f4a60a1'])
   const stop1 = await $.classic.Stop(STOP)
-  expect(stop1.block).toBeUndefined()
-  // Next turn + bumped finalization_version (unrelated review activity): still no Stop block.
+  expect(stop1.block).toContain('n3244')
   await $.turn.start({ turnId: 'turn-2', text: 'next' })
   finVersion = 5457
   const stop2 = await $.classic.Stop(STOP)
-  expect(stop2.block).toBeUndefined()
-  // Adding a normal pending review still blocks Stop for that normal row only.
+  expect(stop2.block).toContain('n3244')
   extraPending = true
   const stop3 = await $.classic.Stop(STOP)
   expect(stop3.block).toContain('n3317')
-  expect(stop3.block).not.toContain('n3244')
-  // Once max_rework is raised (rework_limit_reached clears), Stop gates n3244 again.
-  extraPending = false
+  expect(stop3.block).toContain('n3244')
   reworkLimitReached = false
   finVersion = 5460
   const stop4 = await $.classic.Stop(STOP)

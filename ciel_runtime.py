@@ -3274,7 +3274,8 @@ def llm_preset_context() -> LlmPresetContext:
                                            apply_recommended_timeout_for_model_context, cap_context_settings_to_model_capacity,
                                            cap_output_settings_to_context_ratio, ollama_num_ctx_status, provider_model_context_capacity,
                                            sync_ollama_library_context_limit, upstream_model_context_limit, with_preset_timeout_tokens),
-        mutation=LlmPresetMutationPorts(apply_ollama_option, apply_provider_option, ollama_extra_options),
+        mutation=LlmPresetMutationPorts(apply_ollama_option, apply_provider_option, ollama_extra_options,
+                                        provider_configuration_policy),
     )
 
 _LLM_PRESET_API = LlmPresetCompatibilityApi(llm_preset_context)
@@ -3378,7 +3379,7 @@ def context_setup_service() -> ContextSetupService:
     return ContextSetupService(ContextSetupPorts(
         provider_model_context_capacity, provider_context_policy, positive_int, format_context_tokens, ui_text, pad_cells,
         cap_context_settings_to_model_capacity, cap_output_settings_to_context_ratio, apply_recommended_timeout_for_model_context, context_setting_status,
-    ))
+    ), configuration_policy=provider_configuration_policy)
 
 def context_setup_panel_rows(provider: str, pcfg: dict[str, Any], lang: str | None = None) -> tuple[list[str], list[str]]:
     lang = lang or load_config().get("language", "en")

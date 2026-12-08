@@ -10,11 +10,12 @@ from pathlib import Path
 import re
 from . import work_sqlite_store as storage
 from .side_redaction import redact_text
-from .work_plan_tree import WorkPlanError
+from .work_storage_errors import StorageRequestError
 
 READ_ACTIONS = ('status', 'integrity', 'policy', 'backups', 'archives', 'archive-get',
-                'maintenance-preview', 'migration-preview')
-WRITE_ACTIONS = ('maintenance-apply', 'policy-update', 'checkpoint', 'reclaim', 'backup', 'migration-apply')
+                'maintenance-preview', 'migration-preview', 'repair-preview')
+WRITE_ACTIONS = ('maintenance-apply', 'policy-update', 'checkpoint', 'reclaim', 'backup', 'migration-apply',
+                 'repair-apply')
 
 _SECRET_KEY = re.compile(r'(?i)(api[_-]?key|token|secret|password|passwd|authorization|cookie|credential|private[_-]?key)')
 _SIDE_INTERNAL_FIELDS = frozenset(('route', 'processing', 'source_context', 'context_preview', 'outbox'))
@@ -42,10 +43,6 @@ def _redact_archive_body(store_name, body):
     if store_name == 'side_receipts' and isinstance(body, dict):
         body = {k: v for k, v in body.items() if k not in _SIDE_INTERNAL_FIELDS}
     return _redact_archive_value(body)
-
-
-class StorageRequestError(WorkPlanError):
-    """A storage request was refused before anything changed (diagnostic family 'storage')."""
 
 
 class WorkStorageApplication:
@@ -85,6 +82,11 @@ class WorkStorageApplication:
             raise StorageRequestError(str(exc)) from exc
 
     def _execute(self, action, target, options):
+        if action in ('repair-preview', 'repair-apply'):
+            from .work_storage_recovery import run
+            return {'action': action, 'target': target, 'results': {'workspace': run(
+                self.state_dir, self.config_dir, target=target, options=options,
+                scope_identity=getattr(self, '_scope_identity', None), apply=action == 'repair-apply')}}
         if action in ('migration-preview', 'migration-apply'):
             import os
             from .work_storage_migration import migrate_all

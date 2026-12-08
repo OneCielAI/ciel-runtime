@@ -14,9 +14,12 @@ class WorkTextsTests(unittest.TestCase):
     def test_the_mod_defaults_file_is_generated_from_the_registry(self):
         generated = (HOOKS / work_texts.MOD_TEXTS_FILE).read_text(encoding="utf-8").replace("\r\n", "\n")
         self.assertEqual(work_texts.mod_texts_js(), generated)
+        gate = HOOKS.parents[1] / 'ciel-work-gate' / 'hooks' / work_texts.MOD_TEXTS_FILE
+        self.assertEqual(work_texts.mod_texts_js(), gate.read_text(encoding='utf-8'))
 
     def test_the_mod_keeps_no_literal_copy_of_a_registry_text(self):
-        source = "\n".join(path.read_text(encoding="utf-8") for path in sorted(HOOKS.glob("*.js"))
+        roots = (HOOKS, HOOKS.parents[1] / "ciel-work-gate" / "hooks")
+        source = "\n".join(path.read_text(encoding="utf-8") for root in roots for path in sorted(root.glob("*.js"))
                            if path.name != work_texts.MOD_TEXTS_FILE)
         for name, text in work_texts.mod_defaults().items():
             self.assertNotIn(text[:60], source, name)

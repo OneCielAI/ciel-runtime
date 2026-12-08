@@ -170,6 +170,12 @@ def lower_to_supported_effort(value: str, tiers: list[str]) -> str:
 
 class CielAiRouterConfigurationPolicy(ProviderConfigurationPolicy):
     @property
+    def preserve_output_on_preset(self) -> bool:
+        # The catalog (or the user's explicit override) owns the output cap;
+        # selecting a generic preset must not manufacture user provenance.
+        return True
+
+    @property
     def supports_gateway_selection(self) -> bool:
         return True
 
@@ -183,6 +189,14 @@ class CielAiRouterConfigurationPolicy(ProviderConfigurationPolicy):
         from ..cielairouter_gateway_overlay import select_launch_gateway
 
         return select_launch_gateway(config, log=log)
+
+
+class CielAiRouterContextPolicy(ProviderContextPolicy):
+    @property
+    def uses_output_context_ratio_cap(self) -> bool:
+        # Output capability comes from the selected model's catalog, not a
+        # generic input-window ratio. The adapter still caps forwarded requests.
+        return False
 
 
 class CielAiRouterStatusPolicy(ProviderStatusPolicy):
@@ -259,7 +273,7 @@ class CielAiRouterProviderAdapter(OpenAICompatibleProviderAdapter):
 
     def context_policy(self, config: ProviderConfig) -> ProviderContextPolicy:
         del config
-        return ProviderContextPolicy(
+        return CielAiRouterContextPolicy(
             capacity_strategy="configured_first",
             settings_strategy="standard",
             hosted_timeout=True,

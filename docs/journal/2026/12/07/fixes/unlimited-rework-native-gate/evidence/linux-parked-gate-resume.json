@@ -1,0 +1,116 @@
+{
+  "scratch": "/tmp/park-gate-resume-xqknpgts",
+  "success": true,
+  "host_home_mounted": false,
+  "source_checkpoint": "/tmp/unlimited-current",
+  "lease_before": {
+    "id": "7b6e7f29f9d64c4d936d84f8d8683c31",
+    "host_id": "a668cbd948aa81556",
+    "workspace": "/tmp/park-gate-resume-xqknpgts/workspace/.claude/worktrees/work-parallel-3863cf430bdc876ef69ee37c"
+  },
+  "gate_report": {
+    "round_id": "582c6b7c17de48969a7d9c619fc2bb05",
+    "entries": [
+      {
+        "item_id": "n3",
+        "finding": "Fixture CI success; main must decide whether to resume parked worker.",
+        "evidence": "Read-only loopback fixture-ci status=success"
+      }
+    ],
+    "next_offset": null,
+    "total": 1,
+    "cancelled": false,
+    "finished": true
+  },
+  "lease_after": {
+    "id": "7b6e7f29f9d64c4d936d84f8d8683c31",
+    "host_id": "a668cbd948aa81556",
+    "workspace": "/tmp/park-gate-resume-xqknpgts/workspace/.claude/worktrees/work-parallel-3863cf430bdc876ef69ee37c",
+    "state": "submitted"
+  },
+  "checks": {
+    "parked_slot_released": true,
+    "native_gate_report_finished": true,
+    "same_lease": true,
+    "same_native_fork": true,
+    "same_worktree": true,
+    "completion_received": true,
+    "single_lease": true,
+    "main_diagnosed": true
+  },
+  "diagnosis": {
+    "state": "waiting",
+    "event": "recover_parked_worker"
+  },
+  "events": [
+    {
+      "kind": "main",
+      "at": 1796683586.595202
+    },
+    {
+      "kind": "main",
+      "at": 1796683586.8611243
+    },
+    {
+      "kind": "main",
+      "at": 1796683587.1080904
+    },
+    {
+      "kind": "worker",
+      "at": 1796683587.9922853
+    },
+    {
+      "kind": "worker",
+      "at": 1796683588.1844826
+    },
+    {
+      "kind": "main",
+      "at": 1796683588.7366564
+    },
+    {
+      "kind": "main",
+      "at": 1796683590.7941096
+    },
+    {
+      "kind": "main",
+      "at": 1796683592.1804535
+    },
+    {
+      "kind": "checker",
+      "at": 1796683608.2441576
+    },
+    {
+      "kind": "checker",
+      "at": 1796683608.404841
+    },
+    {
+      "kind": "checker",
+      "at": 1796683608.5083325
+    },
+    {
+      "kind": "checker",
+      "at": 1796683608.6538243
+    },
+    {
+      "kind": "main",
+      "at": 1796683609.640935
+    },
+    {
+      "kind": "main",
+      "at": 1796683609.9998724
+    },
+    {
+      "kind": "worker",
+      "at": 1796683611.4860835
+    },
+    {
+      "kind": "worker",
+      "at": 1796683611.827898
+    },
+    {
+      "kind": "main",
+      "at": 1796683611.9490764
+    }
+  ],
+  "idle_proof_aged": true
+}

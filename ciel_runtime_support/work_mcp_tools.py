@@ -81,12 +81,19 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
             "Work items completed longer than work_worktree_retention_days ago, keeping their branch; preview "
             "first: results.worktrees lists candidates and retained reasons), policy-update (options.patch), "
             "checkpoint (options.mode PASSIVE|FULL|RESTART|TRUNCATE), reclaim (options.full_vacuum), backup, "
-            "migration-apply (imports every Work/Side JSON store once no other router of this device runs)."),
+            "migration-apply (imports every Work/Side JSON store once no other router of this device runs). "
+            "repair-preview (workspace only; options.store_name=operator_intents, record_key; an invalid source "
+            "can be recovered only from an otherwise exact validated board mirror). repair-apply needs the "
+            "preview expected_digest and confirmed=true; offline only: stop all routers and use the prelaunch "
+            "storage menu. Also supports store_name=boards, record_key=metadata only for an invalid "
+            "document phase when every root is explicitly planning already. No effect/replay fields, "
+            "unknown outcomes or approvals can be replaced."),
          "inputSchema": {"type": "object", "properties": {
              "action": {"type": "string", "enum": ["status", "integrity", "policy", "backups", "archives",
                                                    "archive-get", "maintenance-preview",
                                                    "migration-preview", "maintenance-apply", "policy-update",
-                                                   "checkpoint", "reclaim", "backup", "migration-apply"]},
+                                                   "checkpoint", "reclaim", "backup", "migration-apply",
+                                                   "repair-preview", "repair-apply"]},
              "target": {"type": "string", "enum": ["workspace", "device", "all"]},
              "options": {"type": "object"}, "confirmed": {"type": "boolean"}}}},
         {"name": "work_live_settings", "description": "Host-only Work slash settings, applied live.",
@@ -1005,6 +1012,13 @@ def dispatch_work_tool(
                 except Exception:  # noqa: BLE001 - the sweep is advisory to a status read
                     pass
             output = run(name, args, store, identity, config, save_config, log=log)
+            if name == "work_parallel_status" and args.get("projection") == "gate" and _host_verified(args, config):
+                # The independent fork gate reads only its narrow effective text,
+                # not the whole prompt registry or private coordination history.
+                from .work_workflow_prompts import effective
+                gate_view = json.loads(output)
+                gate_view["managed_texts"] = {"mod_fork_gate_recovery": effective(state_dir, "mod_fork_gate_recovery")}
+                output = json.dumps(gate_view, ensure_ascii=False)
             if name in ("work_parallel_run", "work_parallel_event") and isinstance(output, str)                     and "worker_token" in output:
                 # Approval workflow (spec 4.5): a fork of a workflow goal gets
                 # the spec, its step, linked QA, rules and the report format.
@@ -1109,6 +1123,9 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
             root = next((n for n in doc["nodes"] if n["id"] == root_id and n["parent_id"] is None), None)
             if root is None:
                 raise tree.WorkPlanError(f"{root_id} is not a goal")
+            if args.get("format") == "json" and args.get("projection") == "phase":
+                return json.dumps({"enabled": True, "version": doc["version"], "root_id": root_id,
+                                   "phase": tree.root_phase(doc, root_id), "projection": "phase"}, ensure_ascii=False)
             ids = {root_id}
             for _ in range(tree.MAX_DEPTH):
                 ids.update(n["id"] for n in doc["nodes"] if n["parent_id"] in ids)
@@ -1124,15 +1141,11 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
                           phase=tree.root_phase(doc, root_id))
             return tree.render(scoped, max_lines=104)
         if args.get("format") == "json" and args.get("projection") == "phase":
-            snap = tree.snapshot(doc, approval_ask=approval_ask)
-            return json.dumps({"enabled": True, "version": doc["version"], "phase": snap["phase"],
+            return json.dumps({"enabled": True, "version": doc["version"], "phase": doc["phase"],
                                "projection": "phase"}, ensure_ascii=False)
-        if args.get("format") == "json" and args.get("projection") == "display":
-            state = tree.snapshot(doc, approval_ask=approval_ask)
-            state.update(auto_continue=auto_continue, projection="display")
-            return json.dumps(state, ensure_ascii=False)
         if args.get("format") == "json":
-            state = tree.snapshot(doc, approval_ask=approval_ask)
+            display = args.get("projection") == "display"
+            state = tree.snapshot(doc, approval_ask=approval_ask, include_candidates=display)
             state["auto_continue"] = auto_continue
             # Main plans and reviews, forks execute (work_workflow_main_delegates).
             from .work_workflow import main_delegates as _main_delegates
@@ -1157,6 +1170,11 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
                     f"excluded_leaves={state['wait_diagnostics']['excluded_leaves']}")
             from .work_discovery import discovery_hint
             state["discovery"] = discovery_hint(config or {}, state)
+            if display:
+                # Hooks consume policy, side delivery and discovery as well as
+                # tree counts. Keep these without the expensive ledger/history.
+                state["projection"] = "display"
+                return json.dumps(state, ensure_ascii=False)
             from .work_parallel_mcp import ledger, project
             # This conversation's projection (Andy_Main 2026-11-27: an empty
             # identity reported runtime=codex and no unfinished work).

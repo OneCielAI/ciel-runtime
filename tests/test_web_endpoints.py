@@ -332,7 +332,7 @@ class WebEndpointTests(unittest.TestCase):
         self.assertEqual(
             ["enabled", "host", "port", "tls_mode", "tls_cert_file", "tls_key_file",
              "tls_server_names", "acme_directory_url", "acme_profile", "acme_contacts",
-             "tailscale", "back"], values
+             "tailscale", "router_registry", "back"], values
         )
         self.assertIn("host.example.ts.net:9234", rows[10])
 

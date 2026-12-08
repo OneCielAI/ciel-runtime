@@ -45,8 +45,8 @@ TRANSITIONS = {
                         "approval_request_due", "cancelled"),
     "rework": ("awaiting_review", "approval_request_due", "escalated", "cancelled"),
     "escalated": ("rework", "completed", "awaiting_review", "approval_request_due", "cancelled"),
-    "completed": (),
-    "cancelled": (),
+    "completed": ("proposal_due",),
+    "cancelled": ("proposal_due",),
 }
 OWNER = {"intake": "side", "proposal_due": "main", "approval_request_due": "main", "awaiting_approval": "requester",
          "changes_requested": "main", "approved": "host", "executing": "fork", "awaiting_review": "main",
@@ -175,10 +175,13 @@ def gate(doc: Mapping[str, Any], root_id: str) -> str:
 
 
 def gate_text(root_id: str, reason: str) -> str:
+    if reason in ("escalated", "workflow_completed", "workflow_cancelled"):
+        from .work_workflow_prompts import render
+        name = "legacy_escalation" if reason == "escalated" else "terminal_reopen"
+        return render(None, name, item_id=root_id)[0]
     return {
         "awaiting_proposal": f"goal {root_id} waits for main's technical proposal (work_proposal_submit)",
         "awaiting_approval": f"goal {root_id} waits for the requester's verified Walkie approval",
-        "escalated": f"goal {root_id} exceeded its rework limit; main resolves the escalation",
     }.get(reason, f"goal {root_id} workflow is {reason}")
 
 
@@ -345,7 +348,7 @@ def submit_proposal(doc: dict[str, Any], root_id: str, proposal: Any, *, author:
     body = validate_proposal(proposal)
     value = digest(body)
     current = row.get("proposal") or {}
-    if current.get("digest") == value:
+    if current.get("digest") == value and row["state"] != "proposal_due":
         return row, body, False
     stamp = _now(now)
     version = int(current.get("version") or 0) + 1
@@ -596,13 +599,13 @@ def report_accepted(doc: dict[str, Any], root_id: str, item_id: str, lease_id: s
 
 
 def review(doc: dict[str, Any], root_id: str, item_id: str, lease_id: str, decision: str, args: Mapping[str, Any],
-           *, max_rework: int, reviewer: Mapping[str, Any] | None = None,
+           *, reviewer: Mapping[str, Any] | None = None,
            now: float | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
     """Main's per-QA review of one step (spec 4.7): (record, recorded review).
 
     approve: every linked QA has a ``pass`` verdict and ``evidence_checked``
     is true. rework: a structured instruction (failed QA, observed, fix,
-    evidence to resubmit). A rework past ``max_rework`` escalates instead.
+    evidence to resubmit). Rework repeats until main approves quality.
     """
     row = record(doc, root_id)
     if row is None:
@@ -644,13 +647,6 @@ def review(doc: dict[str, Any], root_id: str, item_id: str, lease_id: str, decis
         entry["rework"] = {"failed_qa": list(dict.fromkeys(failed_qa)),
                            **{key: _text(packet.get(key), "rework." + key, limit=4000)
                               for key in ("observed", "fix", "evidence_required")}}
-        if max_rework >= 0 and int(step.get("reworks") or 0) >= max_rework and not step.get("extra_rework"):
-            step["state"] = "escalated"
-            step.setdefault("reviews", []).append({**entry, "decision": "escalated"})
-            row["escalation"] = {"item_id": item_id, "lease_id": lease_id, "at": stamp,
-                                 "reworks": int(step.get("reworks") or 0), "max_rework": max_rework}
-            _settle(row, "main", "rework limit " + item_id, stamp)
-            return row, {**entry, "decision": "escalated"}
         step["reworks"] = int(step.get("reworks") or 0) + 1
         step.pop("extra_rework", None)
         row["reworks"] = int(row.get("reworks") or 0) + 1
@@ -705,6 +701,24 @@ def resolve(doc: dict[str, Any], root_id: str, action: str, args: Mapping[str, A
         raise WorkflowError(f"goal {root_id} has no workflow")
     stamp = _now(now)
     reason = str(args.get("reason") or "")[:1000]
+    if action == "reopen":
+        if actor not in ("main", "web", "rest", "ctl") or row["state"] not in TERMINAL:
+            raise WorkflowError("reopen requires main/operator and a completed or cancelled workflow")
+        # Keep the former authorization and receipts as evidence, never as a
+        # live authorization for this new cycle. The proposal pointer remains
+        # readable; even identical content gets a fresh version on submission.
+        previous = {key: json.loads(json.dumps(row.get(key))) for key in (
+            "state", "proposal", "approval_request", "approval", "steps", "events", "history",
+            "rejections", "reworks", "delegation", "final_report", "escalation", "cancel_reason")}
+        previous.update(reopened_at=stamp, reason=reason)
+        row.setdefault("reopened_cycles", []).append(previous)
+        row["approval"] = None
+        row["approval_request"] = None
+        row["steps"] = {}
+        for key in ("delegation", "final_report", "escalation", "cancel_reason"):
+            row.pop(key, None)
+        _move(row, "proposal_due", actor, "reopen", stamp)
+        return row
     if action == "cancel":
         if row["state"] in TERMINAL:
             raise WorkflowError(f"goal {root_id} workflow is already {row['state']}")
@@ -730,18 +744,17 @@ def resolve(doc: dict[str, Any], root_id: str, action: str, args: Mapping[str, A
             if not model or len(model) > 120:
                 raise WorkflowError("escalate_model needs the model id the next rework runs on")
             step["model_override"] = model
-            step["extra_rework"] = True
             step["state"] = "awaiting_review"
             row["escalation"] = {**(row.get("escalation") or {}), "choice": "model", "model": model,
                                  "resolved_at": stamp}
-            # Main now sends the structured rework (one more is admitted).
+            # Main now sends structured rework on the chosen model.
         else:
             step["state"] = "awaiting_review"
             step["main_handles"] = True
             row["escalation"] = {**(row.get("escalation") or {}), "choice": "main", "resolved_at": stamp}
         _move(row, "awaiting_review", actor, action, stamp)
         return row
-    raise WorkflowError("action must be cancel, resend, escalate_model or escalate_main")
+    raise WorkflowError("action must be cancel, reopen, resend, escalate_model or escalate_main")
 
 
 # ---------------------------------------------------------------- main's queue and views

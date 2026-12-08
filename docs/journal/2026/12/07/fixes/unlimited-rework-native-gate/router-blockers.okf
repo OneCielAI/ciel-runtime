@@ -1,0 +1,83 @@
+---
+type: verification
+title: Router recovery blockers 30–33 and 35–37
+description: Isolated executed guards, non-destructive recovery, public-surface parity and explicit remaining evidence limits.
+timestamp: 2026-12-07T23:40:00Z
+tags: [router, recovery, side-inbox, tls, channel, executed]
+---
+
+# Scope and safety
+
+Working directory: `C:/Users/djlov/ciel-runtime/.local/tmp/head-baseline-1204` only. Inherited `CIEL_RUNTIME*`, `CLAUDE*`, `ANTHROPIC*`, `OPENAI*`, `CODEX*` removed before test children; `scripts/run_test_group.py` supplies a TEMP profile, random local port and `CIEL_RUNTIME_TEST_ISOLATED=1`. The smoke driver's own imports also use a TEMP profile. All API keys are literal fake fixture values. Test TLS certificates are locally generated fixture material. No live config/credential access, existing-process termination, installed router restart, commit or push.
+
+# Candidate results
+
+| Candidate | RED / guard classification | Repair and executed recovery | Remaining limit |
+| --- | --- | --- | --- |
+| 30 unreadable session-key marker | Intentional fail-closed credential boundary. Existing scoped injection/reset are reachable; no boundary removal required. | Actual isolated router: unreadable marker health200; scoped inject200 leaves unreadable=true and other sessions blocked; reset without phrase400. Actual `session-api-key reset-state --stdin --json` with fixture phrase exits0, health unreadable=false. Unit verifies exact original marker bytes stay unchanged during scoped injection. | Router-wide reset intentionally requires the existing explicit confirmation; not silently selected. |
+| 31 TLS/ACME startup | Intentional security guard, not permission for HTTP downgrade. | Actual serve exits1 for missing certificate and ACME-IP names. Existing settings authority sets generated fixture cert/key/names and certificate mode, then actual HTTPS health200 with certificate verification. HTTP mode never selected. | ACME issuance itself was not exercised against an external CA. ACME→certificate is an explicit secure alternative, not proof that remote CA issuance recovered. |
+| 32 registry lock PID reuse | Reused PID with known different birth token was a stale-lock blocker. Unknown identity remains protected. | Lock writer persists PID+process birth identity; launch selection only reclaims proved dead or known birth mismatch, with existing stat pin. Unit proves unknown remains unchanged. Actual child serve starts health200 while a fixture lock refers to the still-running driver's PID with a different birth token; no process stopped. | Legacy numeric lock with a live/reused/unknown PID cannot be proved stale and is intentionally preserved. No force-unlock added. |
+| 33 corrupt side row | RED: unreadable JSON/SQLite prevented normal claim/discard. Added regressions also reproduced four failures: committed-area rows omitted, and damaged optional quarantine index allowed replay after archival. | Explicit `corrupt_state` quarantine archives exact original before removing it from active scans, writes permanent replay fence, never decodes/replays unknown content. Both pending and receipts scanned; JSON fences survive optional-index loss and JSON→SQLite migration. SQLite archive+fence+active removal is one transaction. Actual REST rejects unconfirmed422 then succeeds200; real ctl exits0; actual Edge Side error→Isolate confirmation→valid receipt displayed. Archive exact bytes, bad event duplicate and good row unchanged verified. | This isolates unknown corrupt content; it does not reconstruct or execute that content. An entirely unreadable JSON mailbox cannot reveal its session identity, so menu asks the person for the exact session. Raw archive is retained locally; no raw corrupt payload is projected into web UI. |
+| 35 misleading timeout hint | Readiness refusal is valid, but prescribing a new URL on model-list timeout was unsupported diagnosis. | Managed prompt `launch_probe_timeout_recovery` says endpoint validity is inconclusive and retry after provider/latency check, without changing URL. Actual loopback HTTP probe times out at20ms; after removing fixture server delay the exact same URL becomes reachable. Existing bounded probe/retry tests pass. | No external provider latency or historical root cause claimed. |
+| 36 orphan explicit reservation | RED in existing test: explicit reservation blocked a new claimant even after workspace deletion, with no explicit operator release. | New pinned exact-workspace release keeps liveness/listener/unknown-owner checks and the same exclusive registry lock. Actual CLI status→unconfirmed exit1→confirmed release exit0. REST status200/unconfirmed409/confirmed200. Actual browser Runtime Inspect→Release→Confirm removes only selected deleted-workspace entry; menu authority cancellation and confirmed release tested. A normal selector claims the freed port in regression. | Existing active/unknown ownership still refuses release; no process-kill or registry reset. |
+| 37 failed external wake | Terminal failed identity must not automatically become queued: late original completion may exist. Existing transient resend already has bounded automatic recovery. | `test_runtime_input_retry.py` executes transient→resend→success, exhausted/non-transient→failed→next input proceeds. Channel regression executes existing RuntimeInputGateway submit_tty for identical text under a new request ID, failed original skipped, new input written once, old late reply confined to old identity. Actual serve POST `/ca/chat/messages` queues id1; after fixture failed transition same-ID queued is refused; identical-text POST creates id2 queued200 while id1 remains failed. | No failed-ID requeue API was added. Actual real native CLI delivery of the new request was not run here; API admission is not delivery evidence. This is a verified existing recovery alternative and normal duplicate-effect guard, not a claim that terminal failed rows are retried. |
+
+# Public surfaces
+
+- `ciel-runtimectl router-registry status|release --workspace PATH --expected-fingerprint SHA256 --confirm` (same parser also accepts ciel-runtime).
+- Existing authenticated management adapter exposes GET/POST `/ca/manage/router-registry`; mutation needs literal `confirmed:true`, exact workspace and current fingerprint.
+- Web backend launcher menu exposes Inspect/release; Work console Runtime tab exposes Inspect/Release with confirmation. All call the same authority.
+- Existing Side REST/ctl/MCP category path remains; Side menu adds exact-session corrupt isolation, and Side web error renders explicit isolation control even when receipt listing fails.
+- `docs/CLI-Reference.md` and CLI help document paths, confirmations, normal guards and failed-request/new-ID distinction.
+
+# Executed verification
+
+- Final focused batch: router **80 OK**, unit **149 OK (11 opt-in browser tests skipped)**, channel **67 OK**. Total296 tests,14 selected files. Group membership was checked: router_recovery_blockers/workspace_router_selection/provider_status_retry→router; side_corrupt and remote_management/work_web_ui/runtime_input_retry→unit; channel_pending_injection→channel. Prior wrong-group requests were corrected, not counted as coverage.
+- Separate launcher/parser batch: **26 OK**,4 files.
+- Additional final corrupt-state SQLite rollback failure injection: **9/9 OK** including the earlier8 tests; injected failure after archive/fence writes rolls back original body/fence together, then retry succeeds.
+- Actual isolated serve/CLI/Edge/TLS smoke: exit0. Final run has **no browser request interception**. Only owned router children launched by the driver are stopped in finally blocks.
+- `git diff --check`: exit0 (line-ending warnings only).
+- Earlier RED capture: four assertions failed in side_corrupt test; fixed source scan/fence authority and re-ran GREEN.
+- One intermediate UI test failed because its whole-HTML `assertNotIn('replayed')` matched new confirmation copy; changed wording to `re-executed`, not retry behavior. One intermediate menu-list assertion needed the new action reflected. Final batches GREEN.
+
+# Evidence
+
+- [Actual smoke JSON](evidence/router-blockers-smoke.json)
+- [Runtime release screenshot](evidence/router-registry-browser.png)
+- [Corrupt isolation confirmation screenshot](evidence/side-corrupt-confirm.png)
+- [Valid receipt after isolation screenshot](evidence/side-corrupt-recovered.png)
+- [Focused batch log](evidence/router-blockers-tests.txt)
+- Re-runnable owned fixture driver: `.local/router_blockers_smoke.py`.
+
+# Exact changed files for this scope
+
+Inherited implementation reviewed/completed:
+
+- `ciel_runtime_support/router_registry_recovery.py` (new authority/CLI/menu)
+- `ciel_runtime_support/side_corrupt_recovery.py` (new archive/fence authority)
+- `ciel_runtime_support/workspace_router_selection.py` (birth token lock and lease-free command)
+- `ciel_runtime_support/cli_parser.py` (registry CLI)
+- `ciel_runtime_support/provider_readiness.py` (managed timeout recovery hint)
+- `ciel_runtime_support/work_texts.py` (managed timeout text; file shared with other scope)
+- `ciel_runtime_support/side_intake_processing.py` (explicit category, both areas)
+- `ciel_runtime_support/side_intake_inbox.py` (receive replay fence)
+- `tests/test_router_recovery_blockers.py`
+- `tests/test_side_corrupt_recovery.py`
+- `tests/test_channel_pending_injection.py`
+
+Completion edits:
+
+- `ciel_runtime_support/side_sqlite_repository.py` (validate/import permanent corrupt fence auxiliary paths)
+- `ciel_runtime_support/remote_management_http.py` (registry REST, existing outer access checks unchanged)
+- `ciel_runtime_support/web_endpoints.py` (launcher entry)
+- `ciel_runtime_support/prelaunch.py` (registry panel action, exact-session corrupt isolation)
+- `ciel_runtime_support/work_settings_menu.py` (corrupt confirmation/action)
+- `ciel_runtime_support/work_web_ui.py` (registry controls and unavailable-Side recovery; shared file)
+- `ciel_runtime_support/cli_usage.py`
+- `docs/CLI-Reference.md`
+- `tests/test_side_discard_failed.py` (menu action list)
+- `tests/test_web_endpoints.py` (menu action list)
+- `.local/router_blockers_smoke.py`
+- This journal plus linked evidence/index/log/audit entries.
+
+No generic registry schema, permission guard or tool approval contract was relaxed. Candidate28/29/34 config changes belong to another completed scope and are not claimed as edits here.

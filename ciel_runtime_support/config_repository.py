@@ -95,6 +95,30 @@ def overlay_config(base: dict[str, Any], overlay: dict[str, Any]) -> dict[str, A
     return result
 
 
+class ConfigReadError(RuntimeError):
+    """An existing configuration cannot safely be read or replaced."""
+
+    def __init__(self, path: Path) -> None:
+        super().__init__(
+            f"Cannot read configuration at {path}. Original file was not replaced. "
+            "Back up this file, then repair it to a valid UTF-8 JSON object or restore "
+            "a known-good backup at the same path and retry. For access errors, "
+            "restore this user's read/write access to that file."
+        )
+
+
+def _read_config_object(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError, UnicodeError) as error:
+        raise ConfigReadError(path) from error
+    if not isinstance(data, dict):
+        raise ConfigReadError(path)
+    return data
+
+
 class StaleCredentialWriteError(RuntimeError):
     """A credential changed after this repository loaded its edit baseline."""
 
@@ -331,17 +355,26 @@ def normalize_loaded_config(
     for provider_name, provider_config in providers.items():
         if not isinstance(provider_config, dict):
             continue
-        if provider_config.get("current_model"):
-            provider_config["current_model"] = normalize_model_id(
-                provider_name, str(provider_config["current_model"])
-            )
-        custom_models = provider_config.get("custom_models")
-        if isinstance(custom_models, list):
-            provider_config["custom_models"] = [
-                normalize_model_id(provider_name, str(model_id))
-                for model_id in custom_models
-                if str(model_id).strip()
-            ]
+        normalized = {}
+        try:
+            if provider_config.get("current_model"):
+                normalized["current_model"] = normalize_model_id(
+                    provider_name, str(provider_config["current_model"])
+                )
+            custom_models = provider_config.get("custom_models")
+            if isinstance(custom_models, list):
+                normalized["custom_models"] = [
+                    normalize_model_id(provider_name, str(model_id))
+                    for model_id in custom_models
+                    if str(model_id).strip()
+                ]
+        except KeyError as error:
+            # A newer build's adapter entry must not disable every unrelated
+            # provider or overwrite the unknown entry during a settings save.
+            if not str(error.args[0] if error.args else '').startswith('unknown adapter: '):
+                raise
+            continue
+        provider_config.update(normalized)
 
 
 class JsonConfigRepository:
@@ -375,11 +408,8 @@ class JsonConfigRepository:
     def read_persisted(self) -> dict[str, Any]:
         """Read and normalize the current file without consulting the cache."""
 
-        try:
-            data = json.loads(self._path.read_text(encoding="utf-8")) if self._path.exists() else {}
-        except (OSError, ValueError, TypeError):
-            data = {}
-        config = self._merge(self._defaults, data if isinstance(data, dict) else {})
+        data = _read_config_object(self._path)
+        config = self._merge(self._defaults, data)
         self._migrate(config)
         self._normalize(config)
         return config
@@ -395,11 +425,8 @@ class JsonConfigRepository:
         source_path = self._path
         if not primary_exists and self._fallback_path is not None and self._fallback_path.exists():
             source_path = self._fallback_path
-        try:
-            data = json.loads(source_path.read_text(encoding="utf-8")) if source_path.exists() else {}
-        except (OSError, ValueError, TypeError):
-            data = {}
-        config = self._merge(self._defaults, data if isinstance(data, dict) else {})
+        data = _read_config_object(source_path)
+        config = self._merge(self._defaults, data)
         self._migrate(config)
         self._normalize(config)
         if not primary_exists:
@@ -415,6 +442,9 @@ class JsonConfigRepository:
         return copy.deepcopy(config)
 
     def save(self, config: dict[str, Any]) -> None:
+        # Never replace an unreadable or malformed existing file with a caller's
+        # defaults (including callers that did not load this repository first).
+        _read_config_object(self._path)
         self._path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self._path.with_name(f"{self._path.name}.{os.getpid()}.{time.time_ns()}.tmp")
         temporary.write_text(json.dumps(config, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -516,6 +546,7 @@ class WorkspaceConfigRepository:
 
 
 __all__ = [
+    "ConfigReadError",
     "ConfigRepositoryProvider",
     "JsonConfigRepository",
     "StaleCredentialWriteError",

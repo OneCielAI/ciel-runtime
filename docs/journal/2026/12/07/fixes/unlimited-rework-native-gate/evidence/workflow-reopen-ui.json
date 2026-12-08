@@ -1,0 +1,14 @@
+{
+  "actual_router": true,
+  "fixture_state": "cancelled",
+  "reopen_clicked": true,
+  "confirmation_shown": true,
+  "confirmed": true,
+  "reread_workflow_state": "proposal_due",
+  "reread_phase": "planning",
+  "approval": null,
+  "history_preserved": true,
+  "execution_approved": false,
+  "test_methods": 59,
+  "skipped": 11
+}

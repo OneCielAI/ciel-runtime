@@ -1,0 +1,49 @@
+---
+type: diagnostic-journal
+title: Celly output cap and catalog precedence
+description: Read-only incident investigation with an isolated reproduction; no historical cause attribution yet.
+timestamp: 2026-12-07T22:35:00Z
+tags: [cielairouter, output-tokens, presets, investigation]
+---
+
+# Request
+
+User supplied images 12 and 13 about Celly's second fork stop and asked whether the CielAiRouter model card output tokens were configured incorrectly.
+
+# Observations
+
+- The supplied report names `response exceeded the 4096 output token maximum`, `CLAUDE_CODE_MAX_OUTPUT_TOKENS=4096` and `providers.cielairouter.max_output_tokens=4096`.
+- Read-only AAP console text independently showed Celly reporting two fork stops at the 4096 output limit and a saved value of 32000 pending restart. This is Celly's report, not direct child-environment verification.
+- The legacy local profile model-list cache contains `_Walkie_P1-Celly` with max_output_tokens=128000 and max_model_len=1000000, and `_Walkie_P2` with max_output_tokens=128000 and max_model_len=872000. This is cached evidence, not a fresh gateway response or the live workspace configuration.
+- AAP listing found the live workspace config and two backups, but preview/download returned HTTP500. Their contents were not obtained. No configuration was changed and no session/router was restarted.
+- Gateway owner reports that combo storage definitions have no explicit output limit. They inspected derived-card source and reported synced/override precedence and highestKnownOutputLimit, but explicitly did not call authenticated /v1/models. A fresh public response is still unverified; the stored combo definition alone does not establish a missing public output field.
+- AAP HTTP500 detail explicitly reported AccessDenied for the workspace config. No permission changes or alternate principal were used to bypass it.
+
+# Executed isolated reproduction
+
+Environment: all inherited CIEL_RUNTIME_*, CLAUDE*, ANTHROPIC_*, OPENAI_* and CODEX_* variables removed; TemporaryDirectory config; CIEL_RUNTIME_TEST_ISOLATED=1; no real credential or upstream request. Called the real preset service and catalog application with a fixture model card.
+
+Input: provider=cielairouter, combo model, context_window=1000000, max_output_tokens=128000, catalog_max_output_tokens=128000.
+
+After `llm_preset_context().apply(..., 'long-context-65k', 'en')`:
+
+```json
+{"context_window":65536,"max_output_tokens":4096,"output_tokens_explicit":true,"catalog_max_output_tokens":128000}
+```
+
+After `apply_provider_model_profile` with a 1000000 context / 128000 output card:
+
+```json
+{"context_window":1000000,"max_output_tokens":4096,"output_tokens_explicit":true,"catalog_max_output_tokens":128000}
+```
+
+# Source evidence
+
+- `ciel_runtime_support/llm_presets.py`: cielairouter falls through the generic preset branch; long-context-65k writes context65536/output4096; tokens call apply_provider_option.
+- `ciel_runtime_support/provider_config_mutations.py`: output-token mutation sets output_tokens_explicit=True.
+- `ciel_runtime_support/providers/cielairouter.py`: catalog_model_configuration uses card max_output_tokens but preserves explicit output values.
+- `ciel_runtime_support/claude_environment.py`: configured max_output_tokens projects to CLAUDE_CODE_MAX_OUTPUT_TOKENS.
+
+# Status
+
+The preset/card precedence behavior is reproduced. The exact historical writer of Celly's 4096 setting remains unproven. Do not attribute the incident to a missing gateway model card, and do not claim a fix or deployment. Existing integrated blocker work remains unfinished and separate.

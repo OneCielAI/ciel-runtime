@@ -1,0 +1,32 @@
+Running router test group (3 files)
+................................................................................
+----------------------------------------------------------------------
+Ran 80 tests in 6.937s
+
+OK
+Running unit test group (10 files)
+.........................................................................................................s....ss.s.s.s....s.s............s...s.s.....
+----------------------------------------------------------------------
+Ran 149 tests in 20.943s
+
+OK (skipped=11)
+Running channel test group (1 files)
+...................................................................
+----------------------------------------------------------------------
+Ran 67 tests in 1.715s
+
+OK
+
+[exited with code 0]
+
+Launcher/parser supplemental:
+Running unit test group (4 files)
+.usage: ciel-runtimectl copilot-oauth [-h] [{login,status,logout}]
+ciel-runtimectl copilot-oauth: error: argument action: invalid choice: 'import' (choose from 'login', 'status', 'logout')
+.....................[?25h.[?25h.[?25h.[?25h.
+----------------------------------------------------------------------
+Ran 26 tests in 0.433s
+
+OK
+
+[exited with code 0]

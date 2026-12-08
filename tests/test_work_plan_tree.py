@@ -30,6 +30,22 @@ class WorkPlanTreeTests(unittest.TestCase):
         self.assertEqual(t.snapshot(self.doc)["phase"], "planning")
         self.assertIn("No active goal", t.render(self.doc))
 
+    def test_host_continuation_candidates_keep_ancestor_waits_and_focus_order(self):
+        self.plan()
+        t.update_node(self.doc, 'n3', waiting_on='fixture signal')
+        second = t.set_plan(self.doc, {'title': 'independent', 'children': [
+            {'title': 'phase', 'children': [{'title': 'run'}]}]})
+        t.set_focus(self.doc, ['n4'], user_requested=True)
+        normal = t.continuation(self.doc)
+        host = t.continuation(self.doc, include_candidates=True)
+        self.assertNotIn('candidates', normal)
+        self.assertEqual(normal['next']['id'], host['candidates'][0]['id'])
+        self.assertEqual(['n4', 'n7'], [row['id'] for row in host['candidates']])
+        self.assertEqual(second, host['candidates'][1]['root_id'])
+        t.update_node(self.doc, 'n2', waiting_on='ancestor signal')
+        host = t.continuation(self.doc, include_candidates=True)
+        self.assertEqual(['n7'], [row['id'] for row in host['candidates']])
+
     def test_depth_cap(self):
         t.set_plan(self.doc, nested(t.MAX_DEPTH))
         self.assertEqual(len(self.doc["nodes"]), t.MAX_DEPTH + 1)

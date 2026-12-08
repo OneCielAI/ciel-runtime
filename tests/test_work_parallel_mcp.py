@@ -678,9 +678,18 @@ class WorkParallelMCPTests(unittest.TestCase):
         self.assertTrue(result["slot_released"])
         self.assertTrue(m._approval_changed(m.coordination(store).read(), board, reserved["lease_id"]))
 
-    def test_pending_review_projection_marks_rework_limit_reached_and_clears_when_raised(self):
+    def test_unreadable_review_store_is_not_reported_as_an_empty_queue(self):
         store, board, config, run = self.env
-        run("configure", {}, changes={"enabled": True, "max_rework": 1, "launches_per_minute": 20})
+        with patch.object(m, "finalization", side_effect=ValueError("fixture invalid review row")):
+            projected = m.project(store, SCOPE, board)
+        self.assertIs(True, projected["review"]["unavailable"])
+        self.assertEqual("ValueError", projected["review"]["error"])
+        self.assertTrue(projected["review"]["recovery_tools"])
+        self.assertIn("forks", projected)
+
+    def test_pending_review_projection_never_marks_rework_exhaustion(self):
+        store, board, config, run = self.env
+        run("configure", {}, changes={"enabled": True, "launches_per_minute": 20})
         reserved = run("event", {"fork": True}, event="reserve", item_id="n3", priority="P1")
         ident = reserved["lease_id"]
         run("event", {"host_id": "agent-1", "agent_name": "work-n3"}, event="bind", lease_id=ident)
@@ -702,12 +711,9 @@ class WorkParallelMCPTests(unittest.TestCase):
         rows = projected["review"]["pending"]
         self.assertEqual(1, len(rows))
         self.assertEqual("pending", rows[0]["state"])
-        self.assertTrue(rows[0].get("rework_limit_reached"), rows[0])
+        self.assertNotIn("rework_limit_reached", rows[0])
         self.assertRegex(rows[0].get("review_pin") or "", r"^rp1:[0-9a-f]{64}$")
-        # Raising max_rework clears rework_limit_reached immediately on next projection.
-        run("configure", {}, changes={"max_rework": 2})
-        projected2 = m.project(store, SCOPE, board)
-        self.assertNotIn("rework_limit_reached", projected2["review"]["pending"][0])
+        self.assertNotIn("max_rework", projected["policy"])
 
     def test_reserve_next_skips_waiting_leaf_and_returns_next_runnable(self):
         store, board, config, run = self.env
@@ -834,6 +840,27 @@ class WorkParallelMCPTests(unittest.TestCase):
         forever = run("status", {})
         self.assertIn(ident, json.dumps(forever.get("recovery_attempts", {})))
         self.assertFalse(s.read()["leases"][ident]["slot"])
+        # Diagnosis must use the exact lookup, not the eight-row status page.
+        journal = m.recovery_state(s)
+        # A crash can leave an uncertain native-send attempt even after the
+        # slot was parked again. Do not clear its proof or authorize a resend.
+        snapshot = journal.read_snapshot()
+        journal.complete(prepared["attempt_id"], outcome="uncertain",
+                         ledger_after_version=snapshot["attempts"][prepared["attempt_id"]]["ledger_before_version"] + 1,
+                         expected_version=snapshot["version"])
+        with patch.object(m, "recovery_state", return_value=journal), \
+                patch.object(journal, "status", side_effect=AssertionError("bounded status is not lookup")):
+            diagnosis = run("event", host, event="fork_diagnose", lease_id=ident)["recovery"]
+        self.assertEqual("open_attempt", diagnosis["state"])
+        self.assertEqual(prepared["attempt_id"], diagnosis["attempt_id"])
+        alternative = dict(diagnosis["alternative"])
+        self.assertEqual("work_parallel_event", alternative.pop("tool"))
+        alternative["reason"] = "main takes over this parked fixture; do not resend"
+        takeover = run("event", host, **alternative)
+        self.assertEqual("main_takeover", takeover["state"])
+        self.assertFalse(s.read()["leases"][ident]["slot"])
+        self.assertEqual("main_takeover", coord.read()["runs"][ident]["exit"]["kind"])
+        self.assertEqual("uncertain", journal.open_for_lease(SCOPE, ident)["state"])
 
     @patch.object(m, "_restart_owner_class", return_value="own")
     def test_durable_recovery_slot_and_completion_follow_reacquire(self, _owner):

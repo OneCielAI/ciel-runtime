@@ -255,6 +255,32 @@ def _complete_recovery_attempt(journal, row, args, attempt_receipt):
     return _recovery_attempt_view(completed)
 
 
+def _reconcile_recovery_outcome(store, identity, lease_id):
+    """Inspect an open send without inferring delivery from unrelated reports.
+
+    A report timestamp has no causal binding to this recovery attempt: it may
+    be an earlier in-flight report that arrives after prepare or consume.
+    Only exact mod-internal recovery_complete(sent) can attest delivery; keep
+    every unproved outcome open, including its slot and one-shot fence.
+    """
+    journal = recovery_state(store)
+    row = journal.open_for_lease(identity, lease_id)
+    if row is None:
+        return {"lease_id": lease_id, "state": "no_open_attempt", "changed": False}
+    lease = store.read()["leases"].get(lease_id)
+    coord = coordination(store).read()
+    run = coord["runs"].get(lease_id)
+    require(lease is not None and lease["scope"] == identity
+            and lease["host_id"] == row["agent_id"] and lease["item_id"] == row["item_id"]
+            and run is not None and run["scope"] == identity and run["agent_id"] == row["agent_id"]
+            and run["generation"] == row["generation"],
+            "Work recovery binding changed; attempt retained")
+    raise WorkParallelError(
+        "Worker reports do not attest this recovery send; attempt retained. "
+        "Only the exact internal recovery_complete(sent) host receipt can settle delivery; "
+        "run fork_diagnose for main takeover without resending.")
+
+
 def _root_for(board, item_id):
     nodes = {node["id"]: node for node in board.get("nodes", [])}
     current = nodes.get(item_id)
@@ -522,7 +548,7 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
                     stranded=stranded, _approval_changed=_approval_changed, _launch_handoff_drift=_launch_handoff_drift,
                     _legacy_reviews=_legacy_reviews, _observe_supersessions=_observe_supersessions, _owner_classes=_owner_classes,
                     _p0_native_binding_matches=_p0_native_binding_matches, _parked_wait_marks=_parked_wait_marks, _resume_approval_error=_resume_approval_error,
-                    _rework_grant=_rework_grant, _root_for=_root_for, _supersede_digest=_supersede_digest,
+                    _root_for=_root_for, _supersede_digest=_supersede_digest,
                     _superseding_lease=_superseding_lease, parked_wait_cleared=parked_wait_cleared, priority_diagnosis=priority_diagnosis)
 
 
@@ -1230,8 +1256,7 @@ def _reserve_assignment(store, board_store, identity, host, version, *, item_id=
             rows, held_rework = hold_for_reworks(
                 store, identity, rows, p0.active_lease_ids(),
                 read_reviews=lambda: finalization(store).read()["reviews"].values(),
-                approval_error=lambda old: _resume_approval_error(store, board, old),
-                grant=lambda current, lease_id: _rework_grant(store, current, lease_id))
+                approval_error=lambda old: _resume_approval_error(store, board, old))
             if not rows:
                 raise WorkParallelError("no eligible candidate: next " + "/".join(held_rework)
                                         + " slot held for accepted rework")
@@ -2088,6 +2113,13 @@ def _board_accept(board_store, item_id, artifact, evidence):
         node = next((row for row in board["nodes"] if row["id"] == item_id), None)
         if node is None or node["status"] == "done":
             return board
+        # Accepting a parent's artifact does not complete independently open
+        # child assignments. Retire this reviewed result without forcing the
+        # tree's unfinished-child guard; children keep their own completion
+        # and automatic ancestor roll-up. The immutable review retains proof.
+        if any(child.get("parent_id") == item_id and child["status"] != "done"
+               for child in board["nodes"]):
+            return board
         try:
             updated, _ = board_store.transaction(
                 lambda doc: plan_tree.update_node(doc, item_id, status="done",
@@ -2241,31 +2273,22 @@ def _main_review(store, board_store, identity, host, args):
                                         pin_prevalidated=True)
             if decision in ("approve", "rework"):
                 # Approval workflow (spec 4.7): per-QA verdicts, a structured
-                # rework, and escalation past the rework limit.
+                # rework, repeated until main approves the evidence.
                 from .work_workflow_parallel import review_apply, review_target
                 lease_row = store.read()["leases"].get(lease_id)
                 workflow_root = review_target(board_store, lease_row) if lease_row else None
                 if workflow_root is not None:
                     try:
-                        entry = review_apply(board_store, workflow_root, lease_row, decision, args,
-                                             max_rework=store.read()["policy"]["max_rework"],
+                        review_apply(board_store, workflow_root, lease_row, decision, args,
                                              reviewer=_workflow_reviewer(host, board_store, workflow_root),
                                              dry_run=True)
                     except tree.WorkPlanError as error:
                         raise WorkParallelError(str(error)) from None
-                    if entry["decision"] == "escalated":
-                        review_apply(board_store, workflow_root, lease_row, decision, args,
-                                     max_rework=store.read()["policy"]["max_rework"],
-                                     reviewer=_workflow_reviewer(host, board_store, workflow_root))
-                        return {"lease_id": lease_id, "decision": "escalated", "root_id": workflow_root,
-                                "state": "escalated", "detail": "rework limit reached; resolve the escalation "
-                                "with work_workflow_resolve (escalate_model, escalate_main or cancel)"}
             if decision == "rework":
-                # Fresh max_rework and current cross-row capacity/admission.
+                # Fresh cross-row capacity/admission; rework has no count limit.
                 from .work_parallel import REWORK_HARD_REFUSALS, rework_admission
                 current = store.read()
-                code, refusal = rework_admission(current, lease_id, now=time.time(),
-                                                 grant=_rework_grant(store, current, lease_id))
+                code, refusal = rework_admission(current, lease_id, now=time.time())
                 if code in REWORK_HARD_REFUSALS:
                     raise WorkParallelError(refusal)
 
@@ -2285,7 +2308,6 @@ def _main_review(store, board_store, identity, host, args):
             if workflow_root is not None:
                 from .work_workflow_parallel import review_apply
                 review_apply(board_store, workflow_root, store.read()["leases"][lease_id], decision, args,
-                             max_rework=store.read()["policy"]["max_rework"],
                              reviewer=_workflow_reviewer(host, board_store, workflow_root))
             rolled = _roll_forward(store, board_store, identity, host, lease_id)
             if workflow_root is not None:
@@ -2301,12 +2323,6 @@ def _main_review(store, board_store, identity, host, args):
 def _board_snapshot(board_store):
     from .work_workflow_parallel import snapshot
     return snapshot(board_store)
-
-
-def _rework_grant(store, ledger_document, lease_id):
-    lease = ledger_document["leases"].get(lease_id) or {}
-    from .work_rework_grants import grant
-    return grant(store.path, lease.get("scope", ""), lease.get("item_id", "")) if lease else 0
 
 
 def _workflow_review_fork(store, board_store, host, args):
@@ -2571,7 +2587,7 @@ def _roll_forward_stages(store, board_store, identity, host, lease_id):
         if replacement_id not in current["leases"]:
             code, refusal = rework_admission(
                 current, lease_id, now=time.time(),
-                excluded_lease_ids=p0_state(store).active_lease_ids(), grant=_rework_grant(store, current, lease_id),
+                excluded_lease_ids=p0_state(store).active_lease_ids(),
                 allow_retired_rereserve=restoring and released, replacement_ident=replacement_id)
             if p0_intent is not None and code in ("paused", "capacity", "launch_rate"):
                 code, refusal = "", ""
@@ -4500,6 +4516,11 @@ def run(name, args, board_store, identity, config, save_config, log=None):
         from .work_lease_takeover import prepare_parked_workspace
         return json.dumps(prepare_parked_workspace(store, coordination(store), identity,
                                                     args.get("lease_id"), args.get("expected_version")), ensure_ascii=False)
+    if event == "recovery_reconcile":
+        require(actor is None and _internal_host(host), "main session recovery reconciliation required")
+        lease_id = args.get("lease_id")
+        require(text(lease_id, 200), "exact lease_id required")
+        return json.dumps(_reconcile_recovery_outcome(store, identity, lease_id), ensure_ascii=False)
     if event == "fork_diagnose":
         require(actor is None and _internal_host(host), "main session fork diagnosis required")
         lease_id = args.get("lease_id")
@@ -4519,6 +4540,17 @@ def run(name, args, board_store, identity, config, save_config, log=None):
             recovery = {"state": "waiting" if wait else "available", "event": "recover_parked_worker",
                         "lease_id": lease_id, "generation": run["generation"], "detail_digest": run["exit"]["digest"],
                         "board_version": board["version"], "recorded_wait": wait}
+            open_attempt = recovery_state(store).open_for_lease(identity, lease_id)
+            if open_attempt is not None:
+                # A recovery whose native send outcome is uncertain must not be
+                # retried blindly. Main can take over the exact lease/worktree.
+                recovery = {"state": "open_attempt", "attempt_state": open_attempt["state"],
+                            "attempt_id": open_attempt["attempt_id"],
+                            "reconcile": {"tool": "work_parallel_event", "event": "recovery_reconcile",
+                                          "lease_id": lease_id},
+                            "alternative": {"tool": "work_parallel_event", "event": "main_takeover",
+                                            "lease_id": lease_id, "expected_version": document["version"],
+                                            "reason": "<why main takes over after uncertain recovery>"}}
             workspace_recovery = parked_workspace_recovery(document, lease, run)
             if workspace_recovery is not None:
                 recovery["workspace_recovery"] = workspace_recovery

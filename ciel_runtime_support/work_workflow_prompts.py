@@ -109,6 +109,16 @@ DEFAULTS: dict[str, str] = {
         "끝내고 검증할 수 있는 크기로 나누고, 순서를 정합니다. 조건을 명시합니다: done_when은 그 스텝의 "
         "통과 조건이고, 연결된 qa마다 테스트 방법(how)과 통과 결과(expected)를 적습니다. 승인 후 "
         "보드는 이 스텝들로 만들어집니다."),
+    "terminal_reopen": (
+        "Goal {item_id} has a terminal workflow. If newly open work must continue, main explicitly calls "
+        "work_workflow_resolve(root_id={item_id},action=reopen), then submits the proposal with "
+        "work_proposal_submit and registers a new approval request with work_approval_requested. "
+        "Previous approvals and receipts stay in history but do not authorize this cycle. "
+        "Execution remains gated until the requester gives a new host-verified approval."),
+    "legacy_escalation": (
+        "Legacy escalation on {item_id}: rework is unlimited. Review the result again with "
+        "work_parallel_item_review and choose approve or rework; work_workflow_resolve can still "
+        "choose escalate_model (model), escalate_main or cancel."),
     "main_approval_request": (
         "승인 요청은 Walkie 도구로 원래 스레드에 직접 보냅니다. 포함할 것: 제안 요약, UI가 바뀌면 "
         "목업과 벤치마크 요약, 제안 전문(첨부 또는 링크), 메시지 본문에 확인 코드 {code}, 승인 버튼"

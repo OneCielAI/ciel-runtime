@@ -69,6 +69,30 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertGreaterEqual(row['rounds'], 2)
         self.assertTrue(any('side intake off' in line for line in row['logs']), row['logs'])
 
+    def test_recovered_fork_checks_its_independent_goal_phase(self):
+        self.assertEqual({'scenario': 'recovered-fork-independent-phase', 'check': 'allow', 'call': 'allow'},
+                         self.run_scenario('recovered-fork-independent-phase'))
+        for mode in ('planning', 'mismatch', 'identity-change'):
+            row = self.run_scenario('recovered-fork-independent-phase', mode)
+            self.assertTrue(row['check'].startswith('deny:'), row)
+            self.assertTrue(row['call'].startswith('deny:'), row)
+
+    def test_display_delegation_policy_keeps_exact_host_takeover_exception(self):
+        row = self.run_scenario('main-delegation-display-policy')
+        self.assertTrue(row['check'].startswith('deny:'), row)
+        self.assertTrue(row['call'].startswith('deny:'), row)
+        row = self.run_scenario('main-delegation-display-policy', 'takeover')
+        self.assertEqual(('allow', 'allow'), (row['check'], row['call']), row)
+
+    def test_stop_does_not_repeat_work_already_assigned_to_a_lease(self):
+        self.assertEqual('', self.run_scenario('stop-assigned-candidates')['block'])
+
+    def test_stop_still_continues_an_independent_unassigned_item(self):
+        for mode in ('independent', 'active-planning'):
+            row = self.run_scenario('stop-assigned-candidates', mode)
+            self.assertIn('next item is n3:', row['block'], row)
+            self.assertIn('1 actionable unfinished', row['block'], row)
+
     def test_p0_outcomes_reach_main_once_with_the_exact_reason(self):
         row = self.run_scenario("parallel-p0-outcome-notices")
         self.assertEqual(1, len(row["notices"]), row)
@@ -1189,6 +1213,14 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertIn('router-auth', denied['first'])
         self.assertEqual(0, denied['connections'])
         self.assertNotIn('PRIVATE-TOKEN', json.dumps(denied))
+
+    def test_restored_board_keeps_floor_until_same_session_module_reload(self):
+        row = self.run_scenario('restored-board-floor-recovery')
+        self.assertEqual('allow', row['established'])
+        self.assertIn('snapshot-version', row['refused'])
+        self.assertIn('work_storage(action=integrity', row['refused'])
+        self.assertIn('reload', row['refused'])
+        self.assertEqual('allow', row['recovered'])
 
     def test_disabled_work_mode_does_not_gate(self):
         self.assertEqual(self.run_scenario("disabled")["first"], "allow")

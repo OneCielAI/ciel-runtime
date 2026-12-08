@@ -1962,7 +1962,7 @@ const scenarios = {
     const callers = Number(process.argv[3])
     const fault = process.argv[4] || null
     const { readFileSync } = await import('node:fs')
-    const source = readFileSync(new URL('./register.js', import.meta.url), 'utf8')
+    const source = readFileSync(new URL('./register.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
     const from = source.indexOf('const LAUNCH_NONCE_PATTERN')
     const fn = source.indexOf('async function reworkLaunchNonce($) {', from)
     const to = source.indexOf('\n}\n', fn)
@@ -1991,7 +1991,7 @@ const scenarios = {
   async 'nonce-reorder-function'() {
     const order = process.argv[3]
     const { readFileSync } = await import('node:fs')
-    const source = readFileSync(new URL('./register.js', import.meta.url), 'utf8')
+    const source = readFileSync(new URL('./register.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
     const from = source.indexOf('const LAUNCH_NONCE_PATTERN')
     const fn = source.indexOf('async function reworkLaunchNonce($) {', from)
     const to = source.indexOf('\n}\n', fn)
@@ -3486,6 +3486,22 @@ const scenarios = {
     await check(newer, 'agent-b')
     return { first: verdict(await check($, 'agent-a')) }
   },
+  async 'restored-board-floor-recovery'() {
+    let version = 50
+    const { $ } = host(async () => text(snapshot('executing', version)))
+    const established = verdict(await check($, 'agent-a'))
+    version = 2
+    const refused = verdict(await check($, 'agent-a'))
+    // A plugin module reload establishes a fresh floor for the same session.
+    // No stale write or model-provided expected_version can reset it.
+    const fresh = await import('./register.js?restored-board=' + Date.now())
+    fresh.register((name, filter, handler) => {
+      const hook = typeof filter === 'function' ? filter : handler
+      if (name === 'tool.check' || name === 'tool.call') handlers[name] = hook
+    })
+    const recovered = verdict(await check($, 'agent-a'))
+    return { established, refused, recovered }
+  },
   async 'router-timeout'() {
     const { $, state } = host(async () => { throw new Error('Timeout: PRIVATE-TOKEN') })
     return { first: verdict(await check($, 'agent-a')), logs: state.logs }
@@ -3602,6 +3618,38 @@ const scenarios = {
     await sleep(10)
     await handlers['session.end']($, {}, next(undefined))
     return { block: Boolean((await pending)?.block) }
+  },
+  async 'recovered-fork-independent-phase'() {
+    const mode = process.argv[3] || 'executing'
+    const { $, state } = host(async (tool, args) => {
+      if (tool === 'work_parallel_status') return text({ leases: { L1: { id: 'L1', state: 'running', host_id: 'agent-a', goal_id: 'n20' } } })
+      if (args.projection === 'phase') {
+        if (mode === 'identity-change') state.session = state.session === 'S1' ? 'S2' : 'S1'
+        return text({ enabled: true, phase: ['mismatch', 'identity-change'].includes(mode) ? 'executing' : mode,
+          root_id: mode === 'mismatch' ? 'n99' : 'n20', version: 5 })
+      }
+      return text(snapshot('planning'))
+    })
+    return { check: verdict(await check($, 'agent-a')), call: verdict(await call($, 'agent-a')) }
+  },
+  async 'main-delegation-display-policy'() {
+    const takeover = process.argv[3] === 'takeover'
+    const { $ } = host(async tool => tool === 'work_parallel_status'
+      ? text({ takeovers: takeover ? [{ lease_id: 'L1', item_id: 'n2' }] : [], leases: {} })
+      : text({ ...snapshot(), main_delegates: true }))
+    return { check: verdict(await check($)), call: verdict(await call($)) }
+  },
+  async 'stop-assigned-candidates'() {
+    const assigned = { id: 'n2', title: 'assigned', root_id: 'n1', phase: 'executing' }
+    const independent = { id: 'n3', title: 'independent', root_id: 'n1', phase: 'executing' }
+    const candidates = ['independent', 'active-planning'].includes(process.argv[3]) ? [assigned, independent] : [assigned]
+    const ready = { ...snapshot(process.argv[3] === 'active-planning' ? 'planning' : 'executing'),
+      ...(process.argv[3] === 'active-planning' ? { approval: 'ask', ready: true } : {}),
+      continuation: { actionable: candidates.length, next: assigned, candidates, waiting: [] } }
+    const { $ } = host(async tool => tool === 'work_status' ? text(ready) : tool === 'work_parallel_status'
+      ? text({ version: 1, policy: { enabled: false }, leases: { L1: { id: 'L1', item_id: 'n2', state: 'running', host_id: 'worker' } } }) : text({}))
+    const result = await handlers['classic.Stop']($, { session_id: 'S1' }, next({}))
+    return { block: result?.block || '' }
   },
   async 'stop-continues'() {
     const ready = { ...snapshot(), continuation: { actionable: 1, next: { id: 'n2', title: 'x', root_id: 'n1' }, waiting: [] } }

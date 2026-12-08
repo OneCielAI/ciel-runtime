@@ -195,6 +195,51 @@ class _RouterFixture:
         return handler
 
 
+class RouterHttpProviderConfigurationTests(unittest.TestCase):
+    def fixture_with_invalid_provider(self):
+        from dataclasses import replace
+        from ciel_runtime_support.provider_request_access import CurrentProviderUnavailable
+
+        fixture = _RouterFixture()
+
+        def invalid(_config):
+            raise CurrentProviderUnavailable()
+
+        fixture.services = replace(
+            fixture.services,
+            core=replace(fixture.services.core, get_current_provider=invalid),
+        )
+        return fixture
+
+    def test_health_keeps_liveness_and_reports_provider_unready(self):
+        fixture = self.fixture_with_invalid_provider()
+        handler = fixture.handler('/health', {}, io.BytesIO())
+        handler.do_GET()
+        self.assertEqual(200, fixture.responses[0][0])
+        self.assertFalse(fixture.responses[0][1]['ready'])
+        error = fixture.responses[0][1]['error']
+        self.assertEqual('configuration_error', error['type'])
+        self.assertIn('ciel-runtime provider', error['message'])
+
+    def test_model_request_returns_actionable_503_without_upstream_dispatch(self):
+        fixture = self.fixture_with_invalid_provider()
+        handler = fixture.handler('/v1/messages', {'content-length': '2'}, io.BytesIO(b'{}'))
+        handler.do_POST()
+        self.assertEqual(503, fixture.responses[0][0])
+        self.assertEqual('configuration_error', fixture.responses[0][1]['error']['type'])
+        self.assertEqual([], fixture.runtime_calls)
+
+    def test_provider_independent_recovery_endpoint_stays_reachable(self):
+        from dataclasses import replace
+        fixture = self.fixture_with_invalid_provider()
+        fixture.services = replace(
+            fixture.services,
+            get=replace(fixture.services.get, llm_config=lambda *_args: True),
+        )
+        fixture.handler('/ca/llm-config', {}, io.BytesIO()).do_GET()
+        self.assertEqual([], fixture.responses)
+
+
 class RouterHttpRequestLimitTests(unittest.TestCase):
     def test_otlp_logs_route_uses_telemetry_raw_handler_before_json_parsing(self):
         fixture = _RouterFixture()

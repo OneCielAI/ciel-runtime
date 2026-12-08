@@ -99,8 +99,7 @@ class LiveRefreshTests(unittest.TestCase):
         prints = [self.controller._parallel_fingerprint(SCOPE, board)[0]]
         self.ledger_version = 4
         prints.append(self.controller._parallel_fingerprint(SCOPE, board)[0])
-        for key, value in (("enabled", False), ("priority_limits", {"P1": 3}), ("launches_per_minute", 2),
-                           ("max_rework", 5)):
+        for key, value in (("enabled", False), ("priority_limits", {"P1": 3}), ("launches_per_minute", 2)):
             self.policy[key] = value
             prints.append(self.controller._parallel_fingerprint(SCOPE, board)[0])
         self.assertEqual(len(prints), len(set(prints)), prints)
@@ -139,7 +138,7 @@ class LiveRefreshTests(unittest.TestCase):
         self.assertEqual((1, "op-1", "/ca/work/api/v1/audit"),
                          (data["count"], data["newest_operation_id"], data["refetch"]))
         self.assertFalse(any(line.startswith("id:") for line in audit))
-        self.policy["max_rework"] = 5
+        self.policy["launches_per_minute"] = 5
         self.store.path.parent.mkdir(parents=True, exist_ok=True)
         self.store.path.write_text("{}", encoding="utf-8")  # a parallel file changed: the print is read
         self.assertIn("event: parallel.changed", frames(stream, "parallel.changed"))

@@ -1,0 +1,63 @@
+---
+type: verification
+title: Bounded journal lossless capacity recovery
+description: Reduced-cap RED and executable archive, resolve, migration recovery for stranded and finalization journals.
+timestamp: 2026-12-07
+tags: [storage, retention, stranded, finalization, recovery]
+---
+
+# Scope
+
+Audit candidates 2 and 3 only. Existing finalization pending row-bound trim was preserved. No cap removal/increase, live configuration, credentials, restart, commit or push. Storage before_write transaction hook was supplied by the storage agent; other storage/migration/reference changes were not edited here.
+
+# RED
+
+`python scripts/run_test_group.py unit --only test_work_parallel_journal_capacity.py`
+
+Initial run: 3 tests, 3 errors (one subtest adds an error). With MAX_ROWS=1, a single superseded terminal row blocked a new stranded result in both JSON and SQLite (`stranded row bound`). Finalization old-finalized trim admitted a new row but archives were empty (IndexError checking exact retained body).
+
+# Changes
+
+- Stranded admission reclaims only done/superseded history; pending, intent, deciding, recovered, replacement-referenced rows, unresolved launches, uncertain/submitted wakes and prepared legacy-removal tombstones remain protected. Byte writes exclude every touched row from trimming.
+- Removed terminal bodies are archived byte-for-byte semantically (JSON object equality), under the original store/scope/lease identity. JSON writes archive before replacing authority; archive failure leaves active source unchanged. SQLite archive insertion uses before_write in the same CAS transaction as active removal/admission; failure rolls back.
+- Finalization existing row/byte trim now archives the exact finalized bodies instead of discarding them. Existing 24-hour protection and replacement references remain intact.
+- Same-result pending() replay consults archived terminal rows when absent from active authority, preserves terminal results and does not resurrect pending work. Facts mismatch still refuses.
+- Managed guard_capacity_recovery explains journal byte-cap migration, normal resolution/retry for row bounds, and that archive purge/reclaim cannot release live pending journal capacity. Other managed texts were preserved.
+
+# Executed recovery and GREEN
+
+The runner used TEMP CIEL_RUNTIME_CONFIG_DIR and CIEL_RUNTIME_TEST_ISOLATED=1. Every inherited CIEL_RUNTIME_* variable was removed in the parent process before launching the runner. Fixtures are TemporaryDirectory stores only.
+
+Combined command:
+
+`python scripts/run_test_group.py unit --only test_work_parallel_journal_capacity.py --only test_work_parallel_finalization_retention.py --only test_work_sqlite_store.py`
+
+Initial combined result: `Ran 31 tests in 16.342s`, `OK`. After adding actual live-writer service-boundary, interrupted JSON replace recovery, and exact all-live finalization resolution/replay-window recovery, combined result: `Ran 34 tests in 20.346s`, `OK`. Final archive scope and retired-source regressions: `Ran 37 tests in 18.190s`, `OK`.
+
+- Stranded reduced-cap terminal archive/admit and identical replay: JSON and SQLite.
+- All-pending stranded refuses unchanged, normal supersede action makes history safely archivable, same new admission then succeeds.
+- Uncertain delivery, prepared tombstone and cross-journal replacement references remain untouched on refusal.
+- JSON archive failure preserves exact authority; SQLite archive failure rolls back both deletion and admission.
+- Finalization old finalized capacity trim retains original evidence in both JSON and SQLite archives, and replay remains terminal.
+- All-protected byte-cap refusal reproduces in both journals, explicit migrate_storage(writers_quiesced=True) preserves original JSON and every pending row, and unchanged new admission then succeeds through SQLite authority.
+
+Additional regression command:
+
+`python scripts/run_test_group.py unit --only test_work_parallel_rework_worktree.py`
+
+Actual result: `Ran 82 tests in 282.617s`, `OK`.
+
+`git diff --check` passed (only existing CRLF conversion warnings). This is storage/API behavior, not UI work; actual command output and stored-object assertions are evidence.
+
+# Archive service and purge review
+
+- Additional RED: raw journal scope in archive scope_key caused the owning conversation's WorkStorageApplication archive-get to refuse as another conversation. Archive writes and replay lookup now use SHA256(identity), matching the existing service authorization. Own conversation archive-get returns the exact original body; another conversation get refuses. Raw body scope remains unchanged as evidence.
+- Additional source review: finalized review publication requires source lease state submitted in work_parallel_mcp._review_facts. Test archives a finalized body, actually purges it using retention, then calls _publish_pending_review with its done source: publication refuses before creating any row.
+- Stranded done/superseded does not imply source ledger retirement: _close_stranded and supersession can leave a submitted lease. Those sources are now protected from trim until source ledger is terminal or absent. JSON and SQLite tests prove live submitted source blocks eviction and source done permits archive/admit. Unknown/unreadable source ledger fails closed. SQLite read uses the existing ledger tables without invoking a migration or nested writer.
+
+# Remaining constraints
+
+- A genuinely full all-live row set remains bounded and refuses rather than dropping pending/uncertain state. Resolve existing work normally, then retry. Finalization all-live reduced-cap test performs real decide(approve) and every journal stage, proves immediate retry still refuses unchanged during the existing 24-hour replay window, then advances only the test clock past that window and proves archive/new admission succeeds. The managed recovery text explicitly states that immediate capacity is not guaranteed; no cap or replay-window bypass was added.
+- Service boundary was also executed through WorkStorageApplication migration-preview/apply: a real isolated Python child process PID registered as an isolated router blocked migration, leaving authority and original JSON unchanged; normal child stdin exit removed the blocker, apply completed, and both original byte-cap admissions then succeeded. SQLite integrity was checked. No actual production router was stopped and the local storage menu UI was not driven.
+- JSON archive commit followed by injected replace failure preserved the exact original active authority plus the archived body. Retrying successfully admitted the new result. Interrupted retries may leave duplicate exact archive bodies, never loss of the source.
+- Archives use the existing archive retention policy; no new indefinite tombstone or archival policy was invented.

@@ -1,0 +1,8 @@
+Running unit test group (1 files)
+......
+----------------------------------------------------------------------
+Ran 6 tests in 364.972s
+
+OK
+
+[exited with code 0]

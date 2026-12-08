@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from .architecture import ProviderContextPolicy
+from .architecture import ProviderConfigurationPolicy, ProviderContextPolicy
 
 
 ContextMode = tuple[int, int, int]
@@ -88,8 +88,16 @@ _TEXT = {
 
 
 class ContextSetupService:
-    def __init__(self, ports: ContextSetupPorts) -> None:
+    def __init__(
+        self,
+        ports: ContextSetupPorts,
+        *,
+        configuration_policy: Callable[
+            [str, dict[str, Any]], ProviderConfigurationPolicy
+        ] = lambda _provider, _config: ProviderConfigurationPolicy(),
+    ) -> None:
         self.ports = ports
+        self.configuration_policy = configuration_policy
 
     @staticmethod
     def mode_values(capacity: int | None) -> dict[str, ContextMode]:
@@ -157,14 +165,19 @@ class ContextSetupService:
             if window not in seen_windows:
                 seen_windows.add(window)
                 visible_modes.append(key)
+        preserve_output = self.configuration_policy(provider, config).preserve_output_on_preset
         for key in reversed(visible_modes):
             window, _reserve, output = choices[key]
+            displayed_output = (
+                self.ports.positive_int(config.get("max_output_tokens"))
+                if preserve_output else output
+            )
             label, description = self.text(key, language)
             mark = "*" if current_window == window else " "
             rows.append(
                 f"{mark} {self.ports.pad_cells(label, 22)} "
                 f"{self.ports.format_context(window):>6}  "
-                f"out {self.ports.format_context(output):>5}  {description}"
+                f"out {self.ports.format_context(displayed_output):>5}  {description}"
             )
             values.append(key)
         rows.append(self.ports.ui_text("back", language))
@@ -199,7 +212,8 @@ class ContextSetupService:
         elif strategy == "standard":
             config["context_window"] = window
             config["context_reserve_tokens"] = reserve
-            config["max_output_tokens"] = output
+            if not self.configuration_policy(provider, config).preserve_output_on_preset:
+                config["max_output_tokens"] = output
         else:
             return ["Context setup is managed by Claude Code for this provider."]
         messages = self.ports.cap_context(provider, config)

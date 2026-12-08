@@ -89,6 +89,24 @@ class ConfigurationCliControllerTests(unittest.TestCase):
         )
         self.set_choice.assert_called_once_with("routed")
 
+    def test_provider_listing_survives_unknown_current_provider_adapter(self):
+        from dataclasses import replace
+        controller = self.controller()
+        self.config['current_provider'] = 'future-provider'
+        label = mock.Mock(side_effect=KeyError('unknown adapter: future-provider'))
+        controller = replace(controller, provider=replace(controller.provider, menu_label=label))
+        controller.provider_command(None)
+        self.assertIn('Available providers (current: future-provider (unavailable))', self.output)
+        self.assertTrue(any('Provider' in line for line in self.output))
+
+    def test_provider_listing_does_not_hide_unrelated_key_errors(self):
+        from dataclasses import replace
+        controller = self.controller()
+        label = mock.Mock(side_effect=KeyError('unrelated'))
+        controller = replace(controller, provider=replace(controller.provider, menu_label=label))
+        with self.assertRaisesRegex(KeyError, 'unrelated'):
+            controller.provider_command(None)
+
     def test_model_command_normalizes_add_prefix(self):
         controller = self.controller()
 

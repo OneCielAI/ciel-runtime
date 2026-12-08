@@ -1,0 +1,9 @@
+{
+  "sha256": {
+    "ciel_runtime_support\\claude_mods\\ciel-work\\hooks\\register.js": "a1f8c4e2ba9bf87cbac7fe914572e450ea99832c5345c5c6abe9370cc8684147",
+    "ciel_runtime_support\\claude_mods\\ciel-work-gate\\hooks\\register.js": "ce52b44a6bcac3d6bb20879f58f6876fd9f867a5817e11b3f5890e98fb67739b",
+    "ciel_runtime_support\\work_gate_cycle.py": "d1e4b07ead0b48213d33de1b168289b5758741e11e8a4958dd91cd7b70f2265f",
+    "ciel_runtime_support\\work_gate_policy.py": "7808a8867519da04303486f5f69cd22dfb7829e8f33dbcce6cba863f09cbc5fb"
+  },
+  "note": "Hook modules and gate cycle/policy verified byte-equal to Linux real-CLI snapshot. MCP snapshot predates separate recovery_reconcile additions."
+}

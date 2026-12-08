@@ -148,8 +148,10 @@ class ReworkFixture(unittest.TestCase):
         git(self.repo, "commit", "-m", "base")
         self.board = Board(self.tmp / "work-plan.json")
         self.store = WorkParallelStore(self.tmp / "work-parallel.json")
-        # This suite also verifies shared finite-policy ledgers with beta readers.
-        self.store.configure({"max_rework": 2}, capability_ready=True, expected_version=self.store.read()["version"])
+        # Historical beta readers require a finite legacy wire value. It is
+        # inert in the new runtime and is no longer a configurable setting.
+        self.store._change(lambda doc: doc["policy"].update(max_rework=2),
+                           self.store.read()["version"])
         self.config = {"work_parallel_host": {"token": SECRET, "capability_ready": True}}
         runtime_patch = patch("ciel_runtime_support.runtime_paths.CONFIG_DIR", self.tmp / "config")
         runtime_patch.start()
@@ -1941,14 +1943,16 @@ class BrokenRetainedWorktreeTests(ReworkFixture):
                 self.assertNotIn(replacement, self.reviews())
                 self.assert_beta_reads_every_store(recovery)
 
-    def test_positive_control_ordinary_rework_at_max_rework_is_still_refused(self):
+    def test_ordinary_rework_ignores_legacy_max_rework_value(self):
         first, worktree = self.submitted()
         state = self.store.read()
         state["policy"]["max_rework"] = 2
         state["leases"][first]["rework"] = state["policy"]["max_rework"]
         self.store.path.write_text(json.dumps(state), encoding="utf-8")
-        with self.assertRaisesRegex(WorkParallelError, "rework limit reached"):
-            self.review(first, "rework", "rework-limit")
+        result = self.review(first, "rework", "rework-limit")
+        self.assertEqual("rework_ready", result["state"])
+        replacement = self.reviews()[first]["replacement_lease_id"]
+        self.assertEqual(3, self.lease(replacement)["rework"])
 
     # Mixed version: a real 57dbfb3 process on the same files ------------------------
 

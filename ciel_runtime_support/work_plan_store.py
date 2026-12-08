@@ -134,16 +134,22 @@ class WorkPlanStore:
 
     def _read_sqlite(self):
         from .work_sqlite_store import load_keyed_store
+        from .work_parallel_primitives import WorkParallelConflict
         db, scope = self._sqlite_location()
-        doc = load_keyed_store(db, 'boards', scope, 'nodes')
-        if doc is None:
-            return empty_document()
-        order = doc.pop('_sqlite_node_order', [])
-        rows = doc['nodes']
-        if set(order) != set(rows) or len(order) != len(rows):
-            raise WorkStateUnavailable('invalid Work plan node ordering in SQLite')
-        doc['nodes'] = [rows[key] for key in order]
-        return normalize_document(doc)
+        try:
+            doc = load_keyed_store(db, 'boards', scope, 'nodes')
+            if doc is None:
+                return empty_document()
+            order = doc.pop('_sqlite_node_order', [])
+            rows = doc['nodes']
+            if set(order) != set(rows) or len(order) != len(rows):
+                raise WorkStateUnavailable('invalid Work plan node ordering in SQLite')
+            doc['nodes'] = [rows[key] for key in order]
+            return normalize_document(doc)
+        except (WorkStateUnavailable, WorkParallelConflict):
+            raise
+        except (ValueError, TypeError, KeyError, OverflowError, RecursionError) as error:
+            raise WorkStateUnavailable('invalid Work plan in SQLite; original preserved') from error
 
     @staticmethod
     def _sqlite_node_meta(_key, row):

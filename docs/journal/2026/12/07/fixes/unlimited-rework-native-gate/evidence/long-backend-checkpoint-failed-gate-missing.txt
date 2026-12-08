@@ -1,0 +1,19 @@
+Running unit test group (5 files)
+E...................................................................................................................................s...s.........s...............................................................................
+======================================================================
+ERROR: setUpClass (test_work_fork_gate.WorkForkGateTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\djlov\ciel-runtime\.local\tmp\head-baseline-1204\tests\test_work_fork_gate.py", line 31, in setUpClass
+    shutil.copyfile(GATE_DIR / "hooks" / "texts.generated.js", Path(directory) / "texts.generated.js")
+  File "C:\Program Files\Python311\Lib\shutil.py", line 256, in copyfile
+    with open(src, 'rb') as fsrc:
+         ^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\head-baseline-1204\\ciel_runtime_support\\claude_mods\\ciel-work-gate\\hooks\\texts.generated.js'
+
+----------------------------------------------------------------------
+Ran 225 tests in 1897.798s
+
+FAILED (errors=1, skipped=3)
+
+[exited with code 1]

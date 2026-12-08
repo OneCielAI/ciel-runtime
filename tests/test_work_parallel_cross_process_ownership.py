@@ -118,6 +118,25 @@ class LaunchAbsenceTests(_Fixture):
                 self.absent(replacement, name)
         self.assertEqual("owner_live", self.errors()[0]["code"])
 
+    def test_live_owner_guard_recovers_when_exact_creation_identity_is_gone(self):
+        self.attach(CALLER)
+        self.attach(OWNER)
+        first, replacement, name = self.observed_attempt()
+        doc = json.loads(self.side.path.read_text(encoding="utf-8"))
+        doc["attachments"][OWNER].update(launcher_pid=self.pid + 1000, creation_identity="other-live")
+        self.side.path.write_text(json.dumps(doc), encoding="utf-8")
+        current = {"owner": "other-live"}
+        with patch("ciel_runtime_support.work_parallel_attachments._identity_now",
+                   side_effect=lambda pid: current["owner"] if pid == self.pid + 1000 else self.identity):
+            for event in ("rework_launch_absent", "rework_launch_manual_resolve"):
+                with self.assertRaisesRegex(WorkParallelError, "Another live Work host"):
+                    self.absent(replacement, name, event=event)
+            self.assertEqual("spawn_observed", self.reviews()[first]["launch"]["state"])
+            current["owner"] = ""  # Exact native launcher exit; no heartbeat timeout fiction.
+            recovered = self.absent(replacement, name)
+        self.assertEqual("spawn_denied", recovered["state"])
+        self.assertEqual("spawn_denied", self.reviews()[first]["launch"]["state"])
+
     def test_unknown_owner_is_refused_with_the_ruled_text(self):
         self.attach(CALLER)
         _, replacement, name = self.observed_attempt(owner=UNKNOWN)  # no OWNER attachment

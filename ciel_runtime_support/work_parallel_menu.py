@@ -6,17 +6,17 @@ PRIORITY_KEYS = tuple(f"work_parallel_p{n}_limit" for n in range(1, 6))
 ORPHANS_KEY = "work_parallel_orphans"
 KEYS = ("work_parallel_enabled", "work_parallel_paused", *PRIORITY_KEYS,
         "work_discovery_enabled", "work_discovery_test_default_override", "work_discovery_instruction",
-        "work_parallel_launches_per_minute", "work_parallel_max_rework", ORPHANS_KEY)
+        "work_parallel_launches_per_minute", ORPHANS_KEY)
 # Keys whose value lives in the device ledger; the discovery keys live in the
 # workspace configuration and stay readable when the ledger is not.
 LEDGER_KEYS = ("work_parallel_enabled", "work_parallel_paused", *PRIORITY_KEYS,
-               "work_parallel_launches_per_minute", "work_parallel_max_rework", ORPHANS_KEY)
+               "work_parallel_launches_per_minute", ORPHANS_KEY)
 BOOLEAN_KEYS = ("work_parallel_enabled", "work_parallel_paused", "work_discovery_enabled",
                 "work_discovery_test_default_override")
 # The inclusive ranges work_parallel.validate_policy accepts (the store stays
 # the authority; these only phrase the hint and refuse before a write).
 RANGES = {**{key: (1, MAX_PRIORITY_LIMIT) for key in PRIORITY_KEYS},
-          "work_parallel_launches_per_minute": (1, 60), "work_parallel_max_rework": (-1, 10)}
+          "work_parallel_launches_per_minute": (1, 60)}
 UNREADABLE = "unreadable"
 
 
@@ -150,7 +150,6 @@ def values(config, language=None):
                        "work_parallel_paused": {"value": p["paused"]},
                        **{key: {"value": p["priority_limits"][f"P{n}"]} for n, key in enumerate(PRIORITY_KEYS, 1)},
                        "work_parallel_launches_per_minute": {"value": p["launches_per_minute"]},
-                       "work_parallel_max_rework": {"value": p["max_rework"]},
                        ORPHANS_KEY: {"value": orphans}})
     return {key: result[key] for key in KEYS}
 
@@ -163,7 +162,6 @@ def rows(config, language=None):
     for key, entry in values(config, language).items():
         value = entry["value"]
         text = (UNREADABLE if entry.get("status") == UNREADABLE else
-                "unlimited" if key == "work_parallel_max_rework" and value == -1 else
                 str(value).lower() if isinstance(value, bool) else str(value))
         shown.append((menu_text(key, language), key, text))
     return shown

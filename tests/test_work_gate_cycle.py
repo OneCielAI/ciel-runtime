@@ -62,6 +62,14 @@ class GateCycleTests(unittest.TestCase):
             self.cycle.page(round_id=result['round_id'])
         self.assertNotIn('instructions', self.cycle.status())
 
+    def test_unknown_native_status_cancels_round_and_restarts_idle_proof(self):
+        result = self.ready()
+        self.assertEqual('fork_state_unknown', self.poll(602, forks=[{'status': 'future'}])['state'])
+        with self.assertRaisesRegex(WorkPlanError, 'no longer active'):
+            self.cycle.page(round_id=result['round_id'])
+        self.assertEqual('not_idle_long_enough', self.poll(1202)['state'])
+        self.assertEqual('ready', self.poll(1802)['state'])
+
     def test_activity_between_polls_cancels_round_but_preserves_instructions(self):
         result = self.ready()
         self.poll(602, activity_epoch='next-turn')

@@ -1,0 +1,23 @@
+{
+  "kind": "isolated-real-router-browser-smoke",
+  "real_credentials": false,
+  "native_cli_started": false,
+  "stored_legacy_max_rework": 100,
+  "sqlite_migrated": true,
+  "settings_api_readable": true,
+  "parallel_api_readable": true,
+  "settings_api_exposes_max_rework": false,
+  "parallel_api_exposes_max_rework": false,
+  "browser": {
+    "page": "/ca/work/ui?session_id=claude:unlimited-smoke",
+    "settings_tab_opened": true,
+    "retired_limit_controls": [],
+    "gate_interval_before": 10,
+    "gate_interval_entered_and_applied": 11,
+    "gate_interval_api_after": 11,
+    "screenshot": "settings-live-save.png",
+    "screenshot_visually_read": false,
+    "visual_review_constraint": "Read returned a textual image description (settings panel and Apply controls). DOM and REST interactions verified; no independent pixel-level visual inspection claimed."
+  },
+  "scope_limit": "Does not prove native gate actor spawning, parked resume, or real-user configuration isolation."
+}

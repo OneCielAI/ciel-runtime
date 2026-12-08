@@ -96,6 +96,29 @@ class FinalizationRetentionTests(unittest.TestCase):
         self.seed(rows)
         return rows
 
+    def test_sqlite_row_bound_reclaims_old_finalized_history_for_new_review(self):
+        template = self.template('old')
+        rows = [finalized({**copy.deepcopy(template), 'lease_id': 'old%d' % n},
+                          at=self.now - 3 * DAY + n) for n in range(3)]
+        self.seed(rows)
+        store = self.store()
+        store.migrate_storage(writers_quiesced=True)
+        with patch.object(fin, 'MAX_REVIEWS', 3):
+            state, _ = store.pending(facts('new'), expected_version=store.read()['version'])
+        self.assertIn('new', state['reviews'])
+        self.assertLessEqual(len(state['reviews']), 3)
+
+    def test_sqlite_row_retention_preserves_pending_and_recent_reviews(self):
+        old = finalized(self.template('old'), at=self.now - 3 * DAY)
+        recent = finalized(self.template('recent'), at=self.now - 30)
+        pending = self.template('pending')
+        self.seed([old, recent, pending])
+        store = self.store()
+        store.migrate_storage(writers_quiesced=True)
+        with patch.object(fin, 'MAX_REVIEWS', 3):
+            state, _ = store.pending(facts('new'), expected_version=store.read()['version'])
+        self.assertEqual({'recent', 'pending', 'new'}, set(state['reviews']))
+
     def test_new_review_trims_oldest_finalized_rows_instead_of_failing(self):
         rows = self.near_cap(protect_recent=2)
         store = self.store()

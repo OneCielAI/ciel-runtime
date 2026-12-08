@@ -59,7 +59,14 @@ def launch_readiness_errors(
     status = services.base_url_status(provider, pcfg)
     errors: list[str] = []
     if any(marker in status.lower() for marker in ("unreachable", "placeholder", "missing")):
-        errors.extend((f"Launch blocked: {status}", status_policy.unreachable_hint))
+        hint = status_policy.unreachable_hint
+        if "model-list probe timeout" in status.lower():
+            from .work_workflow_prompts import render
+            # Startup also uses the managed registry; keep the refusal itself
+            # and preserve the observed timeout instead of diagnosing bad URL.
+            from .runtime_paths import WORKSPACE_STATE_DIR
+            hint, _ = render(WORKSPACE_STATE_DIR, "launch_probe_timeout_recovery")
+        errors.extend((f"Launch blocked: {status}", hint))
     api_key_error = adapter.launch_api_key_error(contract_config)
     if api_key_error:
         errors.append(api_key_error)

@@ -59,7 +59,6 @@ _WORK_MODE_MARKERS = (
     'Work is off',
     'Work must be enabled',
     'Work mode is disabled',
-    'side processing is disabled',
     'Ciel Work mode is off',
 )
 _PERMISSION_MARKERS = (
@@ -92,10 +91,12 @@ _SIDE_PREFIXES = (
 def _classify(exc: Exception, message: str, unavailable: bool) -> tuple[str, bool]:
     from .work_parallel_primitives import WorkParallelConflict
     from .work_plan_tree import WorkPlanCapacityError
-    from .work_storage_application import StorageRequestError
+    from .work_storage_errors import StorageRequestError
 
     if unavailable:
         return 'unavailable', False
+    if message.startswith(('P0 assignment key recovery required;', 'shared assignment key recovery required (')):
+        return 'assignment_key', False
     if message in ('Work state file lock is busy; retry shortly.',
                    'Work ledger busy; reread and retry'):
         return 'busy', True
@@ -122,6 +123,37 @@ def _classify(exc: Exception, message: str, unavailable: bool) -> tuple[str, boo
     return 'refused', False
 
 
+UNAVAILABLE_CAUSES = frozenset(('sqlite_unreadable', 'permission_denied', 'file_missing',
+                               'invalid_encoding', 'io_unavailable', 'stored_validation_failed',
+                               'state_unavailable'))
+
+
+def _unavailable_cause(exc: Exception) -> str:
+    """Bounded exception-type evidence only; never echo stored text or paths."""
+    import json
+    import sqlite3
+    current, seen = exc, set()
+    for _ in range(8):
+        if id(current) in seen:
+            break
+        seen.add(id(current))
+        if isinstance(current, sqlite3.DatabaseError):
+            return 'sqlite_unreadable'
+        if isinstance(current, PermissionError):
+            return 'permission_denied'
+        if isinstance(current, FileNotFoundError):
+            return 'file_missing'
+        if isinstance(current, (json.JSONDecodeError, UnicodeError)):
+            return 'invalid_encoding'
+        if isinstance(current, OSError):
+            return 'io_unavailable'
+        following = current.__cause__
+        if following is None:
+            return 'stored_validation_failed' if isinstance(current, (ValueError, TypeError, KeyError)) else 'state_unavailable'
+        current = following
+    return 'state_unavailable'
+
+
 def diagnose_exception(exc: Exception, *, state_dir=None, unavailable=False) -> GuardDiagnostic:
     from .work_workflow_prompts import effective
     custom = getattr(exc, 'diagnostic', None)
@@ -133,7 +165,9 @@ def diagnose_exception(exc: Exception, *, state_dir=None, unavailable=False) -> 
         {'tool': 'work_status', 'args': {}},
         {'tool': 'work_parallel_status', 'args': {}},
     )
-    if family == 'storage':
+    if family == 'assignment_key':
+        tools = ({'tool': 'work_parallel_status', 'args': {}},)
+    elif family == 'storage':
         tools = ({'tool': 'work_storage', 'args': {'action': 'status', 'target': 'all'}},
                  {'tool': 'work_storage', 'args': {'action': 'maintenance-preview'}})
     elif family == 'migration':
@@ -156,6 +190,10 @@ def diagnose_exception(exc: Exception, *, state_dir=None, unavailable=False) -> 
                  {'tool': 'work_mode_set', 'args': {'enabled': True}})
     elif family == 'side':
         tools = ({'tool': 'work_status', 'args': {}},)
+        if message == 'side processing is disabled':
+            tools += ({'tool': 'work_live_settings', 'args': {}},
+                      {'tool': 'work_live_settings', 'args': {
+                          'key': 'work_side_intake_enabled', 'value': 'on'}})
     elif family == 'version' and 'diagnose' in message:
         tools = ({'tool': 'work_parallel_event', 'args': {
             'event': 'fork_diagnose', 'lease_id': '<target lease_id>'}},
@@ -172,6 +210,7 @@ def diagnose_exception(exc: Exception, *, state_dir=None, unavailable=False) -> 
     return GuardDiagnostic(
         code='work_guard_' + family, message=message,
         reason=text('reason'),
+        observed={'cause': _unavailable_cause(exc)} if unavailable else {},
         retryable=retryable,
         recovery_steps=(text('recovery'),),
         recovery_tools=tools)

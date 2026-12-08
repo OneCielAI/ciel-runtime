@@ -1,0 +1,8 @@
+Running unit test group (6 files)
+.............Ciel Runtime: backing up the session (pre-restart)...
+Ciel Runtime: session backup x saved
+.........................................................................................................
+----------------------------------------------------------------------
+Ran 118 tests in 39.327s
+
+OK

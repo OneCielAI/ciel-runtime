@@ -55,10 +55,11 @@ def schemas() -> list[dict[str, Any]]:
                                                           "lease_id": {"type": "string"},
                                                           "worker_token": {"type": "string"}}}},
         {"name": "work_workflow_resolve",
-         "description": "Approval workflow: cancel a goal, resend its approval request (resend) or resolve an "
-                        "escalation (escalate_model with model, or escalate_main).",
+         "description": "Approval workflow: cancel a goal, explicitly reopen a completed/cancelled goal for a "
+                        "fresh proposal and verified approval, resend its approval request (resend), or resolve "
+                        "an escalation (escalate_model with model, or escalate_main).",
          "inputSchema": {"type": "object", "properties": {
-             "root_id": root, "action": {"type": "string", "enum": ["cancel", "resend", "escalate_model",
+             "root_id": root, "action": {"type": "string", "enum": ["cancel", "reopen", "resend", "escalate_model",
                                                                     "escalate_main"]},
              "model": {"type": "string"}, "reason": {"type": "string"}}, "required": ["root_id", "action"]}},
         {"name": "work_workflow_delegate",
@@ -244,9 +245,8 @@ def main_notice(store: Any, state_dir: Path, document: Mapping[str, Any], row: M
         extra = " The requester rejected proposal v%s: %s" % (last.get("proposal_version"), last.get("note") or "(no note)")
     if row["state"] == "escalated":
         escalation = record.get("escalation") or {}
-        extra = (" Rework limit reached on %s (%s/%s). Choose with work_workflow_resolve: escalate_model (model), "
-                 "escalate_main (you finish it and approve with your own evidence) or cancel."
-                 % (escalation.get("item_id"), escalation.get("reworks"), escalation.get("max_rework")))
+        guidance, _ = _workflow_prompt(state_dir, "legacy_escalation", item_id=escalation.get("item_id"))
+        extra = " " + guidance
     head = (f"Ciel Work workflow: goal {row['root_id']} ({row['title']}) [{row['priority'] or '-'}] is "
             f"{row['state']} and waits for main.")
     # The wake prompt an idle main gets carries host text only (no title or
@@ -480,29 +480,14 @@ def resolve(store: Any, root_id: str, action: str, args: Mapping[str, Any], *, a
             row = wf.resolve(doc, root_id, action, args, actor=actor)
         except wf.WorkflowError as error:
             raise tree.WorkPlanError(str(error)) from None
+        if action == "reopen":
+            tree.set_phase(doc, tree.PHASE_PLANNING, root_id)
         holder["state"] = row["state"]
         return row["state"]
 
     document, state = store.transaction(mutate)
     result = {"root_id": root_id, "action": action, "state": state, "version": document["version"]}
-    if action == "escalate_model":
-        result["rework_grant"] = _grant_rework(document, root_id)
     return result
-
-
-def _grant_rework(document: Mapping[str, Any], root_id: str) -> Any:
-    """One more rework past max_rework for the escalated step's submitted lease."""
-    item = ((wf.record(document, root_id) or {}).get("escalation") or {}).get("item_id")
-    lease_id = (((wf.record(document, root_id) or {}).get("steps") or {}).get(item) or {}).get("lease_id")
-    if not lease_id:
-        return None
-    from .work_parallel_mcp import ledger
-    from .work_rework_grants import add
-    store = ledger()
-    lease = store.read()["leases"].get(lease_id)
-    if lease is None:
-        return None
-    return {"item_id": lease["item_id"], "granted": add(store.path, lease["scope"], lease["item_id"])}
 
 
 def delegate(store: Any, root_id: str, role: str, item_id: Any = None) -> dict[str, Any]:

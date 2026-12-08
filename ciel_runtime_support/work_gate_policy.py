@@ -11,6 +11,14 @@ from typing import Any
 DEFAULT_IDLE_MINUTES = 10
 AGED_WAIT_SECONDS = 30 * 60
 LIVE_FORK_STATES = frozenset(('pending', 'starting', 'running', 'resuming'))
+IDLE_FORK_STATES = frozenset(('waiting', 'idle', 'completed', 'failed', 'killed'))
+
+
+def forks_known(forks):
+    """A failed or future engine status is unknown, not proof of zero work."""
+    return isinstance(forks, list) and all(isinstance(row, dict)
+        and isinstance(row.get('status'), str)
+        and row['status'] in LIVE_FORK_STATES | IDLE_FORK_STATES for row in forks)
 
 
 def waiting_items(board: dict[str, Any]) -> list[dict[str, Any]]:
@@ -49,7 +57,7 @@ def observe(state: dict[str, Any], board: dict[str, Any], *, now: float,
                    or (inventory[ident]['age_basis'] == value.get('age_basis') == 'transition'
                        and inventory[ident]['since'] != value['since'])
                    for ident, value in old.items())
-    live_now = forks is not None and any(row.get('status') in LIVE_FORK_STATES for row in forks)
+    live_now = forks_known(forks) and any(row['status'] in LIVE_FORK_STATES for row in forks)
     fork_changed = ((out.get('fork_epoch') is not None and out['fork_epoch'] != fork_epoch)
                     or (live_now and not out.get('forks_active', False)))
     out['forks_active'] = live_now
@@ -66,7 +74,7 @@ def observe(state: dict[str, Any], board: dict[str, Any], *, now: float,
         out.pop('instructions', None)
         out.pop('instructions_requested', None)
     activity_changed = out.get('activity_epoch') != activity_epoch
-    live = forks is None or any(row.get('status') in LIVE_FORK_STATES for row in forks)
+    live = not forks_known(forks) or any(row.get('status') in LIVE_FORK_STATES for row in forks)
     if not main_idle or live:
         out['idle_since'] = None
     elif activity_changed or fork_changed or out.get('idle_since') is None:
@@ -82,7 +90,7 @@ def due(state: dict[str, Any], *, now: float, idle_minutes: int = DEFAULT_IDLE_M
         return {'state': 'disabled'}
     if not main_idle:
         return {'state': 'main_active'}
-    if forks is None:
+    if not forks_known(forks):
         return {'state': 'fork_state_unknown'}
     if any(row.get('status') in LIVE_FORK_STATES for row in forks):
         return {'state': 'fork_active'}

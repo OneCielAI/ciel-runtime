@@ -1,0 +1,10 @@
+{
+  "native_cli_executed": false,
+  "trace_start_exit": 2147942405,
+  "trace_error": "Access is denied. Try running this command as an administrator.",
+  "elevation_attempted": false,
+  "historical_writer_attributed": false,
+  "windows_native_e2e_passed": false,
+  "alternative": "Actual native CLI and packaged mods run as non-root in the existing isolated Linux container with loopback stub; no host user home mounted.",
+  "scope_limit": "Linux proof does not establish historical Windows writer identity or Windows-specific PTY behavior."
+}

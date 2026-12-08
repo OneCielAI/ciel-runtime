@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
 from .durable_file_lock import exclusive_file_lock
+from .work_parallel_primitives import WorkParallelStateUnavailable
 
 SCHEMA = 1
 FILE_NAME = "work-parallel-wait-boost-v1.json"
@@ -321,7 +322,7 @@ class WaitBoostConflict(WaitBoostError):
     pass
 
 
-class WaitBoostStateUnavailable(WaitBoostError):
+class WaitBoostStateUnavailable(WaitBoostError, WorkParallelStateUnavailable):
     pass
 
 
@@ -1919,8 +1920,11 @@ class WaitBoostStore:
             doc = read_document(self.path.with_name("work-parallel.db"), "wait_boost", "")
             if doc is None:
                 return empty_document(), False
-            document, migrated = migrate(doc)
-            validate(document)
+            try:
+                document, migrated = migrate(doc)
+                validate(document)
+            except (ValueError, TypeError, KeyError, OverflowError, RecursionError) as error:
+                raise WaitBoostStateUnavailable("invalid state; writes blocked") from error
             return document, migrated
         try:
             raw = self.path.read_bytes()

@@ -58,7 +58,7 @@ class RouterServerContext:
             "active_client_count": len(active_clients),
             "active_client_pids": active_clients,
             "provider": provider,
-            "model": self.health.current_alias(cfg),
+            "model": self.health.current_alias(cfg) if provider else "",
             "web_chat": "/ca/web/chat",
             "web_chat_api": "/ca/web/chat/api",
             "speech": "/ca/speech/health",

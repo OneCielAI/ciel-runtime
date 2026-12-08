@@ -202,7 +202,7 @@ class DiscardFailedTests(unittest.TestCase):
         from ciel_runtime_support.work_settings_menu import discard_failed_rows, panel_rows, run_discard_failed
         rows, values = panel_rows({"language": "ko"}, side=True)
         self.assertIn("__discard_failed__", values)
-        self.assertEqual(["__confirm_discard__", "back"], discard_failed_rows({})[1])
+        self.assertEqual(["__confirm_discard__", "__confirm_corrupt__", "back"], discard_failed_rows({})[1])
         text, result = run_discard_failed({"language": "en"}, self.root)
         self.assertEqual((3, 2, 1), (result["discarded"], result["sessions"], result["skipped_leased"]))
         self.assertIn("Discarded 3 failed side receipt(s) in 2 session(s)", text)

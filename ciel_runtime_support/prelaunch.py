@@ -864,6 +864,13 @@ def run_prelaunch_menu(passthrough: list[str] | None = None,
                     if value == "back":
                         close_panel()
                         continue
+                    if value == 'router_registry':
+                        from .router_registry_recovery import menu_recover
+                        from .runtime_paths import WORKSPACE_ROUTER_REGISTRY_PATH
+                        messages = menu_recover(WORKSPACE_ROUTER_REGISTRY_PATH,
+                            lambda label, default: prompt_menu_value(label, default,
+                                restore_tty=restore_line_mode, raw_tty=restore_raw_mode))
+                        continue
                     web_config = web_backend_settings(cfg, current_web_workspace())
                     if value == "enabled":
                         messages = set_web_backend_config(
@@ -1285,9 +1292,17 @@ def run_prelaunch_menu(passthrough: list[str] | None = None,
                                  else panel_values.index('__edit__') if retry is not None and '__edit__' in panel_values
                                  else 0)
                 elif panel == 'side-discard-confirm':
-                    if value == '__confirm_discard__':
+                    if value in ('__confirm_discard__', '__confirm_corrupt__'):
                         from .work_settings_menu import run_discard_failed
-                        text, _ = run_discard_failed(load_config())
+                        identity = None
+                        if value == '__confirm_corrupt__':
+                            identity = prompt_menu_value('Exact corrupt Side session identity (required)', '',
+                                restore_tty=restore_line_mode, raw_tty=restore_raw_mode)
+                            if not identity:
+                                open_panel(settings_parent)
+                                continue
+                        text, _ = run_discard_failed(load_config(),
+                            category='corrupt_state' if identity else None, session_id=identity)
                         settings_feedback = [text]
                     open_panel(settings_parent)
                     continue

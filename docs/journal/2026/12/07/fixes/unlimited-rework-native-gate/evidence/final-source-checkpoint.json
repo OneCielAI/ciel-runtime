@@ -1,0 +1,42 @@
+{
+  "claude_mods/ciel-work/hooks/register.js": {
+    "sha256": "00e32c203909097f8ace195acc440d2ecb165c275b159b19eb54ced370636017",
+    "matches_linux_final": true
+  },
+  "claude_mods/ciel-work-gate/hooks/register.js": {
+    "sha256": "ce52b44a6bcac3d6bb20879f58f6876fd9f867a5817e11b3f5890e98fb67739b",
+    "matches_linux_final": true
+  },
+  "claude_mods/ciel-work-gate/hooks/texts.generated.js": {
+    "sha256": "4c9dbfeb0c868e759ba717e0acede45483eb1db63197b142d8ea44f516d9d3da",
+    "matches_linux_final": true
+  },
+  "work_parallel_mcp.py": {
+    "sha256": "aabb32633a179981c69ff608d6d76107e746f8ab0fb31d8b65d6f2bd45c6c703",
+    "matches_linux_final": true
+  },
+  "work_gate_cycle.py": {
+    "sha256": "d1e4b07ead0b48213d33de1b168289b5758741e11e8a4958dd91cd7b70f2265f",
+    "matches_linux_final": true
+  },
+  "work_gate_policy.py": {
+    "sha256": "7808a8867519da04303486f5f69cd22dfb7829e8f33dbcce6cba863f09cbc5fb",
+    "matches_linux_final": true
+  },
+  "providers/cielairouter.py": {
+    "sha256": "549049723fb7dba3088b79e578a52187ac4421f8e347f6d3cad1d6090d92a109",
+    "matches_linux_final": true
+  },
+  "llm_presets.py": {
+    "sha256": "dda4af263a90d96cb8c71b21f92f2b63040ec1e371f3e5923bf2f1e03c3ca63c",
+    "matches_linux_final": true
+  },
+  "context_setup.py": {
+    "sha256": "ef0fc464caece1ca736ee6b3991cee0c0dede4f43eacf3659a54a35c036ed6ef",
+    "matches_linux_final": true
+  },
+  "work_storage_recovery.py": {
+    "sha256": "61596ff73c211fdc54d1428b181969323f37536afd7f4ec65e84ba49751ee412",
+    "matches_linux_final": true
+  }
+}

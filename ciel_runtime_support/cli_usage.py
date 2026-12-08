@@ -62,6 +62,9 @@ Control plane, runs before Claude Code and does not require LLM connectivity:
   ciel-runtime stop                    Stop router
   ciel-runtimectl restart-router --reason TEXT
                                       Restart only the local launcher-owned router; keep the CLI session
+  ciel-runtimectl router-registry status
+  ciel-runtimectl router-registry release --workspace PATH --expected-fingerprint SHA256 --confirm
+                                      Release only an offline reservation; live/unknown owners stay protected
   ciel-runtimectl migrate-work-ledger
                                       Import the Work lease ledger to SQLite; safe to rerun
   ciel-runtime restart-session [--pid N] [--workspace PATH] [--runtime NAME] [--reason TEXT] [--no-resume]

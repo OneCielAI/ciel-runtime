@@ -192,6 +192,42 @@ class FailedRecordTests(unittest.TestCase):
             any("prior_submission_failed" in message for _, message in harness.logs)
         )
 
+    def test_37_confirmed_new_request_retries_text_without_reusing_failed_identity(self):
+        # Explicit resubmission is a new durable input, not failed->queued: a
+        # late completion of the original still has an unambiguous audit id.
+        with tempfile.TemporaryDirectory() as directory:
+            status = RuntimeInputStatusRepository(pathlib.Path(directory) / 'status.jsonl',
+                publish_event=Mock(), log=lambda *_: None, lock=threading.Lock())
+            status.transition(30, 'queued')
+            status.transition(30, 'failed', reason='stale_unconfirmed')
+            self.assertEqual('failed', status.transition(30, 'queued')['status'])
+            from ciel_runtime_support.runtime_input_gateway import RuntimeInputGateway
+            accepted = []
+            def append(payload):
+                row = {**payload, 'id': 31}
+                accepted.append(row)
+                return row
+            gateway = RuntimeInputGateway(append=append, status=status)
+            old = _message(30)
+            new = gateway.submit_tty({'message': old['message'], 'channel': old['channel'],
+                                      'meta': {'operator_resubmission_of': 30}})
+            self.assertEqual(31, new['id'])
+            self.assertEqual('queued', status.get(31)['status'])
+            # The new request carries identical text but its own request id.
+            for field in ('content', 'text'):
+                if field in old:
+                    new[field] = old[field]
+            harness = _InjectionHarness([old, new])
+            harness.delivery.status = status
+            inject_pending_channel_messages(99, 29, None, services=harness.services())
+            self.assertEqual([31], harness.delivery.commits)
+            self.assertEqual(1, len(harness.written))
+            self.assertEqual('failed', status.get(30)['status'])
+            self.assertNotEqual('failed', status.get(31)['status'])
+            # A later proof updates only the original, never the replacement.
+            status.transition(30, 'replied')
+            self.assertEqual('replied', status.get(30)['status'])
+
     def test_skipped_failed_message_behind_held_cursor_logs_once(self):
         with tempfile.TemporaryDirectory() as root:
             status = RuntimeInputStatusRepository(

@@ -51,6 +51,21 @@ class ProviderRequestAccessServiceTests(unittest.TestCase):
             ),
         )
 
+    def test_unknown_current_provider_is_a_scoped_runtime_error(self):
+        from dataclasses import replace
+
+        def unknown(value):
+            raise SystemExit('Unknown provider: future')
+
+        service = self.service()
+        service = replace(service, effects=replace(service.effects, normalize_provider=unknown))
+        with self.assertRaisesRegex(RuntimeError, 'ciel-runtime provider'):
+            service.current_provider({'current_provider': 'future', 'providers': {}})
+
+    def test_missing_current_provider_config_is_a_scoped_runtime_error(self):
+        with self.assertRaisesRegex(RuntimeError, 'ciel-runtime provider'):
+            self.service().current_provider({'current_provider': 'missing', 'providers': {}})
+
     def test_adapter_headers_are_used_for_standard_credentials(self):
         headers = self.service().headers("deepseek", {})
         self.assertEqual("Bearer secret", headers["authorization"])

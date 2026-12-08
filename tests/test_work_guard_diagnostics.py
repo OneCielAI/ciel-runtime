@@ -84,6 +84,22 @@ class GuardDiagnosticTests(unittest.TestCase):
         self.assertEqual(['work_status'], [x['tool'] for x in side.recovery_tools])
         self.assertTrue(format_diagnostic(side).startswith('side code path escapes the workspace'))
 
+    def test_side_disabled_does_not_recommend_enabling_work_mode(self):
+        diagnostic = diagnose_exception(ValueError('side processing is disabled'))
+        self.assertEqual('work_guard_side', diagnostic.code)
+        self.assertNotIn('work_mode_set', [row['tool'] for row in diagnostic.recovery_tools])
+        action = diagnostic.recovery_tools[-1]
+        self.assertEqual({'tool': 'work_live_settings', 'args': {
+            'key': 'work_side_intake_enabled', 'value': 'on'}}, action)
+        self.assertIn('임의로 켜지', format_diagnostic(diagnostic))
+        # Execute the suggested key/value through the actual settings service.
+        from ciel_runtime_support.work_live_settings import settings
+        config = {'work_side_intake': {'enabled': False}}
+        saved = []
+        settings(config, action['args'], save=lambda value: saved.append(value.copy()))
+        self.assertTrue(config['work_side_intake']['enabled'])
+        self.assertEqual(1, len(saved))
+
     def test_every_diagnostic_recovery_tool_is_a_registered_work_tool(self):
         from ciel_runtime_support.work_mode_launch import WORK_TOOL_NAMES
         from ciel_runtime_support.work_plan_tree import WorkPlanCapacityError

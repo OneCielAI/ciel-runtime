@@ -216,52 +216,46 @@ class WorkflowReviewTests(unittest.TestCase):
                                                               metrics["approved"], metrics["tokens"]))
         self.assertEqual(1.0, metrics["final_pass_rate"])
 
-    def test_ac8_rework_limit_escalates_and_main_chooses_another_model(self):
-        self.store.configure({"max_rework": 2}, capability_ready=True, expected_version=self.store.read()["version"])
+    def test_workflow_rework_is_unlimited_until_main_approves(self):
+        self.store.configure({"launches_per_minute": 60}, capability_ready=True,
+                             expected_version=self.store.read()["version"])
         reserve, workspace = self.started()
-        lease = reserve["lease_id"]
-        self.report(lease, reserve["worker_token"], reserve["plan_version"], workspace)
-        self.idle(lease)
-        current = lease
-        for index, worker in enumerate(("worker-2", "worker-3"), 1):
-            current, dispatched = self.rework(current, "r%d" % index, worker)
-            self.report(current, dispatched["worker_token"], dispatched["plan_version"], workspace,
-                        artifact=str(index) * 64)
-            self.idle(current)
-        escalated = self.review(current, "rework", "r3", qa_verdicts=self.verdicts("fail"), rework=self.packet())
-        self.assertEqual("escalated", escalated["decision"])
-        self.assertEqual("escalated", wf.record(self.board.read(), self.root)["state"])
-        todo = wf.todo(self.board.read())
-        self.assertEqual("escalated", todo[0]["state"])
-        resolved = dispatch("work_workflow_resolve", {"root_id": self.root, "action": "escalate_model",
-                                                      "model": "strong-model"}, self.board, self.tmp, SCOPE,
-                            self.config, None, host_verified=False)
-        self.assertEqual("awaiting_review", resolved["state"])
-        self.assertEqual(1, resolved["rework_grant"]["granted"])
-        replacement, dispatched = self.rework(current, "r4", "worker-4")
-        projected = m.project(self.store, SCOPE, self.board.read(), config=self.config)
-        self.assertEqual("strong-model", projected["fork_models"]["overrides"][replacement]["id"])
-        packet = json.loads(attach_packet(json.dumps(dispatched), self.board, self.tmp))["workflow"]
-        self.assertEqual("strong-model", packet["model"])
+        current = reserve["lease_id"]
+        self.report(current, reserve["worker_token"], reserve["plan_version"], workspace)
+        self.idle(current)
+        # Advance fixture wall time beyond the rolling admission window, not
+        # the production launch-rate limit: quality iterations remain unlimited.
+        import time
+        stamp = time.time()
+        with patch('time.time', return_value=stamp) as clock:
+            for index in range(1, 106):
+                clock.return_value = stamp + index * 61
+                current, dispatched = self.rework(current, "r%d" % index, "worker-%d" % (index + 1))
+                self.report(current, dispatched["worker_token"], dispatched["plan_version"], workspace,
+                            artifact=("%064x" % index))
+                self.idle(current)
+            record = wf.record(self.board.read(), self.root)
+            self.assertNotEqual("escalated", record["state"])
+            final = self.review(current, "approve", "a-final", qa_verdicts=self.verdicts(), evidence_checked=True)
+            self.assertEqual("finalized", final["state"])
+            self.assertEqual("completed", wf.record(self.board.read(), self.root)["state"])
 
-    def test_ac8_escalation_main_finishes_it_itself(self):
+    def test_legacy_escalated_step_can_be_reworked_without_count_grants(self):
         reserve, workspace = self.started()
         lease = reserve["lease_id"]
         self.report(lease, reserve["worker_token"], reserve["plan_version"], workspace)
         self.idle(lease)
-        self.store.configure({"max_rework": 2}, capability_ready=True, expected_version=self.store.read()["version"])
-        current = lease
-        for index, worker in enumerate(("worker-2", "worker-3"), 1):
-            current, dispatched = self.rework(current, "r%d" % index, worker)
-            self.report(current, dispatched["worker_token"], dispatched["plan_version"], workspace,
-                        artifact=str(index) * 64)
-            self.idle(current)
-        self.review(current, "rework", "r3", qa_verdicts=self.verdicts("fail"), rework=self.packet())
-        dispatch("work_workflow_resolve", {"root_id": self.root, "action": "escalate_main"}, self.board, self.tmp,
-                 SCOPE, self.config, None, host_verified=False)
-        final = self.review(current, "approve", "a-main", qa_verdicts=self.verdicts(), evidence_checked=True)
-        self.assertEqual("finalized", final["state"])
-        self.assertEqual("completed", wf.record(self.board.read(), self.root)["state"])
+        def mutate(doc):
+            row = wf.record(doc, self.root)
+            row["state"] = "escalated"
+            row["escalation"] = {"item_id": self.item, "lease_id": lease, "reworks": 2, "max_rework": 2}
+            row["steps"][self.item]["state"] = "escalated"
+        self.board.transaction(mutate)
+        replacement, _ = self.rework(lease, "legacy-r", "worker-2")
+        self.assertTrue(replacement)
+        self.assertNotIn("rework_grant", dispatch("work_workflow_resolve", {
+            "root_id": self.root, "action": "cancel"}, self.board, self.tmp, SCOPE, self.config, None,
+            host_verified=False))
 
     def test_ac12_review_fork_on_mains_model_never_the_implementer(self):
         reserve, workspace = self.started(worker="worker-1")
@@ -298,7 +292,7 @@ class WorkflowReviewTests(unittest.TestCase):
     def test_review_apply_validates_without_writing(self):
         before = self.board.read()["version"]
         with self.assertRaises(tree.WorkPlanError):
-            review_apply(self.board, self.root, {"id": "x", "item_id": self.item}, "approve", {}, max_rework=2,
+            review_apply(self.board, self.root, {"id": "x", "item_id": self.item}, "approve", {},
                          dry_run=True)
         self.assertEqual(before, self.board.read()["version"])
 

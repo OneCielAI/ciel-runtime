@@ -72,6 +72,67 @@ class WorkSqliteStoreTests(unittest.TestCase):
         self.assertEqual(changed, s.load_keyed_store(self.db, 'inbox', 'one', 'items'))
         self.assertEqual({}, s.load_keyed_store(self.db, 'inbox', 'two', 'items')['items'])
 
+    def test_keyed_before_write_archives_in_same_transaction_before_delete(self):
+        from unittest.mock import Mock
+        initial = {'version': 0, 'items': {'done': {'state': 'done'}}}
+        s.save_keyed_store(self.db, 'journal', 'scope', initial, 'items', extract_meta=lambda *_: {})
+        observed = []
+
+        def archive(db, before, after):
+            observed.append((before['version'], after['version']))
+            self.assertEqual(1, db.execute(
+                "SELECT COUNT(*) FROM work_records WHERE store_name='journal'").fetchone()[0])
+            db.execute('INSERT INTO work_archives(store_name,scope_key,record_key,archived_at,reason,body) '
+                       'VALUES(?,?,?,?,?,?)', ('journal', 'scope', 'done', 1, 'retention', s._encode(before['items']['done'])))
+
+        changed, _ = s.change_keyed_store(
+            self.db, 'journal', 'scope', 'items', lambda doc: doc['items'].clear(),
+            default_factory=dict, extract_meta=lambda *_: {}, expected_version=0, before_write=archive)
+        self.assertEqual([(0, 1)], observed)
+        self.assertEqual({}, changed['items'])
+        self.assertEqual(['done'], [row['record_key'] for row in s.list_archives(self.db)])
+        unused = Mock()
+        s.change_keyed_store(self.db, 'journal', 'scope', 'items', lambda doc: None,
+                             default_factory=dict, extract_meta=lambda *_: {}, before_write=unused)
+        unused.assert_not_called()
+
+    def test_keyed_before_write_and_active_mutation_roll_back_on_either_failure(self):
+        from unittest.mock import Mock
+        from ciel_runtime_support.work_parallel_primitives import WorkParallelStateUnavailable
+        initial = {'version': 0, 'items': {'done': {'state': 'done'}}}
+        s.save_keyed_store(self.db, 'journal', 'scope', initial, 'items', extract_meta=lambda *_: {})
+
+        def archive(db, _before, _after):
+            db.execute('INSERT INTO work_archives(store_name,scope_key,record_key,archived_at,reason,body) '
+                       'VALUES(?,?,?,?,?,?)', ('journal', 'scope', 'done', 1, 'retention', '{}'))
+
+        def failed_archive(db, before, after):
+            archive(db, before, after)
+            raise RuntimeError('archive failure')
+
+        with self.assertRaisesRegex(RuntimeError, 'archive failure'):
+            s.change_keyed_store(self.db, 'journal', 'scope', 'items', lambda doc: doc['items'].clear(),
+                                 default_factory=dict, extract_meta=lambda *_: {}, before_write=failed_archive)
+        self.assertEqual(initial, s.load_keyed_store(self.db, 'journal', 'scope', 'items'))
+        self.assertEqual([], s.list_archives(self.db))
+        # A later active-row write failure must also roll back archive inserts.
+        with self.assertRaisesRegex(RuntimeError, 'active write failure'):
+            s.change_keyed_store(
+                self.db, 'journal', 'scope', 'items',
+                lambda doc: doc['items'].update(other={'state': 'pending'}), default_factory=dict,
+                extract_meta=Mock(side_effect=RuntimeError('active write failure')), before_write=archive)
+        self.assertEqual(initial, s.load_keyed_store(self.db, 'journal', 'scope', 'items'))
+        self.assertEqual([], s.list_archives(self.db))
+        unused = Mock()
+        for validate, mutate, expected_error in (
+                (Mock(side_effect=ValueError('invalid')), lambda doc: doc['items'].clear(), ValueError),
+                (None, lambda doc: doc.update(items=[]), WorkParallelStateUnavailable)):
+            with self.assertRaises(expected_error):
+                s.change_keyed_store(self.db, 'journal', 'scope', 'items', mutate,
+                                     default_factory=dict, extract_meta=lambda *_: {},
+                                     validate=validate, before_write=unused)
+        unused.assert_not_called()
+
     def test_migration_requires_quiescence_and_preserves_source(self):
         source = self.root / 'state.json'
         data = {'version': 2, 'value': 'source'}

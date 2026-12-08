@@ -26,6 +26,17 @@ _CONFIGURED_PROTOCOL_HEADER_EXCLUSIONS = (
 )
 
 
+class CurrentProviderUnavailable(RuntimeError):
+    """Only requests requiring the invalid provider selection are unavailable."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Configured current_provider is unavailable. Run `ciel-runtime provider` "
+            "to list known providers, then `ciel-runtime provider <known-provider>` "
+            "in this workspace to select one and retry."
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class ProviderRequestAccessPorts:
     request_policy: Callable[
@@ -202,7 +213,16 @@ class ProviderRequestAccessService:
     def current_provider(
         self, config: dict[str, Any]
     ) -> tuple[str, dict[str, Any]]:
-        provider = self.effects.normalize_provider(
-            config.get("current_provider", "nvidia-hosted")
-        )
-        return provider, config["providers"][provider]
+        try:
+            provider = self.effects.normalize_provider(
+                str(config.get("current_provider", "nvidia-hosted"))
+            )
+        except SystemExit as error:
+            # CLI normalization deliberately exits; a request thread must return
+            # an actionable error without terminating or choosing another provider.
+            raise CurrentProviderUnavailable() from error
+        providers = config.get("providers")
+        provider_config = providers.get(provider) if isinstance(providers, dict) else None
+        if not isinstance(provider_config, dict):
+            raise CurrentProviderUnavailable()
+        return provider, provider_config

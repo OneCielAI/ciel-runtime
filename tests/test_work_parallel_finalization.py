@@ -1379,8 +1379,9 @@ class MainReviewTests(unittest.TestCase):
         self.assertEqual("bound", self.review_row(reserve["lease_id"])["launch"]["state"])
 
     def test_twice_reworked_item_projects_only_its_latest_live_generation(self):
-        # Historical binaries recognize only the finite-policy wire format.
-        self.store.configure({"max_rework": 2}, capability_ready=True, expected_version=self.store.read()["version"])
+        # Preserve an inert legacy wire value for historical-reader coverage.
+        self.store._change(lambda doc: doc["policy"].update(max_rework=2),
+                           self.store.read()["version"])
         reserve, workspace, artifact = self.completed()
         self.idle(reserve["lease_id"])
         second = self.review(reserve["lease_id"], "rework", decision_id="g2")["dispatch"]["lease_id"]
@@ -1786,20 +1787,18 @@ class MainReviewTests(unittest.TestCase):
         del state["leases"]["blocker"]
         self.store.path.write_text(json.dumps(state), encoding="utf-8")
 
-    def test_max_rework_is_refused_before_decision_and_keeps_review_pending(self):
+    def test_legacy_max_rework_value_does_not_refuse_rework(self):
         reserve, workspace, artifact = self.completed()
         self.idle(reserve["lease_id"])
         state = self.store.read()
         state["policy"]["max_rework"] = 2
         state["leases"][reserve["lease_id"]]["rework"] = state["policy"]["max_rework"]
         self.store.path.write_text(json.dumps(state), encoding="utf-8")
-        with self.assertRaisesRegex(WorkParallelError, "rework limit reached"):
-            self.review(reserve["lease_id"], "rework", decision_id="limit")
-        self.assertIsNone(self.review_row(reserve["lease_id"])["decision"])
-        self.assertEqual([reserve["lease_id"]], [k for k, r in self.store.read()["leases"].items()
-                                                  if r["item_id"] == self.board.item])
-        # Approval is still possible for the same pending result.
-        self.assertEqual("finalized", self.review(reserve["lease_id"], "approve", decision_id="ok")["state"])
+        result = self.review(reserve["lease_id"], "rework", decision_id="limit")
+        self.assertEqual("rework_ready", result["state"])
+        row = self.review_row(reserve["lease_id"])
+        self.assertEqual("rework", row["decision"])
+        self.assertEqual(3, self.store.read()["leases"][row["replacement_lease_id"]]["rework"])
 
     def test_unlimited_rework_reserves_a_replacement_beyond_old_limit(self):
         reserve, _, _ = self.completed()
@@ -2350,8 +2349,9 @@ class MainReviewTests(unittest.TestCase):
         return reserve, replacement, token, launch
 
     def _assert_request_settled_by_exact_bind(self, manual_from):
-        # Historical binaries recognize only the finite-policy wire format.
-        self.store.configure({"max_rework": 2}, capability_ready=True, expected_version=self.store.read()["version"])
+        # Preserve an inert legacy wire value for historical-reader coverage.
+        self.store._change(lambda doc: doc["policy"].update(max_rework=2),
+                           self.store.read()["version"])
         reserve, replacement, token, requested = self._ledger_bound_launch_requested(manual_from)
         with patch.object(m, "ledger", return_value=self.store):
             m.report({"lease_id": replacement, "worker_token": token, "event": "completion",
@@ -3156,8 +3156,9 @@ class MainReviewTests(unittest.TestCase):
         self.assertTrue((self.tmp / "work-parallel-finalization.json").exists())
 
     def test_old_readers_accept_ledger_after_approve_and_rework(self):
-        # Historical binaries recognize only the finite-policy wire format.
-        self.store.configure({"max_rework": 2}, capability_ready=True, expected_version=self.store.read()["version"])
+        # Preserve an inert legacy wire value for historical-reader coverage.
+        self.store._change(lambda doc: doc["policy"].update(max_rework=2),
+                           self.store.read()["version"])
         modules = [legacy_module(commit) for commit in LEGACY_COMMITS]
         approved, _, _ = self.completed()
         self.idle(approved["lease_id"])
@@ -3185,8 +3186,9 @@ class MainReviewTests(unittest.TestCase):
                                  {"done", "reserved"})
 
     def test_legacy_reviewer_rows_stay_readable_in_status(self):
-        # Historical binaries recognize only the finite-policy wire format.
-        self.store.configure({"max_rework": 2}, capability_ready=True, expected_version=self.store.read()["version"])
+        # Preserve an inert legacy wire value for historical-reader coverage.
+        self.store._change(lambda doc: doc["policy"].update(max_rework=2),
+                           self.store.read()["version"])
         doc = self.store.read()
         doc["leases"]["legacy-reviewer"] = {
             "id": "legacy-reviewer", "scope": SCOPE, "item_id": self.board.item, "priority": "P1",

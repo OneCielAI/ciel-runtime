@@ -143,7 +143,7 @@ class WorkHttpController:
                                              + "; writes use POST /ca/work/api/v1/commands/storage-manage")
                 target = self._single_query(query, "target", "workspace")
                 options: dict[str, Any] = {}
-                for field in ("store_name", "scope_key", "query"):
+                for field in ("store_name", "scope_key", "query", "record_key"):
                     value = self._single_query(query, field, None)
                     if value is not None:
                         options[field] = value
@@ -1148,6 +1148,12 @@ class WorkHttpController:
         if not isinstance(review, dict):
             return {"parallel_reviews": [], "review_version": None, "stranded_version": None,
                     "parallel_reviews_ended": []}
+        if review.get("unavailable") is True:
+            return {"parallel_reviews": [], "review_version": None, "stranded_version": None,
+                    "parallel_reviews_ended": [], "reviews_unavailable": True,
+                    "review_recovery_tools": [
+                        {"tool": "work_storage", "args": {"action": "integrity", "target": "all"}},
+                        {"tool": "work_storage", "args": {"action": "status", "target": "all"}}]}
         launches = launches or {}
         rows = []
         superseded = []
@@ -1194,8 +1200,6 @@ class WorkHttpController:
             pin = source.get("review_pin")
             if isinstance(pin, str) and re.fullmatch(r"rp1:[0-9a-f]{64}", pin):
                 row["review_pin"] = pin
-            if source.get("rework_limit_reached") is True:
-                row["rework_limit_reached"] = True
             blocked = source.get("blocked")
             if isinstance(blocked, dict) and isinstance(blocked.get("code"), str):
                 # Code only: a stage-failure message can carry host paths.
@@ -1206,8 +1210,7 @@ class WorkHttpController:
                 # carry host paths, the same rule as blocked.message.
                 row["stranded"] = {"kind": stranded["kind"],
                                    "approve": "refused" if stranded.get("approve") == "refused" else "unknown",
-                                   "rework": "fresh_workspace" if stranded.get("rework") == "fresh_workspace" else "unknown",
-                                   "counts_against_rework_limit": stranded.get("counts_against_rework_limit") is True}
+                                   "rework": "fresh_workspace" if stranded.get("rework") == "fresh_workspace" else "unknown"}
                 # The sidecar's saga phase (stranded-v1), a fixed word.
                 if stranded.get("phase") in ("pending", "deciding", "recovered"):
                     row["stranded"]["phase"] = stranded["phase"]

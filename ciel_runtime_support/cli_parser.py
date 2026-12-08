@@ -197,6 +197,13 @@ def build_cli_parser(services: CliParserServices) -> argparse.ArgumentParser:
     restart_router.set_defaults(func=lambda args: sys.exit(services.runtime.restart_router(args)))
     migrate_ledger = commands.add_parser("migrate-work-ledger", help="Move this workspace's Work ledger JSON to SQLite")
     migrate_ledger.set_defaults(func=lambda args: sys.exit(services.runtime.migrate_work_ledger(args)))
+    registry = commands.add_parser("router-registry", help="Inspect or release an offline workspace port reservation")
+    registry.add_argument("action", choices=("status", "release"), nargs="?", default="status")
+    registry.add_argument("--workspace", default="")
+    registry.add_argument("--expected-fingerprint", default="")
+    registry.add_argument("--confirm", action="store_true")
+    from .router_registry_recovery import command as registry_command
+    registry.set_defaults(func=lambda args: sys.exit(registry_command(args)))
     _add_optional_value_command(commands, "language", services.settings.language)
     _add_optional_value_command(commands, "web-search", services.settings.web_search)
     _add_optional_value_command(commands, "web-fetch", services.settings.web_fetch)

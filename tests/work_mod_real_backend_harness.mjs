@@ -1229,7 +1229,6 @@ try {
   if (scenario === 'stranded-no-report' || scenario === 'stranded-no-report-at-limit') {
     // A running fork that never reports, in a retained worktree that is gone.
     const seeded = await rpc('seed_running')
-    if (scenario.endsWith('-at-limit')) await rpc('policy', { changes: { max_rework: 0 } })
     out.broken = await rpc('break_worktree', { lease_id: seeded.lease_id })
     const lease_id = seeded.lease_id, agent = seeded.agent_id
     native.agents.push({ id: agent, name: agent, status: 'running', type: 'fork' })
@@ -1299,6 +1298,8 @@ try {
     await start('process', { busy: true })
     native.agents.find(row => row.id === agent).status = 'completed'
     await hooks['turn.complete']($, { agentId: agent, reason: 'answer' }, async e => e); await quiet()
+    // All exit-contract entry points share a 30s grace after the first nudge.
+    native.clockOffsetMs = 30000
     await hooks['turn.complete']($, { agentId: agent, reason: 'answer' }, async e => e); await quiet()
     await turnComplete()
     const status = async () => rpc('tool', { tool:'work_parallel_status', args:{ session_id:'claude:S1', _host:{ token:init.token } } })

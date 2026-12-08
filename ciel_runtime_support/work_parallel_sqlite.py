@@ -215,6 +215,17 @@ class SqliteStateBackend:
         db.execute('INSERT INTO ledger VALUES(1,?) ON CONFLICT(id) DO UPDATE SET metadata=excluded.metadata',
                    (_encode({key: value for key, value in doc.items() if key != 'leases'}),))
 
+    def initialized(self) -> bool:
+        """Whether the ledger schema committed, without creating a missing DB.
+
+        A rolled-back first import can leave an empty SQLite file. That file
+        is not authority for the legacy ledger; a committed schema still is.
+        """
+        if not self.db_path.exists():
+            return False
+        with self._transaction() as db:
+            return self._initialized(db)
+
     def read(self) -> dict:
         with self._transaction() as db:
             if not self._initialized(db):

@@ -1,0 +1,90 @@
+---
+type: verification-journal
+title: Lifecycle blocker recovery execution
+description: Isolated reproduction and executable recovery for audit candidates 14, 15, 17, 22, 24, 25 and 27.
+timestamp: 2026-12-07T23:30:00Z
+tags: [work, lifecycle, recovery, approval, fork-gate]
+---
+
+# Scope and safety
+
+All edits and test execution use the isolated head-baseline-1204 worktree. No production configuration, real provider credentials, running session restart, commit or push was used. Python test commands remove all inherited CIEL_RUNTIME_* variables before invoking scripts/run_test_group.py unit --only BASENAME; the runner creates a TEMP configuration and isolated port. Native plugin validation/tests likewise use a TEMP config and CIEL_RUNTIME_TEST_ISOLATED=1. No model/upstream requests occur in these fixtures.
+
+The protected nativeWorkForks/idleReminderTick/parallelObserveNative/scheduleNativeObservation blocks were not changed. Existing integrated diffs from other contributors remain present.
+
+# Candidate 14 — open parked recovery
+
+- Classification: intentional duplicate-effect protection; an additional report-only reconciliation branch was found unsafe in the final ordering review.
+- Reproduction: prepare/reacquire/slot-acquired/spawn-consume creates sending; recovery_complete(uncertain) creates uncertain. Blind recovery_spawn_rollback remains refused and the stored attempt stays byte-for-byte equivalent as a parsed document.
+- Ordering RED: a distinct same-worker question receipt arriving after prepare but immediately before consume was incorrectly treated as proof of this send. A later receipt's timestamp is not a causal acknowledgment of this recovery attempt; even receipt-after-sending cannot exclude delayed earlier work. The earlier journal assertion that a new authenticated question proves delivery was incorrect and is withdrawn.
+- Change: recovery_reconcile preserves all open attempts and refuses to infer delivery from report timestamp/order, native idle/unknown, or elapsed time. Exact mod-internal recovery_complete(sent), pinned to the original private attempt receipt, still closes sending/uncertain as delivered, including after the negative report-race reproduction.
+- Alternative executed: main_takeover retires an uncertain parked worker without resending or deleting its attempt history.
+- Evidence: RecoveryOutcomeTests in tests/test_work_lifecycle_blockers.py; the predecessor implementation in work_parallel_mcp.py is retained.
+- Residual: an outcome with no exact host delivery or subsequent worker evidence is still unknown, never automatically resent.
+
+# Candidate 15 — terminal workflow reopening
+
+- Defect reproduced RED: resolve(action=reopen) rejected both completed and cancelled workflows, leaving newly open work behind a terminal gate.
+- Change: explicit main/operator reopen moves terminal→proposal_due. Former proposal, approval/request, step reports/reviews, events, delegation and final-report metadata are preserved in reopened_cycles. Live approval and approval_request are cleared; old steps cannot complete a new cycle. Original source receipt and ordinary transition history remain.
+- Fresh authorization: resubmitting even identical proposal content increments its version. An old-version approval verdict cannot start execution; a new host-verified approval can. Fork and nonterminal reopen remain denied.
+- Executed recovery: MCP, REST, confirmed ctl, and menu reopen all reach proposal_due with planning phase; direct pure-machine approval execution demonstrates old verdict rejected/new verdict accepted.
+- Guidance: terminal_reopen is a managed work_workflow_prompts entry. Schema exposes reopen; ctl confirmation and menu action are present.
+- Web integration by team-lead: actual isolated router/browser cancelled fixture→Reopen for a new proposal→confirmation→REST reread proposal_due/planning, approval=null, execution_approved=false and history_preserved=true. Evidence: [JSON](evidence/workflow-reopen-ui.json), [confirmation screenshot](evidence/workflow-reopen-confirm.png), [reopened planning screenshot](evidence/workflow-reopened-planning.png). This agent read the evidence JSON; team-lead performed the browser interaction. Web/workflow surfaces: 59 tests OK, 11 skipped.
+
+# Candidate 17 — another live launch host
+
+- Classification: intentional native ownership protection, not a missing heartbeat timeout. Attachments check PID plus process creation identity now; another process's complete local agent list cannot prove the owner fork absent.
+- Reproduction: distinct live creation identity refuses both automatic absence and manual-resolution requests, preserving spawn_observed.
+- Executed recovery: after the exact recorded process identity becomes gone, rework_launch_absent succeeds to spawn_denied. No elapsed-heartbeat inference and no automatic takeover of a live owner were introduced.
+- Evidence: LaunchAbsenceTests.test_live_owner_guard_recovers_when_exact_creation_identity_is_gone in tests/test_work_parallel_cross_process_ownership.py.
+- Residual: a genuinely live owner remains authoritative. Existing mixed-version test demonstrates historical beta 57dbfb3 does not enforce the new cross-host rule; this change does not retrofit that older executable.
+
+# Candidate 22 — unavailable board and restored version floor
+
+- Classification: unreadable status and decreasing-version denial are intended fail-closed guards. Missing actionable guidance was the defect.
+- Reproduction: same-session snapshot version50 establishes the floor; restored version2 is refused as snapshot-version. Normal reads do not reset the floor.
+- Executed recovery: importing a fresh packaged mod module for the same session establishes a fresh verified version2 read and admits the approved board. No model-controlled reset or version bypass was added.
+- Guidance: managed mod_board_recovery names /work-mode status, work_status, work_storage integrity/status, preservation/verified backup and plugin reload or restart/resume after verification. Reload was exercised in the harness; no live session was restarted.
+- Residual: corrupt storage repair itself is tracked by team-lead's storage work. The harness verifies hook behavior, not a real production backup restoration.
+
+# Candidate 24 — lease state and worktree mismatch
+
+- Classification: writes from a submitted lease or a fork spawned outside its assigned worktree must remain refused. The old process is never relocated by changing a path or sending a message.
+- Executed recovery: artifact-free running worker main_takeover→main_takeover_release→fresh reservation succeeds without completing the board item. Node harness refuses wrong spawn cwd and admits a new correctly bound/cwd-matched fork. Submitted results remain available to ordinary published-review/finalization paths.
+- Guidance: managed mod_fork_gate_recovery names work_parallel_status, exact fork_diagnose, main_takeover/main_takeover_release and required current receipt/generation/version arguments. No file/path authority guard was weakened.
+- Residual: replacing a real native worker process was not exercised against an operational session; fixtures and actual engine plugin hooks were used.
+
+# Candidate 25 — accepted parent with unfinished assigned child
+
+- Defect reproduced RED: a parent completion report and approve committed lease accepted, then the tree's unfinished-child guard kept finalization in deciding.
+- Change: _board_accept does not claim a parent complete while direct children are unfinished. It retains their board state and permits the already-approved parent artifact's lease/review/archive saga to finalize. The tree unfinished-child guard itself is unchanged.
+- Executed recovery: inject an old accepted/deciding saga, replay the same immutable approve decision, finalize the lease, keep the assigned child reservation and both unfinished child/parent statuses, then reserve another independent child. No child evidence is invented and no child lease is retired.
+- Evidence: ParentCompletionTests.test_accepted_parent_result_finalizes_without_completing_open_child; actual temporary Git repo/worktree and production finalization functions.
+- Residual: the live Celly n425 incident was not contacted and is not represented as repaired by this isolated reproduction.
+
+# Candidate 27 — generic revival and catch failures
+
+- Defect: generic catch/revival denials said only to use Work tools, without naming a precise next call.
+- Change: managed mod_revival_recovery and mod_fork_gate_recovery name work_parallel_event(event=fork_diagnose,lease_id=...), /work-mode recover-review and work_parallel_item_review, preserving no-blind-resend constraints. Unreadable-store send denials use managed board recovery.
+- Managed distribution: work_texts.py generates defaults for both packaged mods. Authenticated narrow gate projection carries only the effective mod_fork_gate_recovery; ordinary model status does not expose this host text packet. New gate text applies on its next status read, without restarting.
+- Execution: Node catch/lease/mismatch assertions, MCP effective override projection, and an actual engine plugin test observe the default recovery names and changed managed text. Known-fork failure stays denied; unrelated agents are not blocked.
+
+# Verification results
+
+- Initial RED: lifecycle file 4 tests, 2 terminal reopen subcase errors; parent-finalization added regression RED (expected finalized, observed deciding).
+- Focused final recovery/text/gate/surface run: 72 tests, all passed (4 exact files).
+- Earlier 6-file consolidated run: 306 tests, 32 skipped, one fixture text override bleed failure; corrected by clearing override state on each gate status observation. Its failing gate file was rerun GREEN.
+- Finalization/MCP/cross-process: 195 tests, all passed, 406.748 seconds. Background task b0yyzaspp completed exit0.
+- Real installed CLI plugin validate: ciel-work and ciel-work-gate both exit0; icon-missing warnings only.
+- Actual engine plugin test: ciel-work 126 passed/0 failed; ciel-work-gate 4 passed/0 failed, including new terminal/managed recovery hook test.
+- Extended 8-file run: 318 tests, 32 skipped, all executed tests passed, 463.364 seconds (background task bxytqrinn exit0). Includes 105 full workflow rework cycles, packaging, and the same-session reload harness. Later small assertion/history-snapshot refinements reran in focused72/54 GREEN subsets.
+- Final main mod engine rerun after all hook instruction substitutions: 126 passed/0 failed, 45.77 seconds. Gate engine final: 4 passed/0 failed.
+- Guard diagnostics/MCP/workflow-mod additional integration: 51 tests, all passed.
+- Final lifecycle/approval/surface/text history-preservation check: 54 tests, all passed.
+- Deterministic OKF strict checker: conformant, no issues. The checker covers .md concepts; lifecycle-blockers.okf additionally passed direct YAML frontmatter/non-empty type validation.
+- Final candidate14 ordering hardening: lifecycle/MCP/recovery 72 tests passed (43.121s). RED first reproduced 3 report-only false-positive subcases; corrected fixture unknown representation (native_status=None), then all negative-order/idle/elapsed assertions and exact-host positive settlement passed.
+- git diff --check: exit0, CRLF normalization warnings only.
+
+# Remaining integration checks
+
+The lifecycle backend and exact fixture recovery paths above are verified. Team-lead completed web reopen implementation/browser capture, whose JSON and screenshot paths are recorded above. Broader storage recovery, Linux integration, deployment and any operational-session recovery remain separately coordinated by team-lead. None was silently waived or claimed complete here.

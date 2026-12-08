@@ -230,6 +230,11 @@ def init():
     git(repo, "commit", "-m", "base")
     run("work_parallel_configure", {"changes": {"enabled": True, "paused": False},
                                     "expected_version": parallel.ledger().read()["version"]})
+    if os.environ.get("WORK_BETA_ROOT"):
+        # Historical 57dbfb3 readers require a finite legacy wire value. Current
+        # execution ignores it; seed before either process starts using leases.
+        ledger = parallel.ledger()
+        ledger._change(lambda d: d["policy"].update(max_rework=2), ledger.read()["version"])
     # R2 B2: in a real session the launcher that binds the router scope also sets
     # CIEL_RUNTIME_WORK_LAUNCHER_PID (claude_environment). Here the scope names
     # this server process (bind_router), so the mod's launcher is this pid too.
@@ -692,13 +697,13 @@ def pause(paused):
 
 
 def policy(changes):
-    """Set enabled, paused, launches_per_minute and/or max_rework through the real configure tool."""
+    """Set enabled, paused, launches_per_minute through the real configure tool."""
     allowed = {key: bool(value) for key, value in dict(changes).items() if key in ("enabled", "paused")}
-    for key in ("launches_per_minute", "max_rework"):
+    for key in ("launches_per_minute",):
         if key in changes:
             allowed[key] = int(changes[key])
     if not allowed or len(allowed) != len(changes):
-        raise ValueError("policy changes must be enabled, paused, launches_per_minute and/or max_rework")
+        raise ValueError("policy changes must be enabled, paused, launches_per_minute")
     run("work_parallel_configure", {"changes": allowed,
                                     "expected_version": parallel.ledger().read()["version"]})
     current = parallel.ledger().read()["policy"]

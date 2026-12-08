@@ -186,11 +186,11 @@ def review_target(board_store: Any, lease: Mapping[str, Any]) -> str | None:
 
 
 def review_apply(board_store: Any, root_id: str, lease: Mapping[str, Any], decision: str, args: Mapping[str, Any],
-                 *, max_rework: int, reviewer: Mapping[str, Any] | None = None, dry_run: bool = False) -> dict:
+                 *, reviewer: Mapping[str, Any] | None = None, dry_run: bool = False) -> dict:
     """Validate (dry_run) or record main's per-QA review; returns the recorded entry."""
     def mutate(doc):
         try:
-            _, entry = wf.review(doc, root_id, lease["item_id"], lease["id"], decision, args, max_rework=max_rework,
+            _, entry = wf.review(doc, root_id, lease["item_id"], lease["id"], decision, args,
                                  reviewer=reviewer)
         except wf.WorkflowError as error:
             raise tree.WorkPlanError("workflow review refused: " + str(error)) from None

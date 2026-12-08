@@ -1,0 +1,38 @@
+{
+  "unknown_provider_health": {
+    "status": 200,
+    "ready": false,
+    "error": {
+      "type": "configuration_error",
+      "message": "Configured current_provider is unavailable. Run `ciel-runtime provider` to list known providers, then `ciel-runtime provider <known-provider>` in this workspace to select one and retry."
+    }
+  },
+  "unknown_provider_post": {
+    "status": 503,
+    "payload": {
+      "type": "error",
+      "error": {
+        "type": "configuration_error",
+        "message": "Configured current_provider is unavailable. Run `ciel-runtime provider` to list known providers, then `ciel-runtime provider <known-provider>` in this workspace to select one and retry."
+      }
+    }
+  },
+  "recovery_list": {
+    "exit_code": 0,
+    "listed": true
+  },
+  "recovery_select": {
+    "exit_code": 0,
+    "health_status": 200,
+    "provider": "ollama"
+  },
+  "corrupt_cli": {
+    "exit_code": 1,
+    "original_preserved": true,
+    "repair_guidance_present": true
+  },
+  "repaired_cli": {
+    "exit_code": 0,
+    "listed": true
+  }
+}

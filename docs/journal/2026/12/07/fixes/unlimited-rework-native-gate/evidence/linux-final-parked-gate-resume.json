@@ -1,0 +1,130 @@
+{
+  "scratch": "/tmp/park-gate-resume-6tpgjy9y",
+  "success": true,
+  "host_home_mounted": false,
+  "source_checkpoint": "/tmp/unlimited-final-20261207",
+  "lease_before": {
+    "id": "6112bffd38ab44c096ff3ca4627aa3d2",
+    "host_id": "aa02c3a984fd6f054",
+    "workspace": "/tmp/park-gate-resume-6tpgjy9y/workspace/.claude/worktrees/work-parallel-4ecf602a730398627977963a"
+  },
+  "gate_report": {
+    "round_id": "921f44494caf4cb893859606956559dc",
+    "entries": [
+      {
+        "item_id": "n3",
+        "finding": "Fixture CI success; main must decide, never treat failure as success.",
+        "evidence": "Read-only loopback fixture-ci status=success"
+      }
+    ],
+    "next_offset": null,
+    "total": 1,
+    "cancelled": false,
+    "finished": true
+  },
+  "lease_after": {
+    "id": "6112bffd38ab44c096ff3ca4627aa3d2",
+    "host_id": "aa02c3a984fd6f054",
+    "workspace": "/tmp/park-gate-resume-6tpgjy9y/workspace/.claude/worktrees/work-parallel-4ecf602a730398627977963a",
+    "state": "submitted"
+  },
+  "checks": {
+    "parked_slot_released": true,
+    "native_gate_report_finished": true,
+    "same_lease": true,
+    "same_native_fork": true,
+    "same_worktree": true,
+    "completion_received": true,
+    "single_lease": true,
+    "main_diagnosed": true,
+    "read_only_ci_lookup_executed": true
+  },
+  "diagnosis": {
+    "state": "waiting",
+    "event": "recover_parked_worker"
+  },
+  "events": [
+    {
+      "kind": "main",
+      "at": 1796685953.0983372
+    },
+    {
+      "kind": "main",
+      "at": 1796685953.9454396
+    },
+    {
+      "kind": "main",
+      "at": 1796685954.576287
+    },
+    {
+      "kind": "worker",
+      "at": 1796685955.264291
+    },
+    {
+      "kind": "worker",
+      "at": 1796685955.5096977
+    },
+    {
+      "kind": "main",
+      "at": 1796685956.237922
+    },
+    {
+      "kind": "main",
+      "at": 1796685958.4259553
+    },
+    {
+      "kind": "main",
+      "at": 1796685959.5697854
+    },
+    {
+      "kind": "checker",
+      "at": 1796685976.2322986
+    },
+    {
+      "kind": "fixture_ci_get",
+      "status": "success",
+      "at": 1796685976.583407
+    },
+    {
+      "kind": "checker",
+      "at": 1796685976.7980947
+    },
+    {
+      "kind": "checker",
+      "at": 1796685977.2170887
+    },
+    {
+      "kind": "checker",
+      "at": 1796685977.5558832
+    },
+    {
+      "kind": "checker",
+      "at": 1796685977.7410684
+    },
+    {
+      "kind": "main",
+      "at": 1796685978.3567572
+    },
+    {
+      "kind": "main",
+      "at": 1796685978.537515
+    },
+    {
+      "kind": "worker",
+      "at": 1796685979.3702567
+    },
+    {
+      "kind": "worker",
+      "at": 1796685979.5418398
+    },
+    {
+      "kind": "main",
+      "at": 1796685979.664185
+    },
+    {
+      "kind": "main",
+      "at": 1796685980.3655648
+    }
+  ],
+  "idle_proof_aged": true
+}

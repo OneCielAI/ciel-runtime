@@ -342,8 +342,14 @@ def change_keyed_store(
     validate: Callable[[dict[str, Any]], None] | None = None,
     bump_version: bool = True,
     conflict_message: str = "state changed; reread",
+    before_write: Callable[[sqlite3.Connection, dict[str, Any], dict[str, Any]], None] | None = None,
 ) -> tuple[dict[str, Any], Any]:
-    """Atomic CAS transaction for a keyed store inside SQLite."""
+    """Atomic CAS update; optional validated-state hook shares the write transaction.
+
+    ``before_write(db, before, after)`` runs only for changed/new documents,
+    after validation and before active rows are written or deleted. A callback
+    failure or any later write failure rolls back both its writes and the update.
+    """
     now = time.time()
     with transaction(db_path, write=True) as db:
         meta_row = db.execute(
@@ -374,6 +380,8 @@ def change_keyed_store(
             items_after = after.get(items_field)
             if not isinstance(items_after, dict):
                 raise WorkParallelStateUnavailable(f"{store_name}.{items_field} must be a dict")
+            if before_write is not None:
+                before_write(db, before, after)
             metadata = {k: v for k, v in after.items() if k != items_field}
             db.execute(
                 "INSERT INTO work_documents(store_name, scope_key, version, updated_at, body) "

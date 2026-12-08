@@ -64,6 +64,8 @@ def action_choices(load, save=None) -> list[tuple[str, str]]:
             available += ["escalate_main", "escalate_model"]
         if row["state"] not in ("completed", "cancelled"):
             available.append("cancel")
+        else:
+            available.append("reopen")
         for action in available:
             label = f"{row['root_id']} {row['title'][:40]} [{row['state']}] → {action}"
             out.append((label, json.dumps({"session": row["session"], "root_id": row["root_id"], "action": action})))

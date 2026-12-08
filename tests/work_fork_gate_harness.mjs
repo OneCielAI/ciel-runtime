@@ -44,9 +44,9 @@ function world(options = {}) {
         let value
         if (tool === 'work_parallel_status') {
           const leases = w.leaseSequence ? (w.leaseSequence.shift() ?? w.leases) : w.leases
-          value = { version: 7, leases, ...(options.forkModels ? { fork_models: options.forkModels } : {}),
+          value = { version: 7, leases, ...(options.managedTexts ? { managed_texts: options.managedTexts } : {}), ...(options.forkModels ? { fork_models: options.forkModels } : {}),
             ...(options.exitText ? { fork_exit_required: options.exitText } : {}) }
-        } else if (tool === 'work_status') value = w.board
+        } else if (tool === 'work_status') value = options.boardFor ? options.boardFor(args) : w.board
         else return { isError: true, content: [{ type: 'text', text: 'unexpected tool ' + tool }] }
         if (w.paged) {
           const whole = JSON.stringify(value)
@@ -237,10 +237,12 @@ await scenario('reads_and_worker_tools', async () => {
   const gate = await load(); const w = world({ rows: [workRow('f1')], leases: {} })
   const read = await call(gate, w, { tool: 'Read', tool_use_id: 't1', agentId: 'f1', file_path: 'C:/x' })
   const routerAfterRead = routerCalls(w).length
-  const report = await call(gate, w, { tool: 'mcp__ciel-runtime-router__work_parallel_report', tool_use_id: 't2', agentId: 'f1',
+  const discovery = await call(gate, w, { tool: 'ToolSearch', tool_use_id: 't-search', agentId: 'f1',
+    query: 'select:mcp__ciel-runtime-router__work_parallel_report', max_results: 1 })
+  const report =await call(gate, w, { tool: 'mcp__ciel-runtime-router__work_parallel_report', tool_use_id: 't2', agentId: 'f1',
     lease_id: 'lease-1', worker_token: 'wt', _host: { token: 'forged', internal: true, user_confirmed: true } })
   const forwardedReport = w.forwarded.at(-1)
-  return { readNext: read.nextCalled, routerAfterRead, reportNext: report.nextCalled,
+  return { readNext: read.nextCalled, discoveryNext: discovery.nextCalled, routerAfterRead, reportNext: report.nextCalled,
     reportHostDropped: !Object.prototype.hasOwnProperty.call(forwardedReport, '_host'),
     reportKept: forwardedReport.worker_token === 'wt' && forwardedReport.lease_id === 'lease-1' }
 })
@@ -282,6 +284,13 @@ await scenario('bound_writes_confined', async () => {
     otherMcp: await go(12, { tool: 'mcp__other__write', path: '/x' }),
   }
 })
+await scenario('managed_recovery_override', async () => {
+  const gate = await load()
+  const w = world({ rows: [workRow('f1')], leases: runningLease('f1', { state:'submitted' }),
+    managedTexts:{ mod_fork_gate_recovery:'fixture managed recovery instruction' } })
+  const r = await call(gate,w,{tool:'Bash',tool_use_id:'managed',agentId:'f1',command:'fixture'})
+  return {deny:r.result?.deny ?? null}
+})
 await scenario('worktree_projection_cases', async () => {
   const run = async lease => {
     const gate = await load(); const w = world({ rows: [workRow('f1')], leases: { 'lease-1': lease } })
@@ -300,7 +309,13 @@ await scenario('spawn_cwd_cross_check', async () => {
   await gate.hooks['agent.spawn'](w.$, { name: 'work-mb1q2r3s-abcd12', subagentType: 'fork', description: 'Work x', cwd: 'C:\\work\\elsewhere', prompt: 'p', fork: true, __newId: 'f9' }, spawn)
   w.rows = [workRow('f9')]
   const r = await call(gate, w, { tool: 'Write', tool_use_id: 'w', agentId: 'f9', file_path: WORKTREE + '\\a.py', content: '' })
-  return { deny: r.result?.deny ?? null }
+  const gate2 = await load()
+  const fixed = world({ leases:runningLease('f10') })
+  await gate2.hooks['agent.spawn'](fixed.$, {name:'work-mb1q2r3s-abcd12',subagentType:'fork',description:'Work x',
+    cwd:WORKTREE,prompt:'p',fork:true,__newId:'f10'}, nextFor(fixed,'spawn','ciel-work'))
+  fixed.rows = [workRow('f10')]
+  const admitted = await call(gate2,fixed,{tool:'Write',tool_use_id:'fixed',agentId:'f10',file_path:WORKTREE+'\\a.py',content:''})
+  return { deny: r.result?.deny ?? null, correctDispatch:admitted.nextCalled }
 })
 await scenario('board_phase', async () => {
   const run = async (board, tool, e, lease = {}) => {
@@ -317,6 +332,18 @@ await scenario('board_phase', async () => {
     disabledWrite: await run({ enabled: false }, 'Write', write),
     invalidWrite: await run({ enabled: true, phase: 'weird' }, 'Write', write),
   }
+})
+await scenario('independent_goal_phase', async () => {
+  const run = async (ownPhase, wrongRoot = false) => {
+    const gate = await load()
+    const w = world({ rows: [workRow('f1')], leases: runningLease('f1', { goal_id: 'n20' }),
+      boardFor: args => args.root_id === 'n20'
+        ? { enabled: true, phase: ownPhase, root_id: wrongRoot ? 'n99' : 'n20' }
+        : { enabled: true, phase: 'planning' } })
+    const r = await call(gate, w, { tool: 'Write', tool_use_id: 'own-phase', agentId: 'f1', file_path: WORKTREE + '\\a.py', content: '' })
+    return { deny: r.result?.deny ?? null, scope: w.calls.find(c => c.tool === 'work_status')?.args.root_id }
+  }
+  return { executing: await run('executing'), planning: await run('planning'), mismatch: await run('executing', true) }
 })
 await scenario('lease_moved_on', async () => {
   const gate = await load(); const w = world({ rows: [workRow('f1')], leases: runningLease('f1', { state: 'submitted' }) })

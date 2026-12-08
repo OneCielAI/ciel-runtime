@@ -1,0 +1,20 @@
+{
+  "real_router": true,
+  "corrupt_state_seeded": true,
+  "api_unavailable": true,
+  "eligible": false,
+  "ordinary_allowed": false,
+  "reason": "unavailable",
+  "warning_rendered": true,
+  "ordinary_order_claim_removed": true,
+  "inspect_storage_clicked": true,
+  "integrity_clicked": true,
+  "workspace_integrity": "absent",
+  "device_integrity": "ok",
+  "tests": {
+    "ran": 60,
+    "skipped": 11,
+    "failed": 0
+  },
+  "limitation": "DB integrity is not JSON-state repair; the corrupt wait JSON remains preserved."
+}

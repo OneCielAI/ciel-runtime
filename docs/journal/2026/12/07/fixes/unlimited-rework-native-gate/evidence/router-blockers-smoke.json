@@ -1,0 +1,59 @@
+{
+  "30": {
+    "initial_state_unreadable": true,
+    "status": 200,
+    "scoped_inject_status": 200,
+    "still_fail_closed": true,
+    "reset_without_confirmation": 400,
+    "ctl_reset_exit": 0,
+    "after_reset_unreadable": false,
+    "router_stopped": true
+  },
+  "32": {
+    "actual_startup_health": 200,
+    "reused_pid_birth_mismatch_recovered": true,
+    "other_process_not_stopped": true
+  },
+  "33": {
+    "actual_ctl_exit": 0,
+    "browser_confirmed_recovery": true,
+    "exact_original_archived": true,
+    "replay_fenced": true,
+    "valid_receipt_retained": true
+  },
+  "36_surfaces": {
+    "rest_status": 200,
+    "unconfirmed": 409,
+    "confirmed": 200,
+    "browser_release": true
+  },
+  "37": {
+    "actual_rest_admission": 200,
+    "original_id": 1,
+    "new_id": 2,
+    "original_preserved_failed": true,
+    "same_id_requeue_refused": true,
+    "new_request_queued": true,
+    "delivery_observed": false
+  },
+  "31_certificate": {
+    "startup_exit": 1,
+    "no_http_downgrade": true,
+    "repaired_tls_health": 200,
+    "mode": "certificate",
+    "http_mode_never_selected": true
+  },
+  "31_acme-ip": {
+    "startup_exit": 1,
+    "no_http_downgrade": true,
+    "repaired_tls_health": 200,
+    "mode": "certificate",
+    "http_mode_never_selected": true
+  },
+  "36": {
+    "status_exit": 0,
+    "unconfirmed_release_exit": 1,
+    "confirmed_release_exit": 0,
+    "deleted_workspace_released": true
+  }
+}

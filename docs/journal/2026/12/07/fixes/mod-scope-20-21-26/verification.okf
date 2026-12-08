@@ -1,0 +1,41 @@
+---
+type: verification
+title: Work goal-scoped writes and live display policy
+timestamp: 2026-12-07
+tags: [work, approval, display, regression]
+---
+
+# Scope
+
+Approved audit candidates 20, 21, 26 only. No live credentials, runtime settings, restarts, commits or pushes. Existing native observation and idle-tick blocks are owned by the coordinator and were not edited here.
+
+# Reproduction
+
+- display projection returned before main_delegates, side_handoffs, side_reviews, side_intake_enabled and discovery were populated.
+- Bound worker for independently executing goal n20 received active goal planning and refused Write.
+- Stop repeated assigned n2 as actionable; with independent n3 also present it still selected assigned n2.
+- Initial isolated three-file run: 251 tests; 10 failures, 2 errors, 32 skips. Five new test outcomes reproduced these candidates; seven failure instances were existing nonce function-source extraction errors (reworkLaunchNonce not found).
+
+# Change
+
+- Display now shares existing policy, redacted side wake, side review and discovery projections, returning before the execution ledger. No execution/history payload is added.
+- Host phase projection accepts exact root_id and returns only root_id, enabled, version, phase and projection.
+- Fork gate reads its bound host lease goal_id and checks exact response root_id. Legacy missing goal_id retains the conservative global gate. Existing P0/workspace constraints are retained.
+- Recovered forks reaching the main module resolve their exact running host lease goal before overriding an unrelated planning display. Main delegation policy still checks current host takeover evidence when display omits the ledger.
+- Optional host candidates reuse tree continuation ordering and ancestor/urgent/focus filtering. Stop removes exact items/assigned descendants already owned by fresh host leases and can select an independent candidate. Existing review/question gates remain earlier.
+
+# Verification
+
+- Isolated five-file run: 354 tests, 32 skipped; only seven existing nonce source-extraction failure instances remain. All new display, root phase, worker gate, recovered fork, takeover, assigned Stop and independent Stop regressions passed.
+- Added public side-wake redaction, ancestor/focus candidate tests and exact-goal-read conversation-change fail-closed coverage after that sweep.
+- Targeted final run: 151 tests passed in 2.592 seconds (display, tree, MCP, all fork-gate tests and all four new mod scenarios, including nested negative cases and independent executing work while active goal plans).
+- An intermediate four-file run had 147 tests and one failure in newly changed ToolSearch discoveryNext expectation outside this task; coordinator corrected that separately and the final 151-test run passed it.
+- OKF checker passed under UTF8; checker recognizes .md only and counted zero concepts in this .okf-only journal. Separately parsed verification.okf YAML frontmatter and verified nonempty type=verification.
+- Real backend plus tree/MCP/fork/display suite launched with all inherited CIEL_RUNTIME_* removed, runner-owned temporary state and CIEL_RUNTIME_TEST_ISOLATED=1. Task b8bsk8v89 completed exit 0: 267 tests in 1807.846 seconds, OK (skipped=3). No second copy was started. Raw output: C:/Users/djlov/AppData/Local/Temp/claude/95395549c6017c44/5674b8f5-91b6-4684-9c5d-12c42a1238e6/tasks/b8bsk8v89.output .
+- Actual Claude module load and end-to-end verification requested from coordinator/e2e-isolation. Not claimed complete here.
+
+# Open verification
+
+- Long real-backend suite completed successfully; no pending suite remains in this task.
+- Coordinator must include both changed hook modules in actual-load verification. Node module harness alone is not evidence that the engine compiler accepts changed hooks.
+- Existing nonce extraction regression is reported to coordinator; no unrelated nonce code changed in this task.

@@ -163,7 +163,10 @@ def validate_policy(p):
     limits = p["priority_limits"]
     require(type(limits) is dict and set(limits) == set(PRIORITIES)
             and all(integer(limits[k], 1, MAX_PRIORITY_LIMIT) for k in PRIORITIES), "priority limits")
-    require(integer(p["launches_per_minute"], 1, 60) and integer(p["max_rework"], -1, 10), "policy rate/rework")
+    # max_rework is a legacy compatibility field only. Rework is unlimited;
+    # stored values are preserved for older routers but never validated or used
+    # as a current policy. An obsolete value cannot invalidate the ledger.
+    require(integer(p["launches_per_minute"], 1, 60), "policy launch rate")
     require(text(p["discovery_text"]), "discovery text")
     t = p["thresholds"]
     require(fields(t, "P2 P3 P4 P5") and all(number(v) for v in t.values()), "threshold values")
@@ -222,14 +225,14 @@ def validate(d):
     # Cap reductions drain existing leases; reserve enforces the new cap.
     require(type(d["launches"]) is list and len(d["launches"]) <= 60 and all(number(t, 1e15) for t in d["launches"]), "launch history")
 
-REWORK_HARD_REFUSALS = ("unknown", "not_reworkable", "rework_limit")
+REWORK_HARD_REFUSALS = ("unknown", "not_reworkable")
 
 
-def rework_admission(d, ident, *, now, excluded_lease_ids=frozenset(), grant=0,
+def rework_admission(d, ident, *, now, excluded_lease_ids=frozenset(),
                      allow_retired_rereserve=False, replacement_ident=None):
     """(code, message) for a submitted result's next resume generation.
 
-    ``code`` is "" when admissible. unknown/not_reworkable/rework_limit can never
+    ``code`` is "" when admissible. unknown/not_reworkable can never
     clear by waiting; paused/capacity/launch_rate/lease_bound clear as Work drains.
     """
     old = d["leases"].get(ident)
@@ -252,11 +255,6 @@ def rework_admission(d, ident, *, now, excluded_lease_ids=frozenset(), grant=0,
     ):
         return "not_reworkable", "item already has an active execution lease"
     p = d["policy"]
-    # grant: reworks an approval-workflow escalation granted past the limit
-    # (main chose another model; work_rework_grants sidecar, 0 otherwise).
-    if p["max_rework"] >= 0 and old["rework"] >= p["max_rework"] + grant:
-        return "rework_limit", (f"rework limit reached ({old['rework']}/{p['max_rework']}); "
-                                "result remains pending review")
     if not p["enabled"] or p["paused"]:
         return "paused", "disabled/paused; rework waits for admission"
     counts = active_by_priority(d["leases"], excluded_lease_ids=excluded_lease_ids)
@@ -469,7 +467,10 @@ class WorkParallelStore:
     def read(self):
         from .work_parallel_sqlite import sqlite_path_for
         if sqlite_path_for(self.path).exists():
-            return self._backend().read()
+            backend = self._backend()
+            if not backend.initialized():
+                backend.migrate_from_json(self._read)
+            return backend.read()
         from .work_parallel_primitives import PARALLEL_JSON_CACHE
         cached, stat_key = PARALLEL_JSON_CACHE.get(self.path)
         if cached is not None:
@@ -488,8 +489,12 @@ class WorkParallelStore:
         from .work_parallel_sqlite import sqlite_path_for
         if sqlite_path_for(self.path).exists():
             # The workspace was migrated (install or first launch): SQLite is
-            # authoritative from now on.
-            return self._backend().change(fn, version)
+            # authoritative from now on. An empty file from a rolled-back first
+            # import is completed from the retained JSON before the write.
+            backend = self._backend()
+            if not backend.initialized():
+                backend.migrate_from_json(self._read)
+            return backend.change(fn, version)
         return self._change_json(fn, version)
 
     def _change_json(self, fn, version):
@@ -617,7 +622,7 @@ class WorkParallelStore:
 
     def configure(self, changes, *, capability_ready, expected_version):
         """Enable only after explicit host capability gating. Pause retains leases."""
-        require(type(changes) is dict and not set(changes) - set(default_policy()), "policy changes")
+        require(type(changes) is dict and not set(changes) - (set(default_policy()) - {"max_rework"}), "policy changes")
         require(type(capability_ready) is bool, "capability flag")
         def apply(d):
             patch = copy.deepcopy(changes)
@@ -995,7 +1000,7 @@ class WorkParallelStore:
         """Fresh workspace recovery for an unavailable result; not a rework attempt.
 
         It deliberately keeps the predecessor's rework counter, so recovery is
-        available at max_rework. Frozen lease fields/states are unchanged.
+        available after any number of reworks. Frozen lease fields/states are unchanged.
         """
         require(text(replacement_ident, 200), "recovery identity")
         require(owner is None or (fields(owner, "session_pid identity") and integer(owner["session_pid"], 1)
@@ -1103,10 +1108,8 @@ class WorkParallelStore:
                         and prior["item_id"] == old["item_id"] and prior["rework"] == old["rework"] + 1,
                         "replacement id collision")
                 return replacement_ident
-            from .work_rework_grants import grant as rework_grant
             code, refusal = rework_admission(
                 d, ident, now=stamp, excluded_lease_ids=_p0_active_lease_ids(self.path),
-                grant=rework_grant(self.path, old["scope"], old["item_id"]),
                 allow_retired_rereserve=allow_retired_rereserve,
                 replacement_ident=replacement_ident)
             if bypass is not None and code in ("paused", "capacity", "launch_rate"):
@@ -1333,9 +1336,6 @@ class WorkParallelStore:
             elif r["artifact"] is not None and artifact != r["artifact"]:
                 raise WorkParallelConflict("stale artifact")
             if target == "running" and r["state"] in ("verifying", "reviewing"):
-                from .work_rework_grants import grant as rework_grant
-                require(d["policy"]["max_rework"] < 0 or r["rework"] < d["policy"]["max_rework"] + rework_grant(self.path, r["scope"], r["item_id"]),
-                        "rework limit")
                 r.update(rework=r["rework"] + 1, artifact=None)
             if target == "done":
                 require(not r["slot"] and r["idle_proof"] is not None and text(cleanup_proof), "cleanup/idle proofs required")

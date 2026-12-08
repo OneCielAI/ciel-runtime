@@ -1,0 +1,9 @@
+Running unit test group (3 files)
+............................................
+----------------------------------------------------------------------
+Ran 44 tests in 2.814s
+
+OK
+All checks passed!
+
+[exited with code 0]

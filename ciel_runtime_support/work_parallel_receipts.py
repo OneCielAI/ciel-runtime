@@ -479,12 +479,13 @@ class WorkCoordinationStore:
             "terminal_at": row.get("state_changed_at") if row.get("state") in ("terminal", "handed_off", "superseded") else None,
         }
 
-    def _save_sqlite(self, before, state):
+    def _save_sqlite(self, before, state, *, db=None):
+        from contextlib import nullcontext
         from .work_sqlite_store import transaction, _encode
         db_path = self.path.with_name("work-parallel.db")
         now = time.time()
         meta = {k: v for k, v in state.items() if k not in ("runs", "receipts", "details")}
-        with transaction(db_path, write=True) as db:
+        with (transaction(db_path, write=True) if db is None else nullcontext(db)) as db:
             current = db.execute(
                 "SELECT version FROM work_documents WHERE store_name='coordination' AND scope_key=''"
             ).fetchone()
@@ -559,9 +560,12 @@ class WorkCoordinationStore:
                     raise WorkParallelConflict("migration_blocked: existing SQLite coordination differs from legacy source; both retained")
                 status = "already"
             else:
-                self._save_sqlite({"runs": {}, "receipts": {}, "details": {}}, data)
                 status = "migrated"
             with transaction(db_path, write=True) as db:
+                if status == "migrated":
+                    # Rows, audit and authority must roll back together if the
+                    # source changes or cutover fails; JSON stays authoritative.
+                    self._save_sqlite({"runs": {}, "receipts": {}, "details": {}}, data, db=db)
                 db.execute(
                     "INSERT INTO work_import_audit(store_name, scope_key, source_name, sha256, record_count, status, imported_at) "
                     "VALUES('coordination', '', ?, ?, ?, ?, ?)",

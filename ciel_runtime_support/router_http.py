@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler
 from typing import Any, Callable
 
+from ciel_runtime_support.provider_request_access import CurrentProviderUnavailable
 from ciel_runtime_support.header_forwarding import (
     HOP_BY_HOP_REQUEST_HEADERS,
     project_end_to_end_request_headers,
@@ -1297,7 +1298,21 @@ class RouterHttpHandler(BaseHTTPRequestHandler):
             return
         if endpoints.chat(self, path) or endpoints.plan(self, path):
             return
-        provider, pcfg = services.core.get_current_provider(cfg)
+        try:
+            provider, pcfg = services.core.get_current_provider(cfg)
+        except CurrentProviderUnavailable as error:
+            detail = {"type": "configuration_error", "message": str(error)}
+            if path in ("/health", "/healthz"):
+                # Port discovery needs liveness + instance identity even while
+                # provider routing is unavailable, or it blocks recovery CLI.
+                payload = services.presentation.health_payload(cfg, "", {})
+                payload.update(ready=False, error=detail)
+                services.presentation.write_json(self, payload)
+            else:
+                services.presentation.write_json(
+                    self, {"type": "error", "error": detail}, 503,
+                )
+            return
         presentation = services.presentation
         bridge = services.core.remote_bridge or RouterHttpRemoteBridge()
         bridge_enabled = bridge.enabled(cfg)
@@ -1905,6 +1920,11 @@ class RouterHttpHandler(BaseHTTPRequestHandler):
                     message=str(exc),
                 )
                 return
+        except CurrentProviderUnavailable as error:
+            self._write_request_error(
+                path, services, status=503,
+                error_type="configuration_error", message=str(error),
+            )
         except Exception as exc:
             self._write_uncaught_post_error(path, body, exc, services)
 

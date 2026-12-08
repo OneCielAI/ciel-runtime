@@ -2,6 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 import unittest
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from ciel_runtime_support.work_parallel import WorkParallelStore, WorkParallelError, WorkParallelConflict, hash_worker_token
@@ -258,17 +259,30 @@ class WorkParallelTests(unittest.TestCase):
         store = self.store
         ident = reserve(store)
         call(store, "bind", ident, "host")
-        call(store, "configure", {"max_rework": 2}, capability_ready=True)
-        for _ in range(2):
+        # A legacy finite value remains stored but cannot limit review quality.
+        state = store.read()
+        state["policy"]["max_rework"] = 2
+        store.path.write_text(json.dumps(state), encoding="utf-8")
+        for _ in range(105):
             transition(store, ident, "submitted")
             transition(store, ident, "verifying")
             transition(store, ident, "running")
-        transition(store, ident, "submitted")
-        transition(store, ident, "verifying")
-        with self.assertRaises(WorkParallelError):
-            transition(store, ident, "running")
-        assert store.read()["leases"][ident]["rework"] == 2
+        assert store.read()["leases"][ident]["rework"] == 105
+        assert store.read()["policy"]["max_rework"] == 2
 
+
+    def test_legacy_rework_policy_is_inert_and_preserved_in_json_and_sqlite(self):
+        for limit in (-1, 0, 2, 10, 100, "legacy", None):
+            with self.subTest(limit=limit):
+                store = _make_store(self.tmp_path / str(limit))
+                state = store.read()
+                state["policy"]["max_rework"] = limit
+                store.path.write_text(json.dumps(state), encoding="utf-8")
+                self.assertEqual(limit, store.read()["policy"]["max_rework"])
+                store.migrate_storage()
+                self.assertEqual(limit, store.read()["policy"]["max_rework"])
+                with self.assertRaises(WorkParallelError):
+                    call(store, "configure", {"max_rework": 2}, capability_ready=True)
 
     def test_unlimited_rework_persists_beyond_old_counter_validation(self):
         store = self.store

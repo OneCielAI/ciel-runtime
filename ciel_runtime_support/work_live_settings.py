@@ -22,7 +22,7 @@ PARALLEL_KINDS = {
     **{key: 'boolean' for key in ('work_parallel_enabled', 'work_parallel_paused', 'work_discovery_enabled',
                                   'work_discovery_test_default_override')},
     **{key: 'number' for key in (*(f'work_parallel_p{n}_limit' for n in range(1, 6)),
-                                 'work_parallel_launches_per_minute', 'work_parallel_max_rework')},
+                                 'work_parallel_launches_per_minute')},
 }
 
 

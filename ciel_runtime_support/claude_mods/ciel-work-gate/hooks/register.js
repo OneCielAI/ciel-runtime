@@ -19,6 +19,8 @@
 // Design and rulings: docs/journal/2026/11/12/features/work-parallel-open-items/
 // blocker-3-work-fork-gate-design.md and lead-rulings-blocker3-20261113.md.
 
+import { T, setTextOverrides } from './texts.generated.js'
+
 const GATE = 'ciel-work-gate'
 // ciel-work refuses to start Work forks unless the presence probe answers this
 // exact version (tests pin both sides to the same literal).
@@ -41,7 +43,7 @@ const AUTO_NAME = /^work-auto-[0-9a-z]+-[0-9a-z]+$/
 const P0_NAME = /^work-p0-[0-9a-f]{32}$/
 const REWORK_NAME = /^work-rework-[\s\S]+-a[1-9]\d{0,2}$/
 // Tool classes (design "Tool classes for Work forks", approved by G4).
-const READ_TOOLS = new Set(['Read', 'Glob', 'Grep', 'ListAgents', 'WebFetch', 'WebSearch', 'Skill', 'ReportFindings'])
+const READ_TOOLS = new Set(['Read', 'Glob', 'Grep', 'ListAgents', 'ToolSearch', 'WebFetch', 'WebSearch', 'Skill', 'ReportFindings'])
 const FILE_WRITES = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'apply_patch'])
 const SHELLS = new Set(['Bash', 'PowerShell', 'Monitor'])
 // The worker's report path and two reads; every other router tool is denied.
@@ -196,6 +198,7 @@ async function routerJson($, tool, extra = {}) {
 async function leaseOf($, agentId) {
   const state = await routerJson($, 'work_parallel_status', { projection: 'gate', host_id: agentId })
   if (!state || typeof state.leases !== 'object' || state.leases === null) throw fault('work_parallel_status has no lease table')
+  setTextOverrides(state.managed_texts || {})
   return Object.values(state.leases).find(lease => lease?.host_id === agentId) || null
 }
 
@@ -240,9 +243,7 @@ function allow(rule) { return { verdict: 'allow', rule } }
 function deny(rule, text) {
   const hint = rule === 'target-relative' || rule === 'target-unknown' || rule === 'outside-worktree'
     ? ' Retry with an explicit absolute target inside the assigned worktree.'
-    : rule === 'pre-bind' || rule === 'state-unreadable' || rule === 'board-unreadable'
-      ? ' Read work_parallel_status before retrying; if the binding or status is still missing, message main.'
-      : ' Message main with the lease ID and this reason. Main can run work_parallel_event with event=fork_diagnose and that lease ID.'
+    : ' ' + T('mod_fork_gate_recovery')
   return { verdict: 'deny', rule, reason: DENY + text + hint }
 }
 function forkLabel(fork) {
@@ -286,14 +287,17 @@ async function decide($, tool, input, agentId, fork) {
   if (!BOUND_STATES.has(lease.state))
     return deny('lease-state', who + "'s lease " + lease.id + ' is ' + lease.state + ', so ' + tool + ' is refused.')
   if (!fileWrite) return allow('bound')
-  // Parity row 1: file writes wait while Work is planning or unreadable.
+  // Approval belongs to the bound lease's goal, not the currently displayed
+  // goal. A legacy host without goal_id retains the conservative global gate.
+  const goalRoot = typeof lease.goal_id === 'string' && lease.goal_id ? lease.goal_id : null
   let board
-  try { board = await routerJson($, 'work_status', { projection: 'phase' }) } catch (error) {
+  try { board = await routerJson($, 'work_status', { projection: 'phase', ...(goalRoot ? { root_id: goalRoot } : {}) }) } catch (error) {
     return deny('board-unreadable', 'the Work board is unreadable (' + (error?.gateFault ? error.message : 'router read failed')
       + '); ' + tool + ' is refused.')
   }
   if (board?.enabled !== false) {
-    if (board?.enabled !== true || !['planning', 'executing'].includes(board.phase))
+    if (board?.enabled !== true || !['planning', 'executing'].includes(board.phase)
+        || (goalRoot && board.root_id !== goalRoot))
       return deny('board-unreadable', 'the Work board snapshot is not valid; ' + tool + ' is refused.')
     // P0 is dispatched without plan approval; the host marks its exact lease.
     if (board.phase === 'planning' && lease.planning_write_authorized !== true)
@@ -523,7 +527,7 @@ export function register(on) {
     }
     return next(e)
   }).catch(($, e, next) => next.called ? next(e)
-    : workForks.has(e.agentId) ? { deny: DENY + 'the gate check failed; this Work fork call is refused.' } : next(e))
+    : workForks.has(e.agentId) ? { deny: DENY + 'the gate check failed; this Work fork call is refused. ' + T('mod_fork_gate_recovery') } : next(e))
 
   on('tool.check', async ($, e, next) => {
     // Presence probe (G5): a query from ciel-work, never a real call. The
@@ -539,5 +543,5 @@ export function register(on) {
     if (result.verdict === 'deny') return { decision: 'deny', reason: result.reason }
     return next(e)
   }).catch(($, e, next) => workForks.has(e.agentId)
-    ? { decision: 'deny', reason: DENY + 'the gate check failed; this Work fork call is refused.' } : next(e))
+    ? { decision: 'deny', reason: DENY + 'the gate check failed; this Work fork call is refused. ' + T('mod_fork_gate_recovery') } : next(e))
 }

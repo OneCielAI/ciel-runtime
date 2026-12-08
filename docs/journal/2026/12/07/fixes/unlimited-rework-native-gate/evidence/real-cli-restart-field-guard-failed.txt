@@ -1,0 +1,53 @@
+{
+ "success": false,
+ "checks": {
+  "fork_running_with_slot": true,
+  "fork_turn_in_flight_at_exit": true,
+  "owner_dead_after_exit": true,
+  "lease_not_orphaned_while_away": true,
+  "resume_bound_same_session": true,
+  "no_orphan_release_for_lease": true,
+  "recovery_request_reached_fork": true,
+  "same_lease_submitted": true,
+  "same_host_id": true,
+  "same_workspace": true,
+  "no_second_generation_lease": true,
+  "guard_unchanged": false
+ },
+ "guard_changed_paths": [
+  "C:\\Users\\djlov\\.claude.json"
+ ],
+ "guard_changed_fields": {
+  "C:\\Users\\djlov\\.claude.json": [
+   "promptQueueUseCount",
+   "projects"
+  ]
+ },
+ "lease_before": {
+  "id": "d238af18e93a48d4bae4f1e64b022797",
+  "scope": "claude:9856daf7-579a-4d0c-b358-4b63e051b434",
+  "item_id": "n3",
+  "state": "running",
+  "slot": true,
+  "host_id": "a54d048a0e40fe232",
+  "agent_name": "work-auto-mxdpmli2-r7169s0u73d",
+  "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-b34e32edd1c9664fc9f29e37",
+  "owner_pid": 87820,
+  "owner_identity": true
+ },
+ "lease_after": {
+  "id": "d238af18e93a48d4bae4f1e64b022797",
+  "scope": "claude:9856daf7-579a-4d0c-b358-4b63e051b434",
+  "item_id": "n3",
+  "state": "submitted",
+  "slot": false,
+  "host_id": "a54d048a0e40fe232",
+  "agent_name": "work-auto-mxdpmli2-r7169s0u73d",
+  "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-b34e32edd1c9664fc9f29e37",
+  "owner_pid": 87820,
+  "owner_identity": true
+ },
+ "orphan_lines": []
+}
+
+[exited with code 0]

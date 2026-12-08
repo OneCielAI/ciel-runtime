@@ -1,0 +1,49 @@
+{
+  "preset": {
+    "context_window": 65536,
+    "max_output_tokens": 128000,
+    "preflight_prompt_compaction": false
+  },
+  "request_guards": [
+    {
+      "preflight": false,
+      "guarded_input_budget": 8192,
+      "requested": 128000,
+      "forwarded_max_tokens": 128000,
+      "estimated_payload": 19
+    },
+    {
+      "preflight": true,
+      "guarded_input_budget": 8192,
+      "requested": 128000,
+      "forwarded_max_tokens": 61421,
+      "estimated_payload": 19
+    }
+  ],
+  "context_setup": [
+    {
+      "before": {
+        "context_window": 65536,
+        "max_output_tokens": 128000,
+        "output_tokens_explicit": null
+      },
+      "after": {
+        "context_window": 131072,
+        "max_output_tokens": 4096,
+        "output_tokens_explicit": null
+      }
+    },
+    {
+      "before": {
+        "context_window": 65536,
+        "max_output_tokens": 32000,
+        "output_tokens_explicit": true
+      },
+      "after": {
+        "context_window": 131072,
+        "max_output_tokens": 4096,
+        "output_tokens_explicit": true
+      }
+    }
+  ]
+}

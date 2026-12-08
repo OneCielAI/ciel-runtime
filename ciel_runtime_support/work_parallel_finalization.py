@@ -347,7 +347,7 @@ def _canonical_size(value):
                           sort_keys=True, separators=(",", ":")).encode("utf-8"))
 
 
-def _trim_finalized(state, size, *, now, protected):
+def _trim_finalized(state, size, *, now, protected, max_rows=None):
     """Remove the oldest finalized rows until the canonical size reaches HISTORY_TRIM_TARGET.
 
     A finalized row is history: its lease is done, its completion run archived,
@@ -365,7 +365,7 @@ def _trim_finalized(state, size, *, now, protected):
     queue = sorted((row["updated_at"], key) for key, row in reviews.items()
                    if row["state"] == "finalized" and row["updated_at"] < cutoff and key not in named)
     for _, key in queue:
-        if size <= HISTORY_TRIM_TARGET:
+        if size <= HISTORY_TRIM_TARGET and (max_rows is None or len(reviews) <= max_rows):
             break
         # The entry's own bytes plus its separator: "key":row,
         size -= _canonical_size(key) + _canonical_size(reviews.pop(key)) + 2
@@ -462,10 +462,13 @@ class WorkParallelFinalizationStore:
         require(integer(expected_version), "expected_finalization_version required")
         if self._sqlite_enabled():
             from .work_sqlite_store import change_keyed_store
+            from .work_parallel_journal_retention import archive_removed
             state, result = change_keyed_store(
                 self.path.with_name('work-parallel.db'), 'finalization', '', 'reviews', fn,
                 default_factory=empty_state, extract_meta=self._sqlite_row_meta,
                 expected_version=expected_version, validate=validate,
+                before_write=lambda db, before, after: archive_removed(
+                    self.path.with_name('work-parallel.db'), 'finalization', 'reviews', before, after, db=db),
                 conflict_message='Work finalization changed; reread')
             return copy.deepcopy(state), copy.deepcopy(result)
         with self._lock, exclusive_file_lock(self.path):
@@ -487,6 +490,8 @@ class WorkParallelFinalizationStore:
                         raw = json.dumps(state, ensure_ascii=False, allow_nan=False,
                                          sort_keys=True, separators=(",", ":")).encode("utf-8")
                 require(len(raw) <= MAX_BYTES, "finalization byte limit")
+                from .work_parallel_journal_retention import archive_removed
+                archive_removed(self.path.with_name('work-parallel.db'), 'finalization', 'reviews', before, state)
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 tmp = self.path.with_name(self.path.name + "." + uuid.uuid4().hex + ".tmp")
                 try:
@@ -516,6 +521,10 @@ class WorkParallelFinalizationStore:
         _review(row.get("lease_id"), row)
         def apply(state):
             prior = state["reviews"].get(row["lease_id"])
+            if prior is None:
+                from .work_parallel_journal_retention import archived_row
+                prior = archived_row(self.path.with_name('work-parallel.db'), 'finalization',
+                                     row['scope'], row['lease_id'])
             if prior is not None:
                 immutable = ("scope", "item_id", "root_id", "priority", "plan_version", "generation",
                              "artifact", "completion_receipt", "fingerprint", "summary", "coverage",
@@ -525,6 +534,10 @@ class WorkParallelFinalizationStore:
                 require(_same_snapshot(prior["workspace"], row["workspace"]),
                         "completion review facts changed")
                 return prior
+            if len(state["reviews"]) >= MAX_REVIEWS and self._protected_replacements is not None:
+                protected = self._protected_replacements()
+                if protected is not None:
+                    _trim_finalized(state, 0, now=stamp, protected=protected, max_rows=MAX_REVIEWS - 1)
             require(len(state["reviews"]) < MAX_REVIEWS, "finalization review bound")
             state["reviews"][row["lease_id"]] = row
             return row

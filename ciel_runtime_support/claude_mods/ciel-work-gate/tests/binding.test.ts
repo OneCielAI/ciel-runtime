@@ -31,6 +31,24 @@ test('native hooks do not admit a different bound agent', async ($, on) => {
   expect(state.elapsed()).toBe(2000)
 })
 
+test('native terminal lease refusal names exact recovery and honors managed text', async ($, on) => {
+  on('session.id', () => ({value:'terminal-test'}))
+  on('env.get', () => ({value:'isolated-test-token'}))
+  on('agent.list', () => ({value:[{id:'fork-1',type:'fork',status:'running',spawnedBy:'ciel-work',
+    name:'work-rework-lease1-a1',description:'Work test'}]}))
+  let custom = false
+  on('mcp.call', () => ({ value: { content: [{ type:'text', text:JSON.stringify({
+    leases:{lease1:{id:'lease1',host_id:'fork-1',state:'submitted'}},
+    ...(custom ? {managed_texts:{mod_fork_gate_recovery:'managed native recovery fixture'}} : {})
+  }) }] } }))
+  const denied = await $.tool.call({tool:'Bash',agentId:'fork-1',tool_use_id:'terminal',command:'fixture'})
+  expect(denied.deny).toContain('fork_diagnose')
+  expect(denied.deny).toContain('main_takeover_release')
+  custom = true
+  const managed = await $.tool.call({tool:'Bash',agentId:'fork-1',tool_use_id:'managed',command:'fixture'})
+  expect(managed.deny).toContain('managed native recovery fixture')
+})
+
 test('side investigator may call read-only Walkie lookups but never write tools or work_side_investigation', async ($, on) => {
   let ran = 0
   on('session.id', () => ({ value: 'side-test' }))

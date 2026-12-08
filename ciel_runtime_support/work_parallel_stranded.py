@@ -280,14 +280,43 @@ class WorkParallelStrandedStore:
         with self._lock, exclusive_file_lock(self.path):
             return self._read()
 
+    def _trim_terminal(self, state, *, max_rows=None, touched=()):
+        """Only settled history may leave active authority; bodies are archived on commit."""
+        from .work_parallel_journal_retention import replacement_references, republishable_sources
+        sources = republishable_sources(self.path)
+        if sources is None:
+            return
+        protected = replacement_references(self.path.with_name('work-parallel-finalization.json'),
+                                           'finalization', 'reviews')
+        if protected is None:
+            return
+        protected |= {row['replacement_lease_id'] for row in state['rows'].values()
+                      if row['replacement_lease_id']}
+        candidates = sorted((row['updated_at'], key) for key, row in state['rows'].items()
+                            if row['state'] in ('done', 'superseded') and key not in protected
+                            and key not in touched and key not in sources
+                            and row['wake']['state'] in ('pending', 'failed', 'acknowledged')
+                            and row['launch']['state'] in ('none', 'bound', 'spawn_denied')
+                            and (row['legacy_review_removed'] is None
+                                 or row['legacy_review_removed']['state'] == 'removed'))
+        from .work_parallel_finalization import _canonical_size
+        size = _canonical_size(state)
+        for _, key in candidates:
+            if size <= MAX_BYTES * 3 // 4 and (max_rows is None or len(state['rows']) <= max_rows):
+                break
+            size -= _canonical_size(key) + _canonical_size(state['rows'].pop(key)) + 2
+
     def _change(self, fn, expected_version):
         require(integer(expected_version), "expected_stranded_version required")
         if self._sqlite_enabled():
             from .work_sqlite_store import change_keyed_store
+            from .work_parallel_journal_retention import archive_removed
             state, result = change_keyed_store(
                 self.path.with_name('work-parallel.db'), 'stranded', '', 'rows', fn,
                 default_factory=empty_state, extract_meta=self._sqlite_row_meta,
                 expected_version=expected_version, validate=validate,
+                before_write=lambda db, before, after: archive_removed(
+                    self.path.with_name('work-parallel.db'), 'stranded', 'rows', before, after, db=db),
                 conflict_message='Work stranded state changed; reread')
             return copy.deepcopy(state), copy.deepcopy(result)
         with self._lock, exclusive_file_lock(self.path):
@@ -301,7 +330,15 @@ class WorkParallelStrandedStore:
                 validate(state)
                 raw = json.dumps(state, ensure_ascii=False, allow_nan=False,
                                  sort_keys=True, separators=(",", ":")).encode("utf-8")
+                if len(raw) > MAX_BYTES:
+                    self._trim_terminal(state, touched={key for key, value in state['rows'].items()
+                                                        if before['rows'].get(key) != value})
+                    validate(state)
+                    raw = json.dumps(state, ensure_ascii=False, allow_nan=False,
+                                     sort_keys=True, separators=(',', ':')).encode('utf-8')
                 require(len(raw) <= MAX_BYTES, "stranded byte limit")
+                from .work_parallel_journal_retention import archive_removed
+                archive_removed(self.path.with_name('work-parallel.db'), 'stranded', 'rows', before, state)
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 tmp = self.path.with_name(self.path.name + "." + uuid.uuid4().hex + ".tmp")
                 try:
@@ -338,6 +375,10 @@ class WorkParallelStrandedStore:
         _row(row.get("lease_id"), row)
         def apply(state):
             prior = state["rows"].get(row["lease_id"])
+            if prior is None:
+                from .work_parallel_journal_retention import archived_row
+                prior = archived_row(self.path.with_name('work-parallel.db'), 'stranded',
+                                     row['scope'], row['lease_id'])
             if prior is not None:
                 immutable = ("scope", "item_id", "root_id", "priority", "plan_version", "generation",
                              "kind", "reason", "artifact", "completion_receipt", "fingerprint", "summary",
@@ -345,6 +386,8 @@ class WorkParallelStrandedStore:
                              "known_lease_ids", "capture_ledger_version")
                 require(all(prior[key] == row[key] for key in immutable), "stranded facts changed")
                 return prior
+            if len(state['rows']) >= MAX_ROWS:
+                self._trim_terminal(state, max_rows=MAX_ROWS - 1)
             require(len(state["rows"]) < MAX_ROWS, "stranded row bound")
             state["rows"][row["lease_id"]] = row
             return row

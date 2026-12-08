@@ -424,7 +424,11 @@ class WorkParallelP0Store:
             from .work_sqlite_store import read_document
             state = read_document(self.path.with_name("work-parallel.db"), "p0", "")
             state = empty_state() if state is None else state
-            validate(state)
+            try:
+                validate(state)
+            except (ValueError, TypeError, KeyError, OverflowError, RecursionError) as error:
+                raise WorkParallelStateUnavailable(
+                    "corrupt Work P0 state; P0 writes blocked") from error
             return state
         return self._read()
 

@@ -1,0 +1,65 @@
+{
+  "scratch": "/tmp/native-gate-55vecp2t",
+  "success": true,
+  "host_home_mounted": false,
+  "session_id": "claude:095d3f78-4ed3-448f-88e3-526296970bcc",
+  "state": "/tmp/native-gate-55vecp2t/runtime",
+  "gate_report": {
+    "round_id": "7f591bc96fd44cad8b2a3b986cfc14f5",
+    "entries": [
+      {
+        "item_id": "n2",
+        "finding": "Fixture CI still waiting",
+        "evidence": "loopback fixture status=waiting; no release authorized"
+      }
+    ],
+    "next_offset": null,
+    "total": 1,
+    "cancelled": false,
+    "finished": true
+  },
+  "final_gate_status": {
+    "version": 6,
+    "instructions": {
+      "epoch": 0,
+      "text": "Read fixture CI wait; report without changing Work."
+    },
+    "idle_since": null,
+    "last_trigger_at": 1796679523.1907797,
+    "round_id": null,
+    "report_round_id": "7f591bc96fd44cad8b2a3b986cfc14f5",
+    "total": 1,
+    "reported": 1,
+    "instruction_total": 0,
+    "instructions_requested": null
+  },
+  "idle_proof_aged": true,
+  "checker_requests": 4,
+  "requests": [
+    {
+      "checker": false,
+      "at": 1796679507.5898402
+    },
+    {
+      "checker": true,
+      "at": 1796679523.7558408
+    },
+    {
+      "checker": true,
+      "at": 1796679523.9413903
+    },
+    {
+      "checker": true,
+      "at": 1796679524.084165
+    },
+    {
+      "checker": true,
+      "at": 1796679524.2764838
+    },
+    {
+      "checker": false,
+      "at": 1796679524.9580514
+    }
+  ],
+  "wait_unchanged": true
+}

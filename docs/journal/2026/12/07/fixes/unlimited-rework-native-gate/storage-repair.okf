@@ -1,0 +1,116 @@
+---
+type: verification
+title: Storage repair candidate execution
+description: Isolated evidence for candidates 4, 5, 6, 7 projection, 11, 12 and 13, with unresolved repair gaps kept explicit.
+timestamp: 2026-12-07
+tags: [work, storage, recovery, blockers]
+---
+
+# Scope and safety
+
+Assigned candidates 4, 5, 6, 7 (projection omission only), 11, 12, 13. All fixtures were temporary. No live router/session restart, live credentials, operational configuration access, commit, push, automatic reset, deletion of user state, relaxed validation or ownership/approval bypass. Existing other-agent diffs were preserved.
+
+This is partial remediation, not completion of every storage recovery candidate. In particular, failed-state classification and inspection are not corrupt-state repair.
+
+# RED
+
+Executed before source edits, after correcting the board fixture to materialize legacy JSON before migration:
+
+`PYTHONIOENCODING=utf-8 python scripts/run_test_group.py unit --only test_work_storage_repair.py`
+
+Actual output: `Ran 7 tests in 0.113s`, `FAILED (errors=4)`.
+
+- Invalid SQLite board phase escaped as WorkPlanError instead of WorkStateUnavailable.
+- Invalid SQLite board metadata JSON escaped as JSONDecodeError.
+- unavailable diagnostic omitted observed.cause (KeyError).
+- wait-boost unavailable projection omitted unavailable/recovery_tools (KeyError).
+
+After adding key guidance regression, actual output: `Ran 9 tests in 0.236s`, `FAILED (failures=1)`: key recovery classified as work_guard_refused, not the specific recovery family.
+
+# Candidate results
+
+## 4 — Invalid SQLite board node
+
+- Reproduction: invalid board metadata, invalid raw JSON and an invalid work_records node each reject board access. Source metadata/row bodies are retained; SQLite physical quick_check still reports ok for a semantically invalid node.
+- Judgment: fail-closed validation is correct; escaping typed unavailable classification was a defect.
+- Change: WorkPlanStore._read_sqlite wraps stored decoding/normalization failures in WorkStateUnavailable. Existing WorkParallelConflict busy retries are re-raised unchanged. Reads do not quarantine, initialize or overwrite SQLite.
+- Executed recovery: no corrupt-node repair action exists. Inspection actions execute but are not repair.
+- Unresolved: conversation-scoped non-destructive validated node recovery, monotonic version floor and approval/receipt safety remain required. No GREEN repair claim.
+
+## 5 — Invalid lineage / two populated boards
+
+- Reproduction: invalid work-lineage.json blocks canonical resolution without changing its bytes. With a native-parent observation fixture, two version-1 boards raise the explicit two-saved-boards refusal, preserving both exact files.
+- Judgment: refusing an unproved lineage/merge is an intentional ownership guard; absence of an explicit operator recovery remains a blocker.
+- Change: none; no implicit selection, merge, alias removal or authority override was added.
+- Executed recovery: none.
+- Unresolved: authenticated and explicitly selected lineage recovery that preserves both original boards and their version/approval history.
+
+## 6 — Invalid operator intent
+
+- Reproduction: one malformed prepared intent makes view({}) raise WorkStateUnavailable; original bytes remain exact.
+- Judgment: whole-document validation prevents corrupt or unknown-outcome receipts from being silently dropped. That guard is intentional. Lack of a safe record repair path remains a blocker.
+- Change: none; no receipt deletion/release or validation weakening.
+- Executed recovery: none.
+- Unresolved: scoped verified repair retaining unknown-outcome/replay fences and exact corrupt evidence.
+
+## 7 — Wait-boost projection omission
+
+- Reproduction: WaitBoostStateUnavailable previously returned only eligible=false/reason=unavailable, losing actionable storage inspection metadata.
+- Change: unavailable=true, bounded allowlisted cause, managed diagnostic and registered work_storage inspection actions survive menu/web/REST/ctl projection. ordinary_allowed remains false. Arbitrary nested diagnostics, tools and unallowlisted causes from a supplied mapping are discarded rather than leaked.
+- Executed recovery action: every advertised integrity/status action executes against isolated WorkStorageApplication roots; all four surface projections remain identical and secret-free.
+- Result: projection omission GREEN. Corrupt wait state repair is outside this assignment and not claimed.
+- Separate observed UI mismatch relayed to lead: renderWaitBoost still says ordinary order applies and ignores diagnostic actions. No UI edits or UI screenshots were made by this worker.
+
+## 11 — Corrupt shared database
+
+- Reproduction: invalid work-state.db makes is_sqlite_authoritative fail closed with WorkParallelStateUnavailable before any store can select authority; exact original bytes stay unchanged.
+- Judgment: fail-closed authority is intentional; restoring a whole stale DB could roll back prepared/committed receipts and approvals, so a blind generic restore would violate the required safety guards.
+- Change: none to authority or DB restoration.
+- Executed recovery: none. Existing integrity/status inspect, and for a physically corrupt DB can themselves fail; neither is a restore action.
+- Unresolved: verified offline DB recovery with full original DB/WAL/SHM preservation, writer fencing, replay/approval safeguards and version floors. No GREEN repair claim.
+
+## 12 — Shared assignment key
+
+- Reproduction: key absent with both P0 and wait dependencies returns recovery_required/missing, never creates a replacement. This is the correct guard.
+- Change: specific assignment_key diagnostic family with new managed reason/recovery registry keys. Guidance identifies the actual offline `ciel-runtime backup verify` and `backup restore --dry-run --key-file` commands, requires original encrypted key and operator confirmation, names whole-snapshot impact and forbids force/no-safety shortcuts.
+- Executed recovery: isolated backup CLI creates encrypted fixture snapshot, verifies it, dry-runs restore (key remains absent), executes restore with default safety snapshot, then both dependency paths report ready with the exact original key. No real credential is used. Existing different key refuses overwrite and stays exact. Windows private DACL restoration is executed in this environment.
+- Result: missing key + verified original snapshot path GREEN.
+- Unresolved: existing invalid_bytes/acl_invalid/unreadable key, missing original encrypted backup, or whole-snapshot rollback constraints do not have a newly supplied automated recovery. Existing-key refusal remains intentional; no all-reasons recovery claim.
+
+## 13 — Bounded useful unavailable cause
+
+- Reproduction: original exception type cause was omitted entirely.
+- Change: observed.cause is derived only from bounded exception-chain types: sqlite_unreadable, permission_denied, file_missing, invalid_encoding, io_unavailable, stored_validation_failed, state_unavailable. No str(exception), path, stored body, credential or arbitrary custom diagnostic is forwarded for unavailable errors. Existing fixed first-line message and registered inspection actions remain unchanged.
+- Executed action: actual advertised storage integrity/status calls run in temporary roots; SECRET fixture substrings never appear in public diagnostics. Invalid board metadata, node and raw JSON now consistently classify as unavailable.
+- Result: bounded safe-cause omission GREEN; this does not repair unreadable data.
+
+# Final GREEN verification
+
+Command:
+
+`PYTHONIOENCODING=utf-8 python scripts/run_test_group.py unit --only test_work_storage_repair.py --only test_work_state_unavailable.py --only test_work_guard_diagnostics.py --only test_session_backup.py --only test_work_plan_store.py --only test_wait_boost_pytest_bridge.py`
+
+Actual output retained in [storage-repair-tests.txt](evidence/storage-repair-tests.txt):
+
+```text
+Running unit test group (6 files)
+Ran 118 tests in 39.327s
+OK
+```
+
+Test runner isolates config under TEMP and sets CIEL_RUNTIME_TEST_ISOLATED=1. Tests use temporary storage/config paths. This is storage/CLI-level execution; captured command output plus effect assertions are the evidence. No screenshot is claimed for backend/CLI changes.
+
+`python -m ruff check` against the six explicitly listed owned source/test files reports `All checks passed!` (no --fix used). `git diff --check` for those scoped files and py_compile succeeded (existing CRLF conversion warnings only). The strict OKF checker with PYTHONIOENCODING=utf-8 reports conformant/no issues for the containing bundle; its v0.1 scan covers .md concepts/index/log, so this requested .okf journal additionally carries an explicit non-empty type frontmatter.
+
+# Changed files owned by this worker
+
+- ciel_runtime_support/work_plan_store.py — typed SQLite board validation failures; busy conflict preserved.
+- ciel_runtime_support/work_guard_diagnostics.py — bounded unavailable cause and assignment-key classification.
+- ciel_runtime_support/work_parallel_projection.py — wait unavailable signal/cause (preexisting unrelated projection diff retained).
+- ciel_runtime_support/work_wait_surfaces.py — allowlisted unavailable projection/actions.
+- ciel_runtime_support/work_texts.py — two new assignment-key managed strings (other-agent text additions retained).
+- tests/test_work_storage_repair.py — 13 isolated regressions and actual backup CLI recovery.
+
+# Open blockers
+
+4 node repair; 5 authenticated lineage/two-board recovery; 6 safe corrupt receipt repair; 11 corrupt shared DB recovery; 12 existing invalid key/no verified original backup; 7 corrupt wait data repair and separate web rendering issue. These were not waived and are not marked fixed by the passing test bundle.

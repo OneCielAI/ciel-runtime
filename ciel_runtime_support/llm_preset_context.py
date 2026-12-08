@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import re
 from typing import Any, Callable, Mapping
 
-from .architecture import ProviderContextPolicy
+from .architecture import ProviderConfigurationPolicy, ProviderContextPolicy
 from . import llm_presets
 from .llm_presets import PresetIdentityPolicy
 
@@ -69,6 +69,7 @@ class LlmPresetMutationPorts:
     apply_ollama_option: Callable[..., list[str]]
     apply_provider_option: Callable[..., list[str]]
     ollama_options: Callable[[dict[str, Any]], dict[str, Any]]
+    configuration_policy: Callable[[str, dict[str, Any]], ProviderConfigurationPolicy]
 
 
 @dataclass(frozen=True, slots=True)
@@ -249,6 +250,7 @@ Apply the ciel-runtime live LLM preset `{preset_id}` ({description}) to this rou
                     apply_ollama_option=self.mutation.apply_ollama_option,
                     apply_provider_option=self.mutation.apply_provider_option,
                     ollama_extra_options=self.mutation.ollama_options,
+                    configuration_policy=self.mutation.configuration_policy,
                 ),
             ),
         )

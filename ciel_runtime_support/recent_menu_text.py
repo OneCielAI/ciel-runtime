@@ -66,7 +66,6 @@ TEXT = {
     "work_discovery_file_path": ("Discovery instruction file (empty clears)", "탐색 지시 파일 (빈 값으로 해제)", "検索指示ファイル（空欄で解除）", "查找指令文件（留空清除）"),
     "work_discovery_instruction": ("Discovery instruction (also via SSE)", "탐색 지시 (SSE에서도 주입)", "検索指示（SSE でも注入）", "查找指令（也通过 SSE 注入）"),
     "work_parallel_launches_per_minute": ("Work launches per minute", "Work 분당 시작 한도", "Work 毎分起動上限", "Work 每分钟启动上限"),
-    "work_parallel_max_rework": ("Work rework limit", "Work 자동 재처리 한도", "Work 再処理上限", "Work 自动返工上限"),
     "work_parallel_unavailable": ("Work parallel state unavailable — automatic execution held", "Work 병렬 실행 상태 오류 — 자동 실행 보류", "Work 並列状態を取得できません — 自動実行を保留", "无法读取 Work 并行状态 — 暂停自动执行"),
     "work_parallel_saved": ("Applies to new work; existing workers are not terminated.", "신규 작업부터 반영합니다. 기존 실행은 강제 종료하지 않습니다.", "新しい作業に適用します。既存の実行は強制終了しません。", "对新任务生效，不会终止现有任务。"),
     "work_parallel_unknown": ("Unknown Work parallel option", "알 수 없는 Work 병렬 실행 옵션", "不明な Work 並列オプション", "未知的 Work 并行选项"),

@@ -456,6 +456,14 @@ class SideIntakeInbox:
         key = hashlib.sha256(event_key.encode()).hexdigest()
         digest = hashlib.sha256(text.encode()).hexdigest()
         with exclusive_file_lock(self._event_path('locks', key)):
+            from .side_corrupt_recovery import fenced
+            if ((fenced(self, key) or key in self.quarantined_keys())
+                    and not self._exists_file(self._event_path('pending', key))
+                    and not self._exists_file(self._event_path('receipts', key))):
+                # Corrupt-state recovery preserves a replay fence even though
+                # the original cannot be decoded to compare its content.
+                return {'receipt_id': key, 'accepted': True, 'duplicate': True, 'stage': 'quarantined',
+                        'item_id': None, 'execution_approved': False, 'external_ack': 'not_applicable'}
             existing = self._load(key)
             if existing is None and self._sqlite_enabled():
                 # A retained completed receipt was archived; its compact

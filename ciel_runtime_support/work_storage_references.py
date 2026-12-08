@@ -13,6 +13,25 @@ from . import work_sqlite_store as storage
 from .work_parallel_primitives import WorkParallelStateUnavailable
 
 
+# Only these per-store markers retire the corresponding legacy authority.
+# Unknown files remain fail-closed rather than guessing a store from its name.
+_DEVICE_LEGACY_STORES = {
+    'work-parallel-finalization.json': 'finalization',
+    'work-parallel-stranded-v1.json': 'stranded',
+    'work-parallel-coordination.json': 'coordination',
+    'work-parallel-p0.json': 'p0',
+    'work-parallel-recovery-v1.json': 'recovery',
+    'work-parallel-native.json': 'native',
+    'work-parallel-attachments-v1.json': 'attachments',
+    'work-parallel-failures-v1.json': 'failures',
+    'work-parallel-workspace-failures-v1.json': 'workspace_failures',
+    'work-parallel-gate-presence-v1.json': 'gate_presence',
+    'work-parallel-wait-boost-v1.json': 'wait_boost',
+    'work-parallel-p0-outcomes.json': 'p0_outcomes',
+    'work-parallel-review-delivery.json': 'review_delivery',
+}
+
+
 def _strings(value, found):
     if isinstance(value, str):
         found.add(value)
@@ -44,6 +63,13 @@ def archive_dependencies(db, *, config_dir=None, workspace_dir=None):
         from .work_parallel import read_raw_json, MISSING_FILE
         # These legacy files are authority until their own migration flips.
         for path in Path(config_dir).glob('work-parallel*.json'):
+            store = _DEVICE_LEGACY_STORES.get(path.name)
+            if store and storage._table_exists(db, 'work_storage_meta'):
+                authoritative = db.execute(
+                    'SELECT 1 FROM work_storage_meta WHERE key=? AND value=?',
+                    ('store_sqlite:' + store, '1')).fetchone()
+                if authoritative:
+                    continue  # SQLite references were scanned above, in this transaction.
             value = read_raw_json(path)
             if value is MISSING_FILE:
                 continue

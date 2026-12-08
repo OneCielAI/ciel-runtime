@@ -468,7 +468,10 @@ def migrate(inbox, *, writers_quiesced=False):
                 if relative == 'inbox.json' or relative.startswith('locks/') or relative.endswith('.lock.json'):
                     continue
                 valid = (_receipt_key(relative) or relative in AUXILIARY_NAMES
-                         or relative.startswith(('sources/', 'ack-pending/', 'priority/')))
+                         or relative.startswith(('sources/', 'ack-pending/', 'priority/'))
+                         or (relative.startswith('corrupt-fences/') and relative.count('/') == 1
+                             and len(path.stem) == 64
+                             and all(ch in '0123456789abcdef' for ch in path.stem)))
                 if not valid:
                     raise WorkPlanError('migration_blocked: unrecognized Side state file ' + relative)
                 raw = path.read_bytes()

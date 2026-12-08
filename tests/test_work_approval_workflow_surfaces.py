@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 from ciel_runtime_support import work_workflow as wf
+from ciel_runtime_support import work_plan_tree as tree
 from ciel_runtime_support.work_ctl import CtlError, WorkCtl
 from ciel_runtime_support.work_workflow_prompts import DEFAULTS, render
 from ciel_runtime_support.work_workflow_tools import delegated_event, delegations_due, dispatch, status
@@ -91,6 +92,48 @@ class SurfaceTests(WorkflowCase):
         audit = self.ctl.get(self.identity, '/ca/work/api/v1/audit')
         commands = [row.get('command') for row in audit.get('events') or []]
         self.assertIn('workflow_resolve', commands)
+
+    def test_terminal_reopen_is_available_on_mcp_rest_ctl_and_menu(self):
+        from unittest.mock import patch
+        from ciel_runtime_support import work_workflow_menu as menu
+        for surface in ('mcp', 'rest', 'ctl', 'menu'):
+            with self.subTest(surface=surface):
+                root = self.create(message_id=str(9400 + len(self.store.read()['nodes'])))
+                self.submit(root)
+                self.register(root, 1, message_id=str(9500 + len(self.store.read()['nodes'])))
+                old = json.loads(json.dumps(wf.record(self.store.read(), root)))
+                self.main('work_workflow_resolve', {'root_id': root, 'action': 'cancel'})
+                if surface == 'mcp':
+                    self.main('work_workflow_resolve', {'root_id': root, 'action': 'reopen'})
+                elif surface == 'rest':
+                    self.ctl.post(self.identity, 'workflow-resolve', {'root_id': root, 'action': 'reopen'}, None)
+                elif surface == 'ctl':
+                    with self.assertRaises(CtlError):
+                        self.ctl.act('workflow-resolve', self.identity, self.args(key=root, value='reopen'))
+                    self.ctl.act('workflow-resolve', self.identity, self.args(key=root, value='reopen', confirm=True))
+                else:
+                    with patch.object(menu, 'goals', return_value=[{'root_id': root, 'title': 'fixture',
+                                          'state': 'cancelled', 'session': self.identity}]), \
+                         patch.object(menu, '_ctl', return_value=self.ctl):
+                        choices = menu.action_choices(lambda: self.config)
+                        chosen = next(value for _, value in choices if json.loads(value)['action'] == 'reopen')
+                        with patch.object(self.ctl, 'require_session', return_value=self.identity):
+                            menu.apply(lambda: self.config, self.saved.append, menu.ACTIONS_KEY, chosen)
+                row = wf.record(self.store.read(), root)
+                self.assertEqual('proposal_due', row['state'])
+                self.assertEqual(old['approval_request'], row['reopened_cycles'][-1]['approval_request'])
+                self.assertIsNone(row['approval_request'])
+                self.assertEqual('planning', tree.root_phase(self.store.read(), root))
+
+    def test_fork_gate_reads_the_effective_recovery_text(self):
+        from ciel_runtime_support.work_workflow_prompts import set_prompt, fingerprint
+        from ciel_runtime_support.work_texts import TEXTS
+        custom = 'custom recovery, no authority granted'
+        set_prompt(self.root, 'mod_fork_gate_recovery', custom, fingerprint(TEXTS['mod_fork_gate_recovery']))
+        view = self.call('work_parallel_status', {'projection': 'gate'})
+        self.assertEqual({'mod_fork_gate_recovery': custom}, view['managed_texts'])
+        ordinary = self.main('work_parallel_status', {'projection': 'gate'})
+        self.assertNotIn('managed_texts', ordinary)
 
     def test_settings_on_every_surface(self):
         from ciel_runtime_support.work_live_settings import settings

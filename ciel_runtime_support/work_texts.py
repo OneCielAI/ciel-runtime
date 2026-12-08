@@ -11,28 +11,31 @@ from __future__ import annotations
 import json
 
 TEXTS: dict[str, str] = {
+    'launch_probe_timeout_recovery': 'The model-list probe timed out; endpoint validity is inconclusive. Retry the launch after checking provider availability and model-list response latency. Do not change the Base URL based on this timeout alone.',
     'guard_version_reason': '다른 요청이 먼저 상태를 변경했습니다. 현재 버전을 다시 읽기 전에는 덮어쓰지 않습니다.',
     'guard_version_recovery': 'work_status 또는 work_parallel_status로 최신 버전을 읽고 변경이 여전히 필요한지 확인한 뒤 새 expected_version으로 재시도하십시오.',
     'guard_busy_reason': '저장소 쓰기 잠금 또는 SQLite 트랜잭션이 진행 중입니다. 이 요청은 상태를 변경하지 못했습니다.',
     'guard_busy_recovery': '잠시 뒤 최신 상태를 다시 읽고 재시도하십시오. 반복되면 라우터 로그와 잠금 소유 프로세스를 확인하십시오. 잠금 파일을 임의로 지우지 마십시오.',
     'guard_workspace_reason': '완료 영수증의 작업트리와 현재 관측이 일치하지 않습니다. 결과는 보존돼 있습니다.',
     'guard_workspace_recovery': 'work_parallel_event(event=fork_diagnose, lease_id=대상리스)로 정확한 상태와 다음 복구 이벤트를 조회하십시오. 그 응답의 버전·세대·영수증 인자를 사용하고 상태나 영수증 파일을 직접 편집하지 마십시오.',
+    'guard_assignment_key_reason': 'P0·released-wait가 공유하는 assignment key를 읽지 못했습니다. 미결 assignment가 있을 때 새 키를 생성하거나 회전하지 않습니다.',
+    'guard_assignment_key_recovery': 'work_parallel_status로 key 상태와 의존성을 확인하십시오. 키가 missing이고 같은 workspace의 원래 키가 암호화 백업에 있을 때만 해당 workspace의 모든 writer를 정상 종료하고 로컬 ciel-runtime backup verify ID --target DIR, ciel-runtime backup restore ID --target DIR --dry-run --key-file FILE로 백업과 복원 범위를 먼저 검증한 뒤 사용자 확인을 받아 같은 restore를 dry-run 없이 실행하십시오. 이는 전체 스냅샷 복원이므로 영향 범위를 반드시 확인하며 --force 또는 --no-safety로 보호를 우회하지 마십시오. 키가 존재하지만 invalid_bytes·acl_invalid·unreadable이면 기존 값은 덮어쓰지 않고 복원이 거절됩니다. 원본을 보존한 채 원래 키와 권한을 운영자가 확인하기 전에는 재개하지 마십시오. 검증된 원래 키가 없으면 안전한 자동 복구는 제공되지 않습니다.',
     'guard_unavailable_reason': '저장소를 읽거나 검증하지 못했습니다. 상태를 비어 있다고 간주하거나 원본을 덮어쓰지 않습니다.',
     'guard_unavailable_recovery': 'work_storage(action=integrity,target=all)로 DB 무결성을, work_storage(action=status,target=all)로 DB/WAL/백업 상태를 확인하십시오. 해당 라우터의 오류 로그를 점검하고 검증된 백업으로만 복구하며 상태 파일 삭제로 초기화하지 마십시오.',
     'guard_migration_reason': 'SQLite 전환 조건이 확인되지 않았습니다. 원본 JSON은 그대로 보존되며 혼합 쓰기를 막기 위해 전환하지 않았습니다.',
     'guard_migration_recovery': 'work_storage(action=migration-preview)로 blocked_by_live_routers의 라우터 인스턴스·PID를 확인하고 그 라우터들을 정상 종료한 뒤 같은 마이그레이션을 다시 실행하십시오. work_storage(action=integrity,target=all)로 무결성을 확인하고, 원본 JSON을 지우거나 DB 행을 직접 편집하지 마십시오.',
     'guard_storage_reason': '저장소 관리 요청이 실행 전에 거절됐습니다. DB와 보존 정책은 바뀌지 않았습니다.',
-    'guard_storage_recovery': '첫 줄의 조건을 고치십시오. 읽기: work_storage(action=archives)로 이 대화의 archive_id와 그 기록이 있는 target(workspace 또는 device)을 확인한 뒤 archive-get을 다시 실행합니다. 쓰기(maintenance-apply, policy-update, checkpoint, reclaim, backup, migration-apply)는 work_storage(action=status 또는 maintenance-preview)로 대상과 예상 효과를 먼저 확인한 뒤 confirmed=true(ctl: --confirm)로 다시 실행합니다. 정책 값은 첫 줄의 허용 범위 안의 정수로, target은 workspace·device·all 중 하나로 지정하십시오.',
+    'guard_storage_recovery': '첫 줄의 조건을 고치십시오. 읽기: work_storage(action=archives)로 이 대화의 archive_id와 그 기록이 있는 target(workspace 또는 device)을 확인한 뒤 archive-get을 다시 실행합니다. 쓰기(maintenance-apply, policy-update, checkpoint, reclaim, backup, migration-apply)는 work_storage(action=status 또는 maintenance-preview)로 대상과 예상 효과를 먼저 확인한 뒤 confirmed=true(ctl: --confirm)로 다시 실행합니다. 제한 복구는 target=workspace의 repair-preview(options.store_name=operator_intents, record_key=정확한운영ID 또는 store_name=boards, record_key=metadata)로 검증합니다. 적용은 모든 라우터를 정상 종료한 오프라인 prelaunch Storage Edit에서만 가능하며 options.scope_key=대화폴더해시와 미리보기 expected_digest를 포함한 repair-apply JSON 앞에 confirm:을 붙입니다. operator source 외 효과·unknown outcome·승인·다른 손상 필드는 재구성하지 않습니다. 정책 값은 첫 줄의 허용 범위 안의 정수로, target은 workspace·device·all 중 하나로 지정하십시오.',
     'guard_capacity_reason': '저장소 또는 보드의 용량·개수 상한에 도달했습니다. 기존 데이터를 임의로 버리지 않기 위해 이 쓰기를 멈췄습니다.',
-    'guard_capacity_recovery': 'work_storage(action=status,target=all)로 DB·보관 크기를, work_storage(action=maintenance-preview)로 완료 이력 정리 대상을 확인한 뒤 confirmed=true로 maintenance-apply 또는 reclaim을 실행하십시오. 보드 항목·미결 운영 영수증이 가득 찼으면 work_status 또는 Audit 탭(operation-reconcile/release)으로 정리한 뒤 재시도하십시오.',
+    'guard_capacity_recovery': 'work_storage(action=status,target=all)로 상태를 확인하십시오. finalization/stranded byte limit이면 work_storage(action=migration-preview)로 전환 조건을 확인하고 표시된 라우터들을 정상 종료한 뒤 로컬 저장소 메뉴에서 migration-apply를 확인 실행하십시오. 원본 JSON은 보존됩니다. finalization review bound 또는 stranded row bound이면 work_parallel_status의 미결 리뷰·재작업을 정상 처리한 뒤 재시도하십시오. finalization의 종료 이력도 최근 24시간은 재전송 보호돼 즉시 공간이 나지 않을 수 있습니다. 보호 기간이 지나거나 다른 정리 가능 이력이 생긴 뒤 재시도하십시오. 종료 이력은 새 접수 시 원본 그대로 archive되지만 pending·replacement 참조·불확실한 전송은 지우지 않습니다. maintenance-preview 후 confirmed=true의 maintenance-apply 또는 reclaim은 보관 이력·DB 공간용이며 미결 저널 상한을 해제하지 않습니다. 보드·운영 영수증 상한은 work_status 또는 Audit 탭(operation-reconcile/release)에서 정상 정리한 뒤 재시도하십시오.',
     'guard_permission_reason': '현재 호출 주체의 역할 또는 대화 범위가 이 작업 권한과 일치하지 않습니다. 권한·소유권 가드는 우회할 수 없습니다.',
     'guard_permission_recovery': 'work_status로 현재 대화와 역할을 확인하십시오. 워커 포크는 메인·호스트 전용 도구를 재시도하지 말고 work_parallel_report로 상태를 보고하거나 메인에 요청하십시오. 다른 대화의 리스·보관 기록은 해당 대화에서만 조작할 수 있습니다.',
-    'guard_work_mode_reason': 'Work 모드 또는 사이드 처리가 꺼져 있어 상태 변경이 거절됐습니다.',
+    'guard_work_mode_reason': 'Work 모드가 꺼져 있어 상태 변경이 거절됐습니다.',
     'guard_work_mode_recovery': 'work_status로 현재 활성화 상태를 확인하십시오. 사용자가 Work 모드를 켜 달라고 요청한 경우에만 work_mode_set(enabled=true) 또는 메뉴 설정으로 켠 뒤 재시도하십시오. 임의로 켜지 마십시오.',
     'guard_side_reason': '사이드 접수·핸드오프·아웃박스 또는 코드 읽기 전제조건이 맞지 않습니다. 기존 영수증과 보드는 보존됐습니다.',
-    'guard_side_recovery': '첫 줄의 누락·불일치 조건을 확인하고 work_status(코디네이터는 work_side_status 포함)로 최신 영수증·대기·버전을 다시 읽은 뒤 올바른 인자로 재시도하십시오. 이미 확정된 아웃박스나 클레임은 덮어쓰지 마십시오.',
+    'guard_side_recovery': '첫 줄의 누락·불일치 조건을 확인하고 work_status(코디네이터는 work_side_status 포함)로 최신 영수증·대기·버전을 다시 읽은 뒤 올바른 인자로 재시도하십시오. side processing is disabled이면 work_live_settings로 work_side_intake_enabled를 확인하고 사용자가 사이드 활성화를 요청한 경우에만 같은 도구에 key=work_side_intake_enabled,value=on으로 켜십시오. Work 모드 스위치와는 별개이며 임의로 켜지 마십시오. 이미 확정된 아웃박스나 클레임은 덮어쓰지 마십시오.',
     'guard_refused_reason': '요청에 필요한 현재 상태 조건이 충족되지 않았습니다. 원래 오류의 조건을 먼저 확인하십시오.',
-    'guard_refused_recovery': 'work_status 또는 work_parallel_status에서 현재 단계·승인·대기·리스·버전을 확인하십시오. 리스 복구가 필요하면 fork_diagnose가 제시한 다음 액션과 필수 인자를 따르십시오. 이 안내는 실행 승인이 아닙니다.',
+    'guard_refused_recovery': 'work_status 또는 work_parallel_status에서 현재 단계·승인·대기·리스·버전을 확인하십시오. 리스 복구는 메인이 work_parallel_event(event=fork_diagnose,lease_id=대상리스)를 호출하고 응답의 다음 액션과 필수 인자를 따릅니다. 이 안내는 실행 승인이 아닙니다.',
     'side_source_registered_memo': 'Work 보드에 {item_id} 항목으로 등록했습니다. 업무 자체의 완료를 뜻하지 않습니다.',
     # 166788 H1: the decision a side actor made but the host did not commit,
     # because the Walkie ACK could not be verified after one re-check. Main
@@ -62,6 +65,27 @@ TEXTS: dict[str, str] = {
         '(answer+status|info, clarify+clarify, create|update|prioritize+request), 이벤트 종류(message.approved 등)나 review·choice·decision을 넣지 마십시오. '
         'Work 직접 변경, 업무 실행·승인, 본답변은 하지 마십시오.\n'
         '단순히 Work 보드 큐 상태만 묻는 질문은 예외입니다: work_status로 읽기 전용 조회 후 확인한 상태만 직접 답변할 수 있습니다(action=answer, kind=status).'),
+    'mod_board_recovery': (
+        "Read /work-mode status or work_status. If storage is unreadable, inspect "
+        "work_storage(action=integrity,target=all) and work_storage(action=status,target=all); "
+        "preserve the original data and restore only a verified backup. A restored board below this "
+        "process's snapshot-version floor stays denied: after verifying the restored board, reload the "
+        "Work plugin or restart/resume the same session to establish a fresh read floor. "
+        "This does not approve execution; the restored goal must still be approved."),
+    'mod_revival_recovery': (
+        "No message was sent. Read work_parallel_status and have main call "
+        "work_parallel_event(event=fork_diagnose,lease_id=<exact lease ID>). "
+        "Follow its recovery event and receipt/generation/version arguments. Submitted results use "
+        "/work-mode recover-review <lease_id> followed by work_parallel_item_review; ended forks never "
+        "resume by direct message. If no exact lease can be identified, inspect /work-mode parallel "
+        "before taking action. Do not resend an uncertain recovery."),
+    'mod_fork_gate_recovery': (
+        "Read work_parallel_status before retrying. Send main the exact lease ID and this refusal. "
+        "Main calls work_parallel_event(event=fork_diagnose,lease_id=<exact lease ID>) and uses its "
+        "current recovery event and required arguments. Submitted results remain reviewable; a fork "
+        "started in the wrong worktree must not write there or edit the lease path. Main can explicitly "
+        "take over unfinished artifact-free work with event=main_takeover, then return it for correct "
+        "dispatch with event=main_takeover_release; no old fork is relocated by a message."),
     # Shown when the Work status cannot be read.
     'mod_status_unavailable': (
         "Work status unavailable: router connection or snapshot could not be verified."),
@@ -370,7 +394,10 @@ def mod_texts_js() -> str:
 def write_mod_texts() -> str:
     from pathlib import Path
     path = Path(__file__).resolve().parent / "claude_mods" / "ciel-work" / "hooks" / MOD_TEXTS_FILE
-    path.write_bytes(mod_texts_js().encode("utf-8"))
+    body = mod_texts_js().encode("utf-8")
+    path.write_bytes(body)
+    gate = path.parents[2] / "ciel-work-gate" / "hooks" / MOD_TEXTS_FILE
+    gate.write_bytes(body)
     return str(path)
 
 

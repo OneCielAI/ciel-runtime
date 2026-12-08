@@ -1,0 +1,15 @@
+{
+  "kind": "isolated-real-router-browser-error-path",
+  "fixture": "invalid finalization JSON beside migrated ledger, fake key, loopback only",
+  "native_cli_started": false,
+  "parallel_api_readable": true,
+  "review_warning_observed": "Review queue unavailable. Results are preserved; an empty queue is not verified. Inspect DB integrity and storage status.",
+  "empty_success_message_observed": false,
+  "inspect_storage_clicked": true,
+  "storage_tab_selected": true,
+  "integrity_check_clicked": true,
+  "integrity_result": {"workspace": "absent, ok=true", "device": "exists, ok=true"},
+  "scope_limit": "DB integrity does not repair the invalid legacy JSON. This verifies an honest warning and reachable inspection, not full corrupt-state restoration.",
+  "screenshot": "review-unavailable.png",
+  "image_read_result": "Textual description confirmed review warning and Inspect storage button; no independent pixel-level inspection claimed."
+}

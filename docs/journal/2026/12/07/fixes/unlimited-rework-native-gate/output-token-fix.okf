@@ -1,0 +1,71 @@
+---
+type: fix-journal
+title: Provider-owned preset output provenance
+description: Catalog/native output provenance survives presets and real CLI environment projection.
+timestamp: 2026-12-07T23:50:00Z
+tags: [cielairouter, presets, output-tokens, provider-policy]
+---
+
+# Scope and observed defect
+
+The isolated reproduction in [output-token-investigation.okf](./output-token-investigation.okf) proved generic presets overwrote a catalog-derived 128000 output cap with 4096 and marked that write `output_tokens_explicit=True`. A later catalog application then preserved that falsely explicit value. This does not establish the historical writer of Celly's saved setting.
+
+A second RED test proved that preserving the saved 128000 alone was insufficient: the Claude environment projection's generic context/output-ratio heuristic still projected 4096 for the intentionally selected 65536 context.
+
+# Changes
+
+- Existing `ProviderConfigurationPolicy` exposes `preserve_output_on_preset=False`; the CielAiRouter configuration policy overrides it to true. The generic preset loop skips its `max_output_tokens=` assignment for that policy. No provider-name branch was added to the preset algorithm.
+- Existing `ProviderContextPolicy` exposes `uses_output_context_ratio_cap=True`; the CielAiRouter context policy overrides it to false. Both saved-settings and projected output ratio heuristics honor this provider-owned choice. The gateway adapter's catalog request ceiling remains unchanged and tested.
+- Narrow typed mutation ports in `llm_presets.py` / `llm_preset_context.py` carry the configuration-policy query; `ciel_runtime.py` supplies the existing query. Port dataclass field counts remain <=10; policy additions are properties, not extra dataclass fields.
+- User-selected context presets still set their intended context/reserve values. All 16 preset IDs preserve CielAiRouter output value and its preexisting provenance.
+- After reproducing and reporting the separate context-setup writer, main approved fixing it in scope. `ContextSetupService` reuses the same typed configuration-policy query (keyword-injected without growing its 10-field ports). Standard context modes keep their window/reserve selections but do not overwrite output when the provider policy preserves it. Context menu output numbers now display the preserved value instead of the unused generic output number; no UI/prompt wording changed.
+- Explicit user output settings, including 4096, are preserved. Unknown legacy values are not guessed, deleted, or reclassified. No migration is attempted.
+- Other providers keep their preset output behavior. Native Claude model output stays unset when unset before the preset.
+- No prompt text, live profile, credentials, installed runtime, session, or router was modified. No commit or push was performed.
+
+# RED evidence
+
+Commands were run from the isolated worktree with inherited `CIEL_RUNTIME*`, `CLAUDE*`, `ANTHROPIC*`, `OPENAI*`, `CODEX*` removed and `CIEL_RUNTIME_TEST_ISOLATED=1` supplied; all test runs use `scripts/run_test_group.py` with explicit basenames.
+
+1. Initial `unit --only test_llm_preset_output_policy.py`: 7 tests, 23 failing subcases. Representative assertions: catalog output 128000 !=4096 for long-context-65k; native output unexpectedly created; output provenance unexpectedly true; refreshed catalog output 96000 !=4096.
+2. After only the preset-write fix, added environment RED: 8 tests, 1 failure, expected `CLAUDE_CODE_MAX_OUTPUT_TOKENS='128000'`, observed `'4096'`.
+3. Approved context-setup extension RED: 13 tests, 11 failures. Four modes overwrote catalog128000 or explicit32000 with4096/8192; project/full also overwrote explicit4096 with8192; unset native output was created as4096.
+
+# GREEN evidence
+
+Final grouped regression runs:
+
+- unit, 9 selected files: 60 tests, OK. Includes output-policy regression, preset identity, auto/live/runtime presets, HTTP LLM controller, context setup, output budget and feedback.
+- router, 8 selected files: 112 tests, OK. Includes CielAiRouter provider, provider contract matrix, gateway options, Ollama options, provider context/status, native Anthropic output, Ollama context policy.
+- Output-specific regression has 14 test methods, including all preset IDs, explicit 4096/32000/128000 preservation, real direct user mutation, missing/legacy output, native model behavior, context intent, refreshed catalog output, environment projection, catalog request ceiling, all four context setup modes, accurate menu output values, and other-provider behavior.
+- `git diff --check` on all seven changed product files: exit 0 (only existing CRLF normalization notices).
+
+An earlier architecture run with the then-current shared worktree executed 272 tests / 42 skipped and reported one unrelated support import cycle: side_intake_inbox -> side_notice -> side_forward -> work_gate_check -> work_parallel_mcp -> work_wait_product_adapter -> work_wait_surfaces -> work_guard_diagnostics -> work_storage_application -> work_storage_maintenance -> side_retention -> side_intake_inbox. This was sent to the main agent; no output-change file appears in that cycle. The preset typed-port architecture tests passed in that run. Final architecture-only rerun: 261 tests /42 skipped /1 failure, now a shared-worktree cycle work_parallel_mcp -> work_parallel_projection -> work_guard_diagnostics -> work_storage_application -> work_storage_recovery -> work_storage_migration -> review_delivery -> work_parallel_mcp. Main was notified of the updated path; all other architecture tests passed. After main's independent import-cycle repair, the final architecture-only rerun passed: 261 tests, OK (42 skipped). This agent did not edit those import-cycle paths. Main separately reported its combined architecture/guard/storage run: 285 tests, OK (42 skipped), exit0, raw task bvuw2verh; this additional combined result is a teammate report, not a second local execution by this agent. Canonical OKF check_concept on this `.okf` file: 1 concept, errors=[], warnings=[].
+
+# Actual CLI and server execution
+
+Driver: `.local/output_preset_smoke.py`. Raw observed response/output: [output-token-smoke.json](./output-token-smoke.json).
+
+- Fresh system-TEMP profile, sanitized environment, stub-only key, loopback model-catalog HTTP server.
+- Actual `python ciel_runtime.py models cielairouter` retrieved one routable combo from the stub `/v1/models?prefix=alias&configuredOnly=true&availableOnly=true`.
+- Actual `python ciel_runtime.py model output-policy-combo` applied its 1000000 context /128000 output catalog card.
+- Actual `python ciel_runtime.py serve` listened on its dedicated loopback port. GET and POST `/ca/config/llm` were made over HTTP; preset action `long-context-65k` returned HTTP200/ok true.
+- Saved configuration after POST: context_window=65536, max_output_tokens=128000, catalog_max_output_tokens=128000, llm_preset=long-context-65k; output_tokens_explicit absent.
+- Actual `python ciel_runtime.py env`: `CLAUDE_CODE_MAX_OUTPUT_TOKENS="128000"`, `CLAUDE_CODE_MAX_CONTEXT_TOKENS="65536"`.
+- Final driver also POSTed `context_setup=context-balanced` over the actual server socket, then tested direct user option writes via the same HTTP controller. Saved context131072/reserve4096 stays identical in all three cases: catalog output128000 (explicit absent), explicit output4096/true, explicit output32000/true. Each `env` CLI output matches the same128000/4096/32000. All HTTP responses were ok=true.
+- Driver terminated only its captured test-server process and stopped its own stub; evidence records `server_stopped=true`. No model generation or real provider credential was used.
+
+# Follow-up evidence and approved context-setup extension
+
+Main requested an additional read-only investigation after the initial result. Raw pre-fix isolated probe: [output-context-probe.json](./output-context-probe.json), driver `.local/output_context_probe.py`. Main then approved fixing the context-setup writer only; preflight opt-out behavior was left unchanged.
+
+- For context65536/output128000 and a 19-estimated-token ordinary Messages payload, default `preflight_prompt_compaction=False` returns max_tokens128000 unchanged; the adapter catalog ceiling remains128000. `provider_request_builder.py:158-166` explicitly bypasses ordinary-turn local preflight for this opt-out, leaving context rejection upstream. This was existing opt-out behavior, not proof of a new upstream rejection or actual model-generation outcome.
+- With preflight enabled, the same actual request-builder call returns max_tokens61421; payload19 +reserve4096 +output61421 =65536. The real residual total-context cap still applies on that enabled path. `guarded_input_budget` is8192 in both cases because its minimum floor applies when configured output exceeds the selected input budget.
+- Catalog model capacity in the fixture is1000000; context65536 is the deliberately selected local preset, not a claim that the upstream model itself has only65536 capacity.
+- `apply_context_setup_to_provider(..., 'context-balanced')` is a separate writer: catalog output128000/no explicit ->4096/no explicit; direct output32000/explicit true ->4096/explicit true. `context_setup.py:199-202` writes the standard output directly. This does not manufacture a new explicit flag, but it overwrites the value while preserving a user's existing explicit flag. Main was notified and approved the separate writer fix before edits. The final regression and real HTTP context-setup evidence below verify it is now preserved.
+
+# Limits
+
+- This is not evidence of Celly's historical configuration writer or a fresh production gateway catalog response.
+- Existing ambiguous/stale explicit4096 settings intentionally remain unchanged; the fix prevents new preset-generated overrides and false provenance rather than guessing their historical origin.
+- No live deployment/restart was authorized for this delegated change. Actual model generation was not attempted; verification is the requested real CLI/server saved-config and child-environment projection using a loopback stub.

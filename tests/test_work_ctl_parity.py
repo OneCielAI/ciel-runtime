@@ -150,7 +150,7 @@ class Gap3UnreadableLedger(Isolated):
         from ciel_runtime_support.work_parallel_menu import KEYS
         ledger_keys = ("work_parallel_enabled", "work_parallel_paused",
                        *(f"work_parallel_p{n}_limit" for n in range(1, 6)), "work_parallel_launches_per_minute",
-                       "work_parallel_max_rework", "work_parallel_orphans")
+                       "work_parallel_orphans")
         self.unreadable()
         rows = {row["key"]: row for row in settings({}, {}, None)["settings"]}
         self.assertNotIn("__info__", rows)
@@ -505,20 +505,19 @@ class Gap4PinnedOrphanRelease(Isolated):
 class Gap8NumericInput(Isolated):
     def test_numeric_settings_offer_other_and_accept_any_valid_integer(self):
         from ciel_runtime_support.work_settings_menu import apply, choices
-        for key in ("work_parallel_p1_limit", "work_side_intake_aging_seconds", "work_parallel_max_rework"):
+        for key in ("work_parallel_p1_limit", "work_side_intake_aging_seconds"):
             self.assertIn("__edit__", choices({}, key)[1], key)
         apply(self.config, "work_parallel_p1_limit", "6", self.save)
         apply(self.config, "work_side_intake_aging_seconds", "17", self.save)
         self.assertEqual(6, self.store.read()["policy"]["priority_limits"]["P1"])
         self.assertEqual(17, self.config["work_side_intake"]["aging_seconds"])
-        for key, value in (("work_parallel_p1_limit", "17"), ("work_parallel_max_rework", "11"),
-                           ("work_side_intake_aging_seconds", "3601")):
+        for key, value in (("work_parallel_p1_limit", "17"), ("work_side_intake_aging_seconds", "3601")):
             with self.assertRaises(ValueError):
                 apply(self.config, key, value, self.save)
 
     def test_menu_ranges_match_the_store_validator(self):
         from ciel_runtime_support.work_settings_menu import NUMBER_RANGES
-        for key in ("work_parallel_p1_limit", "work_parallel_launches_per_minute", "work_parallel_max_rework"):
+        for key in ("work_parallel_p1_limit", "work_parallel_launches_per_minute"):
             low, high = NUMBER_RANGES[key]
             field = key[len("work_parallel_"):]
             for number, accepted in ((low, True), (high, True), (low - 1, False), (high + 1, False)):

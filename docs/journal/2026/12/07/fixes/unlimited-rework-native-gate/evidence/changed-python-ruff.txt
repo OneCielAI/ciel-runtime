@@ -1,0 +1,4 @@
+Ruff selected 105 changed Python files
+All checks passed!
+
+[exited with code 0]

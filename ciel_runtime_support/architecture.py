@@ -179,6 +179,11 @@ class ProviderConfigurationPolicy:
     runtime_owns_model: bool = False
     restricts_runtime_options: bool = False
     @property
+    def preserve_output_on_preset(self) -> bool:
+        """Whether model/native output settings take precedence over preset caps."""
+        return False
+
+    @property
     def supports_gateway_selection(self) -> bool:
         return False
     @property
@@ -232,6 +237,11 @@ class ProviderContextPolicy:
     status_capacity_strategy: Literal[
         "configured", "ollama_budget", "openai_budget", "provider"
     ] = "configured"
+
+    @property
+    def uses_output_context_ratio_cap(self) -> bool:
+        """Whether the generic small-context output heuristic applies."""
+        return True
 
 
 @dataclass(frozen=True)

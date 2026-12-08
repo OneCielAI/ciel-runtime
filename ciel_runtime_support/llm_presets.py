@@ -4,6 +4,8 @@ from dataclasses import dataclass
 import re
 from typing import Any, Callable, Mapping
 
+from .architecture import ProviderConfigurationPolicy
+
 
 def normalize_preset_token(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", str(value or "").lower()).strip("-")
@@ -93,6 +95,7 @@ class PresetProviderMutation:
     apply_ollama_option: Callable[..., Any]
     apply_provider_option: Callable[..., Any]
     ollama_extra_options: Callable[..., Any]
+    configuration_policy: Callable[[str, dict[str, Any]], ProviderConfigurationPolicy]
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,6 +142,9 @@ def apply_preset_to_provider(
     lang = lang or load_config().get("language", "en")
     label = llm_preset_text(preset_id, lang)[0]
     pcfg["llm_preset"] = preset_id
+    preserve_output = services.provider_mutation.configuration_policy(
+        provider, pcfg
+    ).preserve_output_on_preset
     context_msgs: list[str] = []
     if provider in ("ollama", "ollama-cloud"):
         tokens_by_preset = {
@@ -707,6 +713,8 @@ def apply_preset_to_provider(
                 ]
         for token in with_preset_timeout_tokens(tokens_by_preset[preset_id], preset_id):
             if provider == "nvidia-hosted" and token.startswith("native="):
+                continue
+            if preserve_output and token.startswith("max_output_tokens="):
                 continue
             apply_provider_option(provider, pcfg, token)
         if server_limit:

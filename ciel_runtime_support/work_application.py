@@ -985,8 +985,7 @@ def _component_schemas() -> dict[str, Any]:
         "stranded": {"type": "object", "properties": {
             "kind": {"type": "string", "enum": ["workspace_unavailable", "no_report"]},
             "phase": {"type": "string", "enum": ["pending", "deciding", "recovered"]},
-            "approve": {"type": "string"}, "rework": {"type": "string"},
-            "counts_against_rework_limit": {"type": "boolean"}}},
+            "approve": {"type": "string"}, "rework": {"type": "string"}}},
         "launch": launch}}
     ended = {"type": "object", "required": ["lease_id", "phase"], "properties": {
         "lease_id": _LEASE, "item_id": {"type": "string"}, "priority": {"type": "string"},

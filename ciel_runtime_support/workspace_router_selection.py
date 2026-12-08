@@ -235,19 +235,24 @@ def select_workspace_router_port(
     while lock_fd is None:
         try:
             lock_fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            os.write(lock_fd, f"{os.getpid()}\n".encode("ascii", errors="replace"))
+            os.write(lock_fd, json.dumps({"pid": os.getpid(), "identity": _process_identity(os.getpid())}).encode("ascii"))
         except FileExistsError:
             try:
                 # A confirmed dead owner cannot finish initialization or
                 # release its lock. Waiting 30s while admission times out at
                 # 8s made immediate relaunch after a crash fail repeatedly.
                 observed = lock_path.stat()
-                lock_pid = int(lock_path.read_text(encoding="ascii").strip())
-                stale = lock_pid != os.getpid() and _process_identity(lock_pid) == ""
+                owner = json.loads(lock_path.read_text(encoding="ascii"))
+                lock_pid = int(owner.get("pid")) if isinstance(owner, dict) else int(owner)
+                birth = owner.get("identity") if isinstance(owner, dict) else None
+                current_birth = _process_identity(lock_pid)
+                stale = lock_pid != os.getpid() and (
+                    current_birth == "" or (bool(birth) and bool(current_birth) and birth != current_birth)
+                )
                 current = lock_path.stat()
                 stale = stale and (observed.st_ino, observed.st_mtime_ns, observed.st_size) == (
                     current.st_ino, current.st_mtime_ns, current.st_size)
-            except (OSError, ValueError):
+            except (OSError, ValueError, TypeError):
                 stale = False
             if stale:
                 try:
@@ -370,7 +375,7 @@ def select_workspace_router_port(
 # included, keeps select_workspace_router_port and its lease.
 LEASE_FREE_COMMANDS = frozenset((
     "work", "session-api-key", "status", "version", "env", "stop", "restart-session", "restart-router",
-    "migrate-work-ledger",
+    "migrate-work-ledger", "router-registry",
 ))
 CLI_ENTRYPOINT = "ciel_runtime.py"
 
@@ -472,7 +477,7 @@ def release_own_launch_lease(registry_path: Path, workspace: Any) -> bool:
     while lock_fd is None:
         try:
             lock_fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            os.write(lock_fd, f"{pid}\n".encode("ascii", errors="replace"))
+            os.write(lock_fd, json.dumps({"pid": pid, "identity": identity}).encode("ascii"))
         except FileExistsError:
             if time.monotonic() >= deadline:
                 return False

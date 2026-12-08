@@ -26,9 +26,16 @@ class GatePolicyTests(unittest.TestCase):
 
     def test_unknown_or_live_forks_never_trigger(self):
         state = self.observation()
-        for forks in (None, [{'status': s} for s in ('pending', 'running', 'starting', 'resuming')]):
+        for forks in (None, [{'status': 'future-status'}], [{'status': s} for s in ('pending', 'running', 'starting', 'resuming')]):
             self.assertNotEqual('ready', due(state, now=3600, main_idle=True, forks=forks)['state'])
         self.assertEqual('main_active', due(state, now=3600, main_idle=False, forks=[])['state'])
+
+    def test_malformed_native_rows_are_unknown_not_exceptions(self):
+        for forks in ([None], ['running'], [42], [{'status': []}]):
+            with self.subTest(forks=forks):
+                state = self.observation(now=700, forks=forks)
+                self.assertIsNone(state['idle_since'])
+                self.assertEqual('fork_state_unknown', due(state, now=1400, main_idle=True, forks=forks)['state'])
 
     def test_all_items_not_old_batch_limits(self):
         board = {'nodes': [{'id': str(n), 'status': 'blocked', 'note': 'x' * 1000} for n in range(600)]}

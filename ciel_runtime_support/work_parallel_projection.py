@@ -208,7 +208,7 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
             attachments, coordination, finalization, native_evidence,
             p0_state, recovery_state, stranded, _approval_changed,
             _launch_handoff_drift, _legacy_reviews, _observe_supersessions, _owner_classes,
-            _p0_native_binding_matches, _parked_wait_marks, _resume_approval_error, _rework_grant,
+            _p0_native_binding_matches, _parked_wait_marks, _resume_approval_error,
             _root_for, _supersede_digest, _superseding_lease, parked_wait_cleared,
             priority_diagnosis):
     from .work_parallel import MAX_LEASES
@@ -367,13 +367,8 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
             raw = raw_reviews[row["lease_id"]]
             row["updated_at"] = raw["updated_at"]
             if raw.get("decision") is None:
-                from .work_parallel import rework_admission
                 from .work_parallel_finalization import review_pin
                 row["review_pin"] = review_pin(raw)
-                code, _ = rework_admission(ledger_now, row["lease_id"], now=time.time(),
-                                           grant=_rework_grant(store, ledger_now, row["lease_id"]))
-                if code == "rework_limit":
-                    row["rework_limit_reached"] = True
             merged.append(row)
         ended = []
         for key in active_side:
@@ -467,9 +462,15 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
                                               if predecessor is not None else "unknown")
             row["blocked"] = None if row["blocked"] is None else {
                 "code": row["blocked"]["code"], "message": _clip(row["blocked"]["message"], 300)}
-    except Exception:
-        review_summary = {"version": None, "pending": [], "truncated": False}
-    view = {"version": d["version"], "policy": d["policy"],
+    except Exception as error:
+        # An unreadable review sidecar is not an empty review queue. Keep the
+        # rest of the projection readable and name the exact diagnostic route.
+        review_summary = {"version": None, "pending": [], "truncated": False,
+                          "unavailable": True, "error": type(error).__name__,
+                          "recovery_tools": [
+                              {"tool": "work_storage", "args": {"action": "integrity", "target": "all"}},
+                              {"tool": "work_storage", "args": {"action": "status", "target": "all"}}]}
+    view = {"version": d["version"], "policy": {k: v for k, v in d["policy"].items() if k != "max_rework"},
             "active_device": sum(r["slot"] for r in d["leases"].values()),
             "active_by_priority": active_by_priority(d["leases"]),
             "leases": leases, "lease_counts": state_counts,
@@ -595,7 +596,7 @@ def _stranded_view(source):
                 "state": "superseded", "decision": None, "evidence": None, "blocked": None,
                 "updated_at": source["updated_at"],
                 "stranded": {"kind": source["kind"], "phase": "superseded", "approve": "refused",
-                             "rework": "fresh_workspace", "counts_against_rework_limit": False,
+                             "rework": "fresh_workspace",
                              "superseding_lease_id": outcome["lease_id"],
                              "observed_at": outcome["observed_at"]}}
     no_report = source["kind"] == "no_report"
@@ -626,8 +627,7 @@ def _stranded_view(source):
             "launch": copy.deepcopy(source["launch"]), "blocked": copy.deepcopy(blocked),
             "updated_at": source["updated_at"],
             "stranded": {"kind": source["kind"], "reason": source["reason"], "phase": source["state"],
-                         "approve": "refused", "rework": "fresh_workspace",
-                         "counts_against_rework_limit": False}}
+                         "approve": "refused", "rework": "fresh_workspace"}}
 
 
 def public_projection(projected, identity):
@@ -635,7 +635,7 @@ def public_projection(projected, identity):
     return {"session_id": identity, "version": projected["version"],
             "forks": projected["forks"], "device": projected["device"],
             "policy": {k: projected["policy"][k] for k in ("enabled", "paused", "priority_limits",
-                                                          "launches_per_minute", "max_rework")},
+                                                          "launches_per_minute")},
             "runtime": projected["runtime"], "limitations": projected["limitations"],
             "wait_boost": projected.get("wait_boost"),
             "fork_models": projected.get("fork_models"),
@@ -656,8 +656,12 @@ def _wait_boost_status(store, identity, board=None):
         from .work_parallel_wait_boost import WaitBoostStore
         document = WaitBoostStore(
             Path(store.path).with_name("work-parallel-wait-boost-v1.json")).read()
-    except Exception:
-        return project_wait_status({"eligible": False, "reason": "unavailable"})
+    except Exception as error:
+        from .work_guard_diagnostics import diagnose_exception
+        diagnostic = diagnose_exception(error, unavailable=True)
+        return project_wait_status({"eligible": False, "reason": "unavailable",
+                                    "unavailable": True,
+                                    "cause": diagnostic.observed['cause']})
     mine = [row for row in document["rows"].values() if row["scope"] == identity]
     active = [row for row in mine if row["state"] in ("boosted", "consuming")]
     if not active:

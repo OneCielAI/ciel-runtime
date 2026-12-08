@@ -42,6 +42,92 @@ class ConfigRepositoryTest(unittest.TestCase):
         self.assertEqual("model", cloud["current_model"])
         self.assertEqual(["a"], cloud["custom_models"])
 
+    def test_unknown_provider_is_preserved_without_blocking_known_provider_normalization(self):
+        config = {"providers": {
+            "future-provider": {"current_model": " Future Model ", "custom_models": ["Future"]},
+            "ollama-cloud": {"current_model": " Known Model "},
+        }}
+        original = json.loads(json.dumps(config["providers"]["future-provider"]))
+
+        def normalize(provider, model):
+            if provider == "future-provider":
+                raise KeyError("unknown adapter: future-provider")
+            return model.strip().lower()
+
+        normalize_loaded_config(config, normalize)
+        self.assertEqual(original, config["providers"]["future-provider"])
+        self.assertEqual("known model", config["providers"]["ollama-cloud"]["current_model"])
+
+    def test_unrelated_key_error_is_not_hidden_by_provider_compatibility(self):
+        def normalize(provider, model):
+            raise KeyError('internal field missing')
+        with self.assertRaisesRegex(KeyError, 'internal field missing'):
+            normalize_loaded_config({'providers': {'example': {'current_model': 'model'}}}, normalize)
+
+    def test_corrupt_config_is_rejected_without_overwrite(self):
+        for payload in ('{"providers":', '[]', 'null', '\udcff'):
+            with self.subTest(payload=repr(payload)), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "config.json"
+                original = payload.encode('utf-8', errors='surrogateescape')
+                path.write_bytes(original)
+                repository = ConfigRepositoryProvider().get(
+                    path=path, defaults={"providers": {}}, merge=deep_merge,
+                    migrate=lambda config: None, normalize=lambda config: None,
+                )
+                for operation in (repository.load, repository.read_persisted,
+                                  lambda: repository.save({"providers": {}})):
+                    with self.assertRaisesRegex(RuntimeError, "repair.*JSON object"):
+                        operation()
+                    self.assertEqual(original, path.read_bytes())
+                self.assertEqual([path], list(path.parent.iterdir()))
+                path.write_text('{"providers": {}, "repaired": true}', encoding='utf-8')
+                self.assertTrue(repository.load()['repaired'])
+
+    def test_unreadable_config_fails_without_replacement(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'config.json'
+            original = b'{"providers": {}}'
+            path.write_bytes(original)
+            repository = ConfigRepositoryProvider().get(
+                path=path, defaults={}, merge=deep_merge,
+                migrate=lambda config: None, normalize=lambda config: None,
+            )
+            with patch.object(Path, 'read_text', side_effect=PermissionError('denied')):
+                for operation in (repository.load, repository.read_persisted,
+                                  lambda: repository.save({})):
+                    with self.assertRaisesRegex(RuntimeError, "restore this user's read/write access"):
+                        operation()
+            self.assertEqual(original, path.read_bytes())
+
+    def test_corrupt_fallback_does_not_bootstrap_workspace(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fallback = root / 'config.json'
+            fallback.write_text('{broken', encoding='utf-8')
+            workspace = root / 'workspace' / 'config.json'
+            repository = ConfigRepositoryProvider().get(
+                path=workspace, fallback_path=fallback, defaults={}, merge=deep_merge,
+                migrate=lambda config: None, normalize=lambda config: None,
+            )
+            with self.assertRaises(RuntimeError):
+                repository.load()
+            self.assertFalse(workspace.exists())
+            self.assertEqual('{broken', fallback.read_text(encoding='utf-8'))
+
+    def test_corruption_after_load_blocks_save(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'config.json'
+            repository = ConfigRepositoryProvider().get(
+                path=path, defaults={}, merge=deep_merge,
+                migrate=lambda config: None, normalize=lambda config: None,
+            )
+            config = repository.load()
+            path.write_text('{broken', encoding='utf-8')
+            with self.assertRaises(RuntimeError):
+                repository.save(config)
+            self.assertEqual('{broken', path.read_text(encoding='utf-8'))
+
     def test_provider_reuses_same_path_and_rebuilds_for_new_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             provider = ConfigRepositoryProvider()

@@ -831,7 +831,7 @@ def add_urgent(doc: dict[str, Any], spec: Any, *, user_requested: bool = False) 
     return root
 
 
-def continuation(doc: dict[str, Any]) -> dict[str, Any]:
+def continuation(doc: dict[str, Any], *, include_candidates: bool = False) -> dict[str, Any]:
     """Select runnable leaves, respecting ancestor waits, blocks and urgent holds.
 
     Focus only orders work: focused runnable leaves come first, then every other
@@ -850,8 +850,18 @@ def continuation(doc: dict[str, Any]) -> dict[str, Any]:
     active = by_id.get(doc.get("active_root"))
     held = bool(active and active.get("urgent") and active["status"] != "done"
                 and any(root['id'] == active['id'] and rows for root, rows in zip(roots, available)))
+    candidates = []
+    if include_candidates:
+        # Reuse the exact guarded candidates; avoid re-indexing the whole board
+        # once per leaf in this host-only display projection.
+        phases = {root['id']: root_phase(doc, root['id']) for root in roots}
+        focused_ids = set(focus_leaves)
+        for node in focused + [n for n in flat if n['id'] not in focused_ids]:
+            ident = _root_of(by_id, node['id'])
+            candidates.append(dict(_node_summary(node), root_id=ident, phase=phases[ident]))
     return {
         "actionable": len(flat),
+        **({"candidates": candidates} if include_candidates else {}),
         "next": dict(_node_summary(nxt), path=path_titles(doc, nxt["id"]), root_id=target_root,
                      phase=root_phase(doc, target_root)) if nxt else None,
         "waiting": waiting[:MAX_WAITING_IN_CONTINUATION],
@@ -1085,12 +1095,13 @@ def path_titles(doc: dict[str, Any], node_id: str) -> list[str]:
     return list(reversed(titles))
 
 
-def snapshot(doc: dict[str, Any], *, enabled: bool = True, approval_ask: bool = False) -> dict[str, Any]:
+def snapshot(doc: dict[str, Any], *, enabled: bool = True, approval_ask: bool = False,
+             include_candidates: bool = False) -> dict[str, Any]:
     root = doc.get("active_root")
     by_id = _index(doc)
     done, total = progress(doc, root)
     ready, reason = readiness(doc)
-    resume = continuation(doc)
+    resume = continuation(doc, include_candidates=include_candidates)
     # The next runnable step may be in another goal when the active one waits or is blocked.
     nxt = resume["next"] or next_leaf(doc, root)
     current = resume["next"]

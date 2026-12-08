@@ -82,9 +82,14 @@ class ConfigurationCliController:
                 else {}
             )
             rows, _values = self.provider.panel_rows(config)
+            try:
+                current_label = self.provider.menu_label(current, current_config)
+            except KeyError as error:
+                if not str(error.args[0] if error.args else '').startswith('unknown adapter: '):
+                    raise
+                current_label = f"{current} (unavailable)"
             self.io.output(
-                "Available providers (current: %s)"
-                % self.provider.menu_label(current, current_config)
+                "Available providers (current: %s)" % current_label
             )
             for index, row in enumerate(rows, 1):
                 self.io.output(f" {index:>2}. {row}")

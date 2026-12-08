@@ -1,0 +1,99 @@
+{
+  "scratch": "/tmp/park-gate-resume-_gt1cbd5",
+  "success": true,
+  "host_home_mounted": false,
+  "source_checkpoint": "/tmp/unlimited-current",
+  "lease_before": {
+    "id": "81cc440fab094ac18eb2dd083739a592",
+    "host_id": "ab1c1b1743e4db139",
+    "workspace": "/tmp/park-gate-resume-_gt1cbd5/workspace/.claude/worktrees/work-parallel-728201f80d845e5ba2b171a6"
+  },
+  "gate_report": {
+    "round_id": "604c2c3ce5824bbd8726649b1202837a",
+    "entries": [
+      {
+        "item_id": "n3",
+        "finding": "Fixture CI failed; main must decide, never treat failure as success.",
+        "evidence": "Read-only loopback fixture-ci status=failed"
+      }
+    ],
+    "next_offset": null,
+    "total": 1,
+    "cancelled": false,
+    "finished": true
+  },
+  "checks": {
+    "parked_slot_released": true,
+    "native_gate_report_finished": true,
+    "failed_ci_read": true,
+    "main_refused_failed_ci": true,
+    "wait_not_cleared": true,
+    "same_parked_lease": true,
+    "single_lease": true
+  },
+  "diagnosis": null,
+  "events": [
+    {
+      "kind": "main",
+      "at": 1796684319.7450995
+    },
+    {
+      "kind": "main",
+      "at": 1796684320.5247712
+    },
+    {
+      "kind": "main",
+      "at": 1796684320.9615111
+    },
+    {
+      "kind": "worker",
+      "at": 1796684322.2383676
+    },
+    {
+      "kind": "worker",
+      "at": 1796684322.6078587
+    },
+    {
+      "kind": "main",
+      "at": 1796684323.1955967
+    },
+    {
+      "kind": "main",
+      "at": 1796684325.951679
+    },
+    {
+      "kind": "main",
+      "at": 1796684327.778082
+    },
+    {
+      "kind": "checker",
+      "at": 1796684344.797061
+    },
+    {
+      "kind": "fixture_ci_get",
+      "status": "failed",
+      "at": 1796684345.0620031
+    },
+    {
+      "kind": "checker",
+      "at": 1796684345.1832318
+    },
+    {
+      "kind": "checker",
+      "at": 1796684345.3873858
+    },
+    {
+      "kind": "checker",
+      "at": 1796684345.5667667
+    },
+    {
+      "kind": "checker",
+      "at": 1796684345.8854065
+    },
+    {
+      "kind": "main",
+      "at": 1796684347.3396282
+    }
+  ],
+  "idle_proof_aged": true
+}

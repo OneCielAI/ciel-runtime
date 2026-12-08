@@ -204,6 +204,30 @@ class NativeEvidenceTests(unittest.TestCase):
                 self.env.observe(rows)
         self.assertFalse((Path(self.tmp.name) / "work-parallel-native.json").exists())
 
+    def test_partial_bad_observation_keeps_healthy_row_and_never_proves_absence(self):
+        a = self.env.launch("n1", "agent-a")
+        b = self.env.launch("n2", "agent-b")
+        self.env.observe([{"lease_id": a, "agent_id": "agent-a", "status": "running"},
+                          {"lease_id": b, "agent_id": "agent-b", "status": "running"}])
+        result = self.env.observe([{"lease_id": a, "agent_id": "agent-a", "status": "idle"},
+                                   {"lease_id": b, "agent_id": "agent-b", "status": "future-status"}])
+        records = m.native_evidence(self.env.store).read()["records"]
+        self.assertEqual("idle", records[a]["status"])
+        self.assertEqual("running", records[b]["status"])
+        self.assertIsNone(records[b]["missing_since"])
+        self.assertEqual("native status", result["skipped"][0]["reason"])
+        self.assertTrue(self.env.store.read()["leases"][b]["slot"])
+
+    def test_other_live_or_unknown_owner_is_not_marked_missing_by_local_complete_list(self):
+        a = self.env.launch("n1", "agent-a")
+        self.env.observe([{"lease_id": a, "agent_id": "agent-a", "status": "running"}])
+        for owner in ("other_live", "unknown"):
+            with self.subTest(owner=owner), patch.object(m, "_owner_classes", return_value={a: owner}):
+                self.env.observe([], complete=True)
+                record = m.native_evidence(self.env.store).read()["records"][a]
+                self.assertIsNone(record["missing_since"])
+                self.assertTrue(self.env.store.read()["leases"][a]["slot"])
+
     def test_unchanged_observation_keeps_version_and_heartbeat_is_throttled(self):
         a = self.env.launch("n1", "agent-a")
         evidence = m.native_evidence(self.env.store)

@@ -1,0 +1,88 @@
+---
+type: verification
+title: Storage recovery blockers 8 through 10
+description: Isolated RED reproductions, atomic coordination cutover, independent migration continuation, and authoritative legacy reference handling.
+timestamp: 2026-12-07
+tags: [storage, recovery, migration, retention]
+---
+
+# Scope
+
+Only audit candidates 8, 9 and 10. Existing work_storage_migration.py changes removing rework-grants migration were preserved. No live restart, live credentials, commit, push, destructive reset or automatic authority override was used.
+
+# RED evidence
+
+Executed before production edits:
+
+`python scripts/run_test_group.py unit --only test_work_storage_migration.py`
+
+Observed `Ran 7 tests in 0.519s` and `FAILED (failures=2, errors=2)`.
+
+- Candidate 8: injected authority-marker failure and source-byte change both left a committed coordination document despite authority remaining legacy. Both assertions that `has_document` was false failed.
+- Candidate 9: corrupt finalization JSON raised WorkParallelStateUnavailable from migrate_all and prevented subsequent stores from running.
+- Candidate 10: migrated failures sidecar with corrupt retained legacy JSON raised `archive dependency source unreadable; history preserved` in maintenance preview. Coordination alone did not reproduce candidate 10 because read_raw_json already redirected that store to SQLite.
+
+# Changes and executed recovery
+
+- WorkCoordinationStore._save_sqlite optionally joins the caller's transaction. Initial rows, import audit and authority marker now commit together. Failure and source-change tests verify rollback; the authority-failure fixture includes a real run, completion receipt and detail, and verifies all three record sets remain empty before retry. Legacy JSON can then change and migrate successfully; source bytes and SQLite integrity remain checked.
+- migrate_all records each expected OSError/ValueError as a sanitized failed step and continues independent stores. The result explicitly reports partial versus completed; raw exception messages and legacy contents are not returned. Corrupt finalization and a corrupt side-mailbox auxiliary cursor are both tested. The mailbox recovery executes through WorkStorageApplication.execute('migration-apply', confirmed=True), preserving both mailboxes' receipts before and after the retry.
+- archive_dependencies skips only recognized sidecars whose per-store SQLite authority marker is set in the same transaction used to scan SQLite references. The authoritative DB reference protects its archive while an unrelated old archive is removed. Legacy corrupt bytes remain untouched. Unmigrated and unknown corrupt files still block deletion.
+
+# GREEN evidence
+
+Final command:
+
+`python scripts/run_test_group.py unit --only test_work_storage_migration.py --only test_work_sqlite_store.py --only test_work_parallel_receipts.py --only test_work_retention.py --only test_work_parallel_retention.py`
+
+Actual final output:
+
+```text
+Running unit test group (5 files)
+.............................................................................
+----------------------------------------------------------------------
+Ran 77 tests in 39.900s
+
+OK
+```
+
+The runner creates a TEMP configuration directory and sets CIEL_RUNTIME_TEST_ISOLATED=1. All fixtures use temporary state/config paths. This is storage/API-level execution, not a UI change; command output and assertions are the evidence.
+
+`git diff --check` for the four edited source/test files passed; git emitted only its existing work_storage_migration.py CRLF-to-LF warning.
+
+# Explicit limitation
+
+A preexisting split-commit database already divergent from retained JSON still raises WorkParallelConflict and keeps both copies unchanged. A regression explicitly simulates this old-version state and verifies no automatic overwrite or authority flip. This patch prevents creating new split-commit divergence; it does not choose an authority for already conflicting historical copies. No scoped operator reconciliation action was added or executed for that historical state, so that portion of candidate 8 remains unresolved.
+
+# Follow-up integration: journal archive transaction hook
+
+The team lead expanded this task to supply the archive atomic hook requested by journal-capacity-fix. work_sqlite_store.change_keyed_store now accepts optional before_write(db, before, after). It runs after document validation and the keyed-dictionary check, before metadata or active rows change, within the same write transaction. Existing no-op documents do not invoke it. Callbacks must not commit the supplied connection.
+
+New engine regression tests first reproduced three TypeErrors from the missing hook (including an existing journal consumer), then passed with the implementation. Tests verify the callback sees the old active row before deletion, archives the exact row and advances version once; callback failure and a later active-write failure each roll back the entire archive/live update. Validation failure, malformed keyed items and no-op updates never invoke the callback.
+
+Executed command:
+
+`python scripts/run_test_group.py unit --only test_work_sqlite_store.py --only test_work_storage_migration.py --only test_work_parallel_finalization_retention.py --only test_work_parallel_stranded.py`
+
+Actual result was 3 matching files, 30 tests, 17.261s, OK. There is no test_work_parallel_stranded.py file in this tree; its --only filter matched nothing, so this command does not establish a standalone stranded suite. The separate journal-capacity reduced-cap test file is included in a subsequent integration run.
+
+The subsequent eight-file integration run completed successfully:
+
+`python scripts/run_test_group.py unit --only test_work_sqlite_store.py --only test_work_storage_migration.py --only test_work_parallel_finalization_retention.py --only test_work_parallel_journal_capacity.py --only test_work_parallel_finalization.py --only test_work_parallel_receipts.py --only test_work_retention.py --only test_work_parallel_retention.py`
+
+```text
+Running unit test group (8 files)
+Ran 226 tests in 530.762s
+OK
+[exited with code 0]
+```
+
+The same command then ran git diff --check for the six owned source/test files: no whitespace errors, only CRLF-to-LF warnings. Other agents were concurrently extending journal-capacity tests; this 226-test result records the file contents loaded by this runner, not later additions.
+
+Additional edited files: ciel_runtime_support/work_sqlite_store.py and tests/test_work_sqlite_store.py.
+
+# Files
+
+- ciel_runtime_support/work_parallel_receipts.py
+- ciel_runtime_support/work_storage_migration.py
+- ciel_runtime_support/work_storage_references.py
+- tests/test_work_storage_migration.py

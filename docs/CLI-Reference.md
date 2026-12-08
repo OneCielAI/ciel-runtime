@@ -17,6 +17,13 @@
 
 `message_delivered`는 전송 확인일 뿐 실제 작업 재개나 완료가 아니다(`activity_verified=false`). `not_resumed`는 이유와 함께 반환하며, 전송 실패 시 기존 대기 리스의 슬롯을 되돌린다. `already_active`이면 중복 메시지를 보내지 않는다. 오래된 세대·질문 영수증이나 메인이 아닌 호출은 거부한다.
 
+## 라우터 보존 복구
+
+- 포트 예약: `ciel-runtimectl router-registry status`로 fingerprint와 정확한 workspace를 읽은 뒤 `ciel-runtimectl router-registry release --workspace PATH --expected-fingerprint SHA256 --confirm`을 실행한다. 실행 중이거나 생존 여부를 확인할 수 없는 소유자/리스너는 거부한다. 프로세스 종료와 lock 강제 삭제를 하지 않는다. PID 재사용은 lock birth token이 다름을 증명할 때만 자동 회수하며 unknown은 보존한다.
+- 동일 예약 동작은 Web backend 메뉴의 **Inspect / release offline router port reservation** 및 Work 웹 Runtime의 **Router port reservations**에 있다. REST는 기존 관리 접근 검사 뒤 `GET /ca/manage/router-registry`, `POST /ca/manage/router-registry`이며 POST 필드는 `workspace`, `expected_fingerprint`, `confirmed:true`이다.
+- 손상 Side 행: `ciel-runtimectl side discard-failed corrupt_state --session ID --confirm` 또는 `POST /ca/work/api/v1/side/discard-failed`에 `session_id`, `category:"corrupt_state"`, `confirmed:true`를 지정한다. Side 메뉴에서 정확한 세션을 입력하거나 웹 Side 오류의 **Isolate corrupt side state**를 사용해도 같다. 읽을 수 없는 원문은 정확히 archive에 보존하고 영구 replay fence를 먼저 기록한다. 유효 행은 바꾸지 않으며 unknown 본문을 재실행하지 않는다. JSON→SQLite 전환 뒤에도 fence가 남는다.
+- 실패한 외부 wake: transient upstream 실패는 기존 resend 정책으로 재시도하며 terminal `failed`는 같은 ID를 다시 queued로 바꾸지 않는다. 원래 요청이 뒤늦게 처리될 수 있으므로, 사람이 원문을 재전송하기로 결정하면 **새 요청 ID**로 기존 submit-input 경로를 이용해야 한다. 이는 failed 행 자체의 requeue 명령이 아니다.
+
 ## ciel-runtime
 
 기본값은 Claude Code를 Router를 통해 실행한다. 다른 런타임은 명시적으로 선택한다.
@@ -131,6 +138,14 @@ snapshot 성공을 대신하지 않는다. 라우터/스냅샷/pane 실패는
 범위의 정수 전부를 받는다(메뉴는 기타/Edit로 입력). `list`는 승인·자동 계속·보존·병렬
 실행·탐색·SSE·사이드 설정 전체를 열거한다. 병렬 원장을 읽을 수 없어도 모든 키가 남고
 원장 값은 `status: unreadable`로 표시된다.
+
+리워크 횟수 제한은 없다. 메인이 결과 품질을 승인할 때까지 검수·리워크를 반복하며,
+`max_rework`는 설정·표시·실행 판정에 사용하지 않는다. 구형 라우터와 원장을 공유하는
+동안 이전 저장 필드와 값만 호환용으로 보존한다. 동시 실행 슬롯·분당 시작 한도는
+유지하며, 승인된 리워크가 용량을 기다리면 `awaiting_capacity`로 기록하고 호스트가
+다음 슬롯에서 재시도한다. 원장상 `validating`·예약·대기 상태를 실제 실행 중인 포크로
+간주하지 않는다. 유휴 게이트는 신선한 native 목록을 사용하고, 조회 실패·미지원 상태는
+0개가 아닌 미확인으로 처리하여 다시 관측한다.
 
 `--json` 값은 타입을 유지한다(boolean·정수·문자열, reply connector는 배열).
 `status`에는 `operational.device`(원장 version, 기기 용량 = P1~P5 한도 합, 사용 중 슬롯,

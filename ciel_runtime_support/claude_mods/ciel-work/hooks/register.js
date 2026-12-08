@@ -303,11 +303,14 @@ function startIdleRefresh($, identity) {
   idleRefresh = poll
   scheduleIdleRefresh($, poll)
 }
-function noActiveWorkFork(parallel) {
-  const forks = parallel?.forks
-  return forks?.available === true && forks.confirmed_count === 0
-    && !['confirmed', 'reservation', 'uncertain', 'validating'].some(group => forks[group]?.length)
-    && !forks.waiting?.some(row => ['running', 'pending'].includes(row.native?.status) && !row.native?.missing_since)
+const ACTIVE_NATIVE_FORK_STATES = new Set(['pending','starting','running','resuming'])
+const IDLE_NATIVE_FORK_STATES = new Set(['waiting','idle','completed','failed','killed'])
+function nativeWorkForks(agents) {
+  if (!Array.isArray(agents)) return null
+  const forks = agents.filter(row => !sideOwned(row))
+  if (forks.some(row => !ACTIVE_NATIVE_FORK_STATES.has(row?.status)
+      && !IDLE_NATIVE_FORK_STATES.has(row?.status))) return null
+  return forks
 }
 const IDLE_REMINDER_POLL_MS = 15000
 let idleReminder = null
@@ -335,9 +338,12 @@ async function idleReminderTick($, row) {
   let delay = IDLE_REMINDER_POLL_MS
   try {
     if (await sessionId($) !== row.identity) { if (idleReminder === row) cancelIdleReminder(); return }
-    const [parallel, native, settings] = await Promise.all([
-      hostStatus($), listNativeAgents($), parallelCall($, 'work_live_settings', {}, {}, row.identity),
+    const [native, settings] = await Promise.all([
+      listNativeAgents($), parallelCall($, 'work_live_settings', {}, {}, row.identity),
     ])
+    // Reconcile evidence from this exact engine snapshot, independently of the
+    // idle decision. A broken workflow row must not prevent the native count.
+    void parallelObserveNative($, native).catch(() => {})
     const now = await $.clock.now()
     const values = settings?.settings
     if (values?.some(x => x.key === 'work_mode' && x.value === false)) {
@@ -345,14 +351,18 @@ async function idleReminderTick($, row) {
       return
     }
     const minutes = values?.find(x => x.key === 'work_gate_check_minutes')?.value
-    if (!current() || !Number.isFinite(now) || !noActiveWorkFork(parallel) || !Array.isArray(native)
-        || native.some(x => ['pending','starting','running','resuming'].includes(x?.status) && !sideOwned(x))
+    const actualForks = nativeWorkForks(native)
+    // Ledger workflow stages are not native execution: an accepted result can
+    // remain validating while every actual fork is idle. Only the fresh engine
+    // observation may hold this idle clock for running forks.
+    if (!current() || !Number.isFinite(now) || actualForks === null
+        || actualForks.some(x => ACTIVE_NATIVE_FORK_STATES.has(x.status))
         || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
       row.since = null
       await parallelCall($, 'work_side_gate_check', {
         unified:true, operation:'poll', idle:!working, forks_running:0,
-        forks:Array.isArray(native) && native.some(x => !sideOwned(x) && ['pending','starting','running','resuming'].includes(x?.status))
-          ? native.filter(x => !sideOwned(x)).map(x => ({status:x.status})) : null,
+        forks:actualForks?.some(x => ACTIVE_NATIVE_FORK_STATES.has(x.status))
+          ? actualForks.map(x => ({status:x.status})) : null,
         activity_epoch:String(idleInputEpoch), fork_epoch:String(idleForkEpoch),
       }, {}, row.identity)
       return
@@ -378,7 +388,17 @@ async function idleReminderTick($, row) {
       sideStatusDirty = true
       void runSidePump($, row.identity).catch(() => {})
     }
-  } catch { row.since = null }
+  } catch {
+    row.since = null
+    // A failed engine read breaks the continuous-idle proof just like an
+    // unknown status. Do not carry an old idle_since across an outage.
+    try {
+      await parallelCall($, 'work_side_gate_check', {
+        unified:true, operation:'poll', idle:!working, forks_running:0, forks:null,
+        activity_epoch:String(idleInputEpoch), fork_epoch:String(idleForkEpoch),
+      }, {}, row.identity)
+    } catch { /* The next successful tick repeats the observation. */ }
+  }
   finally {
     if (idleReminderCurrent(row) && !row.issued) row.timer = $.clock.after(delay, () => idleReminderTick($, row))
   }
@@ -582,13 +602,14 @@ async function gateRead($) {
         && (!cached || s.enabled === false || cached.enabled === false || s.version >= cached.version)) {
       cached = s; enabled = s.enabled; $.ui.invalidate('ui.render')
     }
-    return { s, stage: '', correlation }
+    return { s, stage: '', correlation, identity }
   } catch (error) {
     return fail(error?.stage || 'unknown')
   }
 }
 function unavailable(read) {
-  return T('mod_status_unavailable') + ' [' + read.stage + (read.correlation ? '; ' + read.correlation : '') + ']'
+  return T('mod_status_unavailable') + ' [' + read.stage + (read.correlation ? '; ' + read.correlation : '') + '] '
+    + T('mod_board_recovery')
 }
 // Stop alone has a wall-clock deadline: HookBudget pauses during MCP calls.
 // The losing read is pure, so a late response cannot update the cache, version
@@ -645,8 +666,40 @@ async function outsideForkRepository($, e) {
   return target !== root && !target.startsWith(root.endsWith('/') ? root : root + '/')
 }
 async function blockedWrite($, read, e) {
-  const reason = blocked(read, e)
-  return reason === T('mod_main_delegates') && await outsideForkRepository($, e) ? '' : reason
+  let scoped = read
+  // Recovered Work forks also reach this module. An active planning goal must
+  // not hold their independently approved host-bound goal. The fork gate still
+  // checks the exact goal phase and workspace on every implementation write.
+  if (read.s?.enabled && read.s.phase === 'planning' && typeof e.agentId === 'string') {
+    try {
+      const state = await hostStatus($)
+      const lease = Object.values(state?.leases || {}).find(row => row?.host_id === e.agentId && row.state === 'running')
+      if (lease?.goal_id) {
+        const result = await readWorkMcp($, 'work_status', { format: 'json', projection: 'phase',
+          root_id: lease.goal_id, session_id: await sessionId($), _host: await hostCredential($) })
+        const goal = JSON.parse(textOf(result))
+        if (result?.isError || goal?.enabled !== true || goal.root_id !== lease.goal_id
+            || !['planning', 'executing'].includes(goal.phase) || goal.version < read.s.version)
+          return unavailable({ stage: 'snapshot-schema' })
+        scoped = { ...read, s: { ...read.s, phase: goal.phase } }
+      }
+    } catch { return unavailable({ stage: 'router-call' }) }
+  }
+  if (read.identity && await sessionId($).catch(() => null) !== read.identity)
+    return unavailable({ stage: 'identity-changed' })
+  let reason = blocked(scoped, e)
+  // Display intentionally carries no ledger. Read takeover authority only when
+  // main's implementation write would otherwise be refused for delegation.
+  if (reason === T('mod_main_delegates') && !Array.isArray(scoped.s.takeovers)) {
+    try {
+      const state = await hostStatus($)
+      if (Array.isArray(state?.takeovers) && state.takeovers.length) reason = ''
+    } catch { /* Missing takeover evidence never authorizes a main write. */ }
+  }
+  if (reason === T('mod_main_delegates') && await outsideForkRepository($, e)) reason = ''
+  if (read.identity && await sessionId($).catch(() => null) !== read.identity)
+    return unavailable({ stage: 'identity-changed' })
+  return reason
 }
 function blocked(read, e = null) {
   const s = read.s
@@ -2477,7 +2530,6 @@ function parallelReviewView(row, version = null) {
         changed_count:ws.changed_files.length } : {}),
       ...(ws.diff_stat ? { diff_stat:clipped(ws.diff_stat, 1200) } : {}) } : null,
     state:parallelReviewState(row),
-    ...(row?.rework_limit_reached === true ? { rework_limit_reached:true } : {}),
     ...(Number.isInteger(version) ? { expected_finalization_version:version } : {}),
   }
   const pin = Number.isInteger(version) ? reviewPinOf(row) : undefined
@@ -2501,7 +2553,6 @@ function parallelStranded(row) {
   if (!s || typeof s !== 'object' || !STRANDED_KINDS.has(s.kind)) return undefined
   return { kind:s.kind, reason:clipped(s.reason, 300), approve:s.approve === 'refused' ? 'refused' : clipped(s.approve, 40),
     rework:s.rework === 'fresh_workspace' ? 'fresh_workspace' : clipped(s.rework, 40),
-    counts_against_rework_limit:s.counts_against_rework_limit === true,
     // stranded-v1 sidecar saga phase; an older backend sends none.
     ...(STRANDED_PHASES.has(s.phase) ? { phase:s.phase } : {}) }
 }
@@ -2511,8 +2562,7 @@ function parallelStrandedText(stranded) {
     : 'retained workspace unavailable'
   return 'Stranded result (' + what + (stranded.reason ? '; ' + stranded.reason : '') + '): approve '
     + (stranded.approve === 'refused' ? 'is refused' : stranded.approve)
-    + (stranded.rework === 'fresh_workspace' ? '; rework starts in a fresh workspace' : '; rework ' + stranded.rework)
-    + (stranded.counts_against_rework_limit ? ' and counts against the rework limit.' : ' and does not count against the rework limit.')
+    + (stranded.rework === 'fresh_workspace' ? '; rework starts in a fresh workspace.' : '; rework ' + stranded.rework)
 }
 // checkpoint3: a superseded stranded result is an ended audit row (state and
 // stranded.phase "superseded", naming the superseding lease). It is never
@@ -2587,7 +2637,6 @@ async function finishParallelWake($, leaseId, attemptId, text, mode) {
 async function scheduleParallelWake($, source, review, mode) {
   const leaseId = parallelReviewId(source)
   if (!leaseId || parallelWakeFlights.has(leaseId)) return
-  if (source?.rework_limit_reached === true || parallelReviewExhausted(review)) return
   const durable = String(source?.wake?.state || '')
   if (durable && !['pending','failed'].includes(durable)) {
     // Already appended by its attempt: deliver it to a changed conversation
@@ -2730,7 +2779,6 @@ async function stopParallelStatus($) {
 // turn, that row and version is not gated again in this turn; a new version or
 // a new main turn gates it again. Keyed by lease, holding {turn, version}.
 const refusedParallelReviews = new Map()
-const noticedExhaustedReviews = new Set()
 function parallelReviewRowVersion(leaseId) {
   const row = pendingParallelReviews.find(r => r.lease_id === leaseId)
   const version = row?.expected_finalization_version ?? pendingParallelReviewVersion
@@ -2742,20 +2790,11 @@ function noteRefusedParallelReview(leaseId, requestedVersion, reason = '') {
   const versions = new Set([parallelReviewRowVersion(leaseId), Number.isInteger(requestedVersion) ? requestedVersion : null]
     .filter(v => v !== null))
   const pin = row?.expected_review_pin || null
-  const persistent = /rework limit reached/i.test(String(reason || ''))
   refusedParallelReviews.delete(leaseId)
-  refusedParallelReviews.set(leaseId, { turn:mainTurnEpoch, versions, pin, persistent })
+  refusedParallelReviews.set(leaseId, { turn:mainTurnEpoch, versions, pin })
   while (refusedParallelReviews.size > 200) refusedParallelReviews.delete(refusedParallelReviews.keys().next().value)
 }
-function parallelReviewExhausted(row) {
-  if (!row || typeof row !== 'object') return false
-  if (row.rework_limit_reached === true) return true
-  const held = refusedParallelReviews.get(row.lease_id)
-  if (!held || held.persistent !== true) return false
-  return !held.pin || !row.expected_review_pin || held.pin === row.expected_review_pin
-}
 function parallelReviewRefusedNow(row) {
-  if (parallelReviewExhausted(row)) return true
   const held = refusedParallelReviews.get(row.lease_id)
   const version = row.expected_finalization_version ?? pendingParallelReviewVersion
   return !!held && held.turn === mainTurnEpoch && held.versions.has(version)
@@ -2796,7 +2835,6 @@ function remindPendingReviews($) {
   for (const id of [...reviewFirstSeen.keys()]) if (!byId.has(id)) reviewFirstSeen.delete(id)
   noteReviewsSeen(byId.keys(), now)
   const rows = [...byId.values()].filter(row => !sidePromptPending('parallel:' + row.lease_id)
-    && !parallelReviewExhausted(row)
     && now - reviewFirstSeen.get(row.lease_id) >= REVIEW_REMIND_MS)
   if (!rows.length) return
   const key = rows.map(row => row.lease_id).sort().join(',')
@@ -2816,14 +2854,6 @@ function parallelReviewGate(identity, fresh) {
   const rows = waiting.filter(row => !parallelReviewRefusedNow(row))
   if (!rows.length) {
     if (!waiting.length) return null
-    if (waiting.every(parallelReviewExhausted)) {
-      const key = waiting.map(row => String(row.lease_id) + ':' + String(row.expected_review_pin || '')).sort().join(',')
-      if (noticedExhaustedReviews.has(key)) return null
-      noticedExhaustedReviews.add(key)
-      while (noticedExhaustedReviews.size > 200) noticedExhaustedReviews.delete(noticedExhaustedReviews.values().next().value)
-      return { notice: 'Ciel Work: ' + waiting.length + ' result' + (waiting.length === 1 ? '' : 's')
-        + ' reached the rework limit and remain pending review; Stop is not held while rework is exhausted. /work-mode parallel' }
-    }
     return { notice: 'Ciel Work: ' + waiting.length + ' result' + (waiting.length === 1 ? '' : 's')
       + ' still await main review, but this turn\'s decision was refused, so Stop is not held again for '
       + (waiting.length === 1 ? 'it' : 'them') + ' until the review changes or a new turn starts. /work-mode parallel' }
@@ -2955,8 +2985,7 @@ function parallelStatusText(state, scope) {
       + ' · per priority ' + parallelPriorityUse(state),
     'Policy: ' + (p.enabled ? 'enabled' : 'disabled') + (p.paused ? ' · paused' : '')
       + ' · ledger v' + String(state?.version ?? '?')
-      + ' · launches/min ' + String(p.launches_per_minute ?? '?')
-      + ' · max rework ' + (p.max_rework === -1 ? 'unlimited' : String(p.max_rework ?? '?'))]
+      + ' · launches/min ' + String(p.launches_per_minute ?? '?')]
   // Per priority: limit, use, runnable items and why the rest wait (Stage 3,
   // 2026-11-17). The same router rows as web, REST and ctl.
   for (const line of priorityDiagnosisLines(state)) lines.push(line)
@@ -3000,8 +3029,7 @@ function parallelStatusText(state, scope) {
       const stranded = parallelStranded(r)
       if (stranded) {
         lines.push('    stranded: ' + stranded.kind + (stranded.phase && stranded.phase !== 'pending' ? ' (' + stranded.phase + ')' : '')
-          + ' · approve refused · rework starts in a fresh workspace'
-          + (stranded.counts_against_rework_limit ? ' · counts against the rework limit' : ' · does not count against the rework limit'))
+          + ' · approve refused · rework starts in a fresh workspace')
         lines.push('    workspace: unavailable' + (r.workspace?.branch ? ' · recorded ' + clipped(r.workspace.branch, 120)
           + ' @ ' + clipped(r.workspace.head, 16) : ''))
       } else if (r.workspace?.branch) lines.push('    workspace: ' + clipped(r.workspace.branch, 120) + ' @ ' + clipped(r.workspace.head, 16)
@@ -3373,14 +3401,15 @@ async function parallelForkIdentity($, t) {
 }
 function parallelSendReadDenied(gate) {
   return 'Work message refused: the Work store could not be read (' + gate.readError
-    + '); lease state was not verified. No message was sent. Retry when Work status is available.'
+    + '); lease state was not verified. No message was sent. ' + T('mod_board_recovery')
 }
 function parallelRevivalDeny(target, owner, why, $) {
   const detail = 'message to ' + clipped(target, 120) + ' refused: it is ' + owner + ', ' + why
   rememberParallelFailure('revival-refused', detail)
   const lease = /Work lease ([A-Za-z0-9_.:-]{1,64})/.exec(String(owner))?.[1] || null
   void recordParallelFailure($, 'revival_refused', lease, lease ? 'rr:' + lease : 'rr:-:' + failureTag(target))
-  return 'Work ' + detail + '. A delivered message would revive that fork with its old prompt and workspace. Use the Work tools instead.'
+  return 'Work ' + detail + '. A delivered message would revive that fork with its old prompt and workspace. '
+    + T('mod_revival_recovery')
 }
 // A plugin's $.session.send reaches this hook, including a nested send from a
 // second ciel-work module instance. The engine pins origin across next(e), so
@@ -3680,7 +3709,7 @@ async function parallelToolCall($, e, next) {
         const stage = /^(?:router-(?:timeout|disconnected|auth|call|error)|snapshot-(?:parse|paged|schema))$/.test(error?.stage || '')
           ? error.stage : 'snapshot-unavailable'
         return { deny: target() + ': Work board could not be verified [' + stage
-          + ']. Check /work-mode status and retry after the board is readable; approval was not evaluated.' }
+          + ']. ' + T('mod_board_recovery') }
       }
       if (board.enabled === false) return { deny: target() + ': Work mode is disabled for this session.' }
       // Parked leases are checked against their own goal by reacquire/resume.
@@ -4232,10 +4261,10 @@ async function parallelAgentSpawn($, e, next) {
         && e.parentAgentId === undefined && !e.name) return next(e)
     return { deny:'Work workflow fork authorization did not match its pending host record.' }
   }
-  // A fresh manual fork is not a Work-board dispatch. Leave its native
-  // permissions intact and never borrow the reserved Work fork namespace.
+  // A fresh engine agent (fork or a specialist such as Explore/Plan) is not
+  // a Work-board dispatch. Preserve native permissions and reserved names.
   if (next.origin?.plugin === 'engine' && e.parentAgentId === undefined
-      && e.fork === true && !e.resume && !parallelPending.has(e.name)
+      && !e.resume && !parallelPending.has(e.name)
       && !/^(?:Work n\d+\b|P0 work\b)/i.test(e.description || '')
       && !workForkName(e.name) && !/^work-p0-|^work-wait-boost-/.test(e.name || '')) return next(e)
   try {
@@ -4430,8 +4459,9 @@ const NATIVE_OPEN = new Set(['reserved', 'running', 'waiting_input', 'submitted'
 let nativeObserving = null
 let nativeTimer = null
 let lastNativeConfirmed = null
-async function parallelObserveNative($) {
+async function parallelObserveNative($, observedAgents = null) {
   const lifecycle = starts
+  const observationForkEpoch = idleForkEpoch
   const identity = await sessionId($)
   if (nativeObserving?.lifecycle === lifecycle && nativeObserving.identity === identity) return null
   const flight = { lifecycle, identity }
@@ -4440,13 +4470,16 @@ async function parallelObserveNative($) {
     const state = await hostStatus($)
     if (lifecycle !== starts || await sessionId($) !== identity) return null
     const open = Object.values(state.leases || {}).filter(r => NATIVE_OPEN.has(r.state))
-    const agents = await listNativeAgents($)
-    if (lifecycle !== starts || await sessionId($) !== identity) return null
+    const agents = Array.isArray(observedAgents) ? observedAgents : await listNativeAgents($)
+    if (lifecycle !== starts || await sessionId($) !== identity
+        || observationForkEpoch !== idleForkEpoch) return null
     const rows = []
+    let complete = true
     for (const lease of open) {
       if (!lease.host_id) continue
       const row = agents.find(a => a.id === lease.host_id)
-      if (!row || !NATIVE_STATUSES.has(row.status)) continue
+      if (row && !NATIVE_STATUSES.has(row.status)) { complete = false; continue }
+      if (!row) continue
       if (sideOwned(row)) continue
       rows.push({ lease_id: lease.id, agent_id: row.id, status: row.status,
         ...(row.name ? { agent_name: String(row.name).slice(0, 200) } : {}) })
@@ -4454,7 +4487,9 @@ async function parallelObserveNative($) {
     // R2 B2: the router downgrades complete:true while a bound lease belongs to
     // another live or an unknown process, so another process's forks are never
     // marked missing from this list.
-    const result = await parallelCall($, 'work_parallel_event', { event: 'native_observation', rows, complete: true,
+    // A present but unsupported native state is not evidence of absence.
+    // Preserve legacy wire statuses and withhold the complete-list proof.
+    const result = await parallelCall($, 'work_parallel_event', { event: 'native_observation', rows, complete,
       expected_evidence_version: Number(state?.forks?.evidence_version ?? 0) }, await hostProcess($))
     if (lifecycle !== starts || await sessionId($) !== identity) return null
     // A submitted fork absent from this complete list is observed terminal now,
@@ -4498,7 +4533,9 @@ function scheduleNativeObservation($, expectedIdentity = null) {
     if (!current || (pinned && current !== pinned)) return
     let observed = null
     try { observed = await parallelObserveNative($) } catch { /* Unknown host state: try again on the next trigger. */ }
-    if (lifecycle === starts && observed?.open) scheduleNativeObservation($, current)
+    // A failed observation is unknown, not an empty ledger. Keep the existing
+    // timer retrying while the router/engine recovers, even when main stays busy.
+    if (lifecycle === starts && (observed === null || observed.open)) scheduleNativeObservation($, current)
   })
 }
 function sideOwned(row) {
@@ -5007,7 +5044,7 @@ function parallelIdleSignature(state) {
     hosts:state?.session_attachments ? [state.session_attachments.live, state.session_attachments.gone,
       state.session_attachments.unknown] : null,
     policy:state?.policy ? [state.policy.enabled, state.policy.paused, state.policy.launches_per_minute,
-      state.policy.max_rework, state.policy.priority_limits] : null,
+      state.policy.priority_limits] : null,
     leases:Object.values(state?.leases || {}).map(row => [row.id, row.state, row.host_id, row.owner_process]),
     questions:parallelQuestionQueue(state).map(row => row.parking_episode),
     reviews:parallelReviews(state).map(row => [parallelReviewId(row), parallelReviewState(row), row?.decision,
@@ -6296,8 +6333,22 @@ async function workStop($, e, next) {
   if (!s.enabled || s.auto_continue !== true) return result
   // Generic idle nudges belong to a normal main Stop with fresh, positive
   // evidence of zero active Work forks. Review and question delivery stay separate.
-  const idleStop = !continuing && Boolean(after) && noActiveWorkFork(parallelAfter)
-  if (s.approval === 'ask' && ((s.phase === 'planning' && s.ready)
+  let nativeIdle = false
+  if (!continuing && after) {
+    try {
+      const agents = nativeWorkForks(await listNativeAgents($))
+      nativeIdle = agents !== null && !agents.some(row => ACTIVE_NATIVE_FORK_STATES.has(row.status))
+    } catch { /* Unknown native observations never mean zero running forks. */ }
+  }
+  const idleStop = !continuing && Boolean(after) && nativeIdle
+  // Tree progress does not say who already owns a leaf. Only the fresh host
+  // lease read can exclude assigned work; keep independently runnable leaves.
+  if (parallelAfter && Array.isArray(s.continuation?.candidates)) {
+    const candidates = s.continuation.candidates.filter(row => !parallelLeaseBlocksTarget(parallelAfter, row.id))
+    if (!candidates.length && s.continuation.candidates.length) return result
+    s = { ...s, continuation: { ...s.continuation, actionable: candidates.length, next: candidates[0] || null } }
+  }
+  if (s.approval === 'ask' && ((s.phase === 'planning' && s.ready && s.continuation?.next?.phase !== 'executing')
       || s.continuation?.next?.phase === 'planning')) {
     if (!idleStop) return result
     if (openWork(s)) stopNotice($, identity, T('mod_stop_approval'))

@@ -120,12 +120,30 @@ class RemoteManagementController:
 
     # -- routing -------------------------------------------------------------
     def handle_get(self, handler: Any, path: str) -> bool:
+        if path == '/ca/manage/router-registry':
+            from .router_registry_recovery import status
+            from .runtime_paths import WORKSPACE_ROUTER_REGISTRY_PATH
+            try:
+                self.ports.write_json(handler, {'ok': True, **status(WORKSPACE_ROUTER_REGISTRY_PATH)})
+            except (ValueError, OSError) as error:
+                self.ports.write_json(handler, {'ok': False, 'error': str(error)}, 409)
+            return True
         if path != STATE_PATH:
             return False
         self.ports.write_json(handler, {"ok": True, **self.state()})
         return True
 
     def handle_post(self, handler: Any, path: str, body: dict[str, Any]) -> bool:
+        if path == '/ca/manage/router-registry':
+            from .router_registry_recovery import release
+            from .runtime_paths import WORKSPACE_ROUTER_REGISTRY_PATH
+            try:
+                result = release(WORKSPACE_ROUTER_REGISTRY_PATH, body.get('workspace'),
+                                 body.get('expected_fingerprint'), confirmed=body.get('confirmed') is True)
+                self.ports.write_json(handler, {'ok': True, **result})
+            except (ValueError, OSError) as error:
+                self.ports.write_json(handler, {'ok': False, 'error': str(error), 'changed': False}, 409)
+            return True
         if path != APPLY_PATH:
             return False
         try:

@@ -27,6 +27,8 @@ class WorkForkGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             module = Path(directory) / "register.mjs"
             shutil.copyfile(GATE_DIR / "hooks" / "register.js", module)
+            (Path(directory) / "package.json").write_text('{"type":"module"}', encoding="utf-8")
+            shutil.copyfile(GATE_DIR / "hooks" / "texts.generated.js", Path(directory) / "texts.generated.js")
             result = subprocess.run(["node", str(HARNESS), str(module)], capture_output=True, text=True,
                                     encoding="utf-8", timeout=120, cwd=str(ROOT))
         if result.returncode != 0:
@@ -149,6 +151,13 @@ class WorkForkGateTests(unittest.TestCase):
         for key in ('repeated', 'unrelated', 'submitted', 'parked', 'unavailable'):
             self.assertEqual({}, row[key], key)
 
+    def test_bound_fork_uses_its_exact_goal_phase_not_active_goal(self):
+        row = self.scenario('independent_goal_phase')
+        self.assertIsNone(row['executing']['deny'], row)
+        self.assertEqual('n20', row['executing']['scope'])
+        self.assertIn('planning', row['planning']['deny'], row)
+        self.assertIn('snapshot', row['mismatch']['deny'], row)
+
     def test_gate_version_literal(self):
         source = (GATE_DIR / "hooks" / "register.js").read_text(encoding="utf-8")
         self.assertEqual(["1"], re.findall(r"^const GATE_VERSION = '([^']+)'$", source, re.M))
@@ -230,6 +239,8 @@ class WorkForkGateTests(unittest.TestCase):
     def test_reads_and_worker_report_pass_and_host_field_is_dropped(self):
         value = self.scenario("reads_and_worker_tools")
         self.assertTrue(value["readNext"])
+        # Deferred tool discovery is how a fork loads work_parallel_report.
+        self.assertTrue(value["discoveryNext"])
         self.assertEqual(0, value["routerAfterRead"])
         self.assertTrue(value["reportNext"])
         self.assertTrue(value["reportHostDropped"])
@@ -263,6 +274,9 @@ class WorkForkGateTests(unittest.TestCase):
         mismatch = self.scenario("spawn_cwd_cross_check")["deny"]
         self.assertIn("started outside lease lease-1", mismatch)
         self.assertIn(r"C:\work\wt-lease-1", mismatch)
+        self.assertIn('fork_diagnose', mismatch)
+        self.assertIn('main_takeover_release', mismatch)
+        self.assertTrue(self.scenario('spawn_cwd_cross_check')['correctDispatch'])
 
     def test_board_phase_gates_file_writes_only(self):
         value = self.scenario("board_phase")
@@ -276,6 +290,7 @@ class WorkForkGateTests(unittest.TestCase):
     def test_lease_that_moved_on_is_not_bound(self):
         value = self.scenario("lease_moved_on")
         self.assertIn("lease lease-1 is submitted", value["deny"])
+        self.assertIn('fork_diagnose', value['deny'])
         self.assertEqual(2, value["routerCalls"])
 
     def test_unreadable_state_fails_closed_for_work_forks_only(self):
@@ -335,11 +350,16 @@ class WorkForkGateTests(unittest.TestCase):
     def test_catch_handlers_deny_only_known_work_forks(self):
         value = self.scenario("catch_handlers")
         self.assertIn("gate check failed", value["forFork"])
+        self.assertIn("fork_diagnose", value["forFork"])
+        self.assertIn("main_takeover_release", value["forFork"])
         self.assertTrue(value["forOtherNext"])
         self.assertEqual("deny", value["checkFork"]["decision"])
         self.assertTrue(value["checkMainNext"])
         self.assertTrue(value["spawnCatch"])
 
+
+    def test_recovery_instruction_is_managed_at_runtime(self):
+        self.assertIn('fixture managed recovery instruction', self.scenario('managed_recovery_override')['deny'])
 
     def test_gate_requests_narrow_unpaged_projections(self):
         value = self.scenario("narrow_gate_projections")

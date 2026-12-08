@@ -291,15 +291,23 @@ def discard_failed(state_dir, session_id, *, category=None, now=None):
     discarded = []
     if inbox._sqlite_enabled():
         from .side_sqlite_repository import entries as sqlite_entries
-        candidate_keys = [key for key, *_ in sqlite_entries(inbox.path, area='pending')]
+        candidate_keys = [key for key, *_ in sqlite_entries(inbox.path, area=None if category == 'corrupt_state' else 'pending')]
     else:
-        candidate_keys = [path.stem for path in sorted((inbox.directory / 'pending').glob('*/*.json'))]
+        areas = ('pending', 'receipts') if category == 'corrupt_state' else ('pending',)
+        candidate_keys = sorted({path.stem for area in areas
+                                 for path in (inbox.directory / area).glob('*/*.json')})
     for key in candidate_keys:
         try:
             lock = inbox._event_path('locks', key)
         except WorkPlanError:
             continue
         with exclusive_file_lock(lock):
+            if category == 'corrupt_state':
+                from .side_corrupt_recovery import quarantine
+                if quarantine(inbox, key):
+                    counts['discarded'] += 1
+                    discarded.append(key)
+                continue
             row = inbox._load(key)
             if row is None or row.get('stage') != 'received':
                 continue

@@ -1,0 +1,44 @@
+{
+  "preview": {
+    "ok": true,
+    "schema_version": 1,
+    "session_id": "claude:storage-ui-fixture",
+    "action": "repair-preview",
+    "target": "workspace",
+    "results": {
+      "workspace": {
+        "store_name": "operator_intents",
+        "scope_key": "a0fcb9c3fe8392630b17e88906bff69ad80c6024f076e307f73054012d362755",
+        "backend": "json",
+        "field": "source",
+        "expected_digest": "9334291aeea3dc5e59683a7f873af3160b658eabea695ea170465cb6272c0989",
+        "version": 10,
+        "corrected_value": "rest",
+        "applied": false,
+        "offline_only": true
+      }
+    }
+  },
+  "http_status": 200,
+  "page_errors": [],
+  "visible_text": "Work / Side SQLite storage\n\nStorage facts for this workspace. Missing databases are not created by these reads.\n\nRefresh\nIntegrity check\nRetention policy\nBackups\nArchived records\nPreview cleanup\nPreview migration\nworkspace\ndevice\nOpen archived record\nApply cleanup\nBack up now\nCheckpoint WAL\nReclaim space\nMigrate to SQLite\nOffline scoped repair\n\nAn invalid operator source requires an otherwise exact valid board mirror. A board document phase can be repaired only if every root is explicitly planning already (store_name boards, record_key metadata). Effects, unknown outcomes and approvals stay unchanged. Stop every router, then use the prelaunch Storage Edit row: JSON {action:\"repair-preview\",target:\"workspace\",options:{store_name:\"operator_intents\",scope_key:\"conversation folder hash\",record_key:\"operation id\"}}; repeat as confirm:JSON with action repair-apply and options.expected_digest from preview. No live repair is allowed.\n\nPreview receipt repair\nResult: repair-preview \u00c2\u00b7 target workspace\nworkspace\nstore name\noperator_intents\nscope key\na0fcb9c3fe8392630b17e88906bff69ad80c6024f076e307f73054012d362755\nbackend\njson\nfield\nsource\nexpected digest\n9334291aeea3dc5e59683a7f873af3160b658eabea695ea170465cb6272c0989\nversion\n10\ncorrected value\nrest\napplied\nfalse\noffline only\ntrue\nFull JSON",
+  "offline_menu_result": {
+    "action": "repair-apply",
+    "target": "workspace",
+    "results": {
+      "workspace": {
+        "store_name": "operator_intents",
+        "scope_key": "a0fcb9c3fe8392630b17e88906bff69ad80c6024f076e307f73054012d362755",
+        "backend": "json",
+        "field": "source",
+        "expected_digest": "9334291aeea3dc5e59683a7f873af3160b658eabea695ea170465cb6272c0989",
+        "version": 10,
+        "corrected_value": "rest",
+        "applied": true,
+        "offline_only": true,
+        "repair_id": 1
+      }
+    }
+  },
+  "unknown_outcome_preserved": true
+}

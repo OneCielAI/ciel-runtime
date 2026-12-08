@@ -77,7 +77,14 @@ def migrate_all(state_dir, config_dir, *, current_pid=None, process_identity=Non
     steps = result['steps']
 
     def step(name, call):
-        steps.append({'store': name, **call()})
+        try:
+            outcome = call()
+        except (OSError, ValueError) as exc:
+            # A store retains its own authority on failure. Keep trying other
+            # stores, and return a visible partial result without raw state.
+            outcome = {'status': 'failed', 'error_type': type(exc).__name__,
+                       'recovery': 'source_preserved_retry'}
+        steps.append({'store': name, **outcome})
 
     q = {'writers_quiesced': True}
     # Device ledger and its journals (one work-parallel.db per device).
@@ -94,7 +101,7 @@ def migrate_all(state_dir, config_dir, *, current_pid=None, process_identity=Non
     from .work_parallel_wait_boost import WaitBoostStore
     from .work_parallel_p0_outcomes import P0Outcomes
     from .review_delivery import ReviewDeliveryStore
-    from . import work_rework_grants, work_workspace_state
+    from . import work_workspace_state
     ledger = WorkParallelStore(config_dir / 'work-parallel.json')
     step('ledger', lambda: {'status': ledger.migrate_storage()})
     final = finalization_store(ledger)
@@ -110,7 +117,8 @@ def migrate_all(state_dir, config_dir, *, current_pid=None, process_identity=Non
                         ('p0_outcomes', P0Outcomes(ledger.path)),
                         ('review_delivery', ReviewDeliveryStore.beside(final))):
         step(name, lambda store=store: store.migrate_storage(**q))
-    step('rework_grants', lambda: work_rework_grants.migrate_storage(ledger.path, **q))
+    # Legacy rework-grant files are retained untouched as audit evidence;
+    # rework has no count limit, so they are not migrated or consulted.
     step('workspace_ownership', lambda: work_workspace_state.migrate_storage(config_dir, **q))
     # Workspace state (one work-state.db per workspace).
     from .work_plan_store import WorkPlanStore
@@ -135,6 +143,7 @@ def migrate_all(state_dir, config_dir, *, current_pid=None, process_identity=Non
     step('workflow_prompts', lambda: work_workflow_prompts.migrate_storage(state_dir, **q))
     step('workflow_state', lambda: work_workflow_state.migrate_storage(state_dir, **q))
     step('work_lineage', lambda: work_session_lineage.migrate_storage(state_dir, **q))
+    result['status'] = 'partial' if any(row['status'] == 'failed' for row in steps) else 'completed'
     return result
 
 

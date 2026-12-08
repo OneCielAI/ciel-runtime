@@ -119,6 +119,30 @@ class TypedClassificationTests(unittest.TestCase):
         self.assertEqual(["work_storage", "work_storage"], [row["tool"] for row in diagnostic.get("recovery_tools", [])])
         self.assertNotIn("left unchanged", str(body))
 
+    def test_invalid_sqlite_p0_is_unavailable_not_a_request_refusal(self):
+        from ciel_runtime_support.work_parallel_p0 import WorkParallelP0Store
+        from ciel_runtime_support import work_sqlite_store as storage
+        path = self.root / 'p0' / 'work-parallel-p0.json'
+        store = WorkParallelP0Store(path)
+        store.migrate_storage(writers_quiesced=True)
+        storage.save_document(path.with_name('work-parallel.db'), 'p0', '', {'schema': 1, 'version': 0})
+        error = self.raised(store.read_snapshot)
+        self.assert_unreadable(*classify(self.state, error))
+
+    def test_wait_boost_corruption_is_unavailable_for_json_and_sqlite(self):
+        from ciel_runtime_support.work_parallel_wait_boost import WaitBoostStore
+        from ciel_runtime_support import work_sqlite_store as storage
+        for sqlite in (False, True):
+            with self.subTest(sqlite=sqlite):
+                path = self.root / ('boost-sqlite' if sqlite else 'boost-json') / 'work-parallel-wait-boost-v1.json'
+                store = WaitBoostStore(path)
+                if sqlite:
+                    store.migrate_storage(writers_quiesced=True)
+                    storage.save_document(path.with_name('work-parallel.db'), 'wait_boost', '', {'invalid': True})
+                else:
+                    self.corrupt(path)
+                self.assert_unreadable(*classify(self.state, self.raised(store.read)))
+
     def test_refusals_naming_snapshot_or_stored_are_422_with_their_message(self):
         for error in (WorkParallelError("stale completion workspace snapshot; result retained"),
                       tree.WorkPlanError("the stored receipt id is not a side review")):

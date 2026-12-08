@@ -191,11 +191,12 @@ def web_backend_panel_rows(
             f"ACME profile  [{settings.acme_profile}]",
             f"ACME contacts  [{', '.join(settings.acme_contacts) or 'not set'}]",
             f"Tailscale HTTPS  [{tailscale}]",
+            "Inspect / release offline router port reservation…",
             "Back",
         ],
         ["enabled", "host", "port", "tls_mode", "tls_cert_file", "tls_key_file",
          "tls_server_names", "acme_directory_url", "acme_profile", "acme_contacts",
-         "tailscale", "back"],
+         "tailscale", "router_registry", "back"],
     )
 
 
