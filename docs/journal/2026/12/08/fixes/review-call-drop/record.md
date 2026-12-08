@@ -72,6 +72,20 @@ model, and hidden thinking must return only to the reply it came with.
 
 # QA
 
-- Goal met in code and tests. Release and install results are recorded under
-  `evidence/release/` once the theta publish completes. Running routers (kimbob
-  included) keep the old code until their sessions restart; no restart is done here.
+- Goal met in code and tests.
+- Release: commit `9f16a5a105d9bedaf21ed36b5e57827c2f0f89b0`, CI run 48172467539
+  (all jobs success, [publish-ci.json](evidence/release/publish-ci.json)), npm
+  `0.2.51-theta.20261208-222503.9f16a5a` with gitHead equal to the commit and its
+  sha512 integrity checked before install
+  ([published-theta.json](evidence/release/published-theta.json)).
+- Installed to the registered `CIEL_RUNTIME_HOME`, npm global, Celly
+  (`G:/ciel-bridge-service`) and Prody (.12 u41): 666 files hash-checked, 18
+  changed each, no restart ([installed-local.json](evidence/release/installed-local.json),
+  [installed-prody.json](evidence/release/installed-prody.json)). This includes
+  e3b3aee (first-byte timeout, native evidence scope).
+- Installed-code smoke passed on all four
+  ([installed-local-smoke.json](evidence/release/installed-local-smoke.json),
+  [installed-prody-smoke.json](evidence/release/installed-prody-smoke.json)). The
+  first Prody smoke attempt failed on an SSH transfer (exit 255); the rerun passed.
+- Running routers (kimbob included) keep the old code until their sessions
+  restart; no restart is done here.

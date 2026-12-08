@@ -1,0 +1,32 @@
+[
+  {
+    "target": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "9f16a5a105d9bedaf21ed36b5e57827c2f0f89b0",
+    "version": "0.2.51-theta.20261208-222503.9f16a5a",
+    "integrity_verified": true,
+    "backup": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-9f16a5a-786d1e66002b4aee87ea3bee794e78cf",
+    "checked": 666,
+    "changed": 18,
+    "changed_files": [
+      "CHANGELOG.md",
+      "ciel_runtime.py",
+      "ciel_runtime_support/claude_router.py",
+      "ciel_runtime_support/codex_turn_recovery.py",
+      "ciel_runtime_support/ollama_forwarding.py",
+      "ciel_runtime_support/protocols/anthropic_thinking_policy.py",
+      "ciel_runtime_support/response_stream_context.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/streaming_anthropic.py",
+      "ciel_runtime_support/upstream_retry.py",
+      "ciel_runtime_support/upstream_stream_io.py",
+      "ciel_runtime_support/work_http_controller.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_parallel_native.py",
+      "ciel_runtime_support/work_parallel_projection.py",
+      "ciel_runtime_support/work_parallel_schemas.py",
+      "ciel_runtime_support/work_texts.py",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]

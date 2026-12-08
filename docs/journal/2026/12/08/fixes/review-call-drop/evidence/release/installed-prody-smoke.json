@@ -1,0 +1,10 @@
+{
+  "target": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+  "version": "0.2.51-theta.20261208-222503.9f16a5a",
+  "first_byte_timeout": true,
+  "decision_id_optional": true,
+  "dropped_call_notice": true,
+  "thinking_scoped": true,
+  "fixture_only": true,
+  "native_cli_started": false
+}
