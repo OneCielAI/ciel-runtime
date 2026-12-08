@@ -13,7 +13,10 @@ class ParallelMenuTests(unittest.TestCase):
             config = {}
             saved = []
             with patch("ciel_runtime_support.work_parallel_mcp.ledger", return_value=store):
-                self.assertEqual(len(rows(config)), 13)
+                menu_rows = rows(config)
+                self.assertEqual(12, len(menu_rows))
+                self.assertNotIn('work_parallel_max_rework', {key for _, key, _ in menu_rows})
+                self.assertNotIn('max_rework', {key for _, key, _ in menu_rows})
                 apply(config, "work_parallel_p1_limit", "2", lambda c: saved.append(dict(c)))
                 apply(config, "work_parallel_launches_per_minute", "6", lambda c: saved.append(dict(c)))
                 apply(config, "work_discovery_enabled", "on", lambda c: saved.append(dict(c)))

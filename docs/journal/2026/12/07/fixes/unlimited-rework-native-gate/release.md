@@ -26,4 +26,4 @@ Broader corrupt P0/board-node/lineage/operator-outcome/wait-saga/historical-dive
 
 # Deployment status
 
-Preparing commit and theta publish. Published version, gitHead, integrity and installation outcomes will be recorded after observation. Existing running processes retain their launch environment; a new install does not mutate their output-token environment.
+Initial integrated commit7fa39c1 pushed to theta and feature branch. Publish run47955446427 found a stale unchanged test: test_work_parallel_menu expected13 rows after the retired rework row was removed (actual12). Both unit shard1 and Python minimum failed this same assertion; quality, runtime, channel and other unit shards passed. The test now expects12 and explicitly rejects retired keys; Windows related12 tests and Linux3.11/3.10 exact4 tests each passed. This is a test expectation correction, not a product behavior change. Failed run will not be installed. Published version, gitHead, integrity and installation outcomes will be recorded after observation. Existing running processes retain their launch environment; a new install does not mutate their output-token environment.
