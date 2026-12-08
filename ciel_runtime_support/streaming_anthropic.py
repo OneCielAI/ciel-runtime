@@ -342,6 +342,7 @@ def rebatch_anthropic_sse_text(
     services: AnthropicStreamServices,
     stream_failure_observer: Callable[[dict[str, Any]], None] = _ignore_stream_failure,
     stream_model_observer: Callable[[str], None] = _ignore_stream_model,
+    on_first_line: Callable[[], None] | None = None,
 ) -> None:
     """
     Parse upstream Anthropic SSE and re-emit it with text_delta events buffered
@@ -503,15 +504,27 @@ def rebatch_anthropic_sse_text(
             raise ClientStreamDisconnected(f"{type(exc).__name__}: {exc}") from exc
 
     def upstream_lines_with_downstream_keepalive() -> Iterable[Any]:
+        first_line_notified = False
+
+        def notify_first_line() -> None:
+            nonlocal first_line_notified
+            if first_line_notified or on_first_line is None:
+                return
+            first_line_notified = True
+            on_first_line()
+
         interval = downstream_keepalive_interval()
         if interval <= 0:
-            yield from resp
+            for raw_line in resp:
+                notify_first_line()
+                yield raw_line
             return
         line_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
 
         def reader() -> None:
             try:
                 for raw_line in resp:
+                    notify_first_line()
                     line_queue.put(("line", raw_line))
                 line_queue.put(("eof", None))
             except Exception as exc:

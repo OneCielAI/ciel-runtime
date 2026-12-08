@@ -12,11 +12,13 @@ and server timestamps only.
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import os
 import threading
 import time
 import uuid
+from collections import OrderedDict
 from pathlib import Path
 
 from .channel_message_repository import exclusive_file_lock
@@ -40,6 +42,62 @@ RECORD_FIELDS = ("scope", "lease_id", "agent_id", "agent_name", "status", "first
 
 def empty_state():
     return {"schema": 1, "version": 0, "records": {}, "scans": {}}
+
+
+# Every conversation on one config directory shares this file and its single
+# version. Another conversation's heartbeat advances that version every ~15 s,
+# so a host whose status read is slower than that (Andy 2026-12-08: an 874 KB
+# host status read in 8,000-character pages) could never write its own
+# observation again. A version is accepted when this conversation's own
+# evidence is unchanged since the read that returned it; a change to this
+# conversation's evidence still refuses, exactly as before. Process-local: the
+# router that served the status read also handles the observation.
+SERVED_VERSIONS_PER_SCOPE = 64
+SERVED_SCOPES = 256
+_SERVED_LOCK = threading.Lock()
+_SERVED: OrderedDict[tuple[str, str], OrderedDict[int, str]] = OrderedDict()
+
+
+def scope_fingerprint(d, scope):
+    """Digest of one conversation's records and scan stamp; ids, words and times only."""
+    rows = sorted((k, r) for k, r in d["records"].items() if r.get("scope") == scope)
+    raw = json.dumps([rows, d["scans"].get(scope)], sort_keys=True, ensure_ascii=False, allow_nan=False)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _served_key(path, scope):
+    return (str(Path(path).resolve()), scope)
+
+
+def remember_served(path, scope, d):
+    """Record what this conversation's evidence was at the version a read returned."""
+    if not (isinstance(scope, str) and scope and isinstance(d, dict) and integer(d.get("version"))):
+        return
+    try:
+        fingerprint = scope_fingerprint(d, scope)
+    except (TypeError, ValueError, AttributeError):
+        return
+    key = _served_key(path, scope)
+    with _SERVED_LOCK:
+        versions = _SERVED.get(key)
+        if versions is None:
+            versions = _SERVED[key] = OrderedDict()
+        _SERVED.move_to_end(key)
+        versions[d["version"]] = fingerprint
+        versions.move_to_end(d["version"])
+        while len(versions) > SERVED_VERSIONS_PER_SCOPE:
+            versions.popitem(last=False)
+        while len(_SERVED) > SERVED_SCOPES:
+            _SERVED.popitem(last=False)
+
+
+def scope_unchanged_since(path, scope, version, d):
+    """True when ``version`` was served to a read and this scope's evidence still matches it."""
+    if not isinstance(scope, str) or not scope:
+        return False
+    with _SERVED_LOCK:
+        fingerprint = (_SERVED.get(_served_key(path, scope)) or {}).get(version)
+    return fingerprint is not None and fingerprint == scope_fingerprint(d, scope)
 
 
 def _optional_time(value):
@@ -106,32 +164,47 @@ class NativeForkEvidence:
                                           extract_meta=self._sqlite_row_meta, writers_quiesced=writers_quiesced, authority_key="native")
         return result
 
-    def read(self):
+    def read(self, *, served_scope=None):
+        """``served_scope``: the conversation this read is served to (see remember_served)."""
         if self._sqlite_enabled():
             from .work_sqlite_store import load_keyed_store
             d = load_keyed_store(self.path.with_name("work-parallel.db"), "native", "", "records")
             d = empty_state() if d is None else d
             validate(d)
-            return d
-        if not self.path.exists():
-            return empty_state()
-        with self._lock, exclusive_file_lock(self.path):
-            return self._read()
+        elif not self.path.exists():
+            d = empty_state()
+        else:
+            with self._lock, exclusive_file_lock(self.path):
+                d = self._read()
+        if served_scope is not None:
+            remember_served(self.path, served_scope, d)
+        return d
 
-    def _change(self, fn, version):
+    def _change(self, fn, version, *, scope=None):
+        """Apply ``fn`` at ``version``; with ``scope``, another conversation's
+        writes since that version do not refuse it (scope_unchanged_since)."""
         require(integer(version), "expected_evidence_version required")
+
+        def current(d):
+            return d["version"] == version or scope_unchanged_since(self.path, scope, version, d)
+
         if self._sqlite_enabled():
             from .work_sqlite_store import change_keyed_store
+
+            def guarded(d):
+                if not current(d):
+                    raise WorkParallelConflict("native evidence changed; reread")
+                return fn(d)
             d, result = change_keyed_store(
-                self.path.with_name("work-parallel.db"), "native", "", "records", fn,
+                self.path.with_name("work-parallel.db"), "native", "", "records", guarded,
                 default_factory=empty_state, extract_meta=self._sqlite_row_meta,
-                expected_version=version, validate=validate,
+                expected_version=None, validate=validate,
                 conflict_message="native evidence changed; reread",
             )
             return copy.deepcopy(d), copy.deepcopy(result)
         with self._lock, exclusive_file_lock(self.path):
             before = self._read()
-            if before["version"] != version:
+            if not current(before):
                 raise WorkParallelConflict("native evidence changed; reread")
             d = copy.deepcopy(before)
             result = fn(d)
@@ -222,7 +295,7 @@ class NativeForkEvidence:
                     for oldest in sorted(d["scans"], key=d["scans"].get)[:len(d["scans"]) - MAX_SCOPES]:
                         d["scans"].pop(oldest)
             return changed
-        return self._change(apply, expected_version)
+        return self._change(apply, expected_version, scope=scope)
 
     def prune(self, live_lease_ids, *, expected_version):
         """Drop records whose lease no longer exists in the ledger."""

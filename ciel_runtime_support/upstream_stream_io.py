@@ -25,6 +25,40 @@ def stream_idle_timeout(
     return max(30.0, min(request_timeout(config), 300.0))
 
 
+def first_byte_timeout(request_timeout: Any, idle_timeout: Any) -> Any:
+    """Read timeout before an upstream stream's first byte: the longer of the two.
+
+    A provider may answer its headers and then prefill a long prompt before the
+    first event; that wait is bounded by the request timeout, not the idle gap
+    between events. A non-numeric value keeps the idle timeout unchanged.
+    """
+    try:
+        request = float(request_timeout)
+        idle = float(idle_timeout)
+    except (TypeError, ValueError, OverflowError):
+        return idle_timeout
+    if not (request == request and idle == idle) or request <= idle:
+        return idle_timeout
+    return request
+
+
+def get_stream_read_timeout(response: Any) -> float | None:
+    try:
+        if hasattr(response, "fp") and getattr(response, "fp") is not None:
+            raw = getattr(response.fp, "raw", None)
+            sock = getattr(raw, "_sock", None)
+            if sock is not None and hasattr(sock, "gettimeout"):
+                value = sock.gettimeout()
+                return float(value) if isinstance(value, (int, float)) and value > 0 else None
+        sock = getattr(response, "sock", None)
+        if sock is not None and hasattr(sock, "gettimeout"):
+            value = sock.gettimeout()
+            return float(value) if isinstance(value, (int, float)) and value > 0 else None
+    except (AttributeError, OSError, TypeError, ValueError):
+        return None
+    return None
+
+
 def set_stream_read_timeout(response: Any, timeout: float) -> None:
     try:
         if hasattr(response, "fp") and getattr(response, "fp") is not None:
@@ -73,7 +107,10 @@ def iter_lines_until_disconnect(
         idle = max(1.0, float(idle_timeout))
     except (TypeError, ValueError, OverflowError):
         idle = 30.0
-    set_timeout(response, idle)
+    current = get_stream_read_timeout(response)
+    initial = max(idle, current) if current is not None else idle
+    set_timeout(response, initial)
+    saw_first_line = False
     while True:
         if disconnected(handler):
             raise UpstreamClientDisconnected("downstream client disconnected")
@@ -87,6 +124,10 @@ def iter_lines_until_disconnect(
             raise
         if raw in (b"", ""):
             return
+        if not saw_first_line:
+            saw_first_line = True
+            if initial != idle:
+                set_timeout(response, idle)
         yield raw
 
 

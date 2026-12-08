@@ -1,0 +1,65 @@
+=== GROUP unit 10:24:12
+Ran 5928 tests in 3936.774s
+
+FAILED (failures=8, errors=3, skipped=130)
+loopback_stall elapsed=0.172s socket_timeout=0.150s opens=1 retries=0 handled=True
+real_empty_gateway HTTP502 bytes=0 -> HTTP200 hits=2 retry=1
+loopback first-open failure class: ConnectionAbortedError
+U1 open ended +0.01s relative to the arrival bound; outcome=TimeoutError
+Native ConPTY: child exit=7; raw 9001h observed; parent enable blocked; final 9001l observed
+
+[R2-option-B] 57dbfb3 board added-field measurement: {"beta_tree": "C:\\Users\\djlov\\AppData\\Local\\Temp\\wp-beta-57dbfb3-7sy86q13\\ciel_runtime_support\\work_plan_tree.py", "node_raw_after": false, "node_raw_before": true, "node_read_before": false, "progress_after": "beta wrote", "root_raw_after": false, "root_raw_before": true, "root_read_before": false, "version_after": 2, "version_before": 1}
+JSON-SHA256 b4dd26582608d05dbc7d23c98a25ca62009d774389b5fe83981bdca5a594f620
+
+[R2-B2 mixed] 57dbfb3 rework_launch_absent on an other-live owner: {"ok": {"lease_id": "4e525dcb0d6f4a3fafc3f4086e9c3a5e", "state": "spawn_denied", "dispatch_name": "work-rework-4e525dcb0d6f4a3fafc3f4086e9c3a5e-a1", "attempt": 1, "generation": 2, "agent_id": null, "proof": "exact launch name absent from a later host process's agent list", "launch_ref": null, "updat
+
+[R3-measure] replay after 57dbfb3 eviction: 409 version_conflict
+=== EXIT unit 1 11:30:11
+=== GROUP router 11:30:11
+Running router test group (137 files)
+...............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................responses_loopback failure=timeout retries=2 success=True upstream_hits=2 http_status=200 status_blocks=1 sse_error_frames=0 bytes=211
+responses_loopback failure=timeout retries=2 success=False upstream_hits=3 http_status=504 status_blocks=1 sse_error_frames=1 bytes=108
+responses_loopback failure=timeout retries=0 success=False upstream_hits=1 http_status=504 status_blocks=1 sse_error_frames=1 bytes=108
+responses_loopback failure=504 retries=2 success=True upstream_hits=2 http_status=200 status_blocks=1 sse_error_frames=0 bytes=211
+responses_loopback failure=504 retries=2 success=False upstream_hits=3 http_status=504 status_blocks=1 sse_error_frames=1 bytes=230
+responses_loopback failure=504 retries=0 success=False upstream_hits=1 http_status=504 status_blocks=1 sse_error_frames=1 bytes=230
+Kimi Code OAuth login is required for first launch.
+.....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................s..................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 1751 tests in 538.502s
+
+OK (skipped=1)
+=== EXIT router 0 11:39:17
+=== GROUP channel 11:39:17
+Running channel test group (37 files)
+....sss.s....s.........ssssss............sssssssssssssssss....sss.....................................ss..................................s...ssssssssssssssssssssssss........ssss.....ssssssssssssssssss..............................................................................................................................................................................................................................................................................................................................................................................................................................................F.................
+======================================================================
+FAIL: test_messages_held_behind_a_turn_go_in_as_one_submission (test_channel_walkie_delivery.SessionSocketBatchTests.test_messages_held_behind_a_turn_go_in_as_one_submission)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\djlov\ciel-runtime\.local\tmp\fix-stream-timeout-and-retry\tests\test_channel_walkie_delivery.py", line 156, in test_messages_held_behind_a_turn_go_in_as_one_submission
+    self.assertEqual(709, last_id)
+AssertionError: 709 != 707
+
+----------------------------------------------------------------------
+Ran 649 tests in 35.651s
+
+FAILED (failures=1, skipped=80)
+=== EXIT channel 1 11:39:55
+=== GROUP runtime 11:39:55
+.Launching Codex App Server through Ciel Runtime.
+Codex App Server listen: ws://127.0.0.1:8899
+Standalone Codex app-server: no conversation TUI. Waiting for a WebSocket JSON-RPC client.
+HTTP status (not a web chat UI): http://127.0.0.1:8899/readyz
+HTTP status (not a web chat UI): http://127.0.0.1:8899/healthz
+.Launching Codex App Server through Ciel Runtime.
+Codex App Server listen: ws://127.0.0.1:8899
+Standalone Codex app-server: no conversation TUI. Waiting for a WebSocket JSON-RPC client.
+HTTP status (not a web chat UI): http://127.0.0.1:8899/readyz
+HTTP status (not a web chat UI): http://127.0.0.1:8899/healthz
+.s..s........s.....................................................................................................................................
+----------------------------------------------------------------------
+Ran 460 tests in 48.103s
+
+OK (skipped=19)
+=== EXIT runtime 0 11:40:47

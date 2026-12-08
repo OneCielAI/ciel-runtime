@@ -98,7 +98,7 @@ def _fork_projection(store, identity, leases, details, hidden=frozenset(), *, ho
     """
     from .work_parallel_native import FRESH_SECONDS, classify
     try:
-        evidence = native_evidence(store).read()
+        evidence = native_evidence(store).read(served_scope=identity)
         available = True
     except Exception:
         evidence, available = {"version": None, "records": {}, "scans": {}}, False

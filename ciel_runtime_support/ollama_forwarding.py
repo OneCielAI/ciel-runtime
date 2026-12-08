@@ -16,6 +16,7 @@ from .ollama_semantic_retry import (
 )
 from .remote_bridge import REMOTE_BRIDGE_CONFIG_MARKER, is_remote_bridge_request
 from .upstream_error_policy import terminal_usage_limit_error
+from .upstream_stream_io import first_byte_timeout
 
 
 def _close_quietly(response: Any) -> None:
@@ -260,7 +261,7 @@ def forward_ollama_api_chat(
         try:
             if stream:
                 set_upstream_stream_read_timeout(
-                    opened, provider_stream_idle_timeout_seconds(pcfg)
+                    opened, first_byte_timeout(timeout, provider_stream_idle_timeout_seconds(pcfg))
                 )
             learn_router_rate_limit_headers(provider, pcfg, model, opened.headers)
         except BaseException:
@@ -294,8 +295,9 @@ def forward_ollama_api_chat(
                     stream=True,
                 )
                 router_log("INFO", f"ollama_stream_request provider={provider} model={model} attempt={attempt + 1}/{max_attempts} tokens={req_tokens} bytes={req_bytes}")
-                resp = provider_urlopen(req, timeout=ollama_request_timeout_seconds(pcfg), provider=provider, pcfg=pcfg)
-                set_upstream_stream_read_timeout(resp, stream_idle_timeout)
+                request_timeout = ollama_request_timeout_seconds(pcfg)
+                resp = provider_urlopen(req, timeout=request_timeout, provider=provider, pcfg=pcfg)
+                set_upstream_stream_read_timeout(resp, first_byte_timeout(request_timeout, stream_idle_timeout))
                 learn_router_rate_limit_headers(provider, pcfg, model, resp.headers)
                 break
             except urllib.error.HTTPError as exc:

@@ -19,6 +19,7 @@ from .upstream_error_policy import (
     terminal_usage_limit_error,
 )
 from .upstream_dump import dump_upstream_request
+from .upstream_stream_io import first_byte_timeout
 from .transient_retry import (bounded_timeout, budget_for, configured_retry_limit, open_with_transient_retry,
                               release_read_timeout, retry_handled, transient_final_fields)
 
@@ -772,7 +773,8 @@ def open_openai_stream_with_rate_retry(
                 ),
                 activity=write_router_activity,
             )
-            set_upstream_stream_read_timeout(resp, provider_stream_idle_timeout_seconds(pcfg))
+            set_upstream_stream_read_timeout(resp, first_byte_timeout(
+                bounded_timeout(pcfg, provider, timeout), provider_stream_idle_timeout_seconds(pcfg)))
             learn_router_rate_limit_headers(provider, pcfg, model, resp.headers)
             return resp
         except urllib.error.HTTPError as exc:

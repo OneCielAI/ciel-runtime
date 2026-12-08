@@ -22,7 +22,7 @@ from .transient_retry import owns_transient_retries, request_scope
 from .context_compaction import no_output_context_rejection
 from .upstream_error_policy import UpstreamFailure
 from .streaming_anthropic import SemanticCompactionSSE
-from .upstream_stream_io import UpstreamClientDisconnected
+from .upstream_stream_io import UpstreamClientDisconnected, first_byte_timeout
 
 
 @dataclass(frozen=True, slots=True)
@@ -658,15 +658,24 @@ def handle_claude_messages_post(
                                 attempt_headers, recovery_config
                             ),
                         )
+            stream_idle_timeout = provider_stream_idle_timeout_seconds(pcfg)
             if bool(body.get("stream", stream_enabled)):
-                set_upstream_stream_read_timeout(resp, provider_stream_idle_timeout_seconds(pcfg))
+                # The idle timeout applies between events; the wait for the
+                # first one (a long prefill) is the request timeout.
+                set_upstream_stream_read_timeout(resp, first_byte_timeout(
+                    provider_request_timeout_seconds(pcfg), stream_idle_timeout))
             status = getattr(resp, "status", 200)
             ctype = resp.headers.get("content-type", "application/json")
             if not local_request:
                 self.send_response(status)
                 self.send_header("content-type", ctype)
                 self.end_headers()
+                first_chunk = True
                 while chunk := resp.read(65_536):
+                    if first_chunk:
+                        first_chunk = False
+                        if bool(body.get("stream", stream_enabled)):
+                            set_upstream_stream_read_timeout(resp, stream_idle_timeout)
                     self.wfile.write(chunk)
                     self.wfile.flush()
                 return
@@ -705,6 +714,7 @@ def handle_claude_messages_post(
                     **({"stream_model_observer": lambda native_model: context_recovery.observe_native_model(
                         stream_scope, raw_body.get("model") if isinstance(raw_body, Mapping) else None, native_model
                     )} if stream_scope is not None else {}),
+                    on_first_line=lambda: set_upstream_stream_read_timeout(resp, stream_idle_timeout),
                 )
             else:
                 self.send_response(status)

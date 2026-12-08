@@ -5,6 +5,20 @@ capability, followed by the complete commit ledger merged into each release.
 
 ## Unreleased
 
+### Long prefills and concurrent Work sessions
+
+- A streaming upstream request now waits for its first event up to the request
+  timeout; the stream idle timeout applies between events after that. An sglang
+  provider (request 600 s, idle 300 s) answered its headers and then prefilled a
+  ~530,000-token prompt for more than 300 s, so every turn ended with a
+  `TimeoutError` before `message_start` and the client resent the same prompt.
+- A Work conversation's native fork observation is no longer refused because
+  another conversation on the same config directory recorded its own observation
+  in between; a change to the conversation's own fork evidence still refuses it.
+  One session's fork evidence stopped being recorded for almost ten hours while
+  another session wrote its own every 18–20 seconds; its stopped forks were not
+  retried automatically and kept their priority slots.
+
 ### Beta: side actors cannot edit the Work board, and their gates keep decisions
 
 - A side actor (SSE event processor) no longer changes the Work board itself. Its
