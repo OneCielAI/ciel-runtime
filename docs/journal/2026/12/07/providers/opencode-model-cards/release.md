@@ -23,4 +23,14 @@ Installed TEMP-only smoke must verify model capabilities, exact effort lists/def
 
 # Observed outcomes
 
-Pending actual publication, installation and installed-code verification.
+- Corrective commit: `c0b7406e8491e63d7e46544b578919e36745ab79`.
+- New publish run: https://github.com/OneCielAI/ciel-runtime/actions/runs/48007004217 .
+- Local corrective regression:24 facade tests plus74 card/bridge tests passed; Linux24 facade tests and the actual five-model CLI nonstream/stream/tool-loop capture passed with HOME unchanged. Evidence: `evidence/ci-fix-windows.log`, `evidence/ci-fix-linux-cli.log`, `evidence/ci-fix-cli/model-card-e2e.json`.
+- Final CI completed successfully and npm published `0.2.51-theta.20261208-072024.c0b7406` with exact gitHead `c0b7406e8491e63d7e46544b578919e36745ab79`. The single verification/install chain exited0. [CI proof](evidence/release/publish-ci.json), [registry version/tarball/SHA512](evidence/release/published-theta.json).
+- All four approved targets (registered user runtime HOME, existing user npm-global package, G:/ciel-bridge-service npm-global package, Prody .12/u41 npm-global package) verified666 packaged file hashes each, changed8 files each, retained backups and reported `restarted=false`. [Local installation](evidence/release/installed-andy-celly.json), [Prody installation](evidence/release/installed-prody.json).
+- All four installed-code TEMP smokes passed: Console84/Go30 capability/modality projection, MiniMax sampling omissions/defaultmax/exact generated Codex tiers, GLM vision/low-high-max, Step empty tiers/null default, Gemini official translated Messages and custom native distinction, GPT false sampling omission before strict Responses conversion, and previous Work/output128000/unknown-fork regressions. [Local smokes](evidence/release/installed-andy-celly-smoke.json), [Prody smoke](evidence/release/installed-prody-smoke.json).
+- No real generation/network provider calls, native CLI launch, live session/router restart, provider setting change or selected-channel migration occurred in installed smokes. Existing running processes retain their launch environment; installation is not a claim of live-session refresh.
+
+# Completion QA
+
+2026-12-08: source regression and actual CLI/API effects verified; full CI/npm publication verified; exact published artifact installed and installed capability behavior verified in all four approved locations. Private account-only Console cards remain inaccessible without login and are not claimed inspected. Arbitrary audio/video/PDF conversion and Chat top_k forwarding were not added; those input/parameter implementation boundaries remain distinct from preserved model-card metadata.

@@ -1,0 +1,104 @@
+{
+  "model_cards": {
+    "minimax": {
+      "sampling_false_stripped_three_protocols": true,
+      "default_reasoning": "max",
+      "codex_efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
+    },
+    "glm": {
+      "vision": true,
+      "efforts": [
+        "low",
+        "high",
+        "max"
+      ]
+    },
+    "step": {
+      "efforts": [],
+      "default": null
+    },
+    "generated_codex_cards_verified": true,
+    "gemini": [
+      {
+        "provider": "opencode",
+        "model": "gemini-4-neon",
+        "official_protocol": "anthropic_messages",
+        "provider_translated": true,
+        "native_api": "interactions",
+        "custom_protocol": "google_generative"
+      },
+      {
+        "provider": "opencode-go",
+        "model": "gemini-4-argon",
+        "official_protocol": "anthropic_messages",
+        "provider_translated": true,
+        "native_api": "interactions",
+        "custom_protocol": "google_generative"
+      }
+    ],
+    "gpt": {
+      "false_sampling_preprojection_stripped": true,
+      "strict_responses_succeeded": true,
+      "explicit_output": 32000
+    }
+  },
+  "target": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+  "version": "0.2.51-theta.20261208-072024.c0b7406",
+  "legacy_100_readable": true,
+  "retired_setting_refused": true,
+  "preset_output_preserved": 128000,
+  "projected_output": 128000,
+  "unknown_forks_not_zero": true,
+  "snapshot_counts": {
+    "console": 84,
+    "go": 30
+  },
+  "qwen3_8_plan_contexts": {
+    "opencode": 262144,
+    "opencode-go": 1000000
+  },
+  "opencode_go": [
+    {
+      "model": "glm-5.4",
+      "context": 1000000,
+      "catalog_output": 131072,
+      "wire_output": 131072,
+      "protocol": "openai_chat",
+      "explicit_output": 32000
+    },
+    {
+      "model": "minimax-m4",
+      "context": 1000000,
+      "catalog_output": 262144,
+      "wire_output": 262144,
+      "protocol": "openai_chat",
+      "explicit_output": 32000
+    },
+    {
+      "model": "qwen4-max",
+      "context": 1000000,
+      "catalog_output": 262144,
+      "wire_output": 262144,
+      "protocol": "anthropic_messages",
+      "explicit_output": 32000
+    },
+    {
+      "model": "subq-savant-1.4-free",
+      "context": 4194304,
+      "catalog_output": 4194304,
+      "wire_output": 4194304,
+      "protocol": "openai_responses",
+      "explicit_output": 32000
+    }
+  ],
+  "nonchat_excluded": true,
+  "fixture_only": true,
+  "native_cli_started": false,
+  "network_calls": false
+}

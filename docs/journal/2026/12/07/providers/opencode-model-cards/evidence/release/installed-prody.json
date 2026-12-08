@@ -1,0 +1,22 @@
+[
+  {
+    "target": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "c0b7406e8491e63d7e46544b578919e36745ab79",
+    "version": "0.2.51-theta.20261208-072024.c0b7406",
+    "integrity_verified": true,
+    "backup": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-c0b7406-0c8373467d314fb3895fe9220b1d6a02",
+    "checked": 666,
+    "changed": 8,
+    "changed_files": [
+      "ciel_runtime.py",
+      "ciel_runtime_support/anthropic_responses_bridge.py",
+      "ciel_runtime_support/architecture.py",
+      "ciel_runtime_support/providers/opencode.py",
+      "ciel_runtime_support/providers/opencode_catalog.py",
+      "ciel_runtime_support/providers/opencode_model_catalog.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]

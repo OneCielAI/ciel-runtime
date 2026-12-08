@@ -1,0 +1,62 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "commit": "c0b7406e8491e63d7e46544b578919e36745ab79",
+    "version": "0.2.51-theta.20261208-072024.c0b7406",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\.local\\share\\runtime-before-c0b7406-9b8973481659464facdd75c21bf7835c",
+    "checked": 666,
+    "changed": 8,
+    "changed_files": [
+      "ciel_runtime.py",
+      "ciel_runtime_support/anthropic_responses_bridge.py",
+      "ciel_runtime_support/architecture.py",
+      "ciel_runtime_support/providers/opencode.py",
+      "ciel_runtime_support/providers/opencode_catalog.py",
+      "ciel_runtime_support/providers/opencode_model_catalog.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "package.json"
+    ],
+    "restarted": false
+  },
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "c0b7406e8491e63d7e46544b578919e36745ab79",
+    "version": "0.2.51-theta.20261208-072024.c0b7406",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\runtime-before-c0b7406-639da42491084e58a5dddb00c9254a66",
+    "checked": 666,
+    "changed": 8,
+    "changed_files": [
+      "ciel_runtime.py",
+      "ciel_runtime_support/anthropic_responses_bridge.py",
+      "ciel_runtime_support/architecture.py",
+      "ciel_runtime_support/providers/opencode.py",
+      "ciel_runtime_support/providers/opencode_catalog.py",
+      "ciel_runtime_support/providers/opencode_model_catalog.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "package.json"
+    ],
+    "restarted": false
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "c0b7406e8491e63d7e46544b578919e36745ab79",
+    "version": "0.2.51-theta.20261208-072024.c0b7406",
+    "integrity_verified": true,
+    "backup": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-c0b7406-4088954c833a41e49c4a1dff0f7fd4a3",
+    "checked": 666,
+    "changed": 8,
+    "changed_files": [
+      "ciel_runtime.py",
+      "ciel_runtime_support/anthropic_responses_bridge.py",
+      "ciel_runtime_support/architecture.py",
+      "ciel_runtime_support/providers/opencode.py",
+      "ciel_runtime_support/providers/opencode_catalog.py",
+      "ciel_runtime_support/providers/opencode_model_catalog.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]
