@@ -799,6 +799,17 @@ class ProviderAdapter(ABC):
         del config, model
         return ""
 
+    def normalize_client_request_for_protocol(
+        self, config: ProviderConfig, request: Mapping[str, Any], protocol: MessageProtocol
+    ) -> Mapping[str, Any]:
+        """Apply provider-owned input omissions before strict wire projection.
+
+        The default preserves all fields so unsupported projection remains an
+        explicit error. Providers may omit only controls their model rejects.
+        """
+        del config, protocol
+        return request
+
     def normalize_request_options(self, config: ProviderConfig, request: Mapping[str, Any]) -> Mapping[str, Any]:
         del config
         return request

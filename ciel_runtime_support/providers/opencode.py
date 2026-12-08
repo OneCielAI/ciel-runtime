@@ -3,7 +3,7 @@
 import secrets
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Mapping
 
 from ..architecture import (
@@ -26,6 +26,11 @@ from .constants import DEFAULT_REQUEST_TIMEOUT_MS, PROVIDER_DEFAULT_BASE_URLS
 from .opencode_model_catalog import (
     ROUTED_PROTOCOLS,
     catalog_protocol,
+    model_capabilities,
+    reasoning_efforts,
+    supported_effort,
+    translated_protocol,
+    vision_support,
     positive_int,
     project_metadata,
     select_entries,
@@ -173,6 +178,26 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
     def project_model_metadata(self, raw: Mapping[str, Any]) -> Mapping[str, Any]:
         return {**super().project_model_metadata(raw), **project_metadata(raw)}
 
+    def model_card(self, config: ProviderConfig, model: str | None = None) -> dict[str, Any]:
+        model_id = self._catalog_model_id(model or config.model)
+        card = dict(project_metadata(self.documented_model_metadata().get(model_id, {})))
+        if config.options.get("opencode_catalog_model") == model_id:
+            cached = config.options.get("opencode_catalog_card")
+            if isinstance(cached, Mapping):
+                card.update(cached)
+        return card
+
+    def capabilities(self, config: ProviderConfig) -> ProviderCapabilities:
+        current = super().capabilities(config)
+        caps = model_capabilities(self.model_card(config), self.select_protocol("anthropic_messages", config))
+        updates = {}
+        for block, target in (("tools", "supports_tools"), ("reasoning", "supports_thinking")):
+            raw = caps.get(block)
+            supported = raw.get("supported") if isinstance(raw, Mapping) else None
+            if isinstance(supported, bool):
+                updates[target] = supported
+        return replace(current, **updates)
+
     def catalog_model_configuration(
         self, config: ProviderConfig, info: Mapping[str, Any]
     ) -> tuple[Mapping[str, Any], str | None]:
@@ -186,9 +211,45 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
         updates: dict[str, Any] = {
             "catalog_max_output_tokens": cap,
             "opencode_catalog_model": model,
-            "opencode_catalog_protocol": catalog_protocol(selected),
+            "opencode_catalog_protocol": translated_protocol(selected, config.base_url),
+            "opencode_catalog_card": selected or None,
             "opencode_catalog_max_input_tokens": positive_int(selected.get("max_input_tokens")),
         }
+        selected_config = replace(config, options={**config.options, "opencode_catalog_model": model, "opencode_catalog_card": selected})
+        caps = model_capabilities(selected, self.select_protocol("anthropic_messages", selected_config))
+        tiers = reasoning_efforts(caps)
+        reasoning = caps.get("reasoning")
+        default = reasoning.get("default") if isinstance(reasoning, Mapping) else None
+        default_effort = default.get("value") if isinstance(default, Mapping) and default.get("type") == "effort" else None
+        codex = {"ciel_template_slugs": [model]}
+        if vision_support(selected) is not None:
+            codex["input_modalities"] = ["text", "image"] if vision_support(selected) else ["text"]
+        if tiers:
+            codex["ciel_reasoning_efforts"] = tiers
+            if default_effort in tiers:
+                codex["default_reasoning_level"] = default_effort
+        elif isinstance(reasoning, Mapping):
+            # No advertised tier list must not inherit a GPT template's tiers.
+            codex["supported_reasoning_levels"] = []
+            codex["default_reasoning_level"] = None
+        supported = []
+        if tiers:
+            supported.append("effort")
+        if "xhigh" in tiers:
+            supported.append("xhigh_effort")
+        if "max" in tiers:
+            supported.append("max_effort")
+        if isinstance(reasoning, Mapping) and reasoning.get("supported") is True:
+            supported.append("thinking")
+        updates.update(codex_model_catalog=codex if selected else None,
+                       claude_code_supported_capabilities=supported or None)
+        vision = vision_support(selected)
+        if vision is not None:
+            updates["supports_vision"] = vision
+        elif config.options.get("opencode_catalog_card"):
+            legacy_profile, _ = self.model_configuration_profile(config)
+            if "supports_vision" not in legacy_profile:
+                updates["supports_vision"] = None
         # Capacity is not the user's chosen input budget or output setting.
         if context:
             updates["max_model_len"] = context
@@ -308,6 +369,14 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
             },
         }
 
+    def normalize_client_request_for_protocol(
+        self, config: ProviderConfig, request: Mapping[str, Any], protocol: MessageProtocol
+    ) -> Mapping[str, Any]:
+        model = self._catalog_model_id(str(request.get("model") or config.model))
+        caps = model_capabilities(self.model_card(config, model), protocol)
+        return {key: value for key, value in request.items()
+                if key not in ("temperature", "top_p", "top_k") or caps.get(key) is not False}
+
     def normalize_request_options_for_protocol(
         self,
         config: ProviderConfig,
@@ -328,6 +397,46 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
                 value = positive_int(normalized.get(key))
                 if value and value > cap:
                     normalized[key] = cap
+        card = self.model_card(config, requested_model)
+        caps = model_capabilities(card, protocol)
+        for key in ("temperature", "top_p", "top_k"):
+            if caps.get(key) is False:
+                normalized.pop(key, None)
+        tiers = reasoning_efforts(caps)
+        reasoning = caps.get("reasoning")
+        if isinstance(reasoning, Mapping) and reasoning.get("supported") is False:
+            for key in ("reasoning_effort", "reasoning", "thinking"):
+                normalized.pop(key, None)
+            output_config = normalized.get("output_config")
+            if isinstance(output_config, Mapping) and "effort" in output_config:
+                remaining = {key: value for key, value in output_config.items() if key != "effort"}
+                if remaining:
+                    normalized["output_config"] = remaining
+                else:
+                    normalized.pop("output_config", None)
+        elif tiers:
+            effort = normalized.get("reasoning_effort")
+            if isinstance(effort, str):
+                normalized["reasoning_effort"] = supported_effort(effort, tiers)
+            for key in ("reasoning", "output_config"):
+                block = normalized.get(key)
+                if isinstance(block, Mapping) and isinstance(block.get("effort"), str):
+                    normalized[key] = {**block, "effort": supported_effort(block["effort"], tiers)}
+        tool_caps = caps.get("tools")
+        choices = tool_caps.get("choice") if isinstance(tool_caps, Mapping) else None
+        choice = normalized.get("tool_choice")
+        choice_kind = choice if isinstance(choice, str) else (choice.get("type") if isinstance(choice, Mapping) else None)
+        if choice_kind == "function":
+            choice_kind = "tool"
+        if isinstance(choices, list) and choices and choice_kind and choice_kind not in choices:
+            if "auto" in choices:
+                normalized["tool_choice"] = {"type": "auto"} if protocol == "anthropic_messages" else "auto"
+            else:
+                raise ValueError("OpenCode model card does not support the requested tool choice.")
+        if isinstance(tool_caps, Mapping) and tool_caps.get("supported") is False:
+            if normalized.get("tools"):
+                raise ValueError("OpenCode model card explicitly does not support tools.")
+            return normalized
         tools = normalized.get("tools")
         if tools is None:
             # Requests without a tools array (title generation, compaction
@@ -524,14 +633,14 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
     def option_presentation_policy(
         self, config: ProviderConfig
     ) -> ProviderOptionPresentationPolicy:
-        del config
+        caps = model_capabilities(self.model_card(config), self.select_protocol("anthropic_messages", config))
         return ProviderOptionPresentationPolicy(
             show_native=True,
             show_tool_choice=True,
             show_stream=True,
             show_ip_family=True,
             show_rate_limit_controls=True,
-            show_sampling_controls=True,
+            show_sampling_controls=not all(caps.get(key) is False for key in ("temperature", "top_p", "top_k")),
             show_ip_family_control=True,
         )
 
@@ -562,11 +671,7 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
             if mapped is not None:
                 return mapped
         normalized = self._catalog_model_id(raw_model)
-        if config.options.get("opencode_catalog_model") == normalized:
-            cached = config.options.get("opencode_catalog_protocol")
-            if cached in ROUTED_PROTOCOLS or cached == "google_generative":
-                return cached
-        official = catalog_protocol(self.documented_model_metadata().get(normalized, {}))
+        official = translated_protocol(self.model_card(config, normalized), config.base_url)
         if official:
             return official
         documented = self.documented_model_protocols().get(normalized)
@@ -616,6 +721,24 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
     ) -> frozenset[MessageProtocol]:
         return frozenset({self.select_protocol("anthropic_messages", config, model)})
 
+    def openai_reasoning_effort(
+        self, config: ProviderConfig, model: str, request: Mapping[str, Any]
+    ) -> str | None:
+        caps = model_capabilities(self.model_card(config, model), "openai_chat")
+        reasoning = caps.get("reasoning")
+        if isinstance(reasoning, Mapping) and reasoning.get("supported") is False:
+            return None
+        candidates = [request.get("reasoning_effort")]
+        for key in ("reasoning", "output_config", "thinking", "metadata"):
+            block = request.get(key)
+            if isinstance(block, Mapping):
+                candidates.append(block.get("ciel_runtime_reasoning_effort") if key == "metadata" else block.get("effort"))
+        candidates.append(config.options.get("effort_level"))
+        value = next((value.strip().lower() for value in candidates if isinstance(value, str) and value.strip()), None)
+        if value is None:
+            return None  # Leave the provider's documented default authoritative.
+        return supported_effort(value, reasoning_efforts(caps))
+
     def openai_reasoning_passback_enabled(
         self, config: ProviderConfig, model: str | None = None
     ) -> bool:
@@ -649,6 +772,8 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
         overrides = config.options.get("model_endpoints")
         if isinstance(overrides, Mapping) and model in overrides:
             label += " override"
+        elif protocol == "anthropic_messages" and catalog_protocol(self.model_card(config, model)) == "google_generative":
+            label += " (provider-translated)"
         return label
 
     def project_router_model_metadata(
@@ -661,9 +786,14 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
             "openai_responses": "openai-responses",
             "google_generative": "google-generative",
         }.get(protocol, str(protocol).replace("_", "-"))
+        card = self.model_card(config, model_id)
         return {
             "opencode_endpoint": endpoint,
             "router_supported": protocol in ROUTED_PROTOCOLS,
+            "opencode_native_api": card.get("recommended_api"),
+            "opencode_provider_translated": protocol == "anthropic_messages" and catalog_protocol(card) == "google_generative",
+            "capabilities": model_capabilities(card, protocol),
+            "modalities": card.get("modalities", {}),
         }
 
     def configuration_policy(

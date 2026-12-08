@@ -1,0 +1,12 @@
+{
+  "source": "/tmp/unlimited-final-20261207",
+  "run": "run6",
+  "sha256": {
+    "ciel_runtime.py": "d5f63936c2c258004c91ed670a08a6c9647ce8e1d6fa751ed02401c03143cadc",
+    "ciel_runtime_support/architecture.py": "fb4b88093bcf70265ce5aa20a1cfd25670064a86513273eb3d3185d6cf3900b9",
+    "ciel_runtime_support/providers/opencode.py": "da54b880b0d0c83e390e6e1eb68e4b9dba425acf26bd1d0ea55bdbc0945adf99",
+    "ciel_runtime_support/providers/opencode_catalog.py": "4cc8f87b560a70fb1f0a3189b2d4fca40e896461d3dd59e7a6f6ad986da674ec",
+    "ciel_runtime_support/providers/opencode_go.py": "025fe2f8f8c03af3c202e6b87c2f1fedcd87eb8d2196befa9bde1d4f24be43cc",
+    "ciel_runtime_support/providers/opencode_model_catalog.py": "c158e9c2f59aaa90a1c79e5d464c59817857aff5881cdec36e55d6b6cfa262da"
+  }
+}

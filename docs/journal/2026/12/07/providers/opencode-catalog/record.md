@@ -30,6 +30,7 @@ Minimal official rows, including excluded model types, are retained in `tests/fi
 - Windows focused router suite: 98 tests pass; shared projection: 2 pass.
 - Windows shared model specs/selection/request identity/timeouts: 33 pass; registry/selection/cache: 9 pass.
 - Reused Linux Python 3.11 container: same focused router suite, 98 pass.
+- Architecture contracts/budget:263 tests,221 executed pass and42 skipped. Final legacy-profile reuse refactor:20 focused tests pass.
 - Actual app entrypoints, not just imports: `ciel_runtime.py cli models`, `cli model MODEL`, and `serve`, driven with a loopback catalog/generation stub. GLM-5.4 reaches Chat, Qwen4 Max reaches Messages, SubQ Savant 1.4 Free reaches Responses; all return STUB_OK. Saved explicit output remains 32000; capacities are 1000000/1000000/4194304; outgoing limits do not exceed their own catalog ceiling.
 - Catalog outage fallback includes newly registered models and a private user model. Configured custom/legacy models are merged by existing policy, so the displayed count is not claimed to equal the official snapshot count.
 - Linux real-app evidence: [final CLI/API capture](evidence/linux-cli-final3/cli-e2e.json). Host HOME is not mounted; the container HOME hash guard remains unchanged.

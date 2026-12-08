@@ -1,0 +1,12 @@
+{
+  "run": "run9",
+  "sha256": {
+    "ciel_runtime.py": "89bf9bde0df82be6bef4d015f0869ab8fd7bdb389ca554dd0d010d87ba4280f2",
+    "ciel_runtime_support/architecture.py": "420c9c96c59cefc0382128cc261495ea618e42d573ef904bb1d474548cb8d1bd",
+    "ciel_runtime_support/anthropic_responses_bridge.py": "d8c794eabb49b7ed681f6f1a04a92ba0440f06a2bc05807d1fc5258daf0151d1",
+    "ciel_runtime_support/providers/opencode.py": "7c015fb8337ed726509f835adbd04bd10034fc331efa5df894660150abdcd57d",
+    "ciel_runtime_support/providers/opencode_catalog.py": "4cc8f87b560a70fb1f0a3189b2d4fca40e896461d3dd59e7a6f6ad986da674ec",
+    "ciel_runtime_support/providers/opencode_model_catalog.py": "c158e9c2f59aaa90a1c79e5d464c59817857aff5881cdec36e55d6b6cfa262da",
+    "tests/fixtures/opencode-catalog-20261207.json": "178f61b5819b34043a734872e7ac1261adc7c76e9a75018bd221693200d5a3e2"
+  }
+}

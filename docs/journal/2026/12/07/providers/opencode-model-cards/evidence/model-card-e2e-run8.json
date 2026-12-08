@@ -1,0 +1,280 @@
+{
+  "success": false,
+  "scratch": "/tmp/opencode-model-card-e2e-bo7_gp0p",
+  "fixture_sha256": "178f61b5819b34043a734872e7ac1261adc7c76e9a75018bd221693200d5a3e2",
+  "commands": [
+    {
+      "args": [
+        "models",
+        "opencode-go"
+      ],
+      "exit": 0,
+      "stdout": "opencode-go: 38 models\nciel-runtime-opencode-go-beam-contributor\tbeam-contributor\nciel-runtime-opencode-go-beam-free\tbeam-free\nciel-runtime-opencode-go-claude-haiku-5-5\tclaude-haiku-5-5\nciel-runtime-opencode-go-deepseek-v4-pro\tdeepseek-v4-pro\nciel-runtime-opencode-go-deepseek-v4.1-flash\tdeepseek-v4.1-flash\nciel-runtime-opencode-go-gemini-4-argon\tgemini-4-argon\nciel-runtime-opencode-go-glm-5.2\tglm-5.2\nciel-runtime-opencode-go-glm-5.3\tglm-5.3\nciel-runtime-opencode-go-glm-5.3-flash\tglm-5.3-flash\nciel-runtime-opencode-go-glm-5.4\tglm-5.4\nciel-runtime-opencode-go-gpt-5.6-luna\tgpt-5.6-luna\nciel-runtime-opencode-go-gpt-6-luna\tgpt-6-luna\nciel-runtime-opencode-go-grok-4.7\tgrok-4.7\nciel-runtime-opencode-go-hy3\thy3\nciel-runtime-opencode-go-hy4\thy4\nciel-runtime-opencode-go-hy4-flash\thy4-flash\nciel-runtime-opencode-go-hy4-preview\thy4-preview\nciel-runtime-opencode-go-iceman-contributor-free\ticeman-contributor-free\nciel-runtime-opencode-go-kimi-k2.7-code\tkimi-k2.7-code\nciel-runtime-opencode-go-kimi-k3\tkimi-k3\nciel-runtime-opencode-go-kimi-k3.1-pro\tkimi-k3.1-pro\nciel-runtime-opencode-go-longcat-2.0\tlongcat-2.0\nciel-runtime-opencode-go-longcat-2.5\tlongcat-2.5\nciel-runtime-opencode-go-longcat-2.5-free\tlongcat-2.5-free\nciel-runtime-opencode-go-mimo-v2.6-flash\tmimo-v2.6-flash\nciel-runtime-opencode-go-mimo-v2.6-pro\tmimo-v2.6-pro\nciel-runtime-opencode-go-minimax-m3\tminimax-m3\nciel-runtime-opencode-go-minimax-m3.1-flash\tminimax-m3.1-flash\nciel-runtime-opencode-go-minimax-m4\tminimax-m4\nciel-runtime-opencode-go-muse-spark-1.2-contributor\tmuse-spark-1.2-contributor\nciel-runtime-opencode-go-muse-spark-1.3-contributor\tmuse-spark-1.3-contributor\nciel-runtime-opencode-go-qwen3.7-plus\tqwen3.7-plus\nciel-runtime-opencode-go-qwen3.8-flash\tqwen3.8-flash\nciel-runtime-opencode-go-qwen3.8-max\tqwen3.8-max\nciel-runtime-opencode-go-qwen4-max\tqwen4-max\nciel-runtime-opencode-go-step-5\tstep-5\nciel-runtime-opencode-go-step-5-preview\tstep-5-preview\nciel-runtime-opencode-go-subq-savant-1.4-free\tsubq-savant-1.4-free\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "model",
+        "glm-5.4"
+      ],
+      "exit": 0,
+      "stdout": "Model for opencode-go set to glm-5.4.\nClaude Code alias: ciel-runtime-opencode-go-glm-5.4\nModel context size from provider specs: 1,000,000 tokens. OpenCode catalog limits applied for glm-5.4.\nStart a new session after changing models to avoid context-cache re-prefill overhead.\nModel context size: 1,000,000 (1,000,000 tokens).\nProvider/model defaults retained. Optional recommended LLM preset: Ultra context 1M.\nAuto timeout: 300000ms for context 64K.\nstream_idle_timeout_ms: 300000\nGateway model cache cleared. Run /model to refresh if needed.\n",
+      "stderr": ""
+    }
+  ],
+  "routes": [],
+  "cards": [
+    {
+      "model": "glm-5.4",
+      "saved": {
+        "advisor_model": "",
+        "api_key": "fixture-no-real-key",
+        "base_url": "https://opencode.ai/inference/go",
+        "catalog_max_output_tokens": 131072,
+        "claude_code_supported_capabilities": [
+          "effort",
+          "max_effort",
+          "thinking"
+        ],
+        "codex_model_catalog": {
+          "ciel_reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
+          "ciel_template_slugs": [
+            "glm-5.4"
+          ],
+          "input_modalities": [
+            "text",
+            "image"
+          ]
+        },
+        "context_reserve_tokens": 8192,
+        "context_window": 65536,
+        "current_model": "glm-5.4",
+        "custom_models": [
+          "deepseek-v4.1-flash",
+          "deepseek-v4-pro",
+          "glm-5.2",
+          "glm-5.3",
+          "grok-4.7",
+          "muse-spark-1.2-contributor",
+          "muse-spark-1.3-contributor",
+          "glm-5.3-flash",
+          "gpt-5.6-luna",
+          "gpt-6-luna",
+          "claude-haiku-5-5",
+          "hy3",
+          "hy4-preview",
+          "kimi-k2.7-code",
+          "kimi-k3",
+          "mimo-v2.6-flash",
+          "mimo-v2.6-pro",
+          "minimax-m3",
+          "minimax-m3.1-flash",
+          "longcat-2.0",
+          "step-5-preview",
+          "beam-free",
+          "qwen3.8-max",
+          "qwen3.8-flash",
+          "qwen3.7-plus",
+          "kimi-k3.1-pro",
+          "iceman-contributor-free",
+          "gemini-4-argon",
+          "hy4",
+          "longcat-2.5-free",
+          "qwen4-max",
+          "longcat-2.5",
+          "step-5",
+          "hy4-flash",
+          "beam-contributor",
+          "glm-5.4",
+          "minimax-m4",
+          "subq-savant-1.4-free"
+        ],
+        "effort_level": "medium",
+        "haiku_model": "qwen3.5-plus",
+        "ip_family": "ipv4",
+        "max_model_len": 1000000,
+        "max_output_tokens": 32000,
+        "model_endpoints": {},
+        "native_compat": true,
+        "opencode_catalog_card": {
+          "api": {
+            "chat-completions": {
+              "capabilities": {
+                "tools": {
+                  "choice": [
+                    "auto"
+                  ],
+                  "updates": []
+                }
+              },
+              "compatibility": {
+                "reasoning_field": "reasoning_content"
+              }
+            }
+          },
+          "capabilities": {
+            "cache": {
+              "implicit": true
+            },
+            "effort_updates": false,
+            "reasoning": {
+              "effort": [
+                "low",
+                "high",
+                "max"
+              ],
+              "supported": true
+            },
+            "structured_output": true,
+            "system_updates": true,
+            "temperature": true,
+            "tools": {
+              "supported": true
+            },
+            "top_k": true,
+            "top_p": true
+          },
+          "max_model_len": 1000000,
+          "max_output_tokens": 131072,
+          "modalities": {
+            "input": [
+              "text",
+              "image/jpeg",
+              "image/png",
+              "application/pdf"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "name": "GLM-5.4",
+          "recommended_api": "chat-completions",
+          "type": "chat"
+        },
+        "opencode_catalog_model": "glm-5.4",
+        "opencode_catalog_protocol": "openai_chat",
+        "output_tokens_explicit": true,
+        "preflight_prompt_compaction": false,
+        "request_timeout_ms": 300000,
+        "responses_custom_tools_as_functions": true,
+        "stream_enabled": true,
+        "stream_idle_timeout_ms": 300000,
+        "stream_word_chunking": false,
+        "subagent_model": "qwen3.6-plus",
+        "supports_vision": true,
+        "temperature": 0.4,
+        "top_k": 20,
+        "top_p": 0.8
+      },
+      "router_card": {
+        "provider": "opencode-go",
+        "upstream_model": "glm-5.4",
+        "opencode_endpoint": "openai-chat",
+        "router_supported": true,
+        "opencode_native_api": "chat-completions",
+        "opencode_provider_translated": false,
+        "capabilities": {
+          "cache": {
+            "implicit": true
+          },
+          "effort_updates": false,
+          "reasoning": {
+            "effort": [
+              "low",
+              "high",
+              "max"
+            ],
+            "supported": true
+          },
+          "structured_output": true,
+          "system_updates": true,
+          "temperature": true,
+          "tools": {
+            "supported": true,
+            "choice": [
+              "auto"
+            ],
+            "updates": []
+          },
+          "top_k": true,
+          "top_p": true
+        },
+        "modalities": {
+          "input": [
+            "text",
+            "image/jpeg",
+            "image/png",
+            "application/pdf"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      }
+    }
+  ],
+  "failure": "Traceback (most recent call last):\n  File \"/tmp/opencode-model-card-e2e.py\", line 185, in <module>\n    actual=wire_checks(model,posts[-1]['body'],row,effort)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/opencode-model-card-e2e.py\", line 129, in wire_checks\n    assert all(sent.get(key)==value for key,value in {'temperature':0.4,'top_p':0.8,'top_k':20}.items()),sent\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: {'model': 'glm-5.4', 'messages': [{'role': 'system', 'content': 'Claude Code execution reminder: when the user asks to create, edit, or run code, use the available tools such as Write, Edit, Read, and Bash. Do not stop after saying you will run something. Do not present a code block as a substitute for creating the file unless the user explicitly asks for code only. Exception: while Claude Code is in Plan Mode, do not implement normal project files; explore as needed, write or update the plan file, then call ExitPlanMode when the plan is ready for approval.'}, {'role': 'user', 'content': 'hello'}], 'stream': False, 'reasoning_effort': 'low', 'tool_choice': 'auto', 'max_tokens': 32000, 'temperature': 0.4, 'top_p': 0.8, 'tools': [{'type': 'function', 'function': {'name': 'bash', 'description': \"Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.\", 'parameters': {'type': 'object', 'properties': {}, 'additionalProperties': False}}}, {'type': 'function', 'function': {'name': 'read', 'description': \"Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.\", 'parameters': {'type': 'object', 'properties': {}, 'additionalProperties': False}}}]}\n",
+  "stub_requests": [
+    {
+      "method": "GET",
+      "path": "/inference/go/v1/models"
+    },
+    {
+      "method": "GET",
+      "path": "/inference/go/v1/models"
+    },
+    {
+      "method": "POST",
+      "path": "/inference/go/v1/chat/completions",
+      "body": {
+        "model": "glm-5.4",
+        "messages": [
+          {
+            "role": "system",
+            "content": "Claude Code execution reminder: when the user asks to create, edit, or run code, use the available tools such as Write, Edit, Read, and Bash. Do not stop after saying you will run something. Do not present a code block as a substitute for creating the file unless the user explicitly asks for code only. Exception: while Claude Code is in Plan Mode, do not implement normal project files; explore as needed, write or update the plan file, then call ExitPlanMode when the plan is ready for approval."
+          },
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "stream": false,
+        "reasoning_effort": "low",
+        "tool_choice": "auto",
+        "max_tokens": 32000,
+        "temperature": 0.4,
+        "top_p": 0.8,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "bash",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

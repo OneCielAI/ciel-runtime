@@ -1,3 +1,4 @@
+import hashlib
 import json
 import unittest
 from copy import deepcopy
@@ -84,7 +85,7 @@ class OpenCodeCatalogTests(unittest.TestCase):
             "anthropic_messages", OPENCODE_GO_MODEL_PROTOCOLS["qwen3.8-max"]
         )
 
-    def test_metadata_matches_exact_chat_subset_of_minimal_official_fixture(self):
+    def test_metadata_matches_exact_chat_subset_of_official_card_fixture(self):
         fixture = json.loads(
             (
                 Path(__file__).parent / "fixtures" / "opencode-catalog-20261207.json"
@@ -112,12 +113,84 @@ class OpenCodeCatalogTests(unittest.TestCase):
                     )
                     self.assertNotIn("base_url", row)
                 for row in fixture[plan]:
+                    self.assertEqual(
+                        {
+                            "id",
+                            "name",
+                            "type",
+                            "limit",
+                            "modalities",
+                            "capabilities",
+                            "api",
+                            "recommended_api",
+                        },
+                        set(row),
+                    )
+                    for api_metadata in row["api"].values():
+                        self.assertLessEqual(
+                            set(api_metadata), {"capabilities", "compatibility"}
+                        )
                     if row["type"] != "chat":
                         self.assertNotIn(row["id"], metadata)
 
+    def test_all_147_official_rows_match_captured_card_projection(self):
+        fixture = json.loads(
+            (
+                Path(__file__).parent / "fixtures" / "opencode-catalog-20261207.json"
+            ).read_text(encoding="utf-8")
+        )
+        # SHA256 of every row from the no-key official endpoint after retaining
+        # id/name/type/limit/modalities/capabilities/api/recommended_api and only
+        # capabilities/compatibility within each API. This includes non-chat rows.
+        expected = {
+            "console": "10a892441a018fb12fd1db1d44871123e5cbcd9018ae7285d20fc75b45ea921f",
+            "go": "3fc6259a44c9ccb62393efe1c66e0297b52d25b968e7e10e46bec526b550c48f",
+        }
+        for plan, digest in expected.items():
+            with self.subTest(plan=plan):
+                canonical = json.dumps(
+                    fixture[plan],
+                    sort_keys=True,
+                    separators=(",", ":"),
+                    ensure_ascii=False,
+                ).encode("utf-8")
+                self.assertEqual(digest, hashlib.sha256(canonical).hexdigest())
+
+    def test_native_card_and_api_specific_capabilities_are_preserved(self):
+        metadata = OPENCODE_GO_MODEL_METADATA["gemini-4-argon"]
+        self.assertEqual("interactions", metadata["recommended_api"])
+        self.assertIs(metadata["capabilities"]["system_updates"], False)
+        self.assertIs(
+            metadata["api"]["interactions"]["capabilities"]["system_updates"], True
+        )
+        self.assertEqual(
+            [], metadata["api"]["generate-content"]["capabilities"]["tools"]["updates"]
+        )
+        self.assertEqual(
+            ["add", "remove", "replace"],
+            metadata["api"]["interactions"]["capabilities"]["tools"]["updates"],
+        )
+        self.assertIn("image/png", metadata["modalities"]["input"])
+        self.assertIs(
+            OPENCODE_CONSOLE_MODEL_METADATA["gpt-6.1-sol"]["capabilities"][
+                "temperature"
+            ],
+            False,
+        )
+        self.assertEqual(
+            {"reasoning_field": "reasoning_content"},
+            OPENCODE_CONSOLE_MODEL_METADATA["big-pickle"]["api"]["chat-completions"][
+                "compatibility"
+            ],
+        )
+
     def test_multi_api_model_uses_official_recommendation(self):
         metadata = OPENCODE_GO_MODEL_METADATA["minimax-m4"]
-        self.assertEqual({"chat-completions": {}, "messages": {}}, metadata["api"])
+        self.assertEqual({"chat-completions", "messages"}, set(metadata["api"]))
+        self.assertEqual(
+            {"reasoning_field": "reasoning_content"},
+            metadata["api"]["chat-completions"]["compatibility"],
+        )
         self.assertEqual("chat-completions", metadata["recommended_api"])
         self.assertEqual("openai_chat", OPENCODE_GO_MODEL_PROTOCOLS["minimax-m4"])
 
@@ -171,15 +244,22 @@ class OpenCodeCatalogTests(unittest.TestCase):
             for model, protocol in catalog.items():
                 with self.subTest(provider=adapter.name, model=model):
                     config = ProviderConfig(adapter.name, adapter.base_url, model)
+                    # The snapshot records the native recommendation. Official
+                    # Gemini requests use OpenCode's translated messages route.
+                    runtime_protocol = (
+                        "anthropic_messages"
+                        if protocol == "google_generative"
+                        else protocol
+                    )
                     self.assertEqual(
-                        protocol,
+                        runtime_protocol,
                         adapter.select_protocol("anthropic_messages", config, model),
                     )
                     self.assertIn(
                         model, adapter.configuration_defaults_value["custom_models"]
                     )
                     self.assertEqual(
-                        protocol,
+                        runtime_protocol,
                         adapter.select_protocol(
                             "anthropic_messages",
                             config,

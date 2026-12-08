@@ -1,0 +1,35 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "version": "0.2.51-theta.20261208-013313.5bc8922",
+    "legacy_100_readable": true,
+    "retired_setting_refused": true,
+    "preset_output_preserved": 128000,
+    "projected_output": 128000,
+    "unknown_forks_not_zero": true,
+    "fixture_only": true,
+    "native_cli_started": false
+  },
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "version": "0.2.51-theta.20261208-013313.5bc8922",
+    "legacy_100_readable": true,
+    "retired_setting_refused": true,
+    "preset_output_preserved": 128000,
+    "projected_output": 128000,
+    "unknown_forks_not_zero": true,
+    "fixture_only": true,
+    "native_cli_started": false
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "version": "0.2.51-theta.20261208-013313.5bc8922",
+    "legacy_100_readable": true,
+    "retired_setting_refused": true,
+    "preset_output_preserved": 128000,
+    "projected_output": 128000,
+    "unknown_forks_not_zero": true,
+    "fixture_only": true,
+    "native_cli_started": false
+  }
+]

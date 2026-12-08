@@ -1,0 +1,55 @@
+{
+  "target": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+  "version": "0.2.51-theta.20261208-021843.2e47b2a",
+  "legacy_100_readable": true,
+  "retired_setting_refused": true,
+  "preset_output_preserved": 128000,
+  "projected_output": 128000,
+  "unknown_forks_not_zero": true,
+  "snapshot_counts": {
+    "console": 84,
+    "go": 30
+  },
+  "qwen3_8_plan_contexts": {
+    "opencode": 262144,
+    "opencode-go": 1000000
+  },
+  "opencode_go": [
+    {
+      "model": "glm-5.4",
+      "context": 1000000,
+      "catalog_output": 131072,
+      "wire_output": 131072,
+      "protocol": "openai_chat",
+      "explicit_output": 32000
+    },
+    {
+      "model": "minimax-m4",
+      "context": 1000000,
+      "catalog_output": 262144,
+      "wire_output": 262144,
+      "protocol": "openai_chat",
+      "explicit_output": 32000
+    },
+    {
+      "model": "qwen4-max",
+      "context": 1000000,
+      "catalog_output": 262144,
+      "wire_output": 262144,
+      "protocol": "anthropic_messages",
+      "explicit_output": 32000
+    },
+    {
+      "model": "subq-savant-1.4-free",
+      "context": 4194304,
+      "catalog_output": 4194304,
+      "wire_output": 4194304,
+      "protocol": "openai_responses",
+      "explicit_output": 32000
+    }
+  ],
+  "nonchat_excluded": true,
+  "fixture_only": true,
+  "native_cli_started": false,
+  "network_calls": false
+}

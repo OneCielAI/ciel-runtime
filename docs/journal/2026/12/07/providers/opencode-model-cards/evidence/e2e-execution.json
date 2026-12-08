@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-07",
+  "driver": ".resume-scratch/opencode-model-card-e2e.py",
+  "container": "ciel-runtime-test-py311",
+  "source": "/tmp/unlimited-final-20261207",
+  "passed_run": "/tmp/opencode-model-card-e2e-evidence-run9 (latest: GPT explicit top_k included, config sampling configured); run7 evidence preserved as model-card-e2e-run7.json",
+  "product_fingerprints": "e2e-source-fingerprints-run9.json (pre-projection fix); e2e-source-fingerprints.json is historical run6/7",
+  "entrypoint": "python ciel_runtime.py cli models/model; python ciel_runtime.py serve; HTTP /v1/models and /v1/messages",
+  "status": "passed with GPT top_k present; remaining scope limitations explicitly recorded",
+  "models": ["glm-5.4", "minimax-m4", "step-5", "gpt-6.2-sol", "gemini-4-neon"],
+  "generation_posts": 14,
+  "isolation": {
+    "platform": "Linux only",
+    "container_bind_mount": "/runner only; no host HOME mount",
+    "config": "unique /tmp opencode-model-card-e2e-* directories",
+    "inherited_runtime_provider_environment": "unset before child process launch",
+    "CIEL_RUNTIME_TEST_ISOLATED": "1",
+    "credentials": "fixture-no-real-key only",
+    "transport": "sitecustomize OpenerDirector.open maps official opencode.ai HTTPS URLs to loopback HTTP stub; non-loopback socket.connect forbidden",
+    "product_route_patch": false,
+    "host_dns_or_hosts_changes": false,
+    "home_unchanged": true
+  },
+  "verified": [
+    "official 2026-12-07 catalog fixture drives real CLI models/model",
+    "explicit output 32000 remains saved across model selection for all five models",
+    "Go wire output 32000 for GLM/MiniMax/Step; Zen explicit client request max_tokens=card cap+1000 clamps to card output: GPT128000 and Gemini65536, independently from saved output32000 (existing ownership contract confirmed by main, not a defect)",
+    "run9 config sampling set to temperature0.4/top_p0.8/top_k20; GLM wire preserves temperature0.4/top_p0.8 as the local Chat config contract requires",
+    "run9 GPT input includes top_k20 and both nonstream/stream complete via Responses; card-false sampling temperature/top_p/top_k all absent on wire",
+    "context and output capacity saved from catalog",
+    "raw catalog capabilities preserved in saved card; API-specific capabilities merged in /v1/models metadata",
+    "all five models nonstream and streaming wire/response",
+    "GLM medium maps exactly to low reasoning_effort",
+    "MiniMax configured effort_level high reaches wire as reasoning_effort high",
+    "MiniMax/GPT/Gemini unsupported sampling fields omitted on checked wire",
+    "Step omitted reasoning fields remain absent, no invented effort list",
+    "Gemini official-origin provider-translated metadata and Messages wire",
+    "Gemini tool_use -> tool_result two-turn in both nonstream and streaming",
+    "existing bash/read compatibility injection retained and observed",
+    "run7: API tool_choice {type:any} for GLM/MiniMax (card choice [auto]) reaches wire as tool_choice auto, nonstream and stream",
+    "run7: Step-5 saved codex_model_catalog has supported_reasoning_levels [] and default_reasoning_level null, no ciel_reasoning_efforts"
+  ],
+  "limitations": [
+    "Historical run4 GPT top_k HTTP400 is fixed in run9 (before evidence retained in top-k-projection-failure.json).",
+    "GLM native Chat top_k remains absent despite config20 and card true; driver asserts supported local temperature/top_p only. This observation is not labeled a product defect, because native wire field policy was not changed or fully audited.",
+    "Plain cli models prints model IDs rather than menu badges. Interactive menu badge not exercised; /v1/models card endpoint, translation and capabilities metadata exercised.",
+    "Generation is intentionally stubbed at HTTP transport seam. This proves actual local CLI/router behavior, not external provider execution."
+  ],
+  "failed_attempts": [
+    {"run": 1, "cause": "driver looked for router_supported at model root instead of ciel_runtime metadata"},
+    {"run": 2, "cause": "driver compared protocol-merged capabilities against raw card without API overrides"},
+    {"run": 3, "cause": "HTTP400 from GPT top_k Responses projection; error body not captured"},
+    {"run": 4, "cause": "same GPT top_k HTTP400 with exact error body captured"},
+    {"run": 5, "cause": "driver expected provider-translated badge in plain CLI ID listing"},
+    {"run": 8, "cause": "driver asserted GLM top_k wire preservation beyond the checked native Chat contract; temperature/top_p preserved, top_k absent. Evidence retained as model-card-e2e-run8.json."}
+  ]
+}

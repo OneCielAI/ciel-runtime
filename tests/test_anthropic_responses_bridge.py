@@ -3049,7 +3049,7 @@ SOURCE: /[\s\S]+/
 
 
 class AnthropicResponsesBridgeTests(unittest.TestCase):
-    def _bridge(self, *, post_json=None, to_responses=None, to_anthropic=None):
+    def _bridge(self, *, post_json=None, to_responses=None, to_anthropic=None, normalize_client=None):
         post_json = post_json or mock.Mock(
             return_value={
                 "id": "resp_1",
@@ -3078,6 +3078,7 @@ class AnthropicResponsesBridgeTests(unittest.TestCase):
                     or openai_response_to_anthropic_message,
                     normalize_model=lambda _p, _c, _m: "upstream-model",
                     normalize_options=normalize_options,
+                    normalize_client=normalize_client,
                 ),
                 transport=AnthropicResponsesTransportPorts(
                     endpoint=lambda _p, _c, _w: "https://provider.test/responses",
@@ -3107,6 +3108,18 @@ class AnthropicResponsesBridgeTests(unittest.TestCase):
     @staticmethod
     def _handler():
         return SimpleNamespace(headers={"x-client-header": "client-value"})
+
+    def test_provider_client_omission_precedes_strict_projection_only_when_opted_in(self):
+        body = {"model": "client-alias", "messages": [{"role": "user", "content": "hello"}], "max_tokens": 64, "top_k": 20}
+        unchanged = self._bridge()
+        unchanged.bridge.forward(self._handler(), "generic", {}, body, "client-alias")
+        unchanged.post_json.assert_not_called()
+        unchanged.write_json.assert_called_once()
+        opted_in = self._bridge(normalize_client=lambda _p, _c, value, _w: {key: val for key, val in value.items() if key != "top_k"})
+        opted_in.bridge.forward(self._handler(), "fixture", {}, body, "client-alias")
+        opted_in.post_json.assert_called_once()
+        self.assertNotIn("top_k", opted_in.post_json.call_args.args[1])
+        self.assertEqual(20, body["top_k"])
 
     def test_nonstream_bridge_posts_responses_and_writes_anthropic_message(self):
         service = self._bridge()

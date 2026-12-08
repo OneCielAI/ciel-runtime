@@ -17,6 +17,7 @@ class AnthropicResponsesProjectionPorts:
     to_anthropic: Callable[..., dict[str, Any]]
     normalize_model: Callable[[str, dict[str, Any], str], str]
     normalize_options: Callable[..., dict[str, Any]]
+    normalize_client: Callable[..., dict[str, Any]] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,8 +88,9 @@ class AnthropicResponsesBridge:
         output = self._ports.output
         upstream_model = projection.normalize_model(provider, config, model)
         try:
+            client_body = projection.normalize_client(provider, config, body, "openai_responses") if projection.normalize_client else body
             request = projection.to_responses(
-                body,
+                client_body,
                 upstream_model,
                 strict=True,
             )

@@ -216,8 +216,14 @@ OpenCode의 유료 서비스는 두 가지이고, ciel-runtime은 각각을 별�
 - `limit.context/input/output`를 모델별 metadata와 확인된 출력 상한으로 반영한다.
   최대 출력 한도와 사용자가 지정한 실제 출력값은 별개이며 명시 출력값을 덮어쓰지 않는다.
   같은 모델도 plan별 프로토콜·한도가 다를 수 있다. endpoint override가 최우선이다.
-  복수 API는 실제 광고된 지원 API 중 recommended를 우선하며 Gemini·interactions는
-  새로 중계하지 않는다. 모델 제공 여부는 계정별 이용 권한을 보장하지 않는다.
+  복수 API는 지원 API 중 recommended를 우선한다. 공식 OpenCode의 모든 text 모델은
+  다른 API로 번역 제공된다는 문서에 따라 Gemini chat은 Messages 번역 경로를 쓴다.
+  모델 제공 여부는 계정별 이용 권한을 보장하지 않는다.
+- 전체 chat 카드의 tools/reasoning·정확한 effort 목록/default·sampling 지원 여부와
+  입력 modalities를 보존한다. 모델 전환 시 파생된 capability도 갱신한다.
+  명시적으로 미지원인 sampling만 wire에서 제외하고, 미기재 값은 추정하지 않는다.
+  예: MiniMax M4는 sampling3종 미지원·default max, GLM-5.4는 low/high/max,
+  Step-5는 effort 목록이 미기재다. 카드의 audio/video/PDF는 런타임 변환 지원과 별개다.
 - 기존 `20261115` 마이그레이션의 퇴역 모델 처리 범위는 당시 snapshot으로 고정한다.
   새 `opencode_chat_catalog_additive_20261207`은 새 모델만 중복 없이 추가하며,
   저장된 현재 모델·사용자 모델·URL·endpoint override·키를 변경하지 않는다.
@@ -226,8 +232,10 @@ OpenCode의 유료 서비스는 두 가지이고, ciel-runtime은 각각을 별�
 - Console 문서 기준으로 무료 모델은 OpenCode 클라이언트 전용이며, 다른 클라이언트는
   유료 모델이나 Go를 쓰도록 안내한다. Go는 클라이언트 고유 User-Agent와 대화별 고정
   세션 ID(`x-opencode-session`, Claude Code·Codex는 자체 세션 헤더 인식)를 요구한다.
-- Gemini 계열(`google-generative`)은 router가 중계하지 않는 프로토콜이라 "unsupported"로
-  표시된다.
+- Gemini의 native `generate-content`/`interactions` 정보는 유지하되 공식 OpenCode
+  origin에서는 `messages (provider-translated)`로 표시·중계한다. custom URL에
+  동일 번역을 가정하지 않으며 명시 endpoint override를 우선한다. Google native wire
+  자체의 구현을 뜻하지 않는다.
 - Anthropic Messages, OpenAI Chat, OpenAI Responses 엔드포인트를 지원.
 - IPv6 preferred 기본값 (`default_provider_ip_family()` 반환 `"ipv6-preferred"`).
 - 엔드포인트 별칭:

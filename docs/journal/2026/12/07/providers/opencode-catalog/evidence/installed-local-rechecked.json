@@ -1,0 +1,29 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "version": "0.2.51-theta.20261208-021843.2e47b2a",
+    "checked": 666,
+    "mismatches": 0,
+    "changed_at_install": 8,
+    "backup_exists": true,
+    "restarted": false
+  },
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "version": "0.2.51-theta.20261208-021843.2e47b2a",
+    "checked": 666,
+    "mismatches": 0,
+    "changed_at_install": 8,
+    "backup_exists": true,
+    "restarted": false
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "version": "0.2.51-theta.20261208-021843.2e47b2a",
+    "checked": 666,
+    "mismatches": 0,
+    "changed_at_install": 8,
+    "backup_exists": true,
+    "restarted": false
+  }
+]

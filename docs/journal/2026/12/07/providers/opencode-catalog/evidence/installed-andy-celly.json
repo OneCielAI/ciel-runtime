@@ -1,0 +1,62 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "commit": "2e47b2aedc27b9b30d9ea9b260cfcb30deff77f0",
+    "version": "0.2.51-theta.20261208-021843.2e47b2a",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\.local\\share\\runtime-before-2e47b2a-d1e24ce5a75e4e938f87e44b52acef58",
+    "checked": 666,
+    "changed": 8,
+    "changed_files": [
+      "ciel_runtime_support/config_migrations.py",
+      "ciel_runtime_support/provider_models.py",
+      "ciel_runtime_support/providers/opencode.py",
+      "ciel_runtime_support/providers/opencode_catalog.py",
+      "ciel_runtime_support/providers/opencode_go.py",
+      "ciel_runtime_support/providers/opencode_model_catalog.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "package.json"
+    ],
+    "restarted": false
+  },
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "2e47b2aedc27b9b30d9ea9b260cfcb30deff77f0",
+    "version": "0.2.51-theta.20261208-021843.2e47b2a",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\runtime-before-2e47b2a-591a6b339035432892be03ebf7fd3d7e",
+    "checked": 666,
+    "changed": 8,
+    "changed_files": [
+      "ciel_runtime_support/config_migrations.py",
+      "ciel_runtime_support/provider_models.py",
+      "ciel_runtime_support/providers/opencode.py",
+      "ciel_runtime_support/providers/opencode_catalog.py",
+      "ciel_runtime_support/providers/opencode_go.py",
+      "ciel_runtime_support/providers/opencode_model_catalog.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "package.json"
+    ],
+    "restarted": false
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "2e47b2aedc27b9b30d9ea9b260cfcb30deff77f0",
+    "version": "0.2.51-theta.20261208-021843.2e47b2a",
+    "integrity_verified": true,
+    "backup": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-2e47b2a-e5112763df754f789607b94689adc3eb",
+    "checked": 666,
+    "changed": 8,
+    "changed_files": [
+      "ciel_runtime_support/config_migrations.py",
+      "ciel_runtime_support/provider_models.py",
+      "ciel_runtime_support/providers/opencode.py",
+      "ciel_runtime_support/providers/opencode_catalog.py",
+      "ciel_runtime_support/providers/opencode_go.py",
+      "ciel_runtime_support/providers/opencode_model_catalog.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]
