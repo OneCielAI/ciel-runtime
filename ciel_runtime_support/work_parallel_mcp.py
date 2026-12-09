@@ -2320,11 +2320,6 @@ def _main_review(store, board_store, identity, host, args):
     raise WorkParallelConflict("Work finalization state changed; reread")
 
 
-def _board_snapshot(board_store):
-    from .work_workflow_parallel import snapshot
-    return snapshot(board_store)
-
-
 CLOSE_RESOLVED_LIMIT = 24
 
 

@@ -33,6 +33,10 @@ Branch `fix/gate-checker-cleanup`, base origin/theta `b7ab230`.
 - Fixed (found by the E2E, present on base): `GateCycle.status` now always returns `version` and `instruction_epoch`. Before, `instruction_epoch` was missing until it first advanced, so main could not store its first instructions as `gate_idle_instructions` directs.
 - Fixed (found by the E2E, introduced earlier on this branch): `register.js` passes `work_side_gate_check` status, page, report and finish when the call comes from the ciel-work-gate plugin's bridge. The new main-operations refusal had blocked the actor's round calls.
 - A round manifest item under a goal carries `goal: {id, title, priority, refs}`, as the removed rounds' rows did.
+- Follow-up commit (after 3827af0): a scan for unreferenced top-level definitions in the changed modules found two more leftovers, now removed.
+  - `work_mcp_tools._investigation_receipt_active`: investigator residue, already unreferenced on base.
+  - `work_parallel_mcp._board_snapshot`: its only callers were the delegation code removed here.
+  - The scan also listed `side_forward.SETTLED`, `side_intake_processing.fallback_pending`, `work_workflow.rework_resubmitted` and the mod's `recoveryRollBack`. They were unreferenced on base too and are not part of the gate checker, the investigator or the delegation, so they stay.
 - Kept on purpose:
   - `work_workflow_main_delegates` ([goal](goal.md));
   - the 60 s periodic pump;

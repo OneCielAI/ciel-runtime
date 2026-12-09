@@ -1090,24 +1090,6 @@ def _after(doc: dict[str, Any], message: str) -> str:
     return f"{message}\nVersion: {doc.get('version', 0)} (expected_version for the next change)\n\n{tree.render(doc)}"
 
 
-def _investigation_receipt_active(state_dir: Path, identity: str, active_round: Any) -> bool | None:
-    if not isinstance(active_round, dict) or active_round.get('state') != 'pending':
-        return None
-    receipt_id = active_round.get('receipt_id')
-    if not isinstance(receipt_id, str) or len(receipt_id) != 64:
-        return None
-    try:
-        import time
-        from .side_intake_inbox import SideIntakeInbox
-        inbox = SideIntakeInbox(state_dir, identity)
-        row = inbox._load(receipt_id)
-        if row is None:
-            return False
-        return SideIntakeInbox._stage(SideIntakeInbox._stage_inputs(row), time.time()) in ('received', 'processing', 'failed')
-    except Exception:
-        return None
-
-
 def _expected_version(args: dict[str, Any]) -> int | None:
     value = args.get("expected_version")
     if value is None or value == "":
