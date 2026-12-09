@@ -1,0 +1,617 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\fork-idle-gate-e2e-c1vp_vlg",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry\\.local\\scratch-1209\\probe-tree",
+  "router_port": 55055,
+  "upstream_port": 55054,
+  "gate_wait": 240.0,
+  "session_id": "claude:d553e1b6-a7bb-46e4-973d-216d08eafe6d",
+  "workspace_state": "C:\\Users\\djlov\\AppData\\Local\\Temp\\fork-idle-gate-e2e-c1vp_vlg\\tmp\\cfg",
+  "timeline": [
+    {
+      "t": 17.2,
+      "gate": {
+        "idle_since": null,
+        "instruction_epoch": 0,
+        "instructions_requested": null,
+        "last_trigger_at": null,
+        "report_round_id": null,
+        "round_id": null,
+        "version": 0
+      },
+      "leases": []
+    },
+    {
+      "t": 20.7,
+      "gate": {
+        "idle_since": null,
+        "instruction_epoch": 1,
+        "instructions_requested": null,
+        "last_trigger_at": null,
+        "report_round_id": null,
+        "round_id": null,
+        "version": 1
+      },
+      "leases": [
+        [
+          "0c4d1178",
+          "reserved",
+          null
+        ]
+      ]
+    },
+    {
+      "t": 21.2,
+      "gate": {
+        "idle_since": null,
+        "instruction_epoch": 1,
+        "instructions_requested": null,
+        "last_trigger_at": null,
+        "report_round_id": null,
+        "round_id": null,
+        "version": 1
+      },
+      "leases": [
+        [
+          "0c4d1178",
+          "running",
+          null
+        ]
+      ]
+    },
+    {
+      "t": 22.8,
+      "gate": {
+        "idle_since": null,
+        "instruction_epoch": 2,
+        "instructions_requested": null,
+        "last_trigger_at": null,
+        "report_round_id": null,
+        "round_id": null,
+        "version": 2
+      },
+      "leases": [
+        [
+          "0c4d1178",
+          "running",
+          null
+        ]
+      ]
+    },
+    {
+      "t": 25.3,
+      "gate": {
+        "idle_since": null,
+        "instruction_epoch": 3,
+        "instructions_requested": null,
+        "last_trigger_at": null,
+        "report_round_id": null,
+        "round_id": null,
+        "version": 3
+      },
+      "leases": [
+        [
+          "0c4d1178",
+          "running",
+          null
+        ]
+      ]
+    },
+    {
+      "t": 66.6,
+      "gate": {
+        "idle_since": 1796828330.1364043,
+        "instruction_epoch": 3,
+        "instructions_requested": null,
+        "last_trigger_at": null,
+        "report_round_id": null,
+        "round_id": null,
+        "version": 4
+      },
+      "leases": [
+        [
+          "0c4d1178",
+          "running",
+          null
+        ]
+      ]
+    },
+    {
+      "t": 67.6,
+      "gate": {
+        "idle_since": null,
+        "instruction_epoch": 4,
+        "instructions_requested": null,
+        "last_trigger_at": null,
+        "report_round_id": null,
+        "round_id": null,
+        "version": 5
+      },
+      "leases": [
+        [
+          "0c4d1178",
+          "running",
+          null
+        ]
+      ]
+    },
+    {
+      "t": 68.6,
+      "gate": {
+        "idle_since": null,
+        "instruction_epoch": 5,
+        "instructions_requested": null,
+        "last_trigger_at": null,
+        "report_round_id": null,
+        "round_id": null,
+        "version": 6
+      },
+      "leases": [
+        [
+          "0c4d1178",
+          "running",
+          null
+        ]
+      ]
+    },
+    {
+      "t": 69.1,
+      "gate": {
+        "idle_since": 1796828332.601787,
+        "instruction_epoch": 6,
+        "instructions_requested": null,
+        "last_trigger_at": null,
+        "report_round_id": null,
+        "round_id": null,
+        "version": 7
+      },
+      "leases": [
+        [
+          "0c4d1178",
+          "running",
+          null
+        ]
+      ]
+    },
+    {
+      "t": 70.6,
+      "gate": {
+        "idle_since": null,
+        "instruction_epoch": 6,
+        "instructions_requested": null,
+        "last_trigger_at": null,
+        "report_round_id": null,
+        "round_id": null,
+        "version": 8
+      },
+      "leases": [
+        [
+          "0c4d1178",
+          "running",
+          null
+        ]
+      ]
+    },
+    {
+      "t": 71.1,
+      "gate": {
+        "idle_since": 1796828334.6277466,
+        "instruction_epoch": 6,
+        "instructions_requested": null,
+        "last_trigger_at": null,
+        "report_round_id": null,
+        "round_id": null,
+        "version": 9
+      },
+      "leases": [
+        [
+          "0c4d1178",
+          "running",
+          null
+        ]
+      ]
+    },
+    {
+      "t": 132.1,
+      "gate": {
+        "idle_since": null,
+        "instruction_epoch": 6,
+        "instructions_requested": 6,
+        "last_trigger_at": null,
+        "report_round_id": null,
+        "round_id": null,
+        "version": 11
+      },
+      "leases": [
+        [
+          "0c4d1178",
+          "running",
+          null
+        ]
+      ]
+    },
+    {
+      "t": 133.6,
+      "gate": {
+        "idle_since": null,
+        "instruction_epoch": 6,
+        "instructions_requested": 6,
+        "last_trigger_at": null,
+        "report_round_id": null,
+        "round_id": null,
+        "version": 12
+      },
+      "leases": [
+        [
+          "0c4d1178",
+          "running",
+          null
+        ]
+      ]
+    },
+    {
+      "t": 135.6,
+      "gate": {
+        "idle_since": 1796828399.3167048,
+        "instruction_epoch": 6,
+        "instructions_requested": 6,
+        "last_trigger_at": null,
+        "report_round_id": null,
+        "round_id": null,
+        "version": 13
+      },
+      "leases": [
+        [
+          "0c4d1178",
+          "running",
+          null
+        ]
+      ]
+    },
+    {
+      "t": 138.6,
+      "gate": {
+        "idle_since": 1796828399.3167048,
+        "instruction_epoch": 6,
+        "instructions_requested": 6,
+        "last_trigger_at": null,
+        "report_round_id": null,
+        "round_id": null,
+        "version": 13
+      },
+      "leases": [
+        [
+          "0c4d1178",
+          "unreported",
+          "unreported"
+        ]
+      ]
+    },
+    {
+      "t": 196.5,
+      "gate": {
+        "idle_since": 1796828399.3167048,
+        "instruction_epoch": 6,
+        "instructions_requested": 6,
+        "last_trigger_at": 1796828460.3444903,
+        "report_round_id": "f4ced70b12a248d8b8df2349400d847e",
+        "round_id": "f4ced70b12a248d8b8df2349400d847e",
+        "version": 14
+      },
+      "leases": [
+        [
+          "0c4d1178",
+          "unreported",
+          "unreported"
+        ]
+      ]
+    },
+    {
+      "t": 197.0,
+      "gate": {
+        "idle_since": 1796828399.3167048,
+        "instruction_epoch": 6,
+        "instructions_requested": 6,
+        "last_trigger_at": 1796828460.3444903,
+        "report_round_id": "f4ced70b12a248d8b8df2349400d847e",
+        "round_id": "f4ced70b12a248d8b8df2349400d847e",
+        "version": 15
+      },
+      "leases": [
+        [
+          "0c4d1178",
+          "unreported",
+          "unreported"
+        ]
+      ]
+    },
+    {
+      "t": 197.5,
+      "gate": {
+        "idle_since": null,
+        "instruction_epoch": 6,
+        "instructions_requested": 6,
+        "last_trigger_at": 1796828460.3444903,
+        "report_round_id": "f4ced70b12a248d8b8df2349400d847e",
+        "round_id": null,
+        "version": 17
+      },
+      "leases": [
+        [
+          "0c4d1178",
+          "unreported",
+          "unreported"
+        ]
+      ]
+    }
+  ],
+  "gate_while_fork_runs": {
+    "idle_since": null,
+    "version": 3,
+    "instruction_epoch": 3,
+    "round_id": null,
+    "report_round_id": null,
+    "manual": false,
+    "total": 0,
+    "reported": 0,
+    "instruction_total": 0,
+    "instructions_requested": null
+  },
+  "instruction_request_after_s": -5.8,
+  "gate_final": {
+    "instructions": {
+      "epoch": 6,
+      "text": "Fixture: for each waiting item read fixture.txt; report met/unmet with the line."
+    },
+    "idle_since": null,
+    "last_trigger_at": 1796828460.3444903,
+    "version": 17,
+    "instruction_epoch": 6,
+    "round_id": null,
+    "report_round_id": "f4ced70b12a248d8b8df2349400d847e",
+    "manual": false,
+    "total": 2,
+    "reported": 2,
+    "instruction_total": 2,
+    "instructions_requested": 6
+  },
+  "transcript_system_rows": [
+    {
+      "ts": "2026-12-09T14:57:56.860Z",
+      "text": "ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)"
+    },
+    {
+      "ts": "2026-12-09T14:58:08.856Z",
+      "text": "ciel-work: Work forks confirmed by native agent list: 1"
+    },
+    {
+      "ts": "2026-12-09T14:58:50.105Z",
+      "text": "ciel-work: PROBE ciel-work turn.complete agent=a2d3cff3391e32628 reason=answer"
+    },
+    {
+      "ts": "2026-12-09T14:58:50.106Z",
+      "text": "ciel-work: PROBE ciel-work agent.report agent=a2d3cff3391e32628 type=fork status=completed provider={\"plugin\":\"engine\",\"tier\":\"core\"}"
+    },
+    {
+      "ts": "2026-12-09T14:58:50.106Z",
+      "text": "ciel-work-gate: PROBE ciel-work-gate agent.report agent=a2d3cff3391e32628 type=fork status=completed provider={\"plugin\":\"engine\",\"tier\":\"core\"}"
+    },
+    {
+      "ts": "2026-12-09T14:58:51.561Z",
+      "text": "ciel-work: PROBE ciel-work turn.complete agent=a2d3cff3391e32628 reason=answer"
+    },
+    {
+      "ts": "2026-12-09T14:58:51.561Z",
+      "text": "ciel-work: PROBE ciel-work agent.report agent=a2d3cff3391e32628 type=fork status=completed provider={\"plugin\":\"engine\",\"tier\":\"core\"}"
+    },
+    {
+      "ts": "2026-12-09T14:58:51.561Z",
+      "text": "ciel-work-gate: PROBE ciel-work-gate agent.report agent=a2d3cff3391e32628 type=fork status=completed provider={\"plugin\":\"engine\",\"tier\":\"core\"}"
+    },
+    {
+      "ts": "2026-12-09T14:58:51.578Z",
+      "text": "Prompt dropped by a hook: Owned Work notification retained outside main conversation"
+    },
+    {
+      "ts": "2026-12-09T14:58:52.342Z",
+      "text": "ciel-work: Work forks confirmed by native agent list: 0"
+    },
+    {
+      "ts": "2026-12-09T15:01:01.146Z",
+      "text": "ciel-work: PROBE ciel-work agent.report agent=aa14061e559e846cf type=ciel-work:gate-checker-fresh status=completed provider={\"plugin\":\"ciel-work@inline\",\"tier\":\"user\"}"
+    },
+    {
+      "ts": "2026-12-09T15:01:01.147Z",
+      "text": "ciel-work-gate: PROBE ciel-work-gate agent.report agent=aa14061e559e846cf type=ciel-work:gate-checker-fresh status=completed provider={\"plugin\":\"ciel-work@inline\",\"tier\":\"user\"}"
+    }
+  ],
+  "counts": {
+    "prompt_dropped_rows": 1,
+    "forks_confirmed_rows": 2,
+    "probe_rows": [
+      "ciel-work: PROBE ciel-work turn.complete agent=a2d3cff3391e32628 reason=answer",
+      "ciel-work: PROBE ciel-work agent.report agent=a2d3cff3391e32628 type=fork status=completed provider={\"plugin\":\"engine\",\"tier\":\"core\"}",
+      "ciel-work-gate: PROBE ciel-work-gate agent.report agent=a2d3cff3391e32628 type=fork status=completed provider={\"plugin\":\"engine\",\"tier\":\"core\"}",
+      "ciel-work: PROBE ciel-work turn.complete agent=a2d3cff3391e32628 reason=answer",
+      "ciel-work: PROBE ciel-work agent.report agent=a2d3cff3391e32628 type=fork status=completed provider={\"plugin\":\"engine\",\"tier\":\"core\"}",
+      "ciel-work-gate: PROBE ciel-work-gate agent.report agent=a2d3cff3391e32628 type=fork status=completed provider={\"plugin\":\"engine\",\"tier\":\"core\"}",
+      "ciel-work: PROBE ciel-work agent.report agent=aa14061e559e846cf type=ciel-work:gate-checker-fresh status=completed provider={\"plugin\":\"ciel-work@inline\",\"tier\":\"user\"}",
+      "ciel-work-gate: PROBE ciel-work-gate agent.report agent=aa14061e559e846cf type=ciel-work:gate-checker-fresh status=completed provider={\"plugin\":\"ciel-work@inline\",\"tier\":\"user\"}"
+    ],
+    "fork_turns": 4
+  },
+  "checks": {
+    "gate_fork_active_while_fork_ran": true,
+    "lease_salvaged": true,
+    "gate_instruction_request_after_fork_end": true,
+    "round1_report": true,
+    "no_stub_error": true
+  },
+  "ok": true,
+  "events": [
+    {
+      "t": 12.2,
+      "kind": "launched",
+      "session_id": "claude:d553e1b6-a7bb-46e4-973d-216d08eafe6d"
+    },
+    {
+      "t": 17.2,
+      "kind": "seeded"
+    },
+    {
+      "t": 17.3,
+      "kind": "setting",
+      "key": "work_gate_check_minutes",
+      "value": "1",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 17.4,
+      "kind": "setting",
+      "key": "work_gate_check_enabled",
+      "value": "on",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 21.0,
+      "kind": "fork_turn",
+      "n": 1
+    },
+    {
+      "t": 21.4,
+      "kind": "reached",
+      "label": "fork first request"
+    },
+    {
+      "t": 21.4,
+      "kind": "n2_waiting"
+    },
+    {
+      "t": 22.6,
+      "kind": "main_person_turn"
+    },
+    {
+      "t": 23.4,
+      "kind": "reached",
+      "label": "main person turn answered"
+    },
+    {
+      "t": 66.1,
+      "kind": "fork_turn",
+      "n": 2
+    },
+    {
+      "t": 67.5,
+      "kind": "fork_turn",
+      "n": 3
+    },
+    {
+      "t": 67.6,
+      "kind": "fork_turn",
+      "n": 4
+    },
+    {
+      "t": 70.5,
+      "kind": "main_other_turn",
+      "excerpt": "text\n<system-reminder>\nprompt.submit hook additional context: Ciel Work 모드는 아이템 단위로 계획하고 실행하는 방식이며, 네이티브 Plan Mode가 아닙니다.\n\n메인의 역할 (필수 규칙).\n메인은 계획자이자 검수자입니다. 실행은"
+    },
+    {
+      "t": 132.9,
+      "kind": "main_instruction_request",
+      "has_gate_tool": true
+    },
+    {
+      "t": 133.2,
+      "kind": "main_instructions_stored"
+    },
+    {
+      "t": 138.7,
+      "kind": "reached",
+      "label": "lease salvaged (unreported)"
+    },
+    {
+      "t": 138.7,
+      "kind": "salvaged",
+      "fork_turns": 4
+    },
+    {
+      "t": 143.7,
+      "kind": "reached",
+      "label": "gate instruction request after the fork ended"
+    },
+    {
+      "t": 143.7,
+      "kind": "reached",
+      "label": "instructions stored"
+    },
+    {
+      "t": 196.8,
+      "kind": "reached",
+      "label": "round 1 queued"
+    },
+    {
+      "t": 196.8,
+      "kind": "actor_page",
+      "round_id": "f4ced70b12a248d8b8df2349400d847e"
+    },
+    {
+      "t": 197.0,
+      "kind": "actor_report",
+      "round_id": "f4ced70b12a248d8b8df2349400d847e",
+      "items": [
+        "n2",
+        "n3"
+      ]
+    },
+    {
+      "t": 197.1,
+      "kind": "actor_finish",
+      "round_id": "f4ced70b12a248d8b8df2349400d847e"
+    },
+    {
+      "t": 197.2,
+      "kind": "actor_decision",
+      "round_id": "f4ced70b12a248d8b8df2349400d847e",
+      "reported": 2
+    },
+    {
+      "t": 197.5,
+      "kind": "main_report_notice",
+      "round_id": "f4ced70b12a248d8b8df2349400d847e"
+    },
+    {
+      "t": 197.8,
+      "kind": "reached",
+      "label": "round 1 report to main"
+    }
+  ],
+  "router_gate_calls": [
+    "2026-12-09T08:58:04 [INFO] channel_mcp_http method=tools/call request_id=24 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T08:58:06 [INFO] channel_mcp_http method=tools/call request_id=41 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T08:58:08 [INFO] channel_mcp_http method=tools/call request_id=59 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T08:58:50 [INFO] channel_mcp_http method=tools/call request_id=131 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T08:58:51 [INFO] channel_mcp_http method=tools/call request_id=143 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T08:58:52 [INFO] channel_mcp_http method=tools/call request_id=144 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T08:58:52 [INFO] channel_mcp_http method=tools/call request_id=152 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T08:58:54 [INFO] channel_mcp_http method=tools/call request_id=164 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T08:58:54 [INFO] channel_mcp_http method=tools/call request_id=172 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T08:58:56 [INFO] channel_mcp_http method=tools/call request_id=196 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T08:59:55 [INFO] channel_mcp_http method=tools/call request_id=274 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T08:59:55 [INFO] channel_mcp_http method=tools/call request_id=277 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T08:59:56 [INFO] channel_mcp_http method=tools/call request_id=286 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T08:59:57 [INFO] channel_mcp_http method=tools/call request_id=291 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T08:59:59 [INFO] channel_mcp_http method=tools/call request_id=308 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T08:59:59 [INFO] channel_mcp_http method=tools/call request_id=316 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T09:00:59 [INFO] channel_mcp_http method=tools/call request_id=390 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T09:01:00 [INFO] channel_mcp_http method=tools/call request_id=391 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T09:01:00 [INFO] channel_mcp_http method=tools/call request_id=399 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T09:01:00 [INFO] channel_mcp_http method=tools/call request_id=400 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T09:01:01 [INFO] channel_mcp_http method=tools/call request_id=401 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T09:01:01 [INFO] channel_mcp_http method=tools/call request_id=408 protocol=2026-07-28 tool=work_side_gate_check"
+  ],
+  "guard": {
+    "C:\\Users\\djlov\\.claude\\settings.json": true,
+    "C:\\Users\\djlov\\.claude.json": false
+  }
+}

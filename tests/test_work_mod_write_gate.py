@@ -1349,7 +1349,9 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertIn("CONFIRMED (2)", view)
         self.assertIn("RESERVATION (1)", view)
         self.assertIn("n3 → (native fork not observed)", view)
-        self.assertIn("Work forks confirmed by native agent list: 2", " ".join(result["logs"]))
+        # The count goes to the debug log only; the band shows it (Celly 2026-12-09).
+        self.assertIn("Work forks confirmed by native agent list: 2", " ".join(result["debugLogs"]))
+        self.assertNotIn("confirmed by native agent list", " ".join(map(str, result["logs"])))
 
     def test_native_observation_that_publishes_a_review_wakes_main_without_a_turn_end(self):
         # Andy n2505 2026-11-20: completion 08:54:18, listed idle 08:54:55,

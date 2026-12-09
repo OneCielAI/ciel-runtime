@@ -5,3 +5,4 @@
 - [Gate compact re-arm](gate-compact-rearm/index.md) — a compact while main is idle no longer leaves the gate checker cancelled until the next person turn
 - [Report bind wait](report-bind-wait/index.md) — a fork report that reaches the router before the host bind waits for it instead of being refused
 - [Restart fork recovery](restart-fork-recovery/index.md) — a fork released by another session's sweep while its own session was gone resumes on the same lease at the next launch
+- [Fork idle console and gate](fork-idle-console-gate/index.md) — owned fork reports consumed at `agent.report`, fork count moved to debug log, and Celly gate-checker idle-window diagnosis

@@ -1,0 +1,225 @@
+{
+  "note": "Celly (AAP agent 15) read-only facts: counts and timestamps only; no conversation text.",
+  "router_health": {
+    "version": "0.2.51-theta.20261209-105251.5e23924",
+    "source_fingerprint": "ee8f3bb2c8be921c",
+    "router_port": 9385
+  },
+  "n456_leases": {
+    "total": 139,
+    "by_state": {
+      "unreported": 138,
+      "waiting_input": 1
+    },
+    "unreported_ended_per_hour_utc": {
+      "2026-12-09T08": 5,
+      "2026-12-09T09": 21,
+      "2026-12-09T10": 29,
+      "2026-12-09T11": 20,
+      "2026-12-09T12": 30,
+      "2026-12-09T13": 19,
+      "2026-12-09T14": 14
+    }
+  },
+  "router_log": {
+    "spawn": "2026-12-09T08:05:45 [INFO] router_spawn_start base=http://127.0.0.1:9385 version=0.2.51-theta.20261209-105251.5e23924 so",
+    "gate_check_calls": 217,
+    "filtered_tools_line": "[INFO] filtered upstream tools for cielairouter: EnterWorktree, ExitWorktree, PushNotification, ScheduleWakeup, WaitForMcpServers",
+    "timezone": "router.log local time is CST (UTC-6)"
+  },
+  "last_forks": [
+    {
+      "first": "2026-12-09T14:03:22.074Z",
+      "served_models": {
+        "<synthetic>": 1,
+        "gemini-4-neon-medium": 8
+      },
+      "tool_calls": {
+        "Agent": 1,
+        "Read": 1,
+        "Write": 1
+      }
+    },
+    {
+      "first": "2026-12-09T14:07:14.879Z",
+      "served_models": {
+        "<synthetic>": 1,
+        "gemini-4-neon-medium": 7,
+        "claude-opus-5-5": 2
+      },
+      "tool_calls": {
+        "Agent": 1,
+        "Read": 1,
+        "Bash": 1,
+        "Glob": 1,
+        "Write": 1
+      }
+    },
+    {
+      "first": "2026-12-09T14:10:33.416Z",
+      "served_models": {
+        "<synthetic>": 1,
+        "gemini-4-neon-medium": 5
+      },
+      "tool_calls": {
+        "Agent": 1,
+        "Read": 1
+      }
+    },
+    {
+      "first": "2026-12-09T14:11:48.002Z",
+      "served_models": {
+        "<synthetic>": 1,
+        "gemini-4-neon-medium": 5
+      },
+      "tool_calls": {
+        "Agent": 1,
+        "Read": 1
+      }
+    },
+    {
+      "first": "2026-12-09T14:13:32.350Z",
+      "served_models": {
+        "<synthetic>": 1,
+        "gemini-4-neon-medium": 4
+      },
+      "tool_calls": {
+        "Agent": 1
+      }
+    },
+    {
+      "first": "2026-12-09T14:15:10.211Z",
+      "served_models": {
+        "<synthetic>": 1,
+        "gemini-4-neon-medium": 4
+      },
+      "tool_calls": {
+        "Agent": 1
+      }
+    },
+    {
+      "first": "2026-12-09T14:16:46.060Z",
+      "served_models": {
+        "<synthetic>": 1,
+        "gemini-4-neon-medium": 5
+      },
+      "tool_calls": {
+        "Agent": 1,
+        "Read": 1
+      }
+    },
+    {
+      "first": "2026-12-09T14:17:59.138Z",
+      "served_models": {
+        "<synthetic>": 1,
+        "gemini-4-neon-medium": 4
+      },
+      "tool_calls": {
+        "Agent": 1
+      }
+    },
+    {
+      "first": "2026-12-09T14:19:45.721Z",
+      "served_models": {
+        "<synthetic>": 1,
+        "gemini-4-neon-medium": 4
+      },
+      "tool_calls": {
+        "Agent": 1
+      }
+    },
+    {
+      "first": "2026-12-09T14:20:59.059Z",
+      "served_models": {
+        "<synthetic>": 1,
+        "gemini-4-neon-medium": 4
+      },
+      "tool_calls": {
+        "Agent": 1
+      }
+    },
+    {
+      "first": "2026-12-09T14:22:52.392Z",
+      "served_models": {
+        "<synthetic>": 1,
+        "gemini-4-neon-medium": 4
+      },
+      "tool_calls": {
+        "Agent": 1
+      }
+    },
+    {
+      "first": "2026-12-09T14:25:31.716Z",
+      "served_models": {
+        "<synthetic>": 1,
+        "gemini-4-neon-medium": 4
+      },
+      "tool_calls": {
+        "Agent": 1
+      }
+    },
+    {
+      "first": "2026-12-09T14:54:22.159Z",
+      "served_models": {
+        "<synthetic>": 1,
+        "claude-opus-5-5": 19
+      },
+      "tool_calls": {
+        "Bash": 8,
+        "Agent": 1,
+        "Write": 1,
+        "router:work_parallel_report": 1
+      }
+    },
+    {
+      "first": "2026-12-09T14:28:05.950Z",
+      "served_models": {
+        "<synthetic>": 1,
+        "claude-opus-5-5": 165
+      },
+      "tool_calls": {
+        "Bash": 57,
+        "PowerShell": 6,
+        "Edit": 4,
+        "router:work_parallel_report": 3,
+        "Read": 2,
+        "mcp__walkie__walkie_knowledge_search": 2
+      }
+    },
+    {
+      "first": "2026-12-09T15:44:01.104Z",
+      "served_models": {
+        "k-exaone": 186,
+        "null": 43
+      },
+      "tool_calls": {
+        "Bash": 87,
+        "router:work_status": 12,
+        "mcp__walkie__walkie_knowledge_search": 12,
+        "mcp__walkie__walkie_read_messages": 6,
+        "Glob": 6,
+        "router:work_side_gate_check": 4
+      }
+    },
+    {
+      "first": "2026-12-09T16:18:59.422Z",
+      "served_models": {
+        "k-exaone": 200,
+        "null": 42
+      },
+      "tool_calls": {
+        "Bash": 58,
+        "router:work_status": 32,
+        "router:work_side_gate_check": 24,
+        "mcp__walkie__walkie_read_messages": 10,
+        "Read": 10,
+        "mcp__walkie__walkie_knowledge_search": 10
+      }
+    }
+  ],
+  "main_console_rows_since_restart": {
+    "Prompt dropped by a hook": 16,
+    "Work forks confirmed by native agent list": 32
+  },
+  "first_gate_instruction_request": "2026-12-09T15:08:26.497Z"
+}

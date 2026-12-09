@@ -1,0 +1,4 @@
+# Changes
+
+- 2026-12-09 — Task opened: Celly console lines per fork round and the gate checker that never ran (theta 5e23924).
+- 2026-12-09 — Confirmed Celly version (`0.2.51-theta.20261209-105251.5e23924`), diagnosed both symptoms, moved fork-count log to debug, consumed owned Work/side reports at `agent.report`, and verified with unit tests and real-CLI E2E (`prompt_dropped_rows: 1→0`, `forks_confirmed_rows: 2→0`, gate round 1 reported).

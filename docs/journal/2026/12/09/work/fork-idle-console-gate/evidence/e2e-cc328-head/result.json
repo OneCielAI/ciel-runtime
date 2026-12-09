@@ -1,0 +1,26 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\fork-idle-gate-e2e-v1jws_1_",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry\\.local\\scratch-1209\\head-tree",
+  "router_port": 62002,
+  "upstream_port": 62001,
+  "gate_wait": 240.0,
+  "error": "RuntimeError('no native mode observation')",
+  "transcript_system_rows": [
+    {
+      "ts": "2026-12-09T17:00:50.117Z",
+      "text": "ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)"
+    }
+  ],
+  "claude_versions": [
+    "2.1.328"
+  ],
+  "events": [],
+  "router_gate_calls": [
+    "2026-12-09T11:01:50 [INFO] channel_mcp_http method=tools/call request_id=61 protocol=2026-07-28 tool=work_side_gate_check",
+    "2026-12-09T11:02:51 [INFO] channel_mcp_http method=tools/call request_id=105 protocol=2026-07-28 tool=work_side_gate_check"
+  ],
+  "guard": {
+    "C:\\Users\\djlov\\.claude\\settings.json": true,
+    "C:\\Users\\djlov\\.claude.json": false
+  }
+}

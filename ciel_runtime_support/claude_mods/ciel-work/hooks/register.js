@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import { startSide, pollSide, sideSpawnInput, sideTool, completeSide, suppressSide, sideReceipts, sideActors, sideMcpParity, readWorkMcp, callWorkMcp, recoverWorkMcpFailure, resetWorkMcpRecovery, hostJson, eventView, sideMainBusy, sideStopWake, sideRecordStopWake, sideWakeKnown, sidePromptSubmit, sidePromptPending, sidePromptTurnStart, sidePromptTurnComplete, sidePromptReassert, sidePromptRef, sideMainTurnStart, sideMainStep, sideMainFence, sideAppendStored, sideStopNotPresented, sideWakeRead, sideWakeReminded, sideReviewAppended, sideReviewDelivery, sideReviewRecheck, noticeToMain, questionToMain, sideParkedResume, sideWorkflowApproved, sidePersonInput } from './side-intake.js'
+import { startSide, pollSide, sideSpawnInput, sideTool, completeSide, suppressSide, ownedSideAgent, sideReceipts, sideActors, sideMcpParity, readWorkMcp, callWorkMcp, recoverWorkMcpFailure, resetWorkMcpRecovery, hostJson, eventView, sideMainBusy, sideStopWake, sideRecordStopWake, sideWakeKnown, sidePromptSubmit, sidePromptPending, sidePromptTurnStart, sidePromptTurnComplete, sidePromptReassert, sidePromptRef, sideMainTurnStart, sideMainStep, sideMainFence, sideAppendStored, sideStopNotPresented, sideWakeRead, sideWakeReminded, sideReviewAppended, sideReviewDelivery, sideReviewRecheck, noticeToMain, questionToMain, sideParkedResume, sideWorkflowApproved, sidePersonInput } from './side-intake.js'
 import { T, setTextOverrides } from './texts.generated.js'
 import { reportModeHealth } from './mode-health.js'
 
@@ -2244,6 +2244,9 @@ function parallelItemLabel(r) {
 function ownedWorkNotification(e) {
   if (e.agentId !== undefined || e.origin?.kind === 'composer') return false
   const id = /^<task-notification>\s*<task-id>([^<]{1,300})<\/task-id>[\s\S]*<\/task-notification>$/.exec(String(e.text || '').trim())?.[1]
+  return ownedWorkAgent(id)
+}
+function ownedWorkAgent(id) {
   return Boolean(id && (ownedParallelAgents.has(id) || retiredParallelAgents.has(id) || parallelBound.has(id)))
 }
 // Durable main-review queue (work_parallel_finalization.py). The status
@@ -4333,12 +4336,12 @@ async function parallelObserveNative($, observedAgents = null) {
       try { await projectParallelReviews($, await hostStatus($)) } catch { /* The next event projects it. */ }
     }
     const confirmed = rows.filter(r => r.status === 'pending' || r.status === 'running').length
-    // The first observation of a start logs only running forks: the start
-    // notice stays the one person-facing line when none run.
+    // The count goes to the debug log only: the Work band above the prompt
+    // already shows it, and a transcript row per fork start and end repeated
+    // with every dispatch round (Celly 2026-12-09).
     if (confirmed !== lastNativeConfirmed) {
-      const first = lastNativeConfirmed === null
       lastNativeConfirmed = confirmed
-      if (!first || confirmed > 0) $.ui.log('Work forks confirmed by native agent list: ' + confirmed)
+      $.ui.log('Work forks confirmed by native agent list: ' + confirmed, { to: 'debug' })
     }
     return { open: open.length, confirmed, result }
   } finally { if (nativeObserving === flight) nativeObserving = null }
@@ -6435,6 +6438,22 @@ export function register(on) {
   on('classic.Stop', async ($, e, next) => {
     try { return await workStop($, e, next) }
     finally { if (!e.agent_id) await sideMainFence($) }
+  })
+  // An owned fork's or side actor's report never reaches main: the durable
+  // receipt is its result path. Taken at agent.report, the engine queues no task
+  // notification at all, so no "Prompt dropped by a hook" row repeats with
+  // every fork round (Celly 2026-12-09; agent.report reaches this plugin for its
+  // own forks, measured on claude.exe 2.1.337). agent.report exists from Claude
+  // Code 2.1.330, and a name a build does not know refuses the whole module, so
+  // it is heard through the agent.* glob (the engine's documented way to span
+  // versions). On an older build session.receive and prompt.submit below still
+  // take the queued notification.
+  on('agent.*', async ($, e, next) => {
+    if (next.event === 'agent.report') {
+      if (ownedWorkAgent(e.agentId)) return {consumed:'Owned Work report retained outside main conversation'}
+      if (ownedSideAgent(e.agentId)) return {consumed:'Owned side report retained outside main conversation'}
+    }
+    return next(e)
   })
   on('session.receive', async ($, e, next) => {
     if (e.agentId === undefined && await sideReceiptReady($, e)) {

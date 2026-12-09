@@ -1,0 +1,35 @@
+Ciel Runtime startup: router_start completed in 7.7s.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────Accessingworkspace:C:\Users\djlov\AppData\Local\Temp\fork-idle-gate-e2e-c1vp_vlg\workspaceQuicksafetycheck:Isthisaprojectyoucreatedoroneyoutrust?(Likeyourowncode,awell-knownopensourceproject,orworkfromyourteam).Ifnot,takeamomenttoreviewwhat'sinthisfolderfirst.ClaudeCode'llbeabletoread,edit,andexecutefileshere.Security guide❯No,exitYes,ItrustthisfolderEntertoconfirm·Esctocancel
+Claude Code v2.1.340
+ciel-runtime-cielairouter-stub-model · API Usage Billing
+~\AppData\Local\Temp\fork-idle-gate-e2e-c1vp_vlg\workspace
+● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agentsw:Workunavailable[+][-]work: unavailable▛█▄
+██▘
+▝▝  ▀
+▛█
+██▀███▛█▄
+████▘
+   ▝▝  ▀     ▛█
+█████▀▗▟▛███▛█▄
+ ▜████▘
+ ▝▝   ▝▝ ▐▛▛█
+·▜██████·
+~~ ▐▛███▛█
+▝▜███▀
+ ▝▝   ▝▝ 0/0 no goal   work: plan 0/0∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)2[ ] Read fixture.txtinafork[+] work: ru2w:Work0/2[]Readfixture.txtinafork[+][-]● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents · ↓ to manage                             work: run 0/2
+  ● main                                                                                                                ◯ p2-[n2] - Work n2 Readfixture.txt in a forkwork-auto-mxg961ah-uhjx1x5a…  Workn2Read fixture.txt in a fork0s↓t mnagep2-[n2] - Work n2 Read fixture.txtina forkforkidlefixturego ❯ fork idle fixture go                                                                                                  ·Frosting… ❯   · esc to interrupt · ↓ to manage◷Read fixture.tx in afork ◷fixturereviewoftheforkresult[+]✢●Fixtureready.Frosting…Frosting…(0s · ↓7 tokens)
+*Frosting…11 tokens)
+✶2
+✻4Frosting…6
+✽Frosting…7Frosting…9Frosting…121
+✻Frosting…34
+✶Frosting…5
+*
+✢Frosting…
+·Frosting…Frosting…Frosting…2
+✢Frosting…
+❯ ↓ to manag✻Waiting for 1 background agent to finish∷ciel-work: Work forks confirmed by native agent list: 1

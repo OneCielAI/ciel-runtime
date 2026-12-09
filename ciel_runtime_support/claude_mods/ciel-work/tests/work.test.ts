@@ -75,7 +75,12 @@ function setup(on, extra = {}) {
     if (s.agentsError) throw s.agentsError
     return { value: s.agents || [] }
   })
-  on('ui.log', (_, e) => { if (s.logs) s.logs.push(e.text); return { value: undefined } })
+  // s.logs holds the transcript rows a person sees; debug-log lines go apart.
+  on('ui.log', (_, e) => {
+    if (e.to === 'debug') (s.debugLogs ||= []).push(e.text)
+    else if (s.logs) s.logs.push(e.text)
+    return { value: undefined }
+  })
   on('tool.call', ($, e) => {
     s.tools.push(e)
     if (e.tool === 'AskUserQuestion') {
@@ -2397,6 +2402,32 @@ test('exit-contract salvage never sends a second message that revives a revoked 
   expect(leaseState).toBe('unreported')
   expect(sends.filter(x => x.to === 'fork-salv-1').length).toBe(1)
   expect(s.tools.some(e => e.tool === 'TaskStop' && e.task_id === 'fork-salv-1')).toBe(true)
+})
+
+// Celly 2026-12-09: every fork round left "Prompt dropped by a hook: Owned Work
+// notification retained outside main conversation" in the console. An owned
+// fork's or side actor's report is taken at agent.report, before the engine
+// queues a notification; another agent's report goes on unchanged.
+test('an owned Work fork report is consumed before it becomes a notification; others pass', { timeoutMs: 30000 }, async ($, on) => {
+  const s = hints(on); const clock = mock.clock(on)
+  // The engine beneath delivers the report text unchanged.
+  on('agent.report', (_, e) => ({ text: e.text }))
+  s.gateReply = () => ({ interval_minutes: 999, queued: false, reason: 'no_gates' })
+  s.agents = [{ id: 'fork-own-1', type: 'fork', status: 'running', name: 'work-auto-o1' }]
+  s.parallelStatus = () => ({
+    version: 5, active_device: 1, policy: { enabled: false, max_active: 5, p1_reserved: 1 },
+    leases: { 'lease-own-1': { id: 'lease-own-1', scope: 'claude:session-a', item_id: 'n456', priority: 'P1',
+      state: 'running', host_id: 'fork-own-1', slot: true, owner_process: 'own', agent_name: 'work-auto-o1' } },
+    coordination: { runs: [], receipts: [] }, fork_api_errors: {},
+  })
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
+  await clock.advance(1)
+  const report = { subagentType: 'fork', provider: { plugin: 'engine', tier: 'core' }, status: 'completed', text: 'Blocked: tools missing' }
+  const owned = await $.agent.report({ ...report, agentId: 'fork-own-1' })
+  expect(owned.consumed).toBe('Owned Work report retained outside main conversation')
+  const other = await $.agent.report({ ...report, agentId: 'user-explore-7', subagentType: 'Explore' })
+  expect(other.consumed).toBeUndefined()
+  expect(other.text).toBe('Blocked: tools missing')
 })
 
 // Andy 2026-12-02 (n3244 353d1ea7): a failed result at max_rework (2/2) stays

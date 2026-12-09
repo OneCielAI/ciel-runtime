@@ -103,7 +103,8 @@ function host(respond) {
       state.inflight++
       try { return await respond(tool, args, state) } finally { state.inflight-- }
     } },
-    ui: { invalidate() {}, toast() {}, log(t) { state.logs.push(t) }, open: async () => {}, ask: async () => 'Approve' },
+    ui: { invalidate() {}, toast() {}, log(t, options) { if (options?.to === 'debug') (state.debugLogs ||= []).push(t); else state.logs.push(t) },
+      open: async () => {}, ask: async () => 'Approve' },
     clock: { after() { return { cancel() {} } } },
     // Stateful only for the rework launch nonce (register.js reworkLaunchNonce),
     // which is set once and read back; every other name is unchanged.
@@ -1122,7 +1123,7 @@ const scenarios = {
       uncertain: [], validating: [], ended: [] }
     await handlers['session.start']($, { isInteractive: false }, next(undefined))
     const view = await shown()
-    return { observations, appended, logs: state.logs, view }
+    return { observations, appended, logs: state.logs, debugLogs: state.debugLogs || [], view }
   },
   // Andy n2505 (2026-11-20): the 15 s native observation listed a submitted
   // fork idle while no main turn ended. The router publishes its review from

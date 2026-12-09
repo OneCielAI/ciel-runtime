@@ -1,0 +1,24 @@
+{
+  "note": "Betty (betty-ai, sandbox u42 on 100.64.0.12) read-only facts; timestamps UTC unless marked; no conversation text beyond tool names and outcome words.",
+  "installed": {"ciel_runtime": "0.2.51-beta.20261202-203303.4a60c59", "claude_code": "2.1.337", "router_restarts_local_pst": ["2026-12-09T08:44:32", "2026-12-09T09:08:42"]},
+  "lease": {"id": "6bf62413bb2260ca20802f57fe45fffc", "item": "n2193", "role": "resume", "agent_name": "work-rework-6bf62413bb2260ca20802f57fe45fffc-a1", "host_id": "af95344fb279ade36", "created_at": "17:10:57.315Z", "final_state": "done", "idle_proof": "Native agent.list row absent"},
+  "fork_report_calls": [
+    {"at": "17:27:50.218Z", "event": "completed", "result": "error: worker may only report question, completion or handoff"},
+    {"at": "17:28:02.027Z", "event": "completion", "artifact": "file path", "result": "error: completion artifact SHA256 required"},
+    {"at": "17:28:41.796Z", "event": "completion", "artifact": "path + sha256 text", "result": "error: completion artifact SHA256 required"},
+    {"at": "17:29:15.856Z", "event": "completion", "artifact": "64-hex sha256", "result": "ok: state submitted, slot_released true"}
+  ],
+  "completion_receipt_created_at": "17:29:17.022Z",
+  "fork_last_row": "17:29:44.728Z (final text naming the submitted state); meta finished true",
+  "native_evidence": {"status": "idle", "first_seen_at": "17:15:54.907Z", "last_seen_at": "17:30:16.152Z", "status_changed_at": "17:30:16.152Z", "missing_since": "17:32:02.787Z", "terminal_at": null},
+  "main": [
+    {"at": "17:28:49.469Z", "row": "turn ended"},
+    {"at": "17:30:58.204Z", "row": "person: the fork ended but no report came?"},
+    {"at": "17:31:02.638Z", "row": "plugin_note held: 'Ciel Work result is awaiting main review' for lease 6bf62413"},
+    {"at": "17:31:03.105Z", "row": "ciel-work: Work forks confirmed by native agent list: 0"},
+    {"at": "17:32:38", "row": "main calls work_parallel_item_review approve"}
+  ],
+  "review": {"decision": "approve", "state": "finalized", "wake": {"state": "acknowledged", "attempts": 1, "updated_at": "17:32:40.949Z"}, "finalized_at": "17:32:45.772Z"},
+  "router_load_09_20_to_09_39_pst": {"work_host_page": 4196, "work_side_claim": 363, "work_side_wake": 349, "work_parallel_status": 118, "work_parallel_event": 53, "work_status": 34},
+  "router_host_page_calls_09_29_20_to_09_31_05_pst": 535
+}

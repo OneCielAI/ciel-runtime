@@ -3203,5 +3203,9 @@ function notificationTaskId(text) {
 }
 export function suppressSide(e) {
   return e.agentId === undefined && e.origin?.kind === 'task-notification'
-    && ownedSideActors.has(notificationTaskId(e.text))
+    && ownedSideAgent(notificationTaskId(e.text))
+}
+// A side actor this module started; its report never reaches main.
+export function ownedSideAgent(agentId) {
+  return typeof agentId === 'string' && ownedSideActors.has(agentId)
 }
