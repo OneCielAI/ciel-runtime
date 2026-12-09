@@ -708,6 +708,46 @@ class MainReviewTests(unittest.TestCase):
                 with self.assertRaisesRegex(m.WorkParallelError, 'stale completion workspace snapshot'):
                     m._review_facts(self.store, SCOPE, lease)
 
+    def test_a_receipt_naming_another_worktree_gives_main_a_rework_row(self):
+        # Celly 2026-12-09 (n464): the fork worked in a nested worktree inside its
+        # lease worktree and reported that path. Neither a review nor a stranded
+        # row was published, so approve, recover_submitted_review and the ctl
+        # all refused with "stale completion workspace snapshot".
+        reserve = self.call("event", {"fork": True, "workspace_repo": str(self.repo)},
+                            event="reserve", item_id=self.board.item, priority="P1")
+        ident = reserve["lease_id"]
+        self.call("event", {"host_id": "worker-1"}, event="bind", lease_id=ident)
+        workspace = Path(reserve["workspace"]["path"])
+        nested = workspace / ".claude" / "worktrees" / "d0"
+        with patch.object(m, "ledger", return_value=self.store):
+            m.report({"lease_id": ident, "worker_token": reserve["worker_token"],
+                      "event": "completion", "plan_version": self.board.read()["version"],
+                      "artifact": "a" * 64, "evidence": "merged",
+                      "detail": {"summary": "done", "coverage": [{"item_id": self.board.item, "verified": True}],
+                                 "verification": "merged", "workspace": {
+                                     "path": str(nested), "branch": "feat/qa-view-grant", "head": "e" * 40,
+                                     "dirty": False, "changed_files": [], "diff_stat": "clean"}}},
+                     self.board, self.config)
+        observed = self.idle(ident)
+        self.assertNotIn("review_publication_error", observed)
+        self.assertIsNone(self.review_row(ident))
+        row = m.stranded(self.store).read()["rows"][ident]
+        self.assertEqual(("pending", "workspace_unavailable"), (row["state"], row["kind"]))
+        self.assertIn("the completion report names another worktree", row["reason"])
+        self.assertIn("feat/qa-view-grant", row["reason"])
+        self.assertEqual([ident], [value["lease_id"] for value in observed["review"]["pending"]])
+        # Republishing (another idle reconcile) keeps the one row.
+        self.idle(ident)
+        self.assertEqual(row, m.stranded(self.store).read()["rows"][ident])
+        with self.assertRaisesRegex(WorkParallelError, "workspace unavailable: the completion report names "
+                                                       "another worktree .*approve refused"):
+            self.review(ident, "approve", "approve-1")
+        result = self.review(ident, "rework", "rework-1", evidence="recheck the merged result")
+        self.assertEqual("rework_ready", result["state"])
+        self.assertNotEqual(str(workspace), result["dispatch"]["workspace"])
+        # The reported worktree's parent stays retained.
+        self.assertTrue(workspace.is_dir())
+
     def test_short_commit_requires_git_resolution_of_exact_commit(self):
         from ciel_runtime_support.work_parallel_workspace import commit_matches, WorkspaceError
         full = 'abcdef012' + '1' * 31

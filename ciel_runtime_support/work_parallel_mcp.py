@@ -1575,6 +1575,25 @@ def _no_report_review_facts(store, identity, lease, reason, d):
             "coverage": [], "verification": NO_REPORT_VERIFICATION,
             "binding": _stranded_binding(lease.get("workspace"))}
 
+class ReceiptWorkspaceMismatch(WorkParallelError):
+    """The final completion receipt names another worktree than the lease's idle one.
+
+    Celly 2026-12-09 (n464): the fork worked in a nested worktree and reported
+    its path. The receipt is final, so the result can never be approved; the
+    reason lets review publication give main a stranded row to rework.
+    """
+
+    def __init__(self, receipt, observed):
+        super().__init__("stale completion workspace snapshot; result retained")
+
+        def label(workspace):
+            workspace = workspace if isinstance(workspace, dict) else {}
+            return " ".join(str(workspace.get(key) or "-")[:limit] for key, limit in
+                            (("path", 160), ("branch", 80), ("head", 12)))
+        self.reason = ("the completion report names another worktree (" + label(receipt)
+                       + ") than the lease worktree (" + label(observed) + ")")
+
+
 def _review_facts(store, identity, lease):
     """Require durable completion plus a fresh positive idle workspace snapshot.
 
@@ -1606,7 +1625,7 @@ def _review_facts(store, identity, lease):
         # unconfined result instead of being left without a main decision path.
         from .work_parallel_workspace import receipt_workspace_matches
         if not receipt_workspace_matches(receipt_workspace, observed):
-            raise WorkParallelError("stale completion workspace snapshot; result retained")
+            raise ReceiptWorkspaceMismatch(receipt_workspace, observed)
     return {"lease_id": lease["id"], "scope": identity, "item_id": lease["item_id"],
             "root_id": run_row["root_id"], "priority": lease["priority"],
             "plan_version": lease["plan_version"], "generation": run_row["generation"],
@@ -1902,6 +1921,15 @@ def _publish_pending_review(store, identity, lease):
     from .work_parallel_workspace import WorkspaceError
     try:
         facts = _review_facts(store, identity, lease)
+    except ReceiptWorkspaceMismatch as error:
+        # Without this, neither a review nor a stranded row existed and main had
+        # no decision path (Celly 2026-12-09). Approve stays refused; rework
+        # recovers in a fresh workspace and the reported one stays retained.
+        if _active_stranded(store, identity, lease["id"]) is None:
+            _publish_stranded(store, _unavailable_review_facts(store, identity, lease, error.reason))
+        _converge_legacy_review(store, lease["id"])
+        _close_recovered_predecessor(store, lease["id"])
+        return
     except WorkspaceError:
         # Only a failed ownership verification becomes a stranded row. Any other
         # workspace refusal (an idle-proof race) is not a broken worktree.
