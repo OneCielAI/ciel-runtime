@@ -92,3 +92,10 @@ Older engine, real launch on the Claude Code 2.1.328 `claude.exe` (its folder fi
 - Installed smoke on all four ([installed-1209c-smoke.py](evidence/release/installed-1209c-smoke.py)): version matches; the mod sends the fork count to the debug log, hooks `agent.*` for `agent.report`, consumes owned Work reports, and side-intake exports `ownedSideAgent`; the previous release's compact re-arm and restart revival are still present.
 - Takes effect at each session's next launch. Live routers and loaded mods keep the previous code until then; Celly's running session still prints the two lines until it restarts.
 - Not installed: Betty (beta channel by design) and Ganti (install path access-denied).
+- Re-checked after this session restarted (20:19Z): npm `theta` is `…181518.78d4fd7`, and the installed `register.js` on all four targets hashes `1723ec68affe27d2…`, the same as commit 78d4fd7.
+
+# Live check on Celly
+
+- Celly's router started on 78d4fd7 at `14:14:54` local (CST) = `20:14:54Z`; its session started again at `20:17:02Z` (Work mode start notice, Claude Code 2.1.337).
+- From `20:14Z` to `20:19Z`: one Work fork (`work-auto-mxggdmem…`) ran and finished at `20:17:32Z`. Main's transcript has 0 `Prompt dropped by a hook` rows, 0 `Work forks confirmed …` rows and 0 queued task notifications. Before the restart, from 18:20Z, there were 1 and 2.
+- The gate checker on Celly was already shown running on 5e23924 once the fork loop stopped (instruction request `15:08:26Z`, see Evidence); a gate round on 78d4fd7 had not had its 10 idle minutes yet at this check.
