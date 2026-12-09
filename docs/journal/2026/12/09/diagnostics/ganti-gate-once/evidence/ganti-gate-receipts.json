@@ -1,0 +1,16 @@
+{
+  "note": "Ganti (ganti-ai, AAP agent 20, router 127.0.0.1:8872) read-only over REST and the AAP console viewport, 2026-12-09 ~20:41-20:47Z. Times UTC. No console text beyond round ids and row kinds.",
+  "router_version": "0.2.51-theta.20261209-035615.b36c11e",
+  "launcher_started": "2026-12-09T20:14:59Z (local 14:14:59 CST)",
+  "mod_loaded_at": "20:15:02Z",
+  "settings": {"work_gate_check_enabled": true, "work_gate_check_minutes": 10, "work_side_intake_enabled": false},
+  "gate_round_receipts": [
+    {"receipt": "a7b5d973", "round": "8a033c35", "received": "07:20:47Z", "consumed": "07:37:08Z", "stage": "processed"},
+    {"receipt": "fd556d56", "round": "66ba33d5", "received": "08:36:48Z", "consumed": null, "stage": "received"},
+    {"receipt": "7048eb98", "round": "1145fe42", "received": "08:56:49Z", "consumed": "09:16:02Z", "stage": "processed"},
+    {"receipt": "3faa8363", "round": "9d732a46", "received": "19:15:31Z", "consumed": null, "stage": "received"},
+    {"receipt": "d8090c0a", "round": "99a8f969", "received": "19:25:32Z", "consumed": "19:38:59Z", "stage": "processed", "main_notice": "appended 19:38:59Z"}
+  ],
+  "console_after_round_1145fe42": ["main turn ends ('done 3:17 AM' local = 09:17Z) after asking compact_session", "/compact ran and finished", "ciel-work start notice", "idle prompt; no later main turn in the console scrollback"],
+  "last_work_fork_activity": "fork ended 18:52:07Z (native status change), missing 18:52:52Z; none after"
+}
