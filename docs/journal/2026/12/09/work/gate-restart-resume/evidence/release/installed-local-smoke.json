@@ -1,0 +1,44 @@
+[
+  {
+    "source": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "version": "0.2.51-theta.20261209-232057.6785b35",
+    "checks": {
+      "capability": true,
+      "restart_keeps_instructions": true,
+      "resume_never_asks": true,
+      "mod_host_start_once": true,
+      "mod_resume_arm": true,
+      "mod_resume_status_first": true,
+      "previous_release_kept": true
+    },
+    "ok": true
+  },
+  {
+    "source": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "version": "0.2.51-theta.20261209-232057.6785b35",
+    "checks": {
+      "capability": true,
+      "restart_keeps_instructions": true,
+      "resume_never_asks": true,
+      "mod_host_start_once": true,
+      "mod_resume_arm": true,
+      "mod_resume_status_first": true,
+      "previous_release_kept": true
+    },
+    "ok": true
+  },
+  {
+    "source": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "version": "0.2.51-theta.20261209-232057.6785b35",
+    "checks": {
+      "capability": true,
+      "restart_keeps_instructions": true,
+      "resume_never_asks": true,
+      "mod_host_start_once": true,
+      "mod_resume_arm": true,
+      "mod_resume_status_first": true,
+      "previous_release_kept": true
+    },
+    "ok": true
+  }
+]

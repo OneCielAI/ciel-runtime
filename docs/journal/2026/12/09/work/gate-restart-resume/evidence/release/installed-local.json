@@ -1,0 +1,62 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "commit": "6785b35349f9f9389d82d8cbb1cd758aca8c4997",
+    "version": "0.2.51-theta.20261209-232057.6785b35",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\.local\\share\\runtime-before-6785b35-b89be5ab57ef4cc7b8a2c78f4b202806",
+    "checked": 664,
+    "changed": 8,
+    "changed_files": [
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/register.js",
+      "ciel_runtime_support/claude_mods/ciel-work/tests/work.test.ts",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_gate_cycle.py",
+      "ciel_runtime_support/work_mcp_tools.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_parallel_projection.py",
+      "package.json"
+    ],
+    "restarted": false
+  },
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "6785b35349f9f9389d82d8cbb1cd758aca8c4997",
+    "version": "0.2.51-theta.20261209-232057.6785b35",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\runtime-before-6785b35-5e2c2870a96c4a2e998141b9959d5460",
+    "checked": 664,
+    "changed": 8,
+    "changed_files": [
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/register.js",
+      "ciel_runtime_support/claude_mods/ciel-work/tests/work.test.ts",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_gate_cycle.py",
+      "ciel_runtime_support/work_mcp_tools.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_parallel_projection.py",
+      "package.json"
+    ],
+    "restarted": false
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "6785b35349f9f9389d82d8cbb1cd758aca8c4997",
+    "version": "0.2.51-theta.20261209-232057.6785b35",
+    "integrity_verified": true,
+    "backup": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-6785b35-60b1f596ed3e4ab4b414244ffa9479c7",
+    "checked": 664,
+    "changed": 8,
+    "changed_files": [
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/register.js",
+      "ciel_runtime_support/claude_mods/ciel-work/tests/work.test.ts",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_gate_cycle.py",
+      "ciel_runtime_support/work_mcp_tools.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_parallel_projection.py",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]

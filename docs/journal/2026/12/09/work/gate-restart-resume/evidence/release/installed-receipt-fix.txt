@@ -1,0 +1,6 @@
+work_parallel_mcp.py in each installed tree, 2026-12-09T23:33Z (sha256 prefix; ReceiptWorkspaceMismatch lines)
+committed blob 6785b35: c2e943e2141ad8fb
+local home   : c2e943e2141ad8fb, 2 lines
+npm global   : c2e943e2141ad8fb, 2 lines
+Celly (G:)   : c2e943e2141ad8fb, 2 lines
+Prody (u41)  : C2E943E2141AD8FB, 2 lines

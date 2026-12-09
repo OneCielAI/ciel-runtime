@@ -27,5 +27,5 @@ Done when each stop is explained from Ganti's own records, or the missing data i
 | Stop | Cause | Status |
 | --- | --- | --- |
 | 09:17Z → 19:15Z | compact after the round cancels the check; `b36c11e` never re-arms it | confirmed; fixed in theta 5e23924, not installed on Ganti |
-| after 20:15Z | session restart; session start is not a trigger and main has had no turn | confirmed; current spec behaviour |
+| after 20:15Z | session restart: nothing re-arms the check, and the new process's epochs drop main's instructions when forks ran | confirmed; fixed in theta `c11e038`, released as `6785b35` ([gate restart resume](../../work/gate-restart-resume/record.md)); not installed on Ganti |
 | 19:38Z → 20:15Z | unknown | needs Ganti's router log and gate record |

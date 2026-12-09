@@ -54,5 +54,5 @@ Done when the cause is shown in code, main gets a decision path that does not ap
 | Cause shown in code | Done: mismatch raised in `_review_facts`, not caught by `_publish_pending_review` |
 | Decision path without approving | Done: stranded row, approve refused, rework recovers fresh |
 | Before/after | Done: base fails with Celly's state; fix passes |
-| Released and installed | RESULT_QA_RELEASE |
+| Released and installed | Done: theta `6785b35`, publish run 48426688861; installed with a matching file hash on local home, npm global, Celly and Prody; see [the release](../gate-restart-resume/record.md#release) |
 | Celly's lease n464 | Needs Celly's router to load the new code (a restart, the user's decision), then main's rework on n464 |

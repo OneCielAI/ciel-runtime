@@ -91,5 +91,16 @@ Suites:
 | Cause shown | Done: epoch comparison in `observe`, no arm at session start; reproduced on the real CLI (base and base with prior forks) |
 | Fix continues the cycle without a person turn or a new instruction request | Done: round 2 72.1 s after relaunch, epoch 0, in both fixed runs |
 | Mod suite and Linux CI groups | Done: mod suite 132/0; Windows mod-loading 935/0; Linux unit, router, channel and runtime OK; Linux mod-loading 970 passed |
-| Released and installed | RESULT_QA_RELEASE |
+| Released and installed | Done: theta `6785b35` (`0.2.51-theta.20261209-232057.6785b35`), publish run 48426688861 success; local home, npm global, Celly and Prody installed (8 of 664 files changed), smoke passed on all 4; no restart |
 | Ganti | Not installable from here: install path access-denied, no SSH trust |
+
+# Release
+
+- Commits `c11e038` (this change) and `6785b35` ([receipt workspace mismatch](../receipt-workspace-mismatch/record.md)) pushed to theta.
+- Publish run 48426688861 succeeded: [publish-ci.json](evidence/release/publish-ci.json), [published-theta.json](evidence/release/published-theta.json).
+- [deploy-1209d.py](evidence/release/deploy-1209d.py) checked the npm integrity and installed it, without restarting anything, into the local home, npm global and Celly: [installed-local.json](evidence/release/installed-local.json), [smoke](evidence/release/installed-local-smoke.json).
+- Its Prody step stopped on an SSH exit 255. [deploy-1209d-prody.py](evidence/release/deploy-1209d-prody.py) retried it: [installed-prody.json](evidence/release/installed-prody.json), [smoke](evidence/release/installed-prody-smoke.json).
+- Each install checked 664 files and changed 8. The smoke passed on all 4.
+- The receipt fix's file matches the committed blob on all 4: [installed-receipt-fix.txt](evidence/release/installed-receipt-fix.txt).
+- Running routers and sessions keep the old code until they restart. Restarting them is the user's decision.
+- Ganti is not installed: the install path is access-denied and there is no SSH trust.
