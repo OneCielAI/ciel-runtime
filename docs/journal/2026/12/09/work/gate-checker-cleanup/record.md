@@ -70,6 +70,27 @@ Branch `fix/gate-checker-cleanup`, base origin/theta `b7ab230`.
 - CI quality steps run locally: `ruff 0.15.22 check .`, `npm run check:docs`, `compileall` and `npm pack --dry-run` all passed.
 - OKF journal: `okf_validate.py --strict` reported conformant with no issues.
 
+# Release
+
+- Pushed to theta: `3827af0` (change), then `b36c11e` (two leftover helpers). Both theta publish runs passed every job. The installed package is the one run [48222421565](https://github.com/OneCielAI/ciel-runtime/actions/runs/48222421565) published for `b36c11e`.
+- npm: `@one-ciel-ai/ciel-runtime@0.2.51-theta.20261209-035615.b36c11e`, gitHead `b36c11e6e6016cc962089617e4b0938b15aaba01`, dist-tag `theta`. The sha512 integrity was checked against the downloaded tarball before install ([published-theta.json](evidence/release/published-theta.json)).
+- Installed by copy, with no router or session restart ([installed-local.json](evidence/release/installed-local.json), [installed-prody.json](evidence/release/installed-prody.json)):
+
+| Target | Version | Files checked | Changed | Restarted |
+|---|---|---|---|---|
+| `C:\Users\djlov\.local\share\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408` | 0.2.51-theta.20261209-035615.b36c11e | 664 | 47 | False |
+| `C:\Users\djlov\AppData\Roaming\npm\node_modules\@one-ciel-ai\ciel-runtime` | 0.2.51-theta.20261209-035615.b36c11e | 664 | 47 | False |
+| `G:\ciel-bridge-service\.npm-global\node_modules\@one-ciel-ai\ciel-runtime` | 0.2.51-theta.20261209-035615.b36c11e | 664 | 47 | False |
+| `C:\ProgramData\aap-win\sandboxes\u41\home\prody-ai\.npm-global\node_modules\@one-ciel-ai\ciel-runtime` | 0.2.51-theta.20261209-035615.b36c11e | 664 | 47 | False |
+
+- The installed smoke passed on all four targets ([installed-local-smoke.json](evidence/release/installed-local-smoke.json), [installed-prody-smoke.json](evidence/release/installed-prody-smoke.json)). It used a TEMP config and started no CLI or router. Each target checked:
+  - the version;
+  - no installed source references the retired modules;
+  - the router gate flow: observe → instructions_required → status with `instruction_epoch` 0 → store → ready → page/report/finish → ready again one interval later;
+  - the installed mod's turn-end trigger and actor bridge, with no 60 s gate tick, host round, delegation or investigator.
+- The first Prody smoke attempts ended with an SSH chunk transfer exit 255 after Prody's install had completed. A plain SSH probe answered, and the next attempt passed.
+- Left on disk: the installer copies files and never deletes, so the four installs still hold `work_turn_investigation.py` and `work_silent_forks.py` from the previous version. The smoke recorded this as `retired_files_left_by_copy_install`. No installed source of this version references them. They were not deleted, because live routers started before this install run older code that can still import them.
+
 # QA
 
 | Done when (goal) | Result |
@@ -79,4 +100,4 @@ Branch `fix/gate-checker-cleanup`, base origin/theta `b7ab230`.
 | After a round with no fork and no release, it runs again after another interval | Done. E2E round 2 came 61 s after round 1's report turn, with the same `instruction_epoch` 0 and no new instruction request. |
 | Manual external run works regardless of the flag | Done. Web console run with automatic rounds off (web-01, web-02). |
 | Tests, plugin suites, real CLI load, isolated real-launcher run | Done (above). |
-| theta published and installed | See [log](log.md). |
+| theta published and installed | Done: `b36c11e` published to theta and installed in 4 places, with smoke passed on each (Release). |
