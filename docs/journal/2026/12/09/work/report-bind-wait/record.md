@@ -45,4 +45,8 @@ Done when: a fork whose report reaches the router before the host's `bind` is ac
 | A report before the bind is accepted | Done: unit (real thread) and real CLI natural-7 (`waited_ms=1016 bound=true`) |
 | Nothing else a report may do changed | Done: same `_worker_event` path after the wait; released or rotated capability refused |
 | Lost bind still reported | Done: refused with the managed text after the wait; repair paths unchanged |
-| Released and installed | See [log](log.md) |
+| Released and installed | Done: theta `5e23924` on local home, npm global, Celly, Prody; not Ganti (access denied) |
+
+# Release
+
+Released with the restart fork recovery fix as theta `5e23924` (`0.2.51-theta.20261209-105251.5e23924`), installed in 4 places with smoke passed; see [its record](../restart-fork-recovery/record.md#release). Not installed on Ganti (install path access-denied).

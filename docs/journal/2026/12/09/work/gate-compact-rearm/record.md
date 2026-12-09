@@ -54,4 +54,8 @@ Done when: the cause is shown from Ganti's own records and the code, a fix makes
 | Fix | Done: a compact that settles while main is idle re-arms the check |
 | Before/after on the real CLI | Done: base gets no round within 240 s after `/compact`; fixed queues round 2 62 s after it |
 | Mod suite | Done: 125/0 |
-| Released and installed | See [log](log.md) |
+| Released and installed | Done: theta `5e23924` on local home, npm global, Celly, Prody; not Ganti (access denied) |
+
+# Release
+
+Released with the restart fork recovery fix as theta `5e23924` (`0.2.51-theta.20261209-105251.5e23924`), installed in 4 places with smoke passed; see [its record](../restart-fork-recovery/record.md#release). Not installed on Ganti (install path access-denied).

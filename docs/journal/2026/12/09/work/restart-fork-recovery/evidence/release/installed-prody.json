@@ -1,0 +1,26 @@
+[
+  {
+    "target": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "5e23924ef244c28d16d3449aa0782b28b2c96a12",
+    "version": "0.2.51-theta.20261209-105251.5e23924",
+    "integrity_verified": true,
+    "backup": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-5e23924-2065fc6f499e44cabe5e27a5ac5eefc6",
+    "checked": 664,
+    "changed": 12,
+    "changed_files": [
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/register.js",
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/texts.generated.js",
+      "ciel_runtime_support/claude_mods/ciel-work/tests/work.test.ts",
+      "ciel_runtime_support/claude_mods/ciel-work-gate/hooks/texts.generated.js",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_mcp_tools.py",
+      "ciel_runtime_support/work_parallel.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_parallel_orphan_sweep.py",
+      "ciel_runtime_support/work_parallel_projection.py",
+      "ciel_runtime_support/work_texts.py",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]

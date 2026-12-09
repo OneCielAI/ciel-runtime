@@ -1,0 +1,35 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "version": "0.2.51-theta.20261209-105251.5e23924",
+    "restart_revival": true,
+    "swept_fork_fenced_and_revived": true,
+    "report_waited_for_bind_ms": 609,
+    "gate_compact_rearm_in_mod": true,
+    "managed_texts": true,
+    "fixture_only": true,
+    "native_cli_started": false
+  },
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "version": "0.2.51-theta.20261209-105251.5e23924",
+    "restart_revival": true,
+    "swept_fork_fenced_and_revived": true,
+    "report_waited_for_bind_ms": 593,
+    "gate_compact_rearm_in_mod": true,
+    "managed_texts": true,
+    "fixture_only": true,
+    "native_cli_started": false
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "version": "0.2.51-theta.20261209-105251.5e23924",
+    "restart_revival": true,
+    "swept_fork_fenced_and_revived": true,
+    "report_waited_for_bind_ms": 610,
+    "gate_compact_rearm_in_mod": true,
+    "managed_texts": true,
+    "fixture_only": true,
+    "native_cli_started": false
+  }
+]

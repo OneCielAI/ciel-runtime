@@ -1,0 +1,11 @@
+{
+  "target": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+  "version": "0.2.51-theta.20261209-105251.5e23924",
+  "restart_revival": true,
+  "swept_fork_fenced_and_revived": true,
+  "report_waited_for_bind_ms": 606,
+  "gate_compact_rearm_in_mod": true,
+  "managed_texts": true,
+  "fixture_only": true,
+  "native_cli_started": false
+}

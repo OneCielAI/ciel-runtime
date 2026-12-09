@@ -70,4 +70,19 @@ Done when: the case is reproduced on the real CLI before the fix, fixed, and the
 | Reproduced on the real CLI before the fix | Done: sweep-e2e-base-3, lease orphaned, no recovery, 6 leases |
 | Fixed and shown on the real CLI | Done: sweep-e2e-fixed, same lease submitted, 1 lease |
 | Unit and mod tests | Done: 7 new unit tests; mod 127/0 |
-| Released and installed | See [log](log.md) |
+| Released and installed | Done: theta `5e23924` on local home, npm global, Celly, Prody; not Ganti (access denied) |
+
+# Release
+
+- Pushed `5e23924` to theta (one commit for all three fixes: [report bind wait](../report-bind-wait/record.md), [gate compact re-arm](../gate-compact-rearm/record.md), restart fork recovery).
+- Publish run [48279743019](https://github.com/OneCielAI/ciel-runtime/actions/runs/48279743019):
+  - Attempt 1: every test job passed and `npm publish` succeeded, but npm did not serve the new tarball for the 15 minutes of the verify step (`ETARGET` 90 times), so the workflow restored `theta` to the previous version. The tarball was fetchable afterwards.
+  - Attempt 2 (rerun of the failed job): passed and published.
+- npm `@one-ciel-ai/ciel-runtime@0.2.51-theta.20261209-105251.5e23924`, gitHead `5e23924ef244c28d16d3449aa0782b28b2c96a12`, dist-tag `theta`. beta, nightly and latest are unchanged. The sha512 integrity was checked against the tarball before install ([published-theta.json](evidence/release/published-theta.json)). Attempt 1 also left `0.2.51-theta.20261209-103528.5e23924` on npm; no dist-tag points to it.
+- Hash-checked copy install, no router or session restart ([installed-local.json](evidence/release/installed-local.json), [installed-prody.json](evidence/release/installed-prody.json)): local registered home, npm global, Celly (`G:`), Prody (u41). 664 files checked, 12 changed on each.
+- Installed smoke on all four ([installed-1209b-smoke.py](evidence/release/installed-1209b-smoke.py), TEMP config, no CLI or router started). On each install it confirmed:
+  - a swept running fork gets the resumable proof, fences its item and revives on the same lease with a new capability;
+  - a report on an unbound reservation waited for a bind from another thread (593–610 ms);
+  - the mod carries the compact re-arm and `parallelReviveOrphans`, and both managed texts are present.
+- Takes effect at each session's next launch. Live routers and loaded mods keep the previous code until then.
+- Not installed: Ganti (`ganti-ai`, AAP agent 20 on this machine). Its install path `E:/aap/u22/...` is access-denied to this user, and this host has no SSH trust entry for itself. Ganti still runs `b36c11e`.
