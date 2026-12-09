@@ -77,4 +77,23 @@ ciel-kimbob (`H:\ciel-kimbob`, theta `b36c11e`), all fork transcripts: 211 `work
 | Host calls work with arguments outside the schema | Done. Real CLI: reserve, bind, native_observation, review roll-forward |
 | Tests (Windows, Linux, CI ruff, npm groups) | Done. Unit group's 5 tree-copy failures re-run green with `docs` |
 | Real CLI: dispatch, report, item_review, event, no drop, screenshot | Done (`schema-e2e-final`, web-01/02) |
-| theta published and installed, installed smoke | See [log](log.md) |
+| theta published and installed, installed smoke | Done (Release below) |
+
+# Release
+
+- Pushed `b9ad7ab` to theta. Publish run [48250190727](https://github.com/OneCielAI/ciel-runtime/actions/runs/48250190727).
+  - Attempt 1: `test (unit, 3/3)` failed on `test_side_real_backend.test_a_lost_prompt_lease_call_never_lets_two_processes_submit`: `afterFirst` wake prompts were (1, 0), expected (1, 1).
+  - That test drives `side-intake.js` against the side backend. This change touches neither. The same file ran 8 times in a row on the Linux container and all passed.
+  - The failed job was re-run (attempt 2): every job passed, including publish.
+- npm `@one-ciel-ai/ciel-runtime@0.2.51-theta.20261209-073629.b9ad7ab`, gitHead `b9ad7ab6896bc84d7ef327ad5df9440b88e63ffd`, dist-tag `theta`. beta, nightly and latest are unchanged. The sha512 integrity was checked against the tarball before install ([published-theta.json](evidence/release/published-theta.json)).
+- Hash-checked install, no restart:
+
+| Target | Version | Checked | Changed | Smoke |
+| --- | --- | --- | --- | --- |
+| `C:\Users\djlov\.local\share\ciel-runtime-4448e093…` (CIEL_RUNTIME_HOME) | b9ad7ab | 664 | written on attempt 1 | per-tool fields, 8,662 bytes, report contract: pass |
+| `C:\Users\djlov\AppData\Roaming\npm\node_modules\@one-ciel-ai\ciel-runtime` | b9ad7ab | 664 | written on attempt 1 | pass |
+| `G:\ciel-bridge-service\.npm-global\…\ciel-runtime` (Celly) | b9ad7ab | 664 | written on attempt 1 | pass |
+| Prody u41 `.npm-global\…\ciel-runtime` | b9ad7ab | 664 | 5 | pass (2nd SSH attempt) |
+
+- The deploy script's first run wrote the three local installs and then stopped on a Prody SSH timeout. Its re-runs found them current (`changed: 0`). Smoke evidence: [installed-local-smoke.json](evidence/release/installed-local-smoke.json), [installed-prody-smoke.json](evidence/release/installed-prody-smoke.json).
+- Running routers keep the code they started with, so the change applies only after each router restarts. At 07:5xZ kimbob 9466 was on `b36c11e`, and local 9465/9524 on `c0b7406`. None were restarted.

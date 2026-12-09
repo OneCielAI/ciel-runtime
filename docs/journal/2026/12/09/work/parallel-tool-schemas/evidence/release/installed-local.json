@@ -1,0 +1,35 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "commit": "b9ad7ab6896bc84d7ef327ad5df9440b88e63ffd",
+    "version": "0.2.51-theta.20261209-073629.b9ad7ab",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\.local\\share\\runtime-before-b9ad7ab-54f05c293bcc4efc885358f246f7d158",
+    "checked": 664,
+    "changed": 0,
+    "changed_files": [],
+    "restarted": false
+  },
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "b9ad7ab6896bc84d7ef327ad5df9440b88e63ffd",
+    "version": "0.2.51-theta.20261209-073629.b9ad7ab",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\runtime-before-b9ad7ab-46ae0056ee8148a8b16b94d5ad030102",
+    "checked": 664,
+    "changed": 0,
+    "changed_files": [],
+    "restarted": false
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "b9ad7ab6896bc84d7ef327ad5df9440b88e63ffd",
+    "version": "0.2.51-theta.20261209-073629.b9ad7ab",
+    "integrity_verified": true,
+    "backup": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-b9ad7ab-24617efd7d364b2c84e2be5c31183777",
+    "checked": 664,
+    "changed": 0,
+    "changed_files": [],
+    "restarted": false
+  }
+]

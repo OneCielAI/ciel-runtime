@@ -1,0 +1,19 @@
+[
+  {
+    "target": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "b9ad7ab6896bc84d7ef327ad5df9440b88e63ffd",
+    "version": "0.2.51-theta.20261209-073629.b9ad7ab",
+    "integrity_verified": true,
+    "backup": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-b9ad7ab-4dbfe77a58504989b5e91acf34e1843d",
+    "checked": 664,
+    "changed": 5,
+    "changed_files": [
+      "CHANGELOG.md",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_parallel_schemas.py",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]
