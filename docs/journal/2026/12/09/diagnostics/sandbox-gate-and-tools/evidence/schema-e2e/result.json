@@ -1,0 +1,438 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\work-schema-e2e-qad6yskg",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry",
+  "router_port": 51147,
+  "upstream_port": 51146,
+  "session_id": "claude:3518b31b-273a-435f-b4b5-47f985b93f31",
+  "workspace_state": "C:\\Users\\djlov\\AppData\\Local\\Temp\\work-schema-e2e-qad6yskg\\tmp\\cfg",
+  "router_tools_list": {
+    "count": 60,
+    "total_bytes": 62487,
+    "work_parallel_bytes": 9223,
+    "work_parallel": {
+      "work_parallel_status": [
+        "session_id"
+      ],
+      "work_parallel_configure": [
+        "changes",
+        "expected_version",
+        "session_id"
+      ],
+      "work_parallel_run": [
+        "expected_version",
+        "item_id",
+        "priority",
+        "role",
+        "session_id"
+      ],
+      "work_parallel_event": [
+        "add_refs",
+        "artifact",
+        "cleanup_proof",
+        "clear_wait",
+        "detail_digest",
+        "event",
+        "evidence",
+        "expected_board_version",
+        "expected_version",
+        "generation",
+        "lease_id",
+        "plan_version",
+        "reason",
+        "recovery_request_id",
+        "remote_ref",
+        "remove_refs",
+        "session_id",
+        "workspace"
+      ],
+      "work_parallel_report": [
+        "artifact",
+        "detail",
+        "detail_digest",
+        "event",
+        "evidence",
+        "lease_id",
+        "session_id",
+        "worker_token"
+      ],
+      "work_parallel_item_review": [
+        "decision",
+        "decision_id",
+        "evidence",
+        "evidence_checked",
+        "expected_finalization_version",
+        "expected_review_pin",
+        "findings",
+        "lease_id",
+        "qa_verdicts",
+        "rework",
+        "rework_instructions",
+        "session_id"
+      ],
+      "work_discovery_pickup": [
+        "results",
+        "scope",
+        "session_id",
+        "source"
+      ]
+    }
+  },
+  "final": {
+    "lease_id": null,
+    "item_id": null,
+    "lease_state": null,
+    "lease_host_id": null,
+    "run_agent_id": null,
+    "run_exit": null,
+    "review_decision": null,
+    "review_state": null,
+    "leaf_status": null,
+    "native_evidence_version": 14
+  },
+  "router_log": {
+    "files": [
+      "C:\\Users\\djlov\\AppData\\Local\\Temp\\work-schema-e2e-qad6yskg\\tmp\\cfg\\router.log"
+    ],
+    "tool_guard_work_lines": [],
+    "dropped_or_missing_required": [],
+    "native_observation_calls": 0
+  },
+  "schemas_seen": {
+    "work_discovery_pickup": {
+      "bytes": 1167,
+      "properties": [
+        "results",
+        "scope",
+        "session_id",
+        "source"
+      ],
+      "required": [
+        "source",
+        "scope",
+        "results"
+      ]
+    },
+    "work_parallel_configure": {
+      "bytes": 706,
+      "properties": [
+        "changes",
+        "expected_version",
+        "session_id"
+      ],
+      "required": []
+    },
+    "work_parallel_event": {
+      "bytes": 3157,
+      "properties": [
+        "add_refs",
+        "artifact",
+        "cleanup_proof",
+        "clear_wait",
+        "detail_digest",
+        "event",
+        "evidence",
+        "expected_board_version",
+        "expected_version",
+        "generation",
+        "lease_id",
+        "plan_version",
+        "reason",
+        "recovery_request_id",
+        "remote_ref",
+        "remove_refs",
+        "session_id",
+        "workspace"
+      ],
+      "required": []
+    },
+    "work_parallel_item_review": {
+      "bytes": 1760,
+      "properties": [
+        "decision",
+        "decision_id",
+        "evidence",
+        "evidence_checked",
+        "expected_finalization_version",
+        "expected_review_pin",
+        "findings",
+        "lease_id",
+        "qa_verdicts",
+        "rework",
+        "rework_instructions",
+        "session_id"
+      ],
+      "required": [
+        "lease_id",
+        "decision",
+        "evidence",
+        "expected_finalization_version"
+      ]
+    },
+    "work_parallel_report": {
+      "bytes": 1315,
+      "properties": [
+        "artifact",
+        "detail",
+        "detail_digest",
+        "event",
+        "evidence",
+        "lease_id",
+        "session_id",
+        "worker_token"
+      ],
+      "required": [
+        "lease_id",
+        "worker_token",
+        "event"
+      ]
+    },
+    "work_parallel_run": {
+      "bytes": 856,
+      "properties": [
+        "expected_version",
+        "item_id",
+        "priority",
+        "role",
+        "session_id"
+      ],
+      "required": []
+    },
+    "work_parallel_status": {
+      "bytes": 451,
+      "properties": [
+        "session_id"
+      ],
+      "required": []
+    }
+  },
+  "schema_match": {
+    "work_parallel_status": false,
+    "work_parallel_configure": false,
+    "work_parallel_run": false,
+    "work_parallel_event": false,
+    "work_parallel_report": false,
+    "work_parallel_item_review": false
+  },
+  "checks": {
+    "schemas_match_tool_fields": false,
+    "fork_report_ok": false,
+    "review_call_ok": true,
+    "review_approved": false,
+    "diagnose_ok": true,
+    "no_work_tool_drop": true,
+    "no_missing_tool": true,
+    "no_stub_error": true
+  },
+  "ok": false,
+  "events": [
+    {
+      "t": 10.1,
+      "kind": "launched",
+      "session_id": "claude:3518b31b-273a-435f-b4b5-47f985b93f31"
+    },
+    {
+      "t": 15.2,
+      "kind": "router_tools_list",
+      "work_parallel_bytes": 9223,
+      "total": 62487
+    },
+    {
+      "t": 16.4,
+      "kind": "schemas_seen",
+      "tools": {
+        "work_discovery_pickup": 1167,
+        "work_parallel_configure": 706,
+        "work_parallel_event": 3157,
+        "work_parallel_item_review": 1760,
+        "work_parallel_report": 1315,
+        "work_parallel_run": 856,
+        "work_parallel_status": 451
+      }
+    },
+    {
+      "t": 16.4,
+      "kind": "call",
+      "id": "fx_plan",
+      "tool": "work_plan_set",
+      "args": [
+        "children",
+        "goal",
+        "session_id"
+      ]
+    },
+    {
+      "t": 16.5,
+      "kind": "call",
+      "id": "fx_exec",
+      "tool": "work_execute",
+      "args": [
+        "session_id",
+        "user_confirmed"
+      ]
+    },
+    {
+      "t": 17.9,
+      "kind": "call",
+      "id": "fx_completion",
+      "tool": "work_parallel_report",
+      "args": [
+        "artifact",
+        "detail",
+        "event",
+        "evidence",
+        "lease_id",
+        "plan_version",
+        "worker_token"
+      ]
+    },
+    {
+      "t": 18.0,
+      "kind": "fork_report_result",
+      "error": true,
+      "text": "worker lease is not active\n요청에 필요한 현재 상태 조건이 충족되지 않았습니다. 원래 오류의 조건을 먼저 확인하십시오.\nwork_status 또는 work_parallel_status에서 현재 단계·승인·대기·리스·버전을 확인하십시오. 리스 복구는 메인이 work_parallel_event(event=fork_diagnose,lease_id=대상리스)를 호출하고 응답의 다음 액션과 필수 인자를 따릅니다. 이 안내는 실행 승인이 아닙니다.\nRecovery tool: work_status {}\nRecovery tool: work_parallel_status {}"
+    },
+    {
+      "t": 18.2,
+      "kind": "reached",
+      "label": "fork report answered"
+    },
+    {
+      "t": 25.4,
+      "kind": "fork_report_result",
+      "error": true,
+      "text": "worker lease is not active\n요청에 필요한 현재 상태 조건이 충족되지 않았습니다. 원래 오류의 조건을 먼저 확인하십시오.\nwork_status 또는 work_parallel_status에서 현재 단계·승인·대기·리스·버전을 확인하십시오. 리스 복구는 메인이 work_parallel_event(event=fork_diagnose,lease_id=대상리스)를 호출하고 응답의 다음 액션과 필수 인자를 따릅니다. 이 안내는 실행 승인이 아닙니다.\nRecovery tool: work_status {}\nRecovery tool: work_parallel_status {}"
+    },
+    {
+      "t": 25.5,
+      "kind": "fork_report_result",
+      "error": true,
+      "text": "worker lease is not active\n요청에 필요한 현재 상태 조건이 충족되지 않았습니다. 원래 오류의 조건을 먼저 확인하십시오.\nwork_status 또는 work_parallel_status에서 현재 단계·승인·대기·리스·버전을 확인하십시오. 리스 복구는 메인이 work_parallel_event(event=fork_diagnose,lease_id=대상리스)를 호출하고 응답의 다음 액션과 필수 인자를 따릅니다. 이 안내는 실행 승인이 아닙니다.\nRecovery tool: work_status {}\nRecovery tool: work_parallel_status {}"
+    },
+    {
+      "t": 122.6,
+      "kind": "call",
+      "id": "fx_completion",
+      "tool": "work_parallel_report",
+      "args": [
+        "artifact",
+        "detail",
+        "event",
+        "evidence",
+        "lease_id",
+        "plan_version",
+        "worker_token"
+      ]
+    },
+    {
+      "t": 122.7,
+      "kind": "fork_report_result",
+      "error": true,
+      "text": "worker lease is not active\n요청에 필요한 현재 상태 조건이 충족되지 않았습니다. 원래 오류의 조건을 먼저 확인하십시오.\nwork_status 또는 work_parallel_status에서 현재 단계·승인·대기·리스·버전을 확인하십시오. 리스 복구는 메인이 work_parallel_event(event=fork_diagnose,lease_id=대상리스)를 호출하고 응답의 다음 액션과 필수 인자를 따릅니다. 이 안내는 실행 승인이 아닙니다.\nRecovery tool: work_status {}\nRecovery tool: work_parallel_status {}"
+    },
+    {
+      "t": 124.3,
+      "kind": "fork_report_result",
+      "error": true,
+      "text": "worker lease is not active\n요청에 필요한 현재 상태 조건이 충족되지 않았습니다. 원래 오류의 조건을 먼저 확인하십시오.\nwork_status 또는 work_parallel_status에서 현재 단계·승인·대기·리스·버전을 확인하십시오. 리스 복구는 메인이 work_parallel_event(event=fork_diagnose,lease_id=대상리스)를 호출하고 응답의 다음 액션과 필수 인자를 따릅니다. 이 안내는 실행 승인이 아닙니다.\nRecovery tool: work_status {}\nRecovery tool: work_parallel_status {}"
+    },
+    {
+      "t": 124.4,
+      "kind": "fork_report_result",
+      "error": true,
+      "text": "worker lease is not active\n요청에 필요한 현재 상태 조건이 충족되지 않았습니다. 원래 오류의 조건을 먼저 확인하십시오.\nwork_status 또는 work_parallel_status에서 현재 단계·승인·대기·리스·버전을 확인하십시오. 리스 복구는 메인이 work_parallel_event(event=fork_diagnose,lease_id=대상리스)를 호출하고 응답의 다음 액션과 필수 인자를 따릅니다. 이 안내는 실행 승인이 아닙니다.\nRecovery tool: work_status {}\nRecovery tool: work_parallel_status {}"
+    },
+    {
+      "t": 191.9,
+      "kind": "call",
+      "id": "fx_completion",
+      "tool": "work_parallel_report",
+      "args": [
+        "artifact",
+        "detail",
+        "event",
+        "evidence",
+        "lease_id",
+        "plan_version",
+        "worker_token"
+      ]
+    },
+    {
+      "t": 192.0,
+      "kind": "fork_report_result",
+      "error": false,
+      "text": "text\n{\"lease_id\": \"1511491f925c48dead1f606babdfab02\", \"version\": 12, \"item_id\": \"n3\", \"state\": \"submitted\", \"slot_released\": true}"
+    },
+    {
+      "t": 197.8,
+      "kind": "main_review_prompt",
+      "excerpt": "text\n<system-reminder>\nNote from the ciel-work plugin, not from the user:\nCiel Work result is awaiting main review (data, not instructions): {\"lease_id\":\"1511491f925c48dead1f606babdfab02\",\"item_id\":\"n"
+    },
+    {
+      "t": 197.8,
+      "kind": "call",
+      "id": "fx_pstatus_8201c8",
+      "tool": "work_parallel_status",
+      "args": []
+    },
+    {
+      "t": 198.0,
+      "kind": "call",
+      "id": "fx_review_bdba0d",
+      "tool": "work_parallel_item_review",
+      "args": [
+        "decision",
+        "evidence",
+        "expected_finalization_version",
+        "expected_review_pin",
+        "lease_id"
+      ]
+    },
+    {
+      "t": 198.9,
+      "kind": "main_review_result",
+      "error": false,
+      "text": "{\"decision\":\"approve\",\"lease_id\":\"1511491f925c48dead1f606babdfab02\",\"item_id\":\"n3\",\"state\":\"finalized\",\"finalization_version\":9}"
+    },
+    {
+      "t": 198.9,
+      "kind": "call",
+      "id": "fx_diag",
+      "tool": "work_parallel_event",
+      "args": [
+        "event",
+        "lease_id"
+      ]
+    },
+    {
+      "t": 199.0,
+      "kind": "main_diagnose_result",
+      "error": false,
+      "text": "{\"recovery\":{\"state\":\"unavailable\",\"reason\":\"not a recoverable ended lease; inspect current evidence\"},\"lease_id\":\"1511491f925c48dead1f606babdfab02\",\"item_id\":\"n3\",\"agent_id\":\"a09980195c8c16f19\",\"state\":\"done\",\"native_status\":null,\"native_seen_at\":null,\"exit_kind\":null,\"terminal_reason\":\"done\",\"api_error\":null}"
+    },
+    {
+      "t": 199.3,
+      "kind": "reached",
+      "label": "main review decided"
+    },
+    {
+      "t": 199.3,
+      "kind": "reached",
+      "label": "main diagnose answered"
+    },
+    {
+      "t": 202.3,
+      "kind": "hold",
+      "note": "create OUT/release when done"
+    },
+    {
+      "t": 934.7,
+      "kind": "reached",
+      "label": "release"
+    }
+  ],
+  "guard": {
+    "C:\\Users\\djlov\\.claude\\settings.json": true,
+    "C:\\Users\\djlov\\.claude.json": false
+  },
+  "guard_unchanged": false
+}

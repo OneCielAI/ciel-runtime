@@ -239,11 +239,66 @@ class WorkParallelMCPTests(unittest.TestCase):
                        "plain question may omit"):
             self.assertIn(phrase, row["description"])
 
-    def test_event_schema_exposes_bounded_fork_attribution_names(self):
+    def test_worker_report_schema_states_event_artifact_and_detail_contracts(self):
+        # ciel-kimbob 2026-12-09: 154 of 211 fork reports sent a file path as
+        # artifact and 22 sent event "complete"; the schema said neither.
+        props = next(row for row in m.schemas() if row["name"] == "work_parallel_report")["inputSchema"]["properties"]
+        self.assertEqual(["question", "completion", "handoff"], props["event"]["enum"])
+        self.assertEqual("^[0-9a-f]{64}$", props["artifact"]["pattern"])
+        self.assertIn("SHA-256 hex digest", props["artifact"]["description"])
+        self.assertIn("file paths in evidence", props["artifact"]["description"])
+        for phrase in ("summary, coverage: [{item_id, verified}], verification",
+                       "done, remaining, blockers, next_step, workspace",
+                       "question, blocking_todos, decision_needed"):
+            self.assertIn(phrase, props["detail"]["description"])
+        # The shared definitions stay plain for the coordinator's event tool.
+        event_props = next(row for row in m.schemas() if row["name"] == "work_parallel_event")["inputSchema"]["properties"]
+        self.assertEqual({"type": "string"}, event_props["event"])
+        self.assertEqual({"type": "string"}, event_props["artifact"])
+
+    def test_event_schema_keeps_host_fork_attribution_names_out(self):
+        # names/ids are the host's rework_fork_attribution/fork_identity
+        # arguments; the host passes them outside the model schema.
         schema = next(row for row in m.schemas() if row["name"] == "work_parallel_event")["inputSchema"]
-        self.assertEqual({"type": "array", "maxItems": 64,
-                          "items": {"type": "string", "maxLength": 200}},
-                         schema["properties"]["names"])
+        self.assertNotIn("names", schema["properties"])
+        self.assertNotIn("ids", schema["properties"])
+
+    def test_each_tool_schema_lists_only_its_own_arguments(self):
+        # 2026-12-09: six tools carried one shared ~60-argument schema (29.5 % of
+        # a session's router tool bytes); each now declares only what a model
+        # call of that tool uses.
+        from ciel_runtime_support.work_parallel_schemas import TOOL_FIELDS
+        tools = {row["name"]: row["inputSchema"] for row in m.schemas()}
+        self.assertEqual({}, tools["work_parallel_status"]["properties"])
+        self.assertEqual({"changes", "expected_version"}, set(tools["work_parallel_configure"]["properties"]))
+        self.assertEqual({"item_id", "priority", "role", "expected_version"},
+                         set(tools["work_parallel_run"]["properties"]))
+        self.assertEqual({"lease_id", "worker_token", "event", "evidence", "artifact", "detail", "detail_digest"},
+                         set(tools["work_parallel_report"]["properties"]))
+        self.assertEqual({"lease_id", "decision", "decision_id", "evidence", "expected_finalization_version",
+                          "expected_review_pin", "findings", "rework_instructions", "qa_verdicts",
+                          "evidence_checked", "rework"},
+                         set(tools["work_parallel_item_review"]["properties"]))
+        for name, fields in TOOL_FIELDS.items():
+            with self.subTest(tool=name):
+                self.assertEqual(set(fields), set(tools[name]["properties"]))
+        host_only = {"projection", "host_id", "models_only", "for_model", "attempt_id", "dispatch_name",
+                     "agent_id", "state", "proof", "names", "ids", "rows", "complete", "recovery_outcome",
+                     "recovery_ledger_after_version", "attempt_receipt", "recovery_kind", "message_text",
+                     "native_name", "rollback_receipt_digest", "operation_digest", "related_lease_id",
+                     "expected_evidence_version", "source", "scope", "results", "operation", "preview_digest",
+                     "observation"}
+        for name, schema in tools.items():
+            if name == "work_discovery_pickup":
+                continue
+            with self.subTest(tool=name):
+                self.assertFalse(host_only & set(schema["properties"]))
+        main_events = set(tools["work_parallel_event"]["properties"])
+        for field in ("event", "lease_id", "expected_version", "reason", "evidence", "generation", "detail_digest",
+                      "clear_wait", "expected_board_version", "add_refs", "remove_refs", "workspace", "remote_ref"):
+            self.assertIn(field, main_events)
+        size = sum(len(json.dumps(row, ensure_ascii=False).encode()) for row in m.schemas())
+        self.assertLess(size, 12000)
 
     def setUp(self):
         temporary = TemporaryDirectory()
@@ -661,6 +716,29 @@ class WorkParallelMCPTests(unittest.TestCase):
                 "plan_version": 7, "artifact": "a" * 64, "evidence": "tested"}, Board(), config))
         self.assertEqual("submitted", result["state"])
         self.assertTrue(result["slot_released"])
+
+    def test_a_path_artifact_is_refused_with_the_digest_format(self):
+        # ciel-kimbob 2026-12-09: forks retried "mockups/R10-mobile-first.html",
+        # "... sha256:<hex>" and an extra artifact_sha256 field under the bare
+        # "completion artifact SHA256 required". The lease stays running.
+        store, board, config, run = self.env
+        reserved = run("event", {"fork": True}, event="reserve", item_id="n3", priority="P1")
+        run("event", {"host_id": "agent-1"}, event="bind", lease_id=reserved["lease_id"])
+        with patch.object(m, "ledger", return_value=store):
+            class Board:
+                def read(_self): return board
+            for artifact in ("mockups/R10-mobile-first.html", "mockups/R10-mobile-first.html sha256:" + "c" * 64):
+                with self.subTest(artifact=artifact):
+                    with self.assertRaisesRegex(WorkParallelError, "64-character lowercase SHA-256 hex digest.*"
+                                                                   "file paths in evidence"):
+                        m.report({"lease_id": reserved["lease_id"], "worker_token": reserved["worker_token"],
+                                  "event": "completion", "artifact": artifact, "evidence": "mockup done"},
+                                 Board(), config)
+            self.assertEqual("running", store.read()["leases"][reserved["lease_id"]]["state"])
+            result = json.loads(m.report({"lease_id": reserved["lease_id"], "worker_token": reserved["worker_token"],
+                                          "event": "completion", "artifact": "c" * 64, "evidence": "mockup done"},
+                                         Board(), config))
+        self.assertEqual("submitted", result["state"])
 
     def test_assigned_scope_change_keeps_the_result_for_main_review(self):
         store, board, config, run = self.env

@@ -1,0 +1,28 @@
+Ciel Runtime startup: router_start completed in 7.2s.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────Accessingworkspace:C:\Users\djlov\AppData\Local\Temp\work-schema-e2e-1z28j4vk\workspaceQuicksafetycheck:Isthisaprojectyoucreatedoroneyoutrust?(Likeyourowncode,awell-knownopensourceproject,orworkfromyourteam).Ifnot,takeamomenttoreviewwhat'sinthisfolderfirst.ClaudeCode'llbeabletoread,edit,andexecutefileshere.Security guide❯No,exitYes,ItrustthisfolderEntertoconfirm·Esctocancel
+ ▐▛███▛█   Claude Code v2.1.340
+▝▜██████▀  ciel-runtime-cielairouter-stub-model · API Usage Billing
+ ▝▝   ▝▝   ~\AppData\Local\Temp\work-schema-e2e-1z28j4vk\workspace
+● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agentswork: unavailablew:Workunavailable[+][-]█▜  ▛▌
+ ▝▛  ▘▘▘▘0/0 no goal   work: plan 0/0▐█▛▜  ▐ ▝▝▝▝  █▛▌ ▌ ▘ ▘∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)▐█ ▐ ▝▝ █▌█▌▘ ▘▐█▐█▝▝▝▝█▌▝█▛▘▘ ▘▘▐█
+▝▜█▀▝▝ ▝▝ ▌
+ ▝▛  ▘▘▘▘▐  ▐ ▝▝▝▝  ▌ ▌ ▘ ▘▐ ▐ ▝▝ ▛▌█▌▘ ▘▐▜▛█▐█▝▝▝▝▛██▛▌▝█▛▘▘ ▘▘▐█▜█
+▝▜█▀▝▝ ▝▝▛ schemafixturego ❯ schema fixture go                                                                                                     *Harmonizing… ❯   · esc to interrupt · ← for agents✢
+·●Callingciel-runtime-router…Harmonizing… Harmonizing…(0s · ↓7 tokens)1[ ] Read fixture.txtandreport[+] 2times…Harmonizing…1Harmonizing…Harmonizing…19 tokens) work: ruHarmonizing… Called ciel-runtime-router 2 times●FIXTURE-MAIN-IDLEHarmonizing…Harmonizing…44
+✢Harmonizing…53
+*Harmonizing…9
+✶613✶Harmonizing… (0s · ↓63 tokens)
+w:Work0/1[]Readfixture.txtandreport[+][-]● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← for agents · ↓ to manage          work: run 0/1
+  ● main                                                                                                                ◯ p5-[n3] - Work n3 Readfixture.txt and report✻Harmonizing…15
+✽Harmonizing…6Harmonizing…8Harmonizing…70Harmonizing…1
+✻Harmonizing…3
+✶Harmonizing…4
+*5
+✢Harmonizing…2
+·Harmonizing…Harmonizing…Harmonizing…✻Waiting for 1 background agent to finish❯ ← for agents · ↓to manage↓t mnage∷ciel-work: Work forks confirmed by native agent list: 1                                                                                                                        w: Work0/1[]Readfixture.txtandreport[+][-]
+                                                                                                                        ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────⏵⏵ bypass permissions on(shift+tab to cycle) · /tasks to see subagentswork: run 0/1

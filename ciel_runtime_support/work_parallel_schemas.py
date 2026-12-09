@@ -6,55 +6,89 @@ TOOL_NAMES = ("work_parallel_status", "work_parallel_configure", "work_parallel_
               "work_discovery_pickup")
 
 
+# One definition per argument. Each tool lists only the arguments a model call
+# of that tool uses (main or a Work fork); the schema is what the model reads.
+# The ciel-work host's own calls (projection, host_id, recovery_*, names, ids,
+# rows, ...) pass outside the schema like _host and session_id always have:
+# neither $.mcp.call nor the router's tool guard drops an undeclared argument.
+FIELDS = {
+    "item_id": {"type": "string"}, "lease_id": {"type": "string"},
+    "priority": {"type": "string", "enum": ["P1", "P2", "P3", "P4", "P5"]},
+    "role": {"type": "string", "enum": ["worker", "resume"]},
+    "expected_version": {"type": "integer", "minimum": 0},
+    "changes": {"type": "object"}, "event": {"type": "string"},
+    "artifact": {"type": "string"}, "evidence": {"type": "string"},
+    "plan_version": {"type": "integer", "minimum": 0},
+    "cleanup_proof": {"type": "string"},
+    "workspace": {"type": "string"}, "remote_ref": {"type": "string"},
+    "add_refs": {"type": "array", "maxItems": 32, "items": {"type": "string", "maxLength": 64}},
+    "remove_refs": {"type": "array", "maxItems": 32, "items": {"type": "string", "maxLength": 64}},
+    "detail_digest": {"type": "string"}, "detail": {"type": "object"},
+    "worker_token": {"type": "string"},
+    "expected_finalization_version": {"type": "integer", "minimum": 0},
+    "expected_review_pin": {"type": "string", "pattern": "^rp1:[0-9a-f]{64}$"},
+    "decision": {"type": "string", "enum": ["approve", "rework"]},
+    "decision_id": {"type": "string"},
+    "findings": {"type": "array", "items": {"type": "string"}},
+    "rework_instructions": {"type": "string"},
+    "generation": {"type": "integer", "minimum": 1},
+    "reason": {"type": "string", "maxLength": 2000},
+    "recovery_request_id": {"type": "string", "maxLength": 80},
+    "clear_wait": {"type": "boolean", "description": "recover_parked_worker only: clear this item's verified wait before resuming, not an ancestor wait or approval."},
+    "expected_board_version": {"type": "integer", "minimum": 0, "description": "Board version returned by fork_diagnose when clearing a verified wait."},
+    # Approval workflow review (work_workflow.review, the main_review text).
+    "qa_verdicts": {"type": "array", "maxItems": 100, "items": {
+        "type": "object", "properties": {"id": {"type": "string"},
+                                         "verdict": {"type": "string", "enum": ["pass", "fail"]},
+                                         "note": {"type": "string"}},
+        "required": ["id", "verdict"]}},
+    "evidence_checked": {"type": "boolean"},
+    "rework": {"type": "object", "properties": {
+        "failed_qa": {"type": "array", "items": {"type": "string"}},
+        "observed": {"type": "string"}, "fix": {"type": "string"}, "evidence_required": {"type": "string"}}},
+}
+TOOL_FIELDS = {
+    # Main reads its own leases with no arguments; projection/host_id/
+    # models_only/for_model belong to the host's authenticated read.
+    "work_parallel_status": (),
+    "work_parallel_configure": ("changes", "expected_version"),
+    "work_parallel_run": ("item_id", "priority", "role", "expected_version"),
+    # Main's lifecycle and recovery events (fork_diagnose, recover_parked_worker,
+    # recover_submitted_review, recovery_reconcile, ledger_takeover,
+    # main_takeover*, recover_ended_fork, prepare_parked_workspace,
+    # worktree_refs_update, cleanup/done and the other coordinator transitions).
+    "work_parallel_event": ("event", "lease_id", "expected_version", "reason", "evidence", "generation",
+                            "detail_digest", "recovery_request_id", "clear_wait", "expected_board_version",
+                            "add_refs", "remove_refs", "workspace", "remote_ref", "cleanup_proof",
+                            "plan_version", "artifact"),
+    "work_parallel_report": ("lease_id", "worker_token", "event", "evidence", "artifact", "detail",
+                             "detail_digest"),
+    "work_parallel_item_review": ("lease_id", "decision", "decision_id", "evidence",
+                                  "expected_finalization_version", "expected_review_pin", "findings",
+                                  "rework_instructions", "qa_verdicts", "evidence_checked", "rework"),
+}
+
+
+# A tool whose argument has a narrower contract than the shared definition.
+# The worker report (_worker_event, work_parallel_receipts._validate_detail):
+# ciel-kimbob 2026-12-09, 154 of 211 fork reports sent a file path as artifact
+# and 22 sent event "complete"; the schema said neither.
+TOOL_OVERRIDES = {
+    "work_parallel_report": {
+        "event": {"type": "string", "enum": ["question", "completion", "handoff"]},
+        "artifact": {"type": "string", "pattern": "^[0-9a-f]{64}$",
+                     "description": "completion: only the 64-character lowercase SHA-256 hex digest of the result "
+                                    "(for example of the changed file or the diff). Put file paths in evidence."},
+        "detail": {"type": "object", "description": (
+            "completion: {summary, coverage: [{item_id, verified}], verification, workspace (optional)}; "
+            "handoff: {done, remaining, blockers, next_step, workspace}; "
+            "question: {question, blocking_todos, decision_needed, waiting_on and release_hint (optional, together)}. "
+            "A workflow item uses the report format in its assignment.")},
+    },
+}
+
+
 def schemas():
-    props = {
-        "item_id": {"type": "string"}, "lease_id": {"type": "string"},
-        "priority": {"type": "string", "enum": ["P1", "P2", "P3", "P4", "P5"]},
-        "role": {"type": "string", "enum": ["worker", "resume"]},
-        "expected_version": {"type": "integer", "minimum": 0},
-        "projection": {"type": "string", "enum": ["version", "gate"],
-                       "description": "Host only: version returns the ledger version alone; gate returns minimal lease/model fields for ciel-work-gate."},
-        "host_id": {"type": "string"},
-        "models_only": {"type": "boolean"},
-        "for_model": {"type": "boolean"},
-        "changes": {"type": "object"}, "event": {"type": "string"},
-        "artifact": {"type": "string"}, "evidence": {"type": "string"},
-        "plan_version": {"type": "integer", "minimum": 0},
-        "cleanup_proof": {"type": "string"},
-        "workspace": {"type": "string"}, "remote_ref": {"type": "string"},
-        "add_refs": {"type": "array", "maxItems": 32, "items": {"type": "string", "maxLength": 64}},
-        "remove_refs": {"type": "array", "maxItems": 32, "items": {"type": "string", "maxLength": 64}},
-        "detail_digest": {"type": "string"}, "detail": {"type": "object"},
-        "related_lease_id": {"type": "string"},
-        "worker_token": {"type": "string"}, "operation": {"type": "string"},
-        "preview_digest": {"type": "string"}, "observation": {"type": "object"},
-        "source": {"type": "string"}, "scope": {"type": "string"}, "results": {"type": "array", "items": {"type": "object"}},
-        "rows": {"type": "array", "items": {"type": "object"}}, "complete": {"type": "boolean"},
-        "expected_evidence_version": {"type": "integer", "minimum": 0},
-        "expected_finalization_version": {"type": "integer", "minimum": 0},
-        "expected_review_pin": {"type": "string", "pattern": "^rp1:[0-9a-f]{64}$"},
-        "decision": {"type": "string", "enum": ["approve", "rework"]},
-        "decision_id": {"type": "string"},
-        "findings": {"type": "array", "items": {"type": "string"}},
-        "rework_instructions": {"type": "string"},
-        "attempt_id": {"type": "string"}, "dispatch_name": {"type": "string"},
-        "generation": {"type": "integer", "minimum": 1}, "agent_id": {"type": "string"},
-        "state": {"type": "string"}, "proof": {"type": "string"},
-        "reason": {"type": "string", "maxLength": 2000},
-        "names": {"type": "array", "maxItems": 64,
-                  "items": {"type": "string", "maxLength": 200}},
-        "ids": {"type": "array", "maxItems": 64,
-                "items": {"type": "string", "maxLength": 200}},
-        "recovery_request_id": {"type": "string", "maxLength": 80},
-        "recovery_outcome": {"type": "string", "enum": ["sent", "failed", "uncertain"]},
-        "recovery_ledger_after_version": {"type": "integer", "minimum": 0},
-        "attempt_receipt": {"type": "string"},
-        "recovery_kind": {"type": "string", "enum": ["parked", "sendmessage", "restart"]},
-        "message_text": {"type": "string"},
-        "native_name": {"type": "string"},
-        "rollback_receipt_digest": {"type": "string"},
-        "operation_digest": {"type": "string"},
-    }
     descriptions = {
         "work_discovery_pickup": "Register caller-verified external open search items by priority/latest, with durable dedup and cooldown; never approves execution. Requires source, scope, results. Each result: source,item_id,priority,created_at,title,link,status,scope.",
         "work_parallel_status": "Show Work 병렬 실행 settings, device capacity and this conversation's leases. Read before changing limits.",
@@ -100,13 +134,10 @@ def schemas():
             }
             schemas.append({"name": name, "description": descriptions[name], "inputSchema": schema})
             continue
-        schema = {"type": "object", "properties": copy.deepcopy(props)}
+        schema = {"type": "object", "properties": {
+            field: copy.deepcopy(TOOL_OVERRIDES.get(name, {}).get(field, FIELDS[field])) for field in TOOL_FIELDS[name]}}
         if name == "work_parallel_report":
             schema["required"] = ["lease_id", "worker_token", "event"]
-        elif name == "work_parallel_event":
-            schema["properties"].update(
-                clear_wait={"type": "boolean", "description": "recover_parked_worker only: clear this item's verified wait before resuming, not an ancestor wait or approval."},
-                expected_board_version={"type": "integer", "minimum": 0, "description": "Board version returned by fork_diagnose when clearing a verified wait."})
         elif name == "work_parallel_item_review":
             # decision_id is derived when absent (review_decision_id); requiring
             # it made the router drop every call that followed the review text.

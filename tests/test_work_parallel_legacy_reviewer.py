@@ -118,8 +118,10 @@ class RetiredReviewerSchemaTests(LegacyReviewerFixture):
                 if name == "work_discovery_pickup":
                     self.assertNotIn("role", props)
                     self.assertNotIn("role", props["results"]["items"]["properties"])
-                else:
+                elif name == "work_parallel_run":
                     self.assertEqual(["worker", "resume"], props["role"]["enum"])
+                else:
+                    self.assertNotIn("role", props)
         report = tools["work_parallel_report"]["description"]
         self.assertTrue(report.startswith("Worker-only question/completion/handoff report."), report)
         self.assertIn("workers and forks are denied", tools["work_parallel_item_review"]["description"])

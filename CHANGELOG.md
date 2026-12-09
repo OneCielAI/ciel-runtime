@@ -31,6 +31,24 @@ capability, followed by the complete commit ledger merged into each release.
   One router serves main, its forks and compaction, and their reasoning was
   attached to main's newest messages in arrival order.
 
+### Work parallel tools declare only their own arguments
+
+- Six Work parallel tools (`work_parallel_status`, `_configure`, `_run`, `_event`,
+  `_report`, `_item_review`) each carried the same shared schema of about 60
+  arguments, most of them the ciel-work host's internal fields. They took 29.5 % of
+  the router's tool bytes in a measured session (22,763 of 77,167). Each tool now
+  declares only the arguments a model call of that tool uses. On the real CLI the
+  seven tools went from 23,903 to 9,802 bytes of the router's tool list (77,167 to
+  63,066 in total). Host calls pass their internal arguments as before.
+- `work_parallel_item_review` now declares `qa_verdicts`, `evidence_checked` and
+  `rework`, which the approval-workflow review text tells main to send and the
+  router reads.
+- `work_parallel_report` now states its contract: `event` is one of `question`,
+  `completion`, `handoff`; `artifact` is only the 64-character SHA-256 hex digest;
+  `detail` lists the fields of each report kind. A path artifact is refused with
+  that format instead of "completion artifact SHA256 required". In one session 154
+  of 211 fork reports sent a file path as the artifact and 22 sent `complete`.
+
 ### Work gate checker: one checker, started by main's turn end
 
 - The gate checker is now the only blocker check. It is considered when main's

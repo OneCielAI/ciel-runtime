@@ -837,7 +837,10 @@ def _worker_event(store, board_store, lease, args):
     workflow_report = None
     if event in ("result", "completion", "review"):
         if event != "review" and not digest(artifact):
-            raise WorkParallelError("completion artifact SHA256 required")
+            # A path, or a path with its hash, was refused 154 times in one
+            # session (ciel-kimbob 2026-12-09) under the bare "SHA256 required".
+            raise WorkParallelError("completion artifact must be only the 64-character lowercase SHA-256 hex "
+                                    "digest of the result; put file paths in evidence")
         if event != "review":
             # Approval workflow (spec 4.6): a missing linked QA, a missing
             # evidence file or a wrong hash refuses the report before any write.

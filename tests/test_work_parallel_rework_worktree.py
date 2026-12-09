@@ -1096,10 +1096,10 @@ class ForkIdentityTests(ReworkFixture):
         with self.assertRaisesRegex(WorkParallelError, "corrupt Work finalization state"):
             self.identity(ids=["agent-a1"])
 
-    def test_event_schema_admits_ids(self):
+    def test_event_schema_keeps_host_ids_out(self):
+        # fork_identity ids come from the host's own call, outside the model schema.
         props = next(tool for tool in m.schemas() if tool["name"] == "work_parallel_event")["inputSchema"]["properties"]
-        self.assertEqual({"type": "array", "maxItems": 64, "items": {"type": "string", "maxLength": 200}},
-                         props["ids"])
+        self.assertNotIn("ids", props)
 
 
 # Item 2 ---------------------------------------------------------------------------

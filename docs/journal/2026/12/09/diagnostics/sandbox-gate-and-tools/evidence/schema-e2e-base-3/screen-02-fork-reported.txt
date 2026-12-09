@@ -1,0 +1,38 @@
+Ciel Runtime startup: router_start completed in 7.2s.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────Accessingworkspace:C:\Users\djlov\AppData\Local\Temp\work-schema-e2e-1q1z5d8i\workspaceQuicksafetycheck:Isthisaprojectyoucreatedoroneyoutrust?(Likeyourowncode,awell-knownopensourceproject,orworkfromyourteam).Ifnot,takeamomenttoreviewwhat'sinthisfolderfirst.ClaudeCode'llbeabletoread,edit,andexecutefileshere.Security guide❯No,exitYes,ItrustthisfolderEntertoconfirm·Esctocancel
+ ▐▛███▛█   Claude Code v2.1.340
+▝▜██████▀  ciel-runtime-cielairouter-stub-model · API Usage Billing
+ ▝▝   ▝▝   ~\AppData\Local\Temp\work-schema-e2e-1q1z5d8i\workspace
+● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agentswork: unavailablew:Workunavailable[+][-]
+ ▐▛▛█
+▝▜██████▀▗▟▛███▛█▄▜███▘
+ ▝▝▁▁▁▝▝   ▐▛▜   ▐   ▝▝  ▐█  ▐   ▐██▐██▝▝▐██
+▝▜██▀▝  ▝ ▐
+  ▐   ▝▝  ▐  ▐   ▐▜▛█▐██▝▝▗▟▛██▛█▄▜██▘▝▁▁▝▐▛▛█
+·▜██████·
+~~ ▐▛███▛█
+▝▜███▀
+ ▝▝   ▝▝ 0/0 no goal   work: plan 0/0∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)schemafixturego ❯ schema fixture go                                                                                                     ✶Zesting… ❯   · esc to interrupt · ← for agentssn
+✻
+✽eiZt
+✻s
+✶e
+*
+✢Z●Callingciel-runtime-router…
+Zesting…●Callingciel-runtime-router…·Zesting…(1s · ↓7 tokens)11[ ] Read fixture.txtandreport[+]Zesting…11 tokens) 2times…Zesting…Zesting…Zesting…22 work: ruZesting… Called ciel-runtime-router 2 times●FIXTURE-MAIN-IDLEZesting…Zesting…41
+✢Zesting…5
+*Zesting…9
+✶60
+✻22Zesting…3✻Zesting… (2s · ↓63 tokens)
+w:Work0/1[]Readfixture.txtandreport[+][-]● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← for agents · ↓ to manage          work: run 0/1
+  ● main                                                                                                                ◯ p5-[n3] - Work n3 Readfixture.txt and report✽Zesting…5Zesting…7Zesting…8
+✽Zesting… (2s · ↓68 tokens)
+w: Work 0/1 [ ] Read fixture.txt and report [+]                                                                     [-]    ● high · /effort❯                                                                                                                       ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────⏵⏵ bypass permissions on (shift+tab to cycle) · /tasks to see subagents · esc to interrupt · ← for agentswork: run 0/1Zesting…70
+✻Zesting…2
+✶Zesting…4✻Worked for 2s · done 12:46 AM
+                                                                                                                        w:Work0/1[]Readfixture.txtandreport[+][-]
+                                                                                                      ● high · /effort  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯                                                                                                                       ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────⏵⏵ bypass permissions on (shift+tab to cycle) · /tasks to see subagents · ← for agents

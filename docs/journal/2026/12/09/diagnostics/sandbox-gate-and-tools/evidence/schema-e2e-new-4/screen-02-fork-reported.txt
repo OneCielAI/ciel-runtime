@@ -1,0 +1,35 @@
+Ciel Runtime startup: router_start completed in 7.7s.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────Accessingworkspace:C:\Users\djlov\AppData\Local\Temp\work-schema-e2e-xrdxryh6\workspaceQuicksafetycheck:Isthisaprojectyoucreatedoroneyoutrust?(Likeyourowncode,awell-knownopensourceproject,orworkfromyourteam).Ifnot,takeamomenttoreviewwhat'sinthisfolderfirst.ClaudeCode'llbeabletoread,edit,andexecutefileshere.Security guide❯No,exitYes,ItrustthisfolderEntertoconfirm·Esctocancel
+ ▐▛███▛█   Claude Code v2.1.340
+▝▜██████▀  ciel-runtime-cielairouter-stub-model · API Usage Billing
+ ▝▝   ▝▝   ~\AppData\Local\Temp\work-schema-e2e-xrdxryh6\workspace
+● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agentswork: unavailablew:Workunavailable[+][-]
+ ▐▛▛█
+·▜██████·
+~~▗▟▛███▛█▄▜███▘
+ ▝▝   ▝▝  ▐
+▝▀
+ ▐▛▛█
+·▜██████·
+~~▗▟▛███▛█▄▜███▘
+ ▝▝   ▝▝  ▐
+▝▀0/0 no goal   work: plan 0/0∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)schemafixturego ❯ schema fixture go                                                                                                     *Levitating… ❯   · esc to interrupt · ← for agents✢
+·
+✢…
+*g
+✶n●Callingciel-runtime-router…✻Levitating…(1s · ↓7 tokens)1[ ] Read fixture.txtandreport[+]✽Levitating…11 tokens)1 2times…Levitating…Levitating…Levitating…26 Called ciel-runtime-router 2 times●FIXTURE-MAIN-IDLELevitating…34 work: ruLevitating…46
+✻Levitating…54
+✶Levitating…61
+*22
+✢4✢Levitating… (2s · ↓64 tokens)
+w:Work0/1[]Readfixture.txtandreport[+][-]● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← for agents · ↓ to manage          work: run 0/1
+  ● main                                                                                                                ◯ p5-[n3] - Work n3 Readfixture.txt and reportLevitating…5
+·Levitating…7Levitating…9
+·Levitating… (2s · ↓69 tokens)
+w: Work 0/1 [ ] Read fixture.txt and report [+]                                                                     [-]    ● high · /effort❯                                                                                                                       ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────⏵⏵ bypass permissions on (shift+tab to cycle) · /tasks to see subagents · esc to interrupt · ← for agentswork: run 0/1Levitating…70Levitating…2
+✢Levitating…4
+*Levitating…5
