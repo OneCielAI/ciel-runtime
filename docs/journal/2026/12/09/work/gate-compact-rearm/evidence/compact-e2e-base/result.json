@@ -1,0 +1,405 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\gate-compact-e2e-ev4dagak",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry\\.local\\scratch-1209\\base-head",
+  "router_port": 49237,
+  "upstream_port": 49236,
+  "session_id": "claude:4c06c54c-5131-4a6f-bd61-cdc633d22505",
+  "workspace_state": "C:\\Users\\djlov\\AppData\\Local\\Temp\\gate-compact-e2e-ev4dagak\\tmp\\cfg",
+  "gate_timeline": [
+    {
+      "t": 22.2,
+      "idle_since": null,
+      "instruction_epoch": 0,
+      "instructions_requested": null,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 0
+    },
+    {
+      "t": 98.7,
+      "idle_since": null,
+      "instruction_epoch": 0,
+      "instructions_requested": null,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 1
+    },
+    {
+      "t": 98.9,
+      "idle_since": 1796805765.078938,
+      "instruction_epoch": 0,
+      "instructions_requested": null,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 2
+    },
+    {
+      "t": 161.0,
+      "idle_since": null,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 4
+    },
+    {
+      "t": 163.3,
+      "idle_since": null,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 5
+    },
+    {
+      "t": 164.8,
+      "idle_since": 1796805830.803342,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 6
+    },
+    {
+      "t": 225.7,
+      "idle_since": 1796805830.803342,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796805891.833721,
+      "manual": false,
+      "report_round_id": "cbe34b683c8e446ca65c655f9f9cb549",
+      "round_id": "cbe34b683c8e446ca65c655f9f9cb549",
+      "version": 7
+    },
+    {
+      "t": 227.2,
+      "idle_since": 1796805830.803342,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796805891.833721,
+      "manual": false,
+      "report_round_id": "cbe34b683c8e446ca65c655f9f9cb549",
+      "round_id": "cbe34b683c8e446ca65c655f9f9cb549",
+      "version": 8
+    },
+    {
+      "t": 227.5,
+      "idle_since": 1796805830.803342,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796805891.833721,
+      "manual": false,
+      "report_round_id": "cbe34b683c8e446ca65c655f9f9cb549",
+      "round_id": null,
+      "version": 9
+    },
+    {
+      "t": 228.2,
+      "idle_since": null,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796805891.833721,
+      "manual": false,
+      "report_round_id": "cbe34b683c8e446ca65c655f9f9cb549",
+      "round_id": null,
+      "version": 10
+    },
+    {
+      "t": 230.5,
+      "idle_since": 1796805896.6481538,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796805891.833721,
+      "manual": false,
+      "report_round_id": "cbe34b683c8e446ca65c655f9f9cb549",
+      "round_id": null,
+      "version": 11
+    }
+  ],
+  "before_any_turn_end": {
+    "version": 0,
+    "instruction_epoch": 0,
+    "round_id": null,
+    "report_round_id": null,
+    "manual": false,
+    "total": 0,
+    "reported": 0,
+    "instruction_total": 0,
+    "instructions_requested": null
+  },
+  "instruction_request_status": {
+    "idle_since": null,
+    "version": 4,
+    "instruction_epoch": 0,
+    "round_id": null,
+    "report_round_id": null,
+    "manual": false,
+    "total": 0,
+    "reported": 0,
+    "instruction_total": 2,
+    "instructions_requested": 0
+  },
+  "round1_report": {
+    "round_id": "cbe34b683c8e446ca65c655f9f9cb549",
+    "entries": [
+      {
+        "item_id": "n2",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\""
+      },
+      {
+        "item_id": "n3",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\""
+      }
+    ],
+    "next_offset": null,
+    "total": 2,
+    "cancelled": false,
+    "finished": true
+  },
+  "error": "RuntimeError('timed out waiting for round 2 queued after the compact')",
+  "gate_status_at_error": {
+    "instructions": {
+      "epoch": 0,
+      "text": "Fixture: for each item read fixture.txt and its release_hint lookup; report met/unmet with the line."
+    },
+    "idle_since": 1796805896.6481538,
+    "last_trigger_at": 1796805891.833721,
+    "version": 11,
+    "instruction_epoch": 0,
+    "round_id": null,
+    "report_round_id": "cbe34b683c8e446ca65c655f9f9cb549",
+    "manual": false,
+    "total": 2,
+    "reported": 2,
+    "instruction_total": 2,
+    "instructions_requested": 0
+  },
+  "events": [
+    {
+      "t": 17.2,
+      "kind": "launched",
+      "session_id": "claude:4c06c54c-5131-4a6f-bd61-cdc633d22505"
+    },
+    {
+      "t": 22.2,
+      "kind": "seeded",
+      "items": [
+        "n2 pending + waiting_on",
+        "n3 blocked"
+      ]
+    },
+    {
+      "t": 22.4,
+      "kind": "setting",
+      "key": "work_gate_check_minutes",
+      "value": "1",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 22.5,
+      "kind": "setting",
+      "key": "work_gate_check_enabled",
+      "value": "on",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 97.5,
+      "kind": "no_turn_end_status",
+      "status": {
+        "version": 0,
+        "instruction_epoch": 0,
+        "round_id": null,
+        "report_round_id": null,
+        "manual": false,
+        "total": 0,
+        "reported": 0,
+        "instruction_total": 0,
+        "instructions_requested": null
+      }
+    },
+    {
+      "t": 98.7,
+      "kind": "main_person_turn"
+    },
+    {
+      "t": 99.5,
+      "kind": "reached",
+      "label": "main person turn answered"
+    },
+    {
+      "t": 161.6,
+      "kind": "reached",
+      "label": "instruction request"
+    },
+    {
+      "t": 162.1,
+      "kind": "main_instruction_request",
+      "has_gate_tool": true,
+      "excerpt": "text\n<system-reminder>\nNote from the ciel-work plugin, not from the user:\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i"
+    },
+    {
+      "t": 163.2,
+      "kind": "main_status_read",
+      "status": {
+        "version": 4,
+        "instruction_epoch": 0,
+        "instructions_requested": 0
+      }
+    },
+    {
+      "t": 163.3,
+      "kind": "main_instructions_stored",
+      "result": {
+        "stored": true,
+        "instruction_epoch": 0,
+        "version": 5
+      }
+    },
+    {
+      "t": 163.6,
+      "kind": "reached",
+      "label": "instructions stored"
+    },
+    {
+      "t": 225.7,
+      "kind": "reached",
+      "label": "round 1 queued"
+    },
+    {
+      "t": 225.7,
+      "kind": "round",
+      "n": 1,
+      "round_id": "cbe34b683c8e446ca65c655f9f9cb549",
+      "status": {
+        "instructions": {
+          "epoch": 0,
+          "text": "Fixture: for each item read fixture.txt and its release_hint lookup; report met/unmet with the line."
+        },
+        "idle_since": 1796805830.803342,
+        "last_trigger_at": 1796805891.833721,
+        "version": 7,
+        "instruction_epoch": 0,
+        "round_id": "cbe34b683c8e446ca65c655f9f9cb549",
+        "report_round_id": "cbe34b683c8e446ca65c655f9f9cb549",
+        "manual": false,
+        "total": 2,
+        "reported": 0,
+        "instruction_total": 2,
+        "instructions_requested": 0
+      }
+    },
+    {
+      "t": 227.0,
+      "kind": "actor_page",
+      "round_id": "cbe34b683c8e446ca65c655f9f9cb549",
+      "tool": "mcp__ciel-runtime-router__work_side_gate_check"
+    },
+    {
+      "t": 227.1,
+      "kind": "actor_report",
+      "round_id": "cbe34b683c8e446ca65c655f9f9cb549",
+      "items": [
+        "n2",
+        "n3"
+      ],
+      "page_total": 2,
+      "goal_refs": {
+        "n2": [
+          "thread-77"
+        ],
+        "n3": [
+          "thread-77"
+        ]
+      }
+    },
+    {
+      "t": 227.2,
+      "kind": "actor_finish",
+      "round_id": "cbe34b683c8e446ca65c655f9f9cb549",
+      "report_result": {
+        "reported": 2,
+        "total": 2,
+        "coverage_complete": true,
+        "version": 8
+      }
+    },
+    {
+      "t": 227.3,
+      "kind": "actor_decision",
+      "round_id": "cbe34b683c8e446ca65c655f9f9cb549",
+      "finish_result": {
+        "coverage_complete": true,
+        "reported": 2,
+        "version": 9
+      }
+    },
+    {
+      "t": 228.2,
+      "kind": "main_report_notice",
+      "round_id": "cbe34b683c8e446ca65c655f9f9cb549",
+      "excerpt": "text\n<system-reminder>\nNote from the ciel-work plugin, not from the user:\nCiel side asks main — gate checker report\n게이트 체커 조사 보고입니다. work_side_gate_check(operation=report-page,round_id=round_id,offset=0)부터 next_offset이 없을 때까지 전체 항목별 결과를 읽고 "
+    },
+    {
+      "t": 228.7,
+      "kind": "reached",
+      "label": "round 1 report to main"
+    },
+    {
+      "t": 236.7,
+      "kind": "compact_typed"
+    },
+    {
+      "t": 238.7,
+      "kind": "reached",
+      "label": "compact done on screen"
+    },
+    {
+      "t": 479.1,
+      "kind": "timeout",
+      "label": "round 2 queued after the compact"
+    }
+  ],
+  "actor_calls": [
+    {
+      "operation": "page",
+      "round_id": "cbe34b683c8e446ca65c655f9f9cb549"
+    },
+    {
+      "operation": "report",
+      "round_id": "cbe34b683c8e446ca65c655f9f9cb549",
+      "items": [
+        "n2",
+        "n3"
+      ]
+    },
+    {
+      "operation": "finish",
+      "round_id": "cbe34b683c8e446ca65c655f9f9cb549"
+    }
+  ],
+  "main_gate_calls": [
+    "status",
+    "instructions"
+  ],
+  "guard": {
+    "C:\\Users\\djlov\\.claude\\settings.json": true,
+    "C:\\Users\\djlov\\.claude.json": false
+  },
+  "guard_unchanged": false
+}

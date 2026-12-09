@@ -1,0 +1,27 @@
+Ciel Runtime startup: router_start completed in 7.2s.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────Accessingworkspace:C:\Users\djlov\AppData\Local\Temp\work-schema-e2e-n0w9espy\workspaceQuicksafetycheck:Isthisaprojectyoucreatedoroneyoutrust?(Likeyourowncode,awell-knownopensourceproject,orworkfromyourteam).Ifnot,takeamomenttoreviewwhat'sinthisfolderfirst.ClaudeCode'llbeabletoread,edit,andexecutefileshere.Security guide❯No,exitYes,ItrustthisfolderEntertoconfirm·Esctocancel
+ ▐▛███▛█   Claude Code v2.1.340
+▝▜██████▀  ciel-runtime-cielairouter-stub-model · API Usage Billing
+ ▝▝   ▝▝   ~\AppData\Local\Temp\work-schema-e2e-n0w9espy\workspace
+● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agentsw:Workunavailable[+][-]work: unavailable█▟█▟0/0 no goal   work: plan 0/0∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)▟█▟█▛▛schemafixturego ❯ schema fixture go                                                                                                     *Transmuting… ❯   · esc to interrupt · ← for agents✢●Callingciel-runtime-router…Transmuting…
+·Transmuting…(0s · ↓7 tokens)1[ ] Read fixture.txtandreport[+] 1Transmuting…11 tokens) 2times…Transmuting…Transmuting…Transmuting…26 work: ruTransmuting…33
+✢Transmuting…5
+*Transmuting…6●✶8140
+✻Transmuting…1
+✽Transmuting…3Transmuting…5Transmuting…7 Transmuting…8 Called ciel-runtime-router 2 times●FIXTURE-MAIN-IDLETransmuting…Transmuting…
+✻Transmuting…56
+✶Transmuting…60
+*2
+✢23Transmuting…5
+·Transmuting…7·Transmuting… (2s · ↓67 tokens)
+w:Work0/1[]Readfixture.txtandreport[+][-]● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← for agents · ↓ to manage          work: run 0/1
+  ● main                                                                                                                ◯ p5-[n3] - Work n3 Readfixture.txt and reportTransmuting…9Transmuting…70Transmuting…2
+✢Transmuting…4
+*Transmuting…5
+✶✻Waiting for 1 background agent to finish❯ ← for agents · ↓to manage↓t mnage                                                                                                                        w: Work0/1[]Readfixture.txtandreport[+][-]
+                                                                                                                        ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────⏵⏵ bypass permissions on(shift+tab to cycle) · /tasks to see subagentswork: run 0/1

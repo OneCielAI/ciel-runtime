@@ -1,0 +1,24 @@
+{
+  "source": "GET http://127.0.0.1:8872/ca/work/api/v1/side?limit=100 (Ganti router, read-only, 2026-12-09 ~02:45-06:00)",
+  "router_version": "0.2.51-theta.20261209-035615.b36c11e",
+  "work_gate_check_enabled": true,
+  "work_gate_check_minutes": 10,
+  "work_side_intake_enabled": false,
+  "gate_round_receipts": [
+    {
+      "received": "2026-12-09T01:20:47-06:00",
+      "claimed": "2026-12-09T01:20:47-06:00",
+      "consumed": "2026-12-09T01:37:08-06:00",
+      "stage": "processed",
+      "kind": "gate checker round (recap starts '게이트 체커 회차입니다')"
+    },
+    {
+      "received": "2026-12-09T02:36:48-06:00",
+      "claimed": "2026-12-09T02:36:48-06:00",
+      "consumed": null,
+      "stage": "processing",
+      "kind": "gate checker round (recap starts '게이트 체커 회차입니다')"
+    }
+  ],
+  "note": "Only gate round receipts and timestamps are kept; the session's own work content is not recorded here (public repo)."
+}

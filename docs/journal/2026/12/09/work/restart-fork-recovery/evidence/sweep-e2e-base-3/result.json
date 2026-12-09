@@ -1,0 +1,268 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\fork-resume-e2e-mzjmxjdz",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry",
+  "checks": {
+    "fork_running_with_slot": true,
+    "fork_turn_in_flight_at_exit": true,
+    "owner_dead_after_exit": true,
+    "router_exited_while_away": true,
+    "lease_not_orphaned_while_away": false,
+    "resume_bound_same_session": true,
+    "no_orphan_release_for_lease": true,
+    "recovery_request_reached_fork": false,
+    "same_lease_submitted": false,
+    "same_host_id": true,
+    "same_workspace": true,
+    "no_second_generation_lease": false,
+    "guard_unchanged": false
+  },
+  "session_id": "claude:3e2469b7-6ca4-4655-92fe-692c3c2fea9a",
+  "lease_before": {
+    "id": "7446911765934a2785d6e948c05416f4",
+    "scope": "claude:3e2469b7-6ca4-4655-92fe-692c3c2fea9a",
+    "item_id": "n3",
+    "state": "running",
+    "slot": true,
+    "host_id": "a5d3093b21dfdba7a",
+    "agent_name": "work-auto-mxfwq56m-h3nxp6x75m5",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-539f6180a7eff6a651eb2d88",
+    "owner_pid": 55708,
+    "owner_identity": true
+  },
+  "orphan_lines_phase1": [],
+  "owner_identity_after_exit": "",
+  "other_session_sweep": {
+    "rc": 0,
+    "stdout": "scopes set()\npreview [('74469117', 'running', 'dead')]\nINFO work_orphan_released lease=744691176593 priority=P5 state=running owner=dead\n{'released': 1, 'kept': 0, 'failed': 0}\n",
+    "stderr": ""
+  },
+  "lease_after_exit": {
+    "id": "7446911765934a2785d6e948c05416f4",
+    "scope": "claude:3e2469b7-6ca4-4655-92fe-692c3c2fea9a",
+    "item_id": "n3",
+    "state": "orphaned",
+    "slot": false,
+    "host_id": "a5d3093b21dfdba7a",
+    "agent_name": "work-auto-mxfwq56m-h3nxp6x75m5",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-539f6180a7eff6a651eb2d88",
+    "owner_pid": 55708,
+    "owner_identity": true
+  },
+  "lease_after_other_sweep": {
+    "id": "7446911765934a2785d6e948c05416f4",
+    "scope": "claude:3e2469b7-6ca4-4655-92fe-692c3c2fea9a",
+    "item_id": "n3",
+    "state": "orphaned",
+    "slot": false,
+    "host_id": "a5d3093b21dfdba7a",
+    "agent_name": "work-auto-mxfwq56m-h3nxp6x75m5",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-539f6180a7eff6a651eb2d88",
+    "owner_pid": 55708,
+    "owner_identity": true,
+    "terminal": {
+      "reason": "orphaned",
+      "observed_at": 1796807451.678574,
+      "proof": "startup orphan sweep: owner process identity absent"
+    }
+  },
+  "lease_after": {
+    "id": "7446911765934a2785d6e948c05416f4",
+    "scope": "claude:3e2469b7-6ca4-4655-92fe-692c3c2fea9a",
+    "item_id": "n3",
+    "state": "orphaned",
+    "slot": false,
+    "host_id": "a5d3093b21dfdba7a",
+    "agent_name": "work-auto-mxfwq56m-h3nxp6x75m5",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-539f6180a7eff6a651eb2d88",
+    "owner_pid": 55708,
+    "owner_identity": true
+  },
+  "lease_count_after": 6,
+  "orphan_lines_after": [],
+  "stub_events": [
+    {
+      "fork": false,
+      "recovery": false,
+      "at": 1796807385.4212756,
+      "marker_present": false,
+      "ack_present": false
+    },
+    {
+      "fork": false,
+      "recovery": false,
+      "at": 1796807385.7446737,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": false,
+      "recovery": false,
+      "at": 1796807387.062634,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807389.3927035,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807450.3731678,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807451.1057048,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807463.2000306,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807463.3636198,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807463.94274,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807464.1327388,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807498.5297387,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807498.6436324,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807499.1161695,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807499.2261312,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807588.3960612,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807588.551651,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807590.9898484,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807591.1314788,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807651.2477922,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807651.3946779,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807654.8172398,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807654.9402542,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807713.816926,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807713.921265,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807717.32397,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807717.453681,
+      "marker_present": true,
+      "ack_present": false
+    }
+  ],
+  "success": false,
+  "fork_in_flight": true
+}

@@ -909,14 +909,62 @@ def _worker_event(store, board_store, lease, args):
             "state": d["leases"][lease["id"]]["state"], "slot_released": True}
 
 
-def report(args, board_store, config):
-    """Capability-scoped worker report; no conversation or host identity needed."""
+# The host binds a fork's lease only after $.agent.spawn returns its native id,
+# and the fork can report before that: a fork answered in 1.4 s and in 0.1 s
+# was refused "worker lease is not active" while its lease was still reserved
+# (real-CLI run 2026-12-09, bound 1.43 s after reserve). A report on an unbound
+# reservation waits for the bind; the router serves requests on threads, so the
+# host's bind call is not held behind it.
+REPORT_BIND_WAIT_SECONDS = 30.0
+REPORT_BIND_POLL_SECONDS = 0.2
+
+
+def _awaiting_bind(lease):
+    return lease["state"] == "reserved" and lease["slot"] is True and lease.get("host_id") is None
+
+
+def _bind_pending_text():
+    from .runtime_paths import WORKSPACE_STATE_DIR
+    from .work_workflow_prompts import render
+    return render(WORKSPACE_STATE_DIR, "worker_report_bind_pending")[0]
+
+
+def _wait_for_bind(store, lease, token, bind_wait, clock, sleep):
+    """The lease once its host bind lands, or once ``bind_wait`` seconds pass.
+
+    Raises when the reservation is released or its capability rotates meanwhile
+    (a denied launch, a new rework attempt): this token no longer reports.
+    """
+    deadline = clock() + bind_wait
+    while _awaiting_bind(lease) and clock() < deadline:
+        sleep(REPORT_BIND_POLL_SECONDS)
+        lease = store.read()["leases"].get(lease["id"])
+        if not lease or not worker_token_matches(lease, token):
+            raise WorkParallelError("invalid or revoked worker capability")
+    return lease
+
+
+def report(args, board_store, config, *, bind_wait=None, on_bind_wait=None, clock=time.monotonic, sleep=time.sleep):
+    """Capability-scoped worker report; no conversation or host identity needed.
+
+    ``on_bind_wait(lease_id, seconds, bound)`` is told how long a report on an
+    unbound reservation waited. ``bind_wait`` defaults to REPORT_BIND_WAIT_SECONDS.
+    """
     del config
     store = ledger()
     d = store.read()
+    token = args.get("worker_token")
     lease = d["leases"].get(args.get("lease_id"))
-    if not lease or not worker_token_matches(lease, args.get("worker_token")):
+    if not lease or not worker_token_matches(lease, token):
         raise WorkParallelError("invalid or revoked worker capability")
+    if _awaiting_bind(lease):
+        started = clock()
+        lease = _wait_for_bind(store, lease, token, REPORT_BIND_WAIT_SECONDS if bind_wait is None else bind_wait,
+                               clock, sleep)
+        if on_bind_wait is not None:
+            on_bind_wait(lease["id"], clock() - started, not _awaiting_bind(lease))
+        if _awaiting_bind(lease):
+            raise WorkParallelError(_bind_pending_text())
     return json.dumps(_worker_event(store, board_store, lease, args), ensure_ascii=False)
 
 
@@ -4600,6 +4648,35 @@ def run(name, args, board_store, identity, config, save_config, log=None):
     if not lease or lease["scope"] != identity:
         raise WorkParallelError("unknown conversation lease")
     ident = lease["id"]
+    if event in ("revive_orphaned", "revive_end"):
+        # A running fork a sweep released while its conversation had no router
+        # (work_parallel.restart_revivable): this conversation's host resumes it
+        # on the same lease, or ends the revival when it cannot reach the fork.
+        if actor is not None or host.get("internal") is not True:
+            raise WorkParallelError("verified mod-internal Work host required")
+        if event == "revive_end":
+            reason = args.get("reason")
+            require(text(reason, 300), "revival end reason")
+            d, _ = store.end_revival(ident, proof=("restart revival ended: " + reason)[:500],
+                                     expected_version=d["version"])
+            return json.dumps({"lease_id": ident, "version": d["version"],
+                               "state": d["leases"][ident]["state"]}, ensure_ascii=False)
+        # An item finished or removed on the board meanwhile needs no fork.
+        node = next((row for row in board_store.read().get("nodes", []) if row.get("id") == lease["item_id"]), None)
+        if node is None or node.get("status") in ("done", "cancelled"):
+            finished = "item " + lease["item_id"] + (" is " + node["status"] if node else " is no longer on the board")
+            d, _ = store.end_revival(ident, proof="restart revival ended: " + finished, expected_version=d["version"])
+            return json.dumps({"lease_id": ident, "version": d["version"], "state": d["leases"][ident]["state"],
+                               "revived": False, "reason": finished}, ensure_ascii=False)
+        token = secrets.token_hex(32)
+        owner = _caller_attachment_owner(store, host, identity) or _proven_owner(host, identity)
+        d, _ = store.revive_orphaned(ident, owner=owner, report_hash=hash_worker_token(token),
+                                     expected_version=d["version"])
+        revived = d["leases"][ident]
+        return json.dumps({"lease_id": ident, "version": d["version"], "state": revived["state"], "revived": True,
+                           "item_id": revived["item_id"], "host_id": revived["host_id"],
+                           "agent_name": revived["agent_name"], "plan_version": revived["plan_version"],
+                           "worker_token": token}, ensure_ascii=False)
     if event == "p0_reacquire_complete":
         if actor is not None or host.get("internal") is not True:
             raise WorkParallelError("verified mod-internal P0 reacquire host required")

@@ -983,7 +983,7 @@ try {
   const REPORT_REFUSED_VARIANTS = ['unbound', 'unbound-paused']
   if (scenario.startsWith('report-refused-') && REPORT_REFUSED_VARIANTS.includes(scenario.slice(15))) {
     // The rework fork starts, but its bind never reaches the backend: the lease
-    // stays reserved, so the fork's own report is refused as not active.
+    // stays reserved, so the fork's own report is refused as not bound yet.
     const variant = scenario.slice(15)
     const seeded = await rpc('seed', { title: 'Refused report ' + variant })
     const lease_id = seeded.lease_id

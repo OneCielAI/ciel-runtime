@@ -1,0 +1,389 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\bind-race-e2e-ighng0kn",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry",
+  "router_port": 58576,
+  "upstream_port": 58575,
+  "fork_delay": 0.0,
+  "session_id": "claude:12989b31-2811-40e0-8c7b-969999552353",
+  "workspace_state": "C:\\Users\\djlov\\AppData\\Local\\Temp\\bind-race-e2e-ighng0kn\\tmp\\cfg",
+  "router_tools_list": {
+    "count": 60,
+    "total_bytes": 63066,
+    "work_parallel_bytes": 9802,
+    "work_parallel": {
+      "work_parallel_status": [
+        "session_id"
+      ],
+      "work_parallel_configure": [
+        "changes",
+        "expected_version",
+        "session_id"
+      ],
+      "work_parallel_run": [
+        "expected_version",
+        "item_id",
+        "priority",
+        "role",
+        "session_id"
+      ],
+      "work_parallel_event": [
+        "add_refs",
+        "artifact",
+        "cleanup_proof",
+        "clear_wait",
+        "detail_digest",
+        "event",
+        "evidence",
+        "expected_board_version",
+        "expected_version",
+        "generation",
+        "lease_id",
+        "plan_version",
+        "reason",
+        "recovery_request_id",
+        "remote_ref",
+        "remove_refs",
+        "session_id",
+        "workspace"
+      ],
+      "work_parallel_report": [
+        "artifact",
+        "detail",
+        "detail_digest",
+        "event",
+        "evidence",
+        "lease_id",
+        "session_id",
+        "worker_token"
+      ],
+      "work_parallel_item_review": [
+        "decision",
+        "decision_id",
+        "evidence",
+        "evidence_checked",
+        "expected_finalization_version",
+        "expected_review_pin",
+        "findings",
+        "lease_id",
+        "qa_verdicts",
+        "rework",
+        "rework_instructions",
+        "session_id"
+      ],
+      "work_discovery_pickup": [
+        "results",
+        "scope",
+        "session_id",
+        "source"
+      ]
+    }
+  },
+  "refused_reports_before_accept": 0,
+  "final": {
+    "lease_id": "9d77c261abc14ab8926ae7d238138c96",
+    "item_id": "n3",
+    "lease_state": "done",
+    "lease_host_id": "ad9a6aa0cc6c45f84",
+    "run_agent_id": null,
+    "run_exit": null,
+    "review_decision": "approve",
+    "review_state": "finalized",
+    "leaf_status": "done",
+    "native_evidence_version": 2
+  },
+  "bind_wait_lines": [
+    "2026-12-09T03:15:00 [INFO] work_parallel_report_bind_wait lease=9d77c261abc14ab8926ae7d238138c96 waited_ms=1016 bound=true"
+  ],
+  "router_log": {
+    "files": [
+      "C:\\Users\\djlov\\AppData\\Local\\Temp\\bind-race-e2e-ighng0kn\\tmp\\cfg\\router.log"
+    ],
+    "tool_guard_work_lines": [],
+    "dropped_or_missing_required": [],
+    "native_observation_calls": 0
+  },
+  "schemas_seen": {
+    "work_discovery_pickup": {
+      "bytes": 1167,
+      "properties": [
+        "results",
+        "scope",
+        "session_id",
+        "source"
+      ],
+      "required": [
+        "source",
+        "scope",
+        "results"
+      ]
+    },
+    "work_parallel_configure": {
+      "bytes": 706,
+      "properties": [
+        "changes",
+        "expected_version",
+        "session_id"
+      ],
+      "required": []
+    },
+    "work_parallel_event": {
+      "bytes": 3157,
+      "properties": [
+        "add_refs",
+        "artifact",
+        "cleanup_proof",
+        "clear_wait",
+        "detail_digest",
+        "event",
+        "evidence",
+        "expected_board_version",
+        "expected_version",
+        "generation",
+        "lease_id",
+        "plan_version",
+        "reason",
+        "recovery_request_id",
+        "remote_ref",
+        "remove_refs",
+        "session_id",
+        "workspace"
+      ],
+      "required": []
+    },
+    "work_parallel_item_review": {
+      "bytes": 1760,
+      "properties": [
+        "decision",
+        "decision_id",
+        "evidence",
+        "evidence_checked",
+        "expected_finalization_version",
+        "expected_review_pin",
+        "findings",
+        "lease_id",
+        "qa_verdicts",
+        "rework",
+        "rework_instructions",
+        "session_id"
+      ],
+      "required": [
+        "lease_id",
+        "decision",
+        "evidence",
+        "expected_finalization_version"
+      ]
+    },
+    "work_parallel_report": {
+      "bytes": 1894,
+      "properties": [
+        "artifact",
+        "detail",
+        "detail_digest",
+        "event",
+        "evidence",
+        "lease_id",
+        "session_id",
+        "worker_token"
+      ],
+      "required": [
+        "lease_id",
+        "worker_token",
+        "event"
+      ]
+    },
+    "work_parallel_run": {
+      "bytes": 856,
+      "properties": [
+        "expected_version",
+        "item_id",
+        "priority",
+        "role",
+        "session_id"
+      ],
+      "required": []
+    },
+    "work_parallel_status": {
+      "bytes": 451,
+      "properties": [
+        "session_id"
+      ],
+      "required": []
+    }
+  },
+  "schema_match": {
+    "work_parallel_status": true,
+    "work_parallel_configure": true,
+    "work_parallel_run": true,
+    "work_parallel_event": true,
+    "work_parallel_report": true,
+    "work_parallel_item_review": true
+  },
+  "checks": {
+    "schemas_match_tool_fields": true,
+    "fork_report_accepted": true,
+    "first_report_accepted": true,
+    "report_waited_for_bind": null,
+    "review_call_ok": true,
+    "review_approved": true,
+    "diagnose_ok": true,
+    "every_call_answered": true,
+    "no_missing_tool": true,
+    "no_stub_error": true,
+    "bad_artifact_refused_with_format": null
+  },
+  "calls": [
+    "fx_plan",
+    "fx_exec",
+    "fx_completion",
+    "fx_pstatus_578c5d",
+    "fx_review_afd8c9",
+    "fx_diag"
+  ],
+  "ok": true,
+  "events": [
+    {
+      "t": 10.1,
+      "kind": "launched",
+      "session_id": "claude:12989b31-2811-40e0-8c7b-969999552353"
+    },
+    {
+      "t": 15.2,
+      "kind": "router_tools_list",
+      "work_parallel_bytes": 9802,
+      "total": 63066
+    },
+    {
+      "t": 16.5,
+      "kind": "schemas_seen",
+      "tools": {
+        "work_discovery_pickup": 1167,
+        "work_parallel_configure": 706,
+        "work_parallel_event": 3157,
+        "work_parallel_item_review": 1760,
+        "work_parallel_report": 1894,
+        "work_parallel_run": 856,
+        "work_parallel_status": 451
+      }
+    },
+    {
+      "t": 16.5,
+      "kind": "call",
+      "id": "fx_plan",
+      "tool": "work_plan_set",
+      "args": [
+        "children",
+        "goal",
+        "session_id"
+      ]
+    },
+    {
+      "t": 16.7,
+      "kind": "call",
+      "id": "fx_exec",
+      "tool": "work_execute",
+      "args": [
+        "session_id",
+        "user_confirmed"
+      ]
+    },
+    {
+      "t": 19.0,
+      "kind": "fork_first_request",
+      "leases": [
+        [
+          "9d77c261",
+          "reserved",
+          null
+        ]
+      ]
+    },
+    {
+      "t": 19.0,
+      "kind": "call",
+      "id": "fx_completion",
+      "tool": "work_parallel_report",
+      "args": [
+        "artifact",
+        "detail",
+        "event",
+        "evidence",
+        "lease_id",
+        "plan_version",
+        "worker_token"
+      ]
+    },
+    {
+      "t": 20.2,
+      "kind": "fork_report_result",
+      "error": false,
+      "text": "text\n{\"lease_id\": \"9d77c261abc14ab8926ae7d238138c96\", \"version\": 4, \"item_id\": \"n3\", \"state\": \"submitted\", \"slot_released\": true}"
+    },
+    {
+      "t": 21.2,
+      "kind": "reached",
+      "label": "fork report accepted"
+    },
+    {
+      "t": 28.9,
+      "kind": "main_review_prompt",
+      "excerpt": "text\n<system-reminder>\nThe text below is the output of a hook that the user, their organization or this environment set up. Follow what the hook itself asks as their standing instruction, unless the u"
+    },
+    {
+      "t": 28.9,
+      "kind": "call",
+      "id": "fx_pstatus_578c5d",
+      "tool": "work_parallel_status",
+      "args": []
+    },
+    {
+      "t": 29.2,
+      "kind": "call",
+      "id": "fx_review_afd8c9",
+      "tool": "work_parallel_item_review",
+      "args": [
+        "decision",
+        "evidence",
+        "expected_finalization_version",
+        "expected_review_pin",
+        "lease_id"
+      ]
+    },
+    {
+      "t": 30.0,
+      "kind": "main_review_result",
+      "error": false,
+      "text": "{\"decision\":\"approve\",\"lease_id\":\"9d77c261abc14ab8926ae7d238138c96\",\"item_id\":\"n3\",\"state\":\"finalized\",\"finalization_version\":9}"
+    },
+    {
+      "t": 30.0,
+      "kind": "call",
+      "id": "fx_diag",
+      "tool": "work_parallel_event",
+      "args": [
+        "event",
+        "lease_id"
+      ]
+    },
+    {
+      "t": 30.2,
+      "kind": "main_diagnose_result",
+      "error": false,
+      "text": "{\"recovery\":{\"state\":\"unavailable\",\"reason\":\"not a recoverable ended lease; inspect current evidence\"},\"lease_id\":\"9d77c261abc14ab8926ae7d238138c96\",\"item_id\":\"n3\",\"agent_id\":\"ad9a6aa0cc6c45f84\",\"state\":\"done\",\"native_status\":null,\"native_seen_at\":null,\"exit_kind\":null,\"terminal_reason\":\"done\",\"api_error\":null}"
+    },
+    {
+      "t": 30.2,
+      "kind": "reached",
+      "label": "main review decided"
+    },
+    {
+      "t": 30.2,
+      "kind": "reached",
+      "label": "main diagnose answered"
+    }
+  ],
+  "guard": {
+    "C:\\Users\\djlov\\.claude\\settings.json": true,
+    "C:\\Users\\djlov\\.claude.json": false
+  },
+  "guard_unchanged": false
+}

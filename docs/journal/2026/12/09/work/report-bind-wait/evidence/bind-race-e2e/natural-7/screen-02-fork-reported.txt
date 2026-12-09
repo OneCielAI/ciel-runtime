@@ -1,0 +1,46 @@
+Ciel Runtime startup: router_start completed in 7.2s.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────Accessingworkspace:C:\Users\djlov\AppData\Local\Temp\bind-race-e2e-ighng0kn\workspaceQuicksafetycheck:Isthisaprojectyoucreatedoroneyoutrust?(Likeyourowncode,awell-knownopensourceproject,orworkfromyourteam).Ifnot,takeamomenttoreviewwhat'sinthisfolderfirst.ClaudeCode'llbeabletoread,edit,andexecutefileshere.Security guide❯No,exitYes,ItrustthisfolderEntertoconfirm·Esctocancel
+Claude Code v2.1.340
+ciel-runtime-cielairouter-stub-model · API Usage Billing
+~\AppData\Local\Temp\bind-race-e2e-ighng0kn\workspace
+● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agentsw:Workunavailable[+][-]work: unavailable▛█▄
+██▘
+▝▝ 0/0 no goal   work: plan 0/0 ▀
+▛█
+██▀███▛█▄
+████▘
+   ▝▝  ▀     ▛█
+█████▀∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)▗▟▛███▛█▄
+ ▜████▘
+ ▝▝   ▝▝ ▐▛▛█
+·▜██████·
+~~ ▐▛███▛█
+▝▜███▀
+ ▝▝   ▝▝ schemafixturego ❯ schema fixture go                                                                                                     ✶Roosting… ❯   · esc to interrupt · ← for agents*●Callingciel-runtime-router…
+●Callingciel-runtime-router…✢Roosting…(0s · ↓7 tokens)1[ ] Read fixture.txtandreport[+]·Roosting…11 tokens)Roosting…  2times…1Roosting…Roosting…26Roosting…33 work: ruRoosting… Called ciel-runtime-router 2 times●FIXTURE-MAIN-IDLERoosting…9
+✢Roosting…4
+*Roosting…160
+✶13
+✻Roosting…4
+✽Roosting…6Roosting…8Roosting…9Roosting…71
+✻Roosting…3
+✶Roosting…25
+*
+✢Roosting…
+·Roosting…Roosting…·Roosting… (2s · ↓75 tokens)
+w:Work0/1[]Readfixture.txtandreport[+][-]● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← for agents · ↓ to manage          work: run 0/1
+  ● main                                                                                                                ◯ p5-[n3] - Work n3 Readfixture.txt and reportRoosting…Roosting…
+✢Roosting…
+*Roosting…3
+✶
+✻Roosting…↓t mnage✽Roosting…Roosting…Roosting…Roosting…
+✻Roosting…
+✶Roosting…4
+✶ Roosting… (4s · ↓ 75 tokens)                                                                                          w: Work0/1[]Readfixture.txtandreport[+][-]
+                                                                                                                        ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────⏵⏵ bypass permissions on(shift+tab to cycle) · /tasks to see subagents · esc to interruptwork: run 0/1*
+✢Roosting…✻Sautéed for 4s · done 3:15 AM                                                                                                                        ❯

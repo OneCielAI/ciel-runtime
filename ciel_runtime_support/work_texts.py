@@ -16,6 +16,9 @@ TEXTS: dict[str, str] = {
     # model left out required arguments, so nothing ran. Without this the turn
     # ended silently and the model repeated the same call (kimbob 2026-12-08).
     'router_dropped_tool_call_notice': '[ciel-runtime] Not run: these tool calls left out required arguments, so nothing was executed.\n{calls}\nCall the tool again with every required argument from its schema.',
+    # A worker report that reached the router before the host bound its lease,
+    # and the bind did not land while the report waited (work_parallel_mcp.report).
+    'worker_report_bind_pending': 'worker lease is not bound yet: the Work host records this fork right after its launch returns, and that record has not arrived. Nothing was reported. Report again with the same arguments in a few seconds.',
     'guard_version_reason': '다른 요청이 먼저 상태를 변경했습니다. 현재 버전을 다시 읽기 전에는 덮어쓰지 않습니다.',
     'guard_version_recovery': 'work_status 또는 work_parallel_status로 최신 버전을 읽고 변경이 여전히 필요한지 확인한 뒤 새 expected_version으로 재시도하십시오.',
     'guard_busy_reason': '저장소 쓰기 잠금 또는 SQLite 트랜잭션이 진행 중입니다. 이 요청은 상태를 변경하지 못했습니다.',
@@ -342,6 +345,14 @@ TEXTS: dict[str, str] = {
         "[ciel-runtime 포크 재시도 {attempt}/{max}] 직전 턴이 일시적인 API 오류({kind})로 멈췄습니다. "
         "이미 마친 작업은 반복하지 말고 끊긴 지점부터 이어서 진행한 뒤 완료 시 work_parallel_report로 보고하세요. "
         "(lease: {lease}, item: {item})"),
+    # A fork a sweep released while its session had no router, resumed on the
+    # same lease by the conversation's next host (revive_orphaned). Its original
+    # worker_token was revoked by that release; this message carries the new one.
+    'mod_restart_revival': (
+        "Work recovery: this session ended while you were working on approved Work item {item}, and your lease "
+        "{lease} was released. It is restored now on the same lease and workspace. Continue the item from where "
+        "you stopped, then report through work_parallel_report with lease_id {lease} and worker_token {token}. "
+        "The worker_token from your original assignment no longer works. This is not new execution approval."),
     'mod_fork_compact_retry': (
         "[ciel-runtime 포크 재시도 {attempt}/{max}] 직전 턴이 자동 컴팩트 실패로 멈췄습니다. "
         "컴팩트를 다시 진행한 뒤 이미 마친 작업은 반복하지 말고 이어서 진행하세요. "

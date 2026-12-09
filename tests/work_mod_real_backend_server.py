@@ -665,13 +665,17 @@ def force_launch_state(lease_id, state):
 
 
 def report_completion(lease_id, worker_token, label):
-    """The resume fork's own completion report, with the token its prompt carried."""
+    """The resume fork's own completion report, with the token its prompt carried.
+
+    This bridge serves one request at a time, so no bind can land while a report
+    waits: an unbound report is refused at once (bind_wait=0), as after a lost bind.
+    """
     lease = parallel.ledger().read()["leases"][lease_id]
     return json.loads(parallel.report({
         "lease_id": lease_id, "worker_token": worker_token, "event": "completion",
         "plan_version": lease["plan_version"], "artifact": "c" * 64, "evidence": "fixed " + label,
         "detail": {"summary": "fixed " + label, "coverage": [{"item_id": lease["item_id"], "verified": True}],
-                   "verification": "fixed " + label}}, BOARD, config()))
+                   "verification": "fixed " + label}}, BOARD, config(), bind_wait=0))
 
 
 def board_change(item_id, how):

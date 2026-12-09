@@ -36,6 +36,44 @@ STORAGE_MAX_LEASES = 100_000
 DEFAULT_DISCOVERY_TEXT = DEFAULT_INSTRUCTION
 STATES = ("reserved", "running", "waiting_input", "submitted", "verifying", "reviewing", "accepted", "cleanup_pending", "done", "unreported", "orphaned")
 ACTIVE_STATES = frozenset(("reserved", "running", "waiting_input", "submitted", "verifying", "reviewing", "accepted", "cleanup_pending"))
+# The orphan sweep's proofs for a lease whose owner process is positively gone
+# (work_parallel_orphan_sweep). A running, bound fork gets its own proof: only a
+# lease ended with exactly that proof can be revived by its own conversation's
+# next host (restart_revivable). Leases released before 2026-12-09 carry the
+# general proof and stay ended (90 such rows on this machine's ledger, 11-15 to
+# 12-07, whose items were long since handled otherwise).
+SWEEP_DEAD_PROOF = "startup orphan sweep: owner process identity absent"
+SWEEP_RESUMABLE_PROOF = ("orphan sweep: owner process gone while no router served its conversation; "
+                         "its next host may resume this fork")
+
+
+def restart_revivable(document, lease):
+    """Whether its conversation's next host may resume this orphaned fork.
+
+    A running fork whose session ended keeps no slot once a sweep (any Claude
+    session's, every 60 s or at a launch) finds its owner gone while no router
+    serves its conversation (kimbob 2026-12-08: f4c050af, n21, released at
+    12:27:58 between two of kimbob's processes; the relaunch then started a new
+    fork). The native fork and its transcript remain, so the next host of the
+    same conversation resumes it instead. Only the sweep's own dead-owner
+    release qualifies, only a bound worker without a result, and only while no
+    other execution of the item exists or ended after it.
+    """
+    terminal = lease.get("terminal") or {}
+    if not (lease["state"] == "orphaned" and not lease["slot"] and lease["host_id"]
+            and lease.get("agent_name") and lease["artifact"] is None and lease["role"] in ("worker", "resume")
+            and terminal.get("reason") == "orphaned" and terminal.get("proof") == SWEEP_RESUMABLE_PROOF):
+        return False
+    for other in document["leases"].values():
+        if (other["id"] == lease["id"] or other["scope"] != lease["scope"]
+                or other["item_id"] != lease["item_id"] or other["role"] not in ("worker", "resume")):
+            continue
+        ended = other.get("terminal") or {}
+        if other["state"] in ACTIVE_STATES or other["state"] == "done" or ended.get("reason", "").startswith("main_takeover"):
+            return False
+        if number(ended.get("observed_at"), 1e15) and ended["observed_at"] > terminal.get("observed_at", 0):
+            return False
+    return True
 # Parked leases (user decision 2026-11-17): a worker waiting for an answer
 # (waiting_input) or a result waiting for main's review (submitted) has given
 # its execution slot back. A parked lease counts toward no priority slot and
@@ -695,10 +733,13 @@ class WorkParallelStore:
                        and ((a["role"] in ("worker", "resume") and r["role"] in ("worker", "resume"))
                             or a["role"] == r["role"])
                        and (a["state"] in ACTIVE_STATES
-                            or (a.get("terminal") or {}).get("reason") == "main_takeover")
+                            or (a.get("terminal") or {}).get("reason") == "main_takeover"
+                            or restart_revivable(d, a))
                        for a in d["leases"].values()):
                     # Worker and resume are one execution family. The submitted
                     # predecessor stays the duplicate fence until rework commits.
+                    # A fork its conversation's host can still revive is one too:
+                    # the host resumes it (revive_orphaned) or ends that revival.
                     continue
                 if r["priority"] == "P1" and r["mode"] != "fork":
                     continue
@@ -1286,6 +1327,51 @@ class WorkParallelStore:
                                            if recovery_attempt_id is not None else None))
             if owner is not None:
                 r["owner"] = copy.deepcopy(owner)
+        return self._change(apply, expected_version)
+
+    def revive_orphaned(self, ident, *, owner, report_hash, expected_version):
+        """Resume a restart-orphaned fork on its own lease: same host id, name and workspace.
+
+        Admission is the same as a parked worker's reacquire: the policy must be
+        on and the priority below its cap. The fork's earlier capability was
+        revoked by the orphan release, so a new one (``report_hash``) is bound.
+        """
+        require(digest(report_hash), "report hash")
+        require(owner is None or (fields(owner, "session_pid identity") and integer(owner["session_pid"], 1)
+                and (owner["identity"] is None or type(owner["identity"]) is str)), "owner identity")
+        def apply(d):
+            p = d["policy"]
+            r = self._lease(d, ident)
+            require(restart_revivable(d, r), "lease is not a restart-orphaned fork its conversation can resume")
+            counts = active_by_priority(d["leases"], excluded_lease_ids=_p0_active_lease_ids(self.path))
+            require(p["enabled"] and not p["paused"], "disabled/paused")
+            require(counts[r["priority"]] < p["priority_limits"][r["priority"]],
+                    f"active slot capacity reached for {r['priority']}; the fork resumes when a slot frees")
+            require(not lease_bound_reached(d["leases"]), "lease bound")
+            r.update(state="running", slot=True, usage=0, idle_proof=None, evidence=None, terminal=None,
+                     report_hash=report_hash, owner=copy.deepcopy(owner))
+        return self._change(apply, expected_version)
+
+    def end_revival(self, ident, *, proof, expected_version, now=None):
+        """The host could not resume a restart-orphaned fork: end it for good.
+
+        An orphan still awaiting revival is ended with another proof, so the item
+        is dispatched afresh. A revived lease the host could not reach releases
+        its slot again the same way.
+        """
+        require(text(proof, 500) and proof != SWEEP_RESUMABLE_PROOF, "revival end proof required")
+        stamp = time.time() if now is None else now
+        require(number(stamp, 1e15), "clock")
+        def apply(d):
+            r = self._lease(d, ident)
+            terminal = r.get("terminal") or {}
+            if r["state"] == "orphaned" and terminal.get("proof") == proof:
+                return
+            require((r["state"] == "orphaned" and restart_revivable(d, r))
+                    or (r["state"] == "running" and r["slot"] and r["host_id"] and r["artifact"] is None),
+                    "lease is neither awaiting revival nor a revived fork")
+            r.update(state="orphaned", slot=False, usage=0, report_hash=None, idle_proof=proof, evidence=proof,
+                     terminal={"reason": "orphaned", "observed_at": stamp, "proof": proof})
         return self._change(apply, expected_version)
 
     def rollback_p0_reacquire(self, ident, *, p0_send, expected_version):

@@ -1,0 +1,150 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\fork-resume-e2e-2a1irly7",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry",
+  "checks": {
+    "fork_running_with_slot": true,
+    "fork_turn_in_flight_at_exit": true,
+    "owner_dead_after_exit": true,
+    "router_exited_while_away": true,
+    "resume_bound_same_session": true,
+    "no_orphan_release_for_lease": true,
+    "recovery_request_reached_fork": true,
+    "same_lease_submitted": true,
+    "same_host_id": true,
+    "same_workspace": true,
+    "no_second_generation_lease": true,
+    "guard_unchanged": false
+  },
+  "session_id": "claude:0596efb5-7e5f-44d0-8b7a-f8dbe8e7d07d",
+  "lease_before": {
+    "id": "533be90a6c6a40a3a05c583c17bc1201",
+    "scope": "claude:0596efb5-7e5f-44d0-8b7a-f8dbe8e7d07d",
+    "item_id": "n3",
+    "state": "running",
+    "slot": true,
+    "host_id": "ac31c555367a19b7f",
+    "agent_name": "work-auto-mxfxrl4b-5alz4u71l8l",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-f9c26b9d3f7889666829dff9",
+    "owner_pid": 79840,
+    "owner_identity": true
+  },
+  "orphan_lines_phase1": [],
+  "owner_identity_after_exit": "",
+  "other_session_sweep": {
+    "rc": 0,
+    "stdout": "scopes set()\npreview [('533be90a', 'running', 'dead')]\nINFO work_orphan_released lease=533be90a6c6a priority=P5 state=running owner=dead\n{'released': 1, 'kept': 0, 'failed': 0}\n",
+    "stderr": ""
+  },
+  "lease_after_exit": {
+    "id": "533be90a6c6a40a3a05c583c17bc1201",
+    "scope": "claude:0596efb5-7e5f-44d0-8b7a-f8dbe8e7d07d",
+    "item_id": "n3",
+    "state": "orphaned",
+    "slot": false,
+    "host_id": "ac31c555367a19b7f",
+    "agent_name": "work-auto-mxfxrl4b-5alz4u71l8l",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-f9c26b9d3f7889666829dff9",
+    "owner_pid": 79840,
+    "owner_identity": true
+  },
+  "lease_after_other_sweep": {
+    "id": "533be90a6c6a40a3a05c583c17bc1201",
+    "scope": "claude:0596efb5-7e5f-44d0-8b7a-f8dbe8e7d07d",
+    "item_id": "n3",
+    "state": "orphaned",
+    "slot": false,
+    "host_id": "ac31c555367a19b7f",
+    "agent_name": "work-auto-mxfxrl4b-5alz4u71l8l",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-f9c26b9d3f7889666829dff9",
+    "owner_pid": 79840,
+    "owner_identity": true,
+    "terminal": {
+      "reason": "orphaned",
+      "observed_at": 1796809196.6429574,
+      "proof": "orphan sweep: owner process gone while no router served its conversation; its next host may resume this fork"
+    }
+  },
+  "swept_while_away": true,
+  "lease_after": {
+    "id": "533be90a6c6a40a3a05c583c17bc1201",
+    "scope": "claude:0596efb5-7e5f-44d0-8b7a-f8dbe8e7d07d",
+    "item_id": "n3",
+    "state": "submitted",
+    "slot": false,
+    "host_id": "ac31c555367a19b7f",
+    "agent_name": "work-auto-mxfxrl4b-5alz4u71l8l",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-f9c26b9d3f7889666829dff9",
+    "owner_pid": 81832,
+    "owner_identity": true
+  },
+  "lease_count_after": 1,
+  "orphan_lines_after": [],
+  "stub_events": [
+    {
+      "fork": false,
+      "recovery": false,
+      "revival_token": false,
+      "at": 1796809133.696015,
+      "marker_present": false,
+      "ack_present": false
+    },
+    {
+      "fork": false,
+      "recovery": false,
+      "revival_token": false,
+      "at": 1796809133.8790598,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": false,
+      "recovery": false,
+      "revival_token": false,
+      "at": 1796809134.1101673,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "revival_token": false,
+      "at": 1796809134.9297304,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "revival_token": false,
+      "at": 1796809195.5845423,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": false,
+      "recovery": false,
+      "revival_token": false,
+      "at": 1796809205.9607172,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": true,
+      "revival_token": true,
+      "at": 1796809206.19935,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": true,
+      "revival_token": true,
+      "at": 1796809206.3002563,
+      "marker_present": true,
+      "ack_present": false
+    }
+  ],
+  "success": false,
+  "fork_in_flight": true
+}

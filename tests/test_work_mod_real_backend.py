@@ -742,7 +742,8 @@ class WorkModRealBackendTests(unittest.TestCase):
                           lost["launch"]["agent"], lost["bindSends"]))
         # Its first report is refused, and that refusal alone binds it: no boundary passes.
         first, second = result["reports"]
-        self.assertEqual((True, "worker lease is not active"), (first["refused"], first["answer"]))
+        self.assertEqual((True, True), (first["refused"], first["answer"].startswith("worker lease is not bound yet")),
+                         first)
         bound = steps["after the first report"]
         self.assertEqual((("running", "agent-1"), ("bound", "agent-1"), 2, (False, "submitted")),
                          ((bound["lease"]["state"], bound["lease"]["host_id"]),

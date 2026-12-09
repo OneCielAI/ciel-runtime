@@ -316,8 +316,9 @@ function nativeWorkForks(agents) {
 // turn ended, with no native Work fork running and no activity for
 // work_gate_check_minutes, main is asked for blocker-check instructions, a side
 // actor investigates every waiting and blocked item and main gets the report.
-// Main's turn end arms one deferred check, as do a Work fork's turn end and a
-// queued round (the next round after another interval, while nothing changed).
+// Main's turn end arms one deferred check, as do a Work fork's turn end, the end
+// of a compact run while main is idle, and a queued round (the next round after
+// another interval, while nothing changed).
 // Person input, a main turn start, a compact and a fork start are activity:
 // they cancel the check, and the router hears of them at once (a running round
 // is cancelled). The router decides from these observations (work_gate_policy);
@@ -5373,6 +5374,12 @@ async function parallelPump($, trigger = 'host', resendTried = null, agents = nu
           state = await hostStatus($)
           if (lifecycle !== starts) return
         }
+        // A fork released while this conversation had no router resumes on its
+        // own lease before a new fork takes its slot (or its item).
+        if (await parallelReviveOrphans($, state) > 0) {
+          state = await hostStatus($)
+          if (lifecycle !== starts) return
+        }
         for (let i = 0; i < 100; i++) {
           if (lifecycle !== starts) return
           const key = 'work-auto-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
@@ -5887,6 +5894,52 @@ async function parallelStopSubmittedWaiting($, state, rows) {
   for (const key of [...submittedWaiting.keys()]) if (!current.has(key)) submittedWaiting.delete(key)
   return stopped
 }
+// Forks a sweep released while this conversation had no router (kimbob
+// 2026-12-08: another session's sweep ended n21's running lease between two of
+// kimbob's processes, and the relaunch started a new fork). The router lists
+// them in restart_revivable and refuses a new dispatch of their items; each is
+// resumed on its own lease here, through the same deferred resume spawn as
+// restart recovery. A full priority leaves it listed for the next pump; a
+// revived fork the session cannot reach is ended (revive_end), so its item is
+// dispatched afresh. Returns how many were revived.
+async function parallelReviveOrphans($, state) {
+  const rows = Array.isArray(state?.restart_revivable) ? state.restart_revivable : []
+  if (!rows.length || !routerCapabilities.has('restart_revival')) return 0
+  const scope = await sessionId($)
+  let revived = 0
+  for (const row of rows) {
+    if (typeof row?.lease_id !== 'string' || typeof row.host_id !== 'string' || !row.agent_name) continue
+    if (parallelResuming.has(row.lease_id)) continue
+    let reply
+    try {
+      reply = await parallelEvent($, { event:'revive_orphaned', lease_id:row.lease_id },
+        await hostProcess($, { internal:true }))
+    } catch (error) {
+      const detail = String(error?.message || error)
+      if (!/capacity reached|disabled\/paused|lease bound/.test(detail)) rememberParallelFailure('restart-revival', detail)
+      continue
+    }
+    // The router ended it instead: its item is finished or gone on the board.
+    if (reply?.revived !== true || typeof reply.worker_token !== 'string') continue
+    authorizeResume(row.lease_id, row.agent_name)
+    ownParallelAgent(row.host_id)
+    parallelBound.set(row.host_id, { lease_id:row.lease_id, scope, role:'worker' })
+    let sent
+    try {
+      sent = await $.session.send({ to:{ agentId:row.host_id }, text:T('mod_restart_revival',
+        { item:reply.item_id, lease:row.lease_id, token:reply.worker_token }) })
+    } catch (error) { sent = { isDelivered:false, reason:String(error?.message || error) } }
+    if (sent?.isDelivered) { revived++; continue }
+    parallelResuming.delete(row.lease_id)
+    parallelBound.delete(row.host_id)
+    const reason = clipped(sent?.reason || 'not delivered', 200)
+    rememberParallelFailure('restart-revival', 'lease ' + clipped(row.lease_id, 40) + ': ' + reason)
+    try { await parallelEvent($, { event:'revive_end', lease_id:row.lease_id, reason:'resume not delivered: ' + reason },
+      { internal:true }) }
+    catch (error) { rememberParallelFailure('restart-revival', String(error?.message || error)) }
+  }
+  return revived
+}
 // Restart recovery is host-to-worker only. Main receives no recovery prompt or
 // scheduler context. Exact durable lease/name authorization is retained for the
 // deferred native resume spawn.
@@ -5916,6 +5969,7 @@ async function parallelRecoverWorkers($, state = null) {
       if (!sent?.isDelivered) parallelResuming.delete(lease.id)
     } catch { parallelResuming.delete(lease.id) }
   }
+  await parallelReviveOrphans($, state)
 }
 // A session-socket prompt arrives with a peer/unclassified origin and is read
 // by the model as plain text, so `/btw ...` never reaches Claude's native
@@ -6366,6 +6420,12 @@ export function register(on) {
         }
       }
       compacts.delete(compact)
+      // The compact was activity and cancelled the gate check; no turn follows
+      // a compact run while main is idle (/compact, the runtime compact_session
+      // a finished round asks for), so the idle clock starts again here. Ganti
+      // 2026-12-09: a round's compact at 01:37 left no round until a person's
+      // turn ended at 02:26. A compact inside a turn leaves it to that turn's end.
+      if (compact.lifecycle === starts && !working) void armGate($).catch(() => {})
     }
   })
   // Every return of a main Stop, block or not, fences each row stored by then,

@@ -1,0 +1,145 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\fork-resume-e2e-0s9028ld",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry",
+  "checks": {
+    "fork_running_with_slot": true,
+    "fork_turn_in_flight_at_exit": true,
+    "owner_dead_after_exit": true,
+    "router_exited_while_away": true,
+    "lease_not_orphaned_while_away": true,
+    "resume_bound_same_session": true,
+    "no_orphan_release_for_lease": true,
+    "recovery_request_reached_fork": true,
+    "same_lease_submitted": true,
+    "same_host_id": true,
+    "same_workspace": true,
+    "no_second_generation_lease": true,
+    "guard_unchanged": true
+  },
+  "session_id": "claude:894dad8e-1f7c-4db4-ad4d-6729f5e18470",
+  "lease_before": {
+    "id": "0e9194284c7a4dda90e5e2403e89bc20",
+    "scope": "claude:894dad8e-1f7c-4db4-ad4d-6729f5e18470",
+    "item_id": "n3",
+    "state": "running",
+    "slot": true,
+    "host_id": "a2ca754ac66c8c1b9",
+    "agent_name": "work-auto-mxfwnlam-fpkhvrgkesk",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-fc5453188eb0236ab0c12ef8",
+    "owner_pid": 80460,
+    "owner_identity": true
+  },
+  "orphan_lines_phase1": [],
+  "owner_identity_after_exit": "",
+  "other_session_sweep": {
+    "rc": 0,
+    "stdout": "WARN work_orphan_sweep_failed error=RuntimeError\n{'released': 0, 'kept': 0, 'failed': 1}\n",
+    "stderr": "f _TAKES_LAUNCH_LEASE else resolve_workspace_router_port)(\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry\\ciel_runtime_support\\workspace_router_selection.py\", line 271, in select_workspace_router_port\n    _claim_explicit_port(\n  File \"C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry\\ciel_runtime_support\\workspace_router_selection.py\", line 646, in _claim_explicit_port\n    raise RuntimeError(\nRuntimeError: ciel-runtime port 55765 is reserved by workspace c:\\users\\djlov\\appdata\\local\\temp\\fork-resume-e2e-0s9028ld\\workspace; choose a different CIEL_RUNTIME_ROUTER_PORT for c:\\users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry\n"
+  },
+  "lease_after_exit": {
+    "id": "0e9194284c7a4dda90e5e2403e89bc20",
+    "scope": "claude:894dad8e-1f7c-4db4-ad4d-6729f5e18470",
+    "item_id": "n3",
+    "state": "running",
+    "slot": true,
+    "host_id": "a2ca754ac66c8c1b9",
+    "agent_name": "work-auto-mxfwnlam-fpkhvrgkesk",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-fc5453188eb0236ab0c12ef8",
+    "owner_pid": 80460,
+    "owner_identity": true
+  },
+  "lease_after_other_sweep": {
+    "id": "0e9194284c7a4dda90e5e2403e89bc20",
+    "scope": "claude:894dad8e-1f7c-4db4-ad4d-6729f5e18470",
+    "item_id": "n3",
+    "state": "running",
+    "slot": true,
+    "host_id": "a2ca754ac66c8c1b9",
+    "agent_name": "work-auto-mxfwnlam-fpkhvrgkesk",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-fc5453188eb0236ab0c12ef8",
+    "owner_pid": 80460,
+    "owner_identity": true,
+    "terminal": null
+  },
+  "lease_after": {
+    "id": "0e9194284c7a4dda90e5e2403e89bc20",
+    "scope": "claude:894dad8e-1f7c-4db4-ad4d-6729f5e18470",
+    "item_id": "n3",
+    "state": "submitted",
+    "slot": false,
+    "host_id": "a2ca754ac66c8c1b9",
+    "agent_name": "work-auto-mxfwnlam-fpkhvrgkesk",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-fc5453188eb0236ab0c12ef8",
+    "owner_pid": 80460,
+    "owner_identity": true
+  },
+  "lease_count_after": 1,
+  "orphan_lines_after": [],
+  "stub_events": [
+    {
+      "fork": false,
+      "recovery": false,
+      "at": 1796807267.8063703,
+      "marker_present": false,
+      "ack_present": false
+    },
+    {
+      "fork": false,
+      "recovery": false,
+      "at": 1796807267.958555,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": false,
+      "recovery": false,
+      "at": 1796807268.1167114,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807268.841922,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807329.748003,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807329.9967012,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807330.0859444,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": true,
+      "at": 1796807342.019638,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": true,
+      "at": 1796807342.1270657,
+      "marker_present": true,
+      "ack_present": false
+    }
+  ],
+  "success": true,
+  "fork_in_flight": true
+}

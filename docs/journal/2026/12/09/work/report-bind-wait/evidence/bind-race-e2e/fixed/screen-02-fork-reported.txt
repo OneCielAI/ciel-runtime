@@ -1,0 +1,21 @@
+Ciel Runtime startup: router_start completed in 8.0s.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────Accessingworkspace:C:\Users\djlov\AppData\Local\Temp\bind-race-e2e-7yyavp33\workspaceQuicksafetycheck:Isthisaprojectyoucreatedoroneyoutrust?(Likeyourowncode,awell-knownopensourceproject,orworkfromyourteam).Ifnot,takeamomenttoreviewwhat'sinthisfolderfirst.ClaudeCode'llbeabletoread,edit,andexecutefileshere.Security guide❯No,exitYes,ItrustthisfolderEntertoconfirm·Esctocancel
+ ▐▛███▛█   Claude Code v2.1.340
+▝▜██████▀  ciel-runtime-cielairouter-stub-model · API Usage Billing
+ ▝▝   ▝▝   ~\AppData\Local\Temp\bind-race-e2e-7yyavp33\workspace
+● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+ ▐▂▂█
+·▜██████·work: unavailablew:Workunavailable[+][-]~~ ▐▟███▟█
+▝▜███▀
+ ▝▝   ▝▝    work: plan 0/00/0 no goal▛▛▂▂▛▛∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)schemafixturego ❯ schema fixture go                                                                                                     ·Crunching… ❯   · esc to interrupt · ← for agents✢g
+*n
+✶i…●Callingciel-runtime-router…✻Crunching…(0s · ↓19 tokens)
+✽Crunching…201[ ] Read fixture.txtandreport[+]Crunching…21Crunching…3 Crunching… 2times…Crunching…Crunching…341
+✻Crunching…6 work: ruCrunching… Called ciel-runtime-router 2 times●FIXTURE-MAIN-IDLE✶nch9
+*50✻Sautéed for 1s · done 3:10 AM❯ ← for agentsw:Work0/1[]Readfixture.txtandreport[+][-]────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ↓ to manage                                            work: run 0/1
+  ● main                                                                                                                ◯ p5-[n3] - Work n3 Readfixture.txt and report                                                                                                                        w: Work0/1[]Readfixture.txtandreport[+][-]
+                                                                                                                        ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────⏵⏵ bypass permissions on(shift+tab to cycle) · /tasks to see subagentswork: run 0/1

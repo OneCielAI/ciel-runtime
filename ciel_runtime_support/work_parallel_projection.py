@@ -54,7 +54,9 @@ MODEL_LEASE_LIMIT = 24
 # Report contracts this router accepts, advertised in every parallel status.
 # gate_checker: work_side_gate_check carries the one gate checker (poll,
 # instructions, rounds, report pages); the mod observes only such a router.
-PARALLEL_CAPABILITIES = ("question_wait", "execute_root", "durable_recovery_attempt", "gate_checker")
+# restart_revival: work_parallel_event revive_orphaned / revive_end (kimbob 2026-12-08).
+PARALLEL_CAPABILITIES = ("question_wait", "execute_root", "durable_recovery_attempt", "gate_checker",
+                         "restart_revival")
 MODEL_ENDED_LIMIT = 8
 MODEL_TEXT_LIMIT = 180
 MAX_ENDED_REVIEWS = 20
@@ -505,6 +507,14 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
             view["parallel_failures"] = public_failures(store.path, identity, limit=10)["failures"]
         except (OSError, ValueError):
             view["parallel_failures"] = None
+        # Forks of this conversation a sweep released while it had no router;
+        # the host resumes them (revive_orphaned) before it dispatches anew.
+        from .work_parallel import restart_revivable
+        view["restart_revivable"] = [
+            {"lease_id": lease["id"], "item_id": lease["item_id"], "priority": lease["priority"],
+             "host_id": lease["host_id"], "agent_name": lease["agent_name"]}
+            for lease in sorted(d["leases"].values(), key=lambda row: row["id"])
+            if lease["scope"] == identity and restart_revivable(d, lease)][:16]
     if board is not None:
         try:
             side = p0_state(store)

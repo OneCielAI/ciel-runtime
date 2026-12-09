@@ -18,7 +18,10 @@ finished here. Its recorded owner is the launcher of the previous claude.exe,
 which is dead by design after /exit; the new host's restart recovery
 (parallelRecoverWorkers) resumes that exact lease. Terminating it first left a
 fresh generation in a new worktree instead (recorded twice: 2026-11-20 and
-2026-12-07). Dead-owner leases of conversations no router serves still release.
+2026-12-07). Dead-owner leases of conversations no router serves still release
+their slot; a running fork released this way is revived on its own lease by its
+conversation's next host (revive_orphaned), so a session that ends and later
+continues gets its forks back (kimbob 2026-12-08).
 
 Live and unknown owners are kept, and so is any lease the ledger refuses to
 release (a submitted result waiting for its review). A failure never blocks
@@ -31,9 +34,12 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-from .work_parallel import WorkParallelError
+from .work_parallel import SWEEP_DEAD_PROOF, SWEEP_RESUMABLE_PROOF, WorkParallelError
 
-PROOF_DEAD = "startup orphan sweep: owner process identity absent"
+PROOF_DEAD = SWEEP_DEAD_PROOF
+# A running, bound fork released with this proof stays resumable: its
+# conversation's next host revives it on the same lease (restart_revivable).
+PROOF_RESUMABLE = SWEEP_RESUMABLE_PROOF
 PROOF_LEGACY = "startup orphan sweep: no running router serves this conversation"
 PROOF_STALE = "orphan sweep: reservation from a build before dispatch names never bound a worker"
 # Reservations record an owner since 34966b6 (2026-11-12) and a dispatch name
@@ -132,8 +138,11 @@ def sweep(store: Any, live_scopes: set[str], preview: Callable[[Any], dict[str, 
             if not dead and row["scope"] in live_scopes:
                 store.release_unbound(row["lease_id"], proof=PROOF_STALE, expected_version=current["version"])
             else:
+                lease = leases.get(row["lease_id"]) or {}
+                resumable = (dead and lease.get("state") == "running" and lease.get("slot")
+                             and lease.get("host_id") and lease.get("agent_name") and lease.get("artifact") is None)
                 store.orphan_release(
-                    row["lease_id"], proof=PROOF_DEAD if dead else PROOF_LEGACY,
+                    row["lease_id"], proof=PROOF_RESUMABLE if resumable else PROOF_DEAD if dead else PROOF_LEGACY,
                     observation={"owner_state": "dead", "observed_identity": ""} if dead else LEGACY_OBSERVATION,
                     expected_version=current["version"])
         except WorkParallelError as error:

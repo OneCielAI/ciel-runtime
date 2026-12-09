@@ -1,0 +1,35 @@
+Ciel Runtime startup: router_start completed in 7.3s.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────Accessingworkspace:C:\Users\djlov\AppData\Local\Temp\bind-race-e2e-ma194sml\workspaceQuicksafetycheck:Isthisaprojectyoucreatedoroneyoutrust?(Likeyourowncode,awell-knownopensourceproject,orworkfromyourteam).Ifnot,takeamomenttoreviewwhat'sinthisfolderfirst.ClaudeCode'llbeabletoread,edit,andexecutefileshere.Security guide❯No,exitYes,ItrustthisfolderEntertoconfirm·Esctocancel
+ ▐▛███▛█   Claude Code v2.1.340
+▝▜██████▀  ciel-runtime-cielairouter-stub-model · API Usage Billing
+ ▝▝   ▝▝   ~\AppData\Local\Temp\bind-race-e2e-ma194sml\workspace
+● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agentsw:Workunavailable[+][-]work: unavailable
+ ▐▛▛█
+▝▜██████▀▗▟▛███▛█▄▜███▘
+ ▝▝▁▁▁▝▝   ▐▛▜   ▐   ▝▝  ▐█  ▐   ▐██▐██▝▝▐██
+▝▜██▀▝  ▝ ▐
+  ▐   ▝▝  ▐  ▐   ▐▜▛█▐██▝▝▗▟▛██▛█▄▜██▘▝▁▁▝▐▛▛█
+·▜██████·
+~~ ▐▛███▛█
+▝▜███▀
+ ▝▝   ▝▝ 0/0 no goal   work: plan 0/0∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)schemafixturego ❯ schema fixture go                                                                                                     ✶Newspapering… ❯   · esc to interrupt · ← for agents*●Callingciel-runtime-router…✢Newspapering…(0s · ↓7 tokens)1[ ] Read fixture.txtandreport[+]1·Newspapering…11 tokens)Newspapering… 2times…Newspapering… Newspapering…26 work: ruNewspapering…33Newspapering…5
+✢Newspapering…6
+*Newspapering…8●✶1401
+✻Newspapering…3
+✽Newspapering…5Newspapering…7Newspapering…8 Called ciel-runtime-router 2 times●FIXTURE-MAIN-IDLENewspapering…Newspapering…Newspapering…56
+✻Newspapering…60
+✶Newspapering…2
+*23
+✢5✢Newspapering… (2s · ↓65 tokens)
+w:Work0/1[]Readfixture.txtandreport[+][-]● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← for agents · ↓ to manage          work: run 0/1
+  ● main                                                                                                                ◯ p5-[n3] - Work n3 Readfixture.txt and reportNewspapering…7
+·Newspapering…9Newspapering…70
+·Newspapering… (2s · ↓70 tokens)
+w: Work 0/1 [ ] Read fixture.txt and report [+]                                                                     [-]    ● high · /effort❯                                                                                                                       ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────⏵⏵ bypass permissions on (shift+tab to cycle) · /tasks to see subagents · esc to interrupt · ← for agentswork: run 0/1Newspapering…2Newspapering…4
+✢Newspapering…5✻Churned for 2s · done 3:15 AM
+                                                                                                                        w:Work0/1[]Readfixture.txtandreport[+][-]
+                                                                                                      ● high · /effort  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯                                                                                                                       ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────⏵⏵ bypass permissions on (shift+tab to cycle) · /tasks to see subagents · ← for agents

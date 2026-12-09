@@ -121,6 +121,45 @@ test('main resumes its approved parked worker even when the active goal is plann
   expect(s.tools.some(e => e.tool === 'Agent')).toBe(false)
 })
 
+for (const delivered of [true, false]) {
+  test('session start revives a fork a sweep released while the session was gone; delivered=' + delivered, async ($, on) => {
+    // kimbob 2026-12-08: another session's sweep ended n21's running lease while
+    // kimbob had no router; its relaunch must resume that fork, not start anew.
+    const s = setup(on, { phase:'executing' })
+    const clock = mock.clock(on)
+    s.agents = []
+    const orphan = { lease_id:'orphan-lease', item_id:'n21', priority:'P5', host_id:'agent-21', agent_name:'work-auto-n21' }
+    let revivable = [orphan]
+    s.parallelStatus = () => ({ ...HOST_REPLIES.work_parallel_status, policy:{enabled:true,paused:false},
+      capabilities:['gate_checker','restart_revival'], restart_revivable:revivable })
+    const events = []
+    s.parallelEvent = args => {
+      events.push(args)
+      if (args.event === 'revive_orphaned') {
+        revivable = []
+        return { lease_id:orphan.lease_id, state:'running', revived:true, item_id:'n21', host_id:'agent-21',
+          agent_name:'work-auto-n21', plan_version:3, worker_token:'f'.repeat(64) }
+      }
+      if (args.event === 'revive_end') return { lease_id:orphan.lease_id, state:'orphaned' }
+      return HOST_REPLIES.work_parallel_event
+    }
+    const sends = []
+    on('session.send', (_, e) => { sends.push(e); return delivered ? {isDelivered:true} : {isDelivered:false, reason:'unknown agent'} })
+    await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+    await clock.settle()
+    const revive = events.filter(e => e.event === 'revive_orphaned')
+    expect(revive.length).toBe(1)
+    expect(revive[0].lease_id).toBe('orphan-lease')
+    // Host-internal only, with this process's launch nonce for the owner record.
+    const call = s.hostCalls.find(e => e.tool === 'work_parallel_event' && e.args.event === 'revive_orphaned')
+    expect(call.args._host.internal).toBe(true)
+    expect(sends.length).toBe(1)
+    expect(sends[0].to?.agentId ?? sends[0].to).toBe('agent-21')
+    expect(sends[0].text).toContain('lease_id orphan-lease')
+    expect(sends[0].text).toContain('worker_token ' + 'f'.repeat(64))
+    expect(events.filter(e => e.event === 'revive_end').length).toBe(delivered ? 0 : 1)
+  })
+}
 test('ordinary native specialist agents are not forced through Work dispatch', async ($, on) => {
   const s = setup(on, {phase:'executing'})
   s.parallelStatus = () => ({version:1,policy:{enabled:true,paused:false},leases:{}})
@@ -580,6 +619,56 @@ test('gate checker: person input cancels the deferred check', async ($, on) => {
   await clock.settle()
   expect(idlePolls().length).toBe(2)
   expect(idlePolls()[1].args.activity_epoch).not.toBe(epoch)
+})
+test('gate checker: a compact while main is idle cancels the check and its end starts the idle clock again', async ($, on) => {
+  // Ganti 2026-12-09: a finished round's compact at 01:37 cancelled the check and
+  // no round ran until a person's turn ended at 02:26.
+  const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
+  const clock = mock.clock(on)
+  const fixture = compactFixture(on)
+  s.agents = []
+  s.gateReply = args => args.operation === 'poll' && args.idle
+    ? {state:'not_idle_long_enough',due_in:600,interval_minutes:10} : {state:'main_active'}
+  const idlePolls = () => s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll' && e.args.idle)
+  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  await $.turn.start({turnId:'t',text:'work'})
+  await $.turn.complete({...TURN_DONE,turnId:'t'})
+  await clock.settle()
+  expect(idlePolls().length).toBe(1)
+  const epoch = idlePolls()[0].args.activity_epoch
+  const compact = $.session.compact({...COMPACT, trigger:'manual'})
+  await fixture.entered
+  // The compact is activity: the armed check does not fire while it runs.
+  await clock.advance(20 * 60000)
+  expect(idlePolls().length).toBe(1)
+  fixture.release(); await compact
+  await clock.settle()
+  // Its end re-arms with a new activity epoch, then the next check waits due_in.
+  expect(idlePolls().length).toBe(2)
+  expect(idlePolls()[1].args.activity_epoch).not.toBe(epoch)
+  await clock.advance(599000)
+  expect(idlePolls().length).toBe(2)
+  await clock.advance(2000)
+  expect(idlePolls().length).toBe(3)
+})
+test('gate checker: a compact inside a running turn leaves the arm to that turn\'s end', async ($, on) => {
+  const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
+  const clock = mock.clock(on)
+  const fixture = compactFixture(on)
+  s.agents = []
+  s.gateReply = args => args.operation === 'poll' && args.idle
+    ? {state:'not_idle_long_enough',due_in:600,interval_minutes:10} : {state:'main_active'}
+  const idlePolls = () => s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll' && e.args.idle)
+  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  await $.turn.start({turnId:'t',text:'work'})
+  const compact = $.session.compact(COMPACT)
+  await fixture.entered
+  fixture.release(); await compact
+  await clock.advance(20 * 60000)
+  expect(idlePolls().length).toBe(0)
+  await $.turn.complete({...TURN_DONE,turnId:'t'})
+  await clock.settle()
+  expect(idlePolls().length).toBe(1)
 })
 test('gate checker: an operator\'s round queued out of band is started by the periodic pump', async ($, on) => {
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})

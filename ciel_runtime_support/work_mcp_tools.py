@@ -437,7 +437,12 @@ def dispatch_work_tool(
             if not lease:
                 raise tree.WorkPlanError("invalid or revoked worker capability")
             scoped = session_work_plan_store(state_dir, lease["scope"], log=log)
-            return respond(request_id, report(args, scoped, config))
+
+            def bind_waited(lease_id, seconds, bound):
+                if log is not None:
+                    log("INFO", f"work_parallel_report_bind_wait lease={lease_id} waited_ms={int(seconds * 1000)} "
+                                f"bound={str(bound).lower()}")
+            return respond(request_id, report(args, scoped, config, on_bind_wait=bind_waited))
         if isinstance(metadata, dict) and "sessionId" in metadata:
             native_id = metadata["sessionId"]
             if not isinstance(native_id, str) or not native_id:

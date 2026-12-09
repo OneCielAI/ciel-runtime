@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import time
 from unittest.mock import patch
 import unittest
 from pathlib import Path
@@ -628,6 +629,91 @@ class WorkParallelMCPTests(unittest.TestCase):
                     "worker_token": reserved["worker_token"], "event": "result",
                     "plan_version": 7, "artifact": "a" * 64, "evidence": "replay"},
                     Board(), config)
+
+    def _bind_race_report(self, reserved, **options):
+        store, board, config, _ = self.env
+        class Board:
+            def read(_self):
+                return board
+        with patch.object(m, "ledger", return_value=store):
+            return m.report({"lease_id": reserved["lease_id"], "worker_token": reserved["worker_token"],
+                             "event": "result", "plan_version": 7, "artifact": "a" * 64, "evidence": "tested"},
+                            Board(), config, **options)
+
+    def test_a_report_before_the_host_bind_waits_for_the_bind_and_is_accepted(self):
+        # Real-CLI run 2026-12-09: a fork reported 1.4 s after dispatch, before
+        # parallelDirectSpawn's bind, and was refused "worker lease is not active".
+        import threading
+        store, board, config, run = self.env
+        reserved = run("event", {"fork": True, "dispatch_name": "work-n3"},
+                       event="reserve", item_id="n3", priority="P1")
+        class Board:
+            def read(_self):
+                return board
+        def bind_later():
+            # The host's bind arrives on its own router thread while the report waits.
+            time.sleep(0.4)
+            m.run("work_parallel_event", {
+                "event": "bind", "lease_id": reserved["lease_id"], "expected_version": store.read()["version"],
+                "_host": {"token": SECRET, "host_id": "agent-1", "agent_name": "work-n3"}},
+                Board(), SCOPE, config, None)
+        binder = threading.Thread(target=bind_later)
+        waits = []
+        # One patch for both threads: a per-thread patch.object would restore out of order.
+        with patch.object(m, "ledger", return_value=store):
+            binder.start()
+            try:
+                result = json.loads(self._bind_race_report(
+                    reserved, on_bind_wait=lambda *row: waits.append(row)))
+            finally:
+                binder.join()
+        self.assertEqual("submitted", result["state"])
+        self.assertEqual(1, len(waits))
+        lease_id, seconds, bound = waits[0]
+        self.assertEqual((reserved["lease_id"], True), (lease_id, bound))
+        self.assertGreaterEqual(seconds, 0.3)
+        lease = store.read()["leases"][reserved["lease_id"]]
+        self.assertEqual(("submitted", "agent-1"), (lease["state"], lease["host_id"]))
+
+    def test_a_report_whose_bind_never_lands_is_refused_and_changes_nothing(self):
+        store, board, config, run = self.env
+        reserved = run("event", {"fork": True, "dispatch_name": "work-n3"},
+                       event="reserve", item_id="n3", priority="P1")
+        ledger_before = store.read()
+        coordination_before = m.coordination(store).read()
+        ticks = iter(range(1000))
+        waits = []
+        with self.assertRaisesRegex(WorkParallelError, "^worker lease is not bound yet: .*Nothing was reported"):
+            self._bind_race_report(reserved, bind_wait=5, clock=lambda: next(ticks), sleep=lambda _s: None,
+                                   on_bind_wait=lambda *row: waits.append(row))
+        self.assertEqual([(reserved["lease_id"], False)], [(row[0], row[2]) for row in waits])
+        self.assertGreaterEqual(waits[0][1], 5)
+        self.assertEqual(ledger_before, store.read())
+        self.assertEqual(coordination_before, m.coordination(store).read())
+        # The same report is accepted once the bind lands.
+        run("event", {"host_id": "agent-1", "agent_name": "work-n3"}, event="bind", lease_id=reserved["lease_id"])
+        self.assertEqual("submitted", json.loads(self._bind_race_report(reserved, bind_wait=0))["state"])
+
+    def test_a_reservation_released_during_the_bind_wait_revokes_the_report(self):
+        store, board, config, run = self.env
+        reserved = run("event", {"fork": True, "dispatch_name": "work-n3"},
+                       event="reserve", item_id="n3", priority="P1")
+        def release(_seconds):
+            run("event", {"proof": "native launch denied"}, event="release", lease_id=reserved["lease_id"],
+                expected_version=store.read()["version"])
+        with self.assertRaisesRegex(WorkParallelError, "invalid or revoked worker capability"):
+            self._bind_race_report(reserved, bind_wait=30, sleep=release)
+
+    def test_a_bound_lease_reports_without_waiting(self):
+        store, board, config, run = self.env
+        reserved = run("event", {"fork": True, "dispatch_name": "work-n3"},
+                       event="reserve", item_id="n3", priority="P1")
+        run("event", {"host_id": "agent-1", "agent_name": "work-n3"}, event="bind", lease_id=reserved["lease_id"])
+        waits = []
+        def no_sleep(_seconds):
+            raise AssertionError("a bound lease must not wait")
+        result = json.loads(self._bind_race_report(reserved, sleep=no_sleep, on_bind_wait=lambda *row: waits.append(row)))
+        self.assertEqual(("submitted", []), (result["state"], waits))
 
     def test_a_parked_worker_can_handoff_right_after_its_own_question(self):
         store, board, config, run = self.env

@@ -1,0 +1,61 @@
+al\Temp\bindracee2e-7yyavp33\workspace
+∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing
+ approved Work. Itemsshowabove the prompt · /work-mode help ·turn off: ciel-runime menu → LLM otions → Work moe, or the agent (work_mode_set)
+❯ schema fixture go                                                                                                                                                                                                                             Called ciel-runtime-router 2 times
+●FIXTURE-MAIN-IDLE
+✻Sautéed for 1s · done 3:10 AM
+›Prompt from the ciel-work plugin
+❯ Ciel Work review wake 932bf95afcae: a host message beginning "Ciel Work result is awaiting main review" was added to    this conversation. Read that durable review row and decide with work_parallel_item_review. This wake holds no review    data and grants no approval.                                                                                          ·Computing…
+  ⎿  Tip: Start small, ask Claude for a plan, and check its edits❯  · esc to interruptm
+∷ ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing
+  approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)❯ schema fixture go
+Called ciel-runtime-router 2 times● FIXTURE-MAIN-IDLE                                                                                                     ✻Sutéed for 1s · done 3:10AM›Prompt from the ciel-work plugin
+❯ Ciel Work review wake 932bf95afcae: a host message beginning "Ciel Work result is awaiting main review" was added to    this conversation. Read that durable review row and decide with work_parallel_item_review. This wake holds no review    data and grants no approval.
+[ciel-runtime fork watch] All 1 fork sesion() ofthis session have ended their turns: 1 end_tun. Work leases:     932bf95afcae4d70bb661cfdb7cba4b4; items: n3. Last fork turn ended at 2026-12-09T09:10:07ZForkoutputs are not      include; use the Work toos to read results.✢o
+*C
+✶
+✻
+✽
+✻
+✶
+*
+✢
+·
+✢Ciel Work review wake 932bf95afcae: a host message beginning "Ciel Work result is awaiting main review" was added to this conversation. Read that durable review row and decide with work_parallel_item_review. This wake holds no review data and grants no approval.approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options →
+ Work mde,or the agent (work_mode_set)
+❯ schema fixture go                                                                                                       Called ciel-runtime-router 2 times                                                                                    ●FIXTURE-MAIN-IDLE✻Sautéed for 1s · done 3:10 AM›Prompt frmthe ciel-work plugin
+❯ Ciel Work review wake 932bf95afcae: a host message beginning "Ciel Work result is awaiting main review" was added to    this conversation. Read that durable review row and decide with work_parallel_item_review. This wake holds no review    dataand gants no approval.
+                                                                                                                        ● Calling ciel-runtime-router…                                                                                          Computing…Computing…(2s · ↓7 tokens)
+*11 tokens)
+✶2
+✻Computing…4 ▝▝   ▝▝   ~\AppData\Local\Temp\bind-race-e2e-7yyavp33\workspace∷ ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing             approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)❯ schema fixture go                                                                                                      Clled ciel-runtime-router2 times ●FIXTURE-MAIN-IDLE
+                                                                                                                        ✻ Sautéed for 1s · done 3:10 AM                                                                                                                                                                                                                 ›Prompt from the ciel-work plugin
+❯ Ciel Work review wake 932bf95afcae: a host message beginning "Ciel Work result is awaiting main review" was added to    this conversation. Read that durable review row and decide with work_parallel_item_review. This wake holds no review    data and grants no approval.
+                                                                                                                        ● Calling ciel-runtime-router…                                                                                            approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)❯ schema fixture go
+Called ciel-runtime-router 2 times● FIXTURE-MAIN-IDLE                                                                                                     ✻Sutéed for 1s · done 3:10AM                                                                                         ›Prompt from the ciel-work plugin
+❯ Ciel Work review wake 932bf95afcae: a host message beginning "Ciel Work result is awaiting main review" was added to    this conversation. Read that durable review row and decide with work_parallel_item_review. This wake holds no review    data and grants no approval.                                                                                                                                                                                                                    Called ciel-runtime-router                                                                                                                                                                                                                    ❯ [ciel-runtime fork watch] All 1 fork session(s) of this session have ended their turns: 1 end_turn. Work leases:
+  932bf95afcae4d70bb661cfdb7cba4b4; items: n3. Last fork turn ended at 2026-12-09T09:10:07Z. Fork outputs are not         included; use the Work tools to read results.                                                                         ✽Computing…6Computing…7[ciel-runtime fork watch] All 1 fork session(s) of this session have ended their turns: 1 end_turn. Work leases: 932bf95afcae4d70bb661cfdb7cba4b4; items: n3. Last fork turn ended at 2026-12-09T09:10:07Z. Fork outputs are not included; use the Work tools to read results.Computing…3
+❯ schema fixture go                                                                                                       Called ciel-runtime-router 2 times                                                                                    ●FIXTURE-MAIN-IDLE                                                                                                     ✻Sautéed for 1s · done 3:10 AM›Prompt frmthe ciel-work plugin
+❯ Ciel Work review wake 932bf95afcae: a host message beginning "Ciel Work result is awaiting main review" was added to    this conversation. Read that durable review row and decide with work_parallel_item_review. This wake holds no review    dataand gants no approval.
+                                                                                                                          Called ciel-runtime-router                                                                                            ❯ [ciel-runtime fork watch] All 1 fork session(s) of this session have ended their turns: 1 end_turn. Work leases:        932bf95afcae4d70bb661cfdb7cba4b4; items: n3. Last fork turn ended at 2026-12-09T09:10:07Z. Fork outputs are not         included; usthe Work tools toreadrults.
+                                                                                                                          Calling ciel-runtime-router…                                                                                          Computing…Computing…2Computing…33
+✻Computing…6
+✶Computing…7●9
+*40
+✢Computing…2
+·Computing…4Computing…5Computing…47 Computing… 2times…Computing…54
+✢Computing…60
+*Computing…2Computin  Called ciel-runtime-router 2 times                                                                                    ●FIXTURE-MAIN-IDLE                                                                                                     ✻Sautéed for 1s · done 3:10 AM›Prompt frmthe ciel-work plugin
+❯ Ciel Work review wake 932bf95afcae: a host message beginning "Ciel Work result is awaiting main review" was added to    this conversation. Read that durable review row and decide with work_parallel_item_review. This wake holds no review    dataand gants no approval.
+                                                                                                                          Called ciel-runtime-router                                                                                            ❯ [ciel-runtime fork watch] All 1 fork session(s) of this session have ended their turns: 1 end_turn. Work leases:        932bf95afcae4d70bb661cfdb7cba4b4; items: n3. Last fork turn ended at 2026-12-09T09:10:07Z. Fork outputs are not         included; usthe Work tools toreadrults.
+                                                                                                                          Called ciel-runtime-router 2 times                                                                                    ●FIXTURE-MAINDONE                                                                                                                                                                                                                           Called ciel-runtime-router 2 times
+                                                                                                                        ●FIXTURE-MAIN-IDLE
+                                                                                                                        ✻Sautéed for 1s · done 3:10 AM
+                                                                                                                        › Prompt from the ciel-work plugin                                                                                      ❯ CielWrk eview wak 932bf95afce: a host message beginning "Ciel Work resut is awaitingmanreview" was addd tothisconvesaio.Read that durable review row and decide with work_parallel_item_review. This wake holds no review
+  data and grants no approval.                                                                                                                                                                                                                Called ciel-runtime-router
+                                                                                                                        ❯ [ciel-runtime fork watch] All 1 fork session(s) of this session haveended their turns: 1 end_turn. Work lases: 932bf95afcae4d70bb661cfdb7cba4b4; items: n3. Last fork turn ended at 2026-12-09T09:10:07Z. Fork outputs are not
+  included; use the Work tools to read results.                                                                                                                                                                                               Called ciel-runtime-router 2 times
+                                                                                                                        ●FIXTURE-MAIN-DONE
+* Computing… (4s · ↓ 62 tokens)                                                                                         73
+✶8
+✻Worked for 4s · done 3:10 AM                                                                                          ❯ work: pla11complte[+]

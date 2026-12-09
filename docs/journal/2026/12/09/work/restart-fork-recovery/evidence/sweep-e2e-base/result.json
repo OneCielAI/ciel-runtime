@@ -1,0 +1,131 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\fork-resume-e2e-8wau6fau",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry",
+  "checks": {
+    "fork_running_with_slot": true,
+    "fork_turn_in_flight_at_exit": true,
+    "owner_dead_after_exit": true,
+    "router_exited_while_away": true,
+    "lease_not_orphaned_while_away": true,
+    "resume_bound_same_session": true,
+    "no_orphan_release_for_lease": true,
+    "recovery_request_reached_fork": true,
+    "same_lease_submitted": true,
+    "same_host_id": true,
+    "same_workspace": true,
+    "no_second_generation_lease": true,
+    "guard_unchanged": false
+  },
+  "session_id": "claude:8aba397a-5e7d-4c55-afa7-3caa078f3d25",
+  "lease_before": {
+    "id": "9c5799d7e06b49b8bbc3212eaa91d421",
+    "scope": "claude:8aba397a-5e7d-4c55-afa7-3caa078f3d25",
+    "item_id": "n3",
+    "state": "running",
+    "slot": true,
+    "host_id": "ae584d56fa7509f83",
+    "agent_name": "work-auto-mxfwjbm1-z3fyoa5te4",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-f0bdb9a69b6a0fc389bcbf64",
+    "owner_pid": 13260,
+    "owner_identity": true
+  },
+  "orphan_lines_phase1": [],
+  "owner_identity_after_exit": "",
+  "other_session_sweep": {
+    "rc": 0,
+    "stdout": "WARN work_orphan_sweep_failed error=RuntimeError\n{'released': 0, 'kept': 0, 'failed': 1}\n",
+    "stderr": ""
+  },
+  "lease_after_exit": {
+    "id": "9c5799d7e06b49b8bbc3212eaa91d421",
+    "scope": "claude:8aba397a-5e7d-4c55-afa7-3caa078f3d25",
+    "item_id": "n3",
+    "state": "running",
+    "slot": true,
+    "host_id": "ae584d56fa7509f83",
+    "agent_name": "work-auto-mxfwjbm1-z3fyoa5te4",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-f0bdb9a69b6a0fc389bcbf64",
+    "owner_pid": 13260,
+    "owner_identity": true
+  },
+  "lease_after_other_sweep": {
+    "id": "9c5799d7e06b49b8bbc3212eaa91d421",
+    "scope": "claude:8aba397a-5e7d-4c55-afa7-3caa078f3d25",
+    "item_id": "n3",
+    "state": "running",
+    "slot": true,
+    "host_id": "ae584d56fa7509f83",
+    "agent_name": "work-auto-mxfwjbm1-z3fyoa5te4",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-f0bdb9a69b6a0fc389bcbf64",
+    "owner_pid": 13260,
+    "owner_identity": true,
+    "terminal": null
+  },
+  "lease_after": {
+    "id": "9c5799d7e06b49b8bbc3212eaa91d421",
+    "scope": "claude:8aba397a-5e7d-4c55-afa7-3caa078f3d25",
+    "item_id": "n3",
+    "state": "submitted",
+    "slot": false,
+    "host_id": "ae584d56fa7509f83",
+    "agent_name": "work-auto-mxfwjbm1-z3fyoa5te4",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-f0bdb9a69b6a0fc389bcbf64",
+    "owner_pid": 13260,
+    "owner_identity": true
+  },
+  "lease_count_after": 1,
+  "orphan_lines_after": [],
+  "stub_events": [
+    {
+      "fork": false,
+      "recovery": false,
+      "at": 1796807068.8710237,
+      "marker_present": false,
+      "ack_present": false
+    },
+    {
+      "fork": false,
+      "recovery": false,
+      "at": 1796807069.0358067,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": false,
+      "recovery": false,
+      "at": 1796807069.1990602,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807070.6188564,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": false,
+      "at": 1796807131.7653077,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": true,
+      "at": 1796807143.2535586,
+      "marker_present": true,
+      "ack_present": false
+    },
+    {
+      "fork": true,
+      "recovery": true,
+      "at": 1796807143.3733952,
+      "marker_present": true,
+      "ack_present": false
+    }
+  ],
+  "success": false,
+  "fork_in_flight": true
+}

@@ -175,7 +175,11 @@ class ReworkFixture(unittest.TestCase):
                                     self.config, None))
 
     def report(self, lease_id, token, artifact, summary):
-        """A worker's own completion report, authenticated only by its token."""
+        """A worker's own completion report, authenticated only by its token.
+
+        No bind runs concurrently here, so a report on an unbound lease does not
+        wait for one (bind_wait=0): it is refused at once, as after a lost bind.
+        """
         with patch.object(m, "ledger", return_value=self.store):
             return json.loads(m.report({
                 "lease_id": lease_id, "worker_token": token, "event": "completion",
@@ -183,7 +187,7 @@ class ReworkFixture(unittest.TestCase):
                 "evidence": summary,
                 "detail": {"summary": summary, "verification": summary,
                            "coverage": [{"item_id": self.board.item, "verified": True}]}},
-                self.board, self.config))
+                self.board, self.config, bind_wait=0))
 
     def idle(self, lease_id):
         return self.call("event", {"state": "idle", "proof": "native completed"},
@@ -353,7 +357,7 @@ class UnboundReworkForkTests(ReworkFixture):
 
         # Attempt 1 runs without a bind: it edits, then its report is refused.
         self.write_fix(worktree)
-        with self.assertRaisesRegex(WorkParallelError, "worker lease is not active"):
+        with self.assertRaisesRegex(WorkParallelError, "worker lease is not bound yet"):
             self.report(replacement, token_a1, "b" * 64, "attempt 1 fixed it")
         # DEFECT: no durable file records the change or the refused report.
         self.assertEqual(before, self.durable_bytes())
@@ -575,7 +579,7 @@ class UnboundReworkForkTests(ReworkFixture):
         first, replacement, worktree = self.rework()
         token, name = self.launch(replacement, 1, "agent-a1")
         self.write_fix(worktree)
-        with self.assertRaisesRegex(WorkParallelError, "worker lease is not active"):
+        with self.assertRaisesRegex(WorkParallelError, "worker lease is not bound yet"):
             self.report(replacement, token, "b" * 64, "fixed it")
         # The refusal changes nothing: the lease still waits for its bind.
         self.assertEqual(("reserved", None), (self.lease(replacement)["state"],
