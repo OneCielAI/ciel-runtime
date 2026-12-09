@@ -447,7 +447,7 @@ class WorkHttpController:
             "side_review", "side_handoff", "side_reply_retry",
             "side_wake_retry", "side_notice_retry", "side_reappend_retry", "review_reappend_retry", "side_drain",
             "side_discard_failed", "operation_reconcile", "operation_release",
-            "workflow_resolve", "workflow_delegate", "workflow_prompt_set", "workflow_prompt_reset", "gate_check_run",
+            "workflow_resolve", "workflow_prompt_set", "workflow_prompt_reset", "gate_check_run",
             "storage_manage")}
         # The same operator command at the side view's own path (2026-11-18).
         if path == "/ca/work/api/v1/side/discard-failed":
@@ -765,10 +765,19 @@ class WorkHttpController:
                 body.get("action"), target=body.get("target", "workspace"), options=options,
                 confirmed=body.get("confirmed") is True, scope_identity=identity)
         if action == "gate_check_run":
-            from .work_gate_check import request_report
-            from .side_intake_inbox import SideIntakeInbox
-            return request_report(identity, self._store(identity).read_snapshot(), self.services.load_config(),
-                                  body, receive=SideIntakeInbox(self.services.state_dir, identity).receive)
+            # An operator's gate checker run (user 2026-12-04): regardless of
+            # the gate check setting, with the optional prompt.
+            import time
+            from .work_gate_cycle import GateCycle, queue_round
+            if set(body) - {"session_id", "operation_id", "prompt"}:
+                raise tree.WorkPlanError("unsupported gate check fields")
+            if self.services.load_config().get("work_mode", True) is not True:
+                raise tree.WorkPlanError("Work must be enabled to run the gate checker")
+            cycle = GateCycle(self.services.state_dir, identity)
+            answer = cycle.run(self._store(identity).read_snapshot(), now=time.time(),
+                               prompt=body.get("prompt", ""))
+            return queue_round(self.services.state_dir, identity, cycle, answer) \
+                if answer["state"] == "ready" else {**answer, "queued": False}
         if action.startswith("workflow_"):
             from .work_workflow_http import effect as workflow_effect
             return workflow_effect(self, identity, action, body, source)

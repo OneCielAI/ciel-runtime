@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import { startSide, pollSide, sideSpawnInput, sideTool, completeSide, suppressSide, sideReceipts, sideActors, sideMcpParity, readWorkMcp, callWorkMcp, recoverWorkMcpFailure, resetWorkMcpRecovery, hostJson, eventView, sideMainBusy, sideStopWake, sideRecordStopWake, sideWakeKnown, sidePromptSubmit, sidePromptPending, sidePromptTurnStart, sidePromptTurnComplete, sidePromptReassert, sidePromptRef, sideMainTurnStart, sideMainStep, sideMainFence, sideAppendStored, sideStopNotPresented, sideWakeRead, sideWakeReminded, sideReviewAppended, sideReviewDelivery, sideReviewRecheck, noticeToMain, questionToMain, sideParkedResume, sideThreadReadAfter, sideWorkflowApproved, sideApprovalRead, sidePersonInput } from './side-intake.js'
+import { startSide, pollSide, sideSpawnInput, sideTool, completeSide, suppressSide, sideReceipts, sideActors, sideMcpParity, readWorkMcp, callWorkMcp, recoverWorkMcpFailure, resetWorkMcpRecovery, hostJson, eventView, sideMainBusy, sideStopWake, sideRecordStopWake, sideWakeKnown, sidePromptSubmit, sidePromptPending, sidePromptTurnStart, sidePromptTurnComplete, sidePromptReassert, sidePromptRef, sideMainTurnStart, sideMainStep, sideMainFence, sideAppendStored, sideStopNotPresented, sideWakeRead, sideWakeReminded, sideReviewAppended, sideReviewDelivery, sideReviewRecheck, noticeToMain, questionToMain, sideParkedResume, sideWorkflowApproved, sidePersonInput } from './side-intake.js'
 import { T, setTextOverrides } from './texts.generated.js'
 import { reportModeHealth } from './mode-health.js'
 
@@ -11,7 +11,7 @@ const PREFIX = 'mcp__ciel-runtime-router__'
 const WORK = new Set(['work_discovery_pickup', 'work_parallel_status', 'work_parallel_configure', 'work_parallel_run', 'work_parallel_event', 'work_parallel_report', 'work_parallel_item_review', 'work_priority_command', 'work_status', 'work_plan_set', 'work_node_add', 'work_node_update',
   'work_node_remove', 'work_select', 'work_execute', 'work_replan', 'work_reorder', 'work_urgent', 'work_focus',
   'work_mode_set', 'work_proposal_submit', 'work_approval_requested', 'work_proposal_status', 'work_workflow_resolve',
-  'work_workflow_delegate', 'work_storage'])
+  'work_storage'])
 const WRITES = new Set(['Edit', 'Write', 'NotebookEdit', 'apply_patch'])
 const HELP = [
   'Ciel Work mode — hybrid planning and execution',
@@ -312,116 +312,121 @@ function nativeWorkForks(agents) {
       && !IDLE_NATIVE_FORK_STATES.has(row?.status))) return null
   return forks
 }
-const IDLE_REMINDER_POLL_MS = 15000
-let idleReminder = null
-let idleReminderSubmission = null
-let idleReminderTurn = null
-let idleInputEpoch = 0
-let idleForkEpoch = 0
-let idleForkStarting = 0
+// The gate checker (user 2026-12-06, 2026-12-08, 2026-12-09). After main's
+// turn ended, with no native Work fork running and no activity for
+// work_gate_check_minutes, main is asked for blocker-check instructions, a side
+// actor investigates every waiting and blocked item and main gets the report.
+// Main's turn end arms one deferred check, as do a Work fork's turn end and a
+// queued round (the next round after another interval, while nothing changed).
+// Person input, a main turn start, a compact and a fork start are activity:
+// they cancel the check, and the router hears of them at once (a running round
+// is cancelled). The router decides from these observations (work_gate_policy);
+// nothing polls it.
+let gateTimer = null
+let gateInputEpoch = 0
+let gateForkEpoch = 0
+let gateForkStarting = 0
+const GATE_DEFAULT_MS = 10 * 60000
 const gateInstructionNoticed = new Map()
-function cancelIdleReminder() {
-  idleInputEpoch++
-  const row = idleReminder
-  idleReminder = null
+function cancelGateTimer() {
+  const row = gateTimer
+  gateTimer = null
   try { row?.timer?.cancel() } catch {}
 }
-function idleReminderCurrent(row) {
-  return row === idleReminder && row.lifecycle === starts && row.turn === mainTurnEpoch
+function gateActivity() {
+  gateInputEpoch++
+  cancelGateTimer()
+}
+function gateObservation(idle, forks) {
+  return { operation:'poll', idle, forks, activity_epoch:String(gateInputEpoch), fork_epoch:String(gateForkEpoch) }
+}
+// Activity the router hears at once. A router that does not advertise the gate
+// checker (an older one, not restarted yet) gets nothing.
+async function gateObserve($, idle, forks) {
+  if (!routerCapabilities.has('gate_checker')) return null
+  return parallelCall($, 'work_side_gate_check', gateObservation(idle, forks))
+}
+function gateCurrent(row) {
+  return row === gateTimer && row.lifecycle === starts && row.turn === mainTurnEpoch
     && interactive && !working && enabled && !compacting(row.identity)
 }
-async function idleReminderTick($, row) {
+async function armGate($) {
+  if (!interactive || working || !enabled) return
+  const turn = mainTurnEpoch, lifecycle = starts, fence = gateInputEpoch
+  const identity = await sessionId($)
+  if (!identity || !await routerSupports($, 'gate_checker')) return
+  if (turn !== mainTurnEpoch || lifecycle !== starts || fence !== gateInputEpoch || working || !enabled || !interactive) return
+  cancelGateTimer()
+  const row = { identity, turn, lifecycle, timer:null, interval:GATE_DEFAULT_MS }
+  gateTimer = row
+  await gateCheck($, row)
+}
+async function gateCheck($, row) {
   row.timer = null
-  if (!idleReminderCurrent(row)) return
-  const forkEpoch = idleForkEpoch
-  const current = () => idleReminderCurrent(row) && forkEpoch === idleForkEpoch && idleForkStarting === 0
-  let delay = IDLE_REMINDER_POLL_MS
+  if (!gateCurrent(row)) return
+  const forkEpoch = gateForkEpoch
+  let next = null
   try {
-    if (await sessionId($) !== row.identity) { if (idleReminder === row) cancelIdleReminder(); return }
-    const [native, settings] = await Promise.all([
-      listNativeAgents($), parallelCall($, 'work_live_settings', {}, {}, row.identity),
-    ])
+    if (await sessionId($) !== row.identity) { if (gateTimer === row) cancelGateTimer(); return }
+    const native = await listNativeAgents($)
     // Reconcile evidence from this exact engine snapshot, independently of the
-    // idle decision. A broken workflow row must not prevent the native count.
+    // gate decision.
     void parallelObserveNative($, native).catch(() => {})
-    const now = await $.clock.now()
-    const values = settings?.settings
-    if (values?.some(x => x.key === 'work_mode' && x.value === false)) {
-      if (idleReminder === row) cancelIdleReminder()
-      return
-    }
-    const minutes = values?.find(x => x.key === 'work_gate_check_minutes')?.value
-    const actualForks = nativeWorkForks(native)
-    // Ledger workflow stages are not native execution: an accepted result can
-    // remain validating while every actual fork is idle. Only the fresh engine
-    // observation may hold this idle clock for running forks.
-    if (!current() || !Number.isFinite(now) || actualForks === null
-        || actualForks.some(x => ACTIVE_NATIVE_FORK_STATES.has(x.status))
-        || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
-      row.since = null
-      await parallelCall($, 'work_side_gate_check', {
-        unified:true, operation:'poll', idle:!working, forks_running:0,
-        forks:actualForks?.some(x => ACTIVE_NATIVE_FORK_STATES.has(x.status))
-          ? actualForks.map(x => ({status:x.status})) : null,
-        activity_epoch:String(idleInputEpoch), fork_epoch:String(idleForkEpoch),
-      }, {}, row.identity)
-      return
-    }
-    if (row.forkEpoch !== forkEpoch || row.since === null) { row.since = now; row.forkEpoch = forkEpoch }
-    const check = await parallelCall($, 'work_side_gate_check', {
-      unified:true, operation:'poll', idle:true, forks_running:0, forks:[],
-      activity_epoch:String(idleInputEpoch), fork_epoch:String(idleForkEpoch),
-    }, {}, row.identity)
-    if (!current()) return
-    // One delivered request per instruction epoch and host process. Main's own
-    // reply turn re-arms the idle row; it must not request the same epoch again.
-    if (['instructions_required', 'awaiting_instructions'].includes(check?.state)
-        && gateInstructionNoticed.get(row.identity) !== check.instruction_epoch) {
-      const texts = await parallelCall($, 'work_side_texts')
-      const instruction = texts?.texts?.gate_idle_instructions
-      if (!instruction) throw new Error('managed gate instruction unavailable')
-      if (await hostNoticeToMain($, instruction + '\n' + JSON.stringify(check),
-        'gate-instructions:' + row.identity + ':' + check.instruction_epoch, instruction))
-        gateInstructionNoticed.set(row.identity, check.instruction_epoch)
-    }
-    if (check?.queued) {
+    const forks = nativeWorkForks(native)
+    if (!gateCurrent(row) || forkEpoch !== gateForkEpoch || gateForkStarting) return
+    const check = await parallelCall($, 'work_side_gate_check',
+      gateObservation(true, forks && forks.map(x => ({ status:x.status }))), {}, row.identity)
+    if (!gateCurrent(row)) return
+    if (Number.isInteger(check?.interval_minutes) && check.interval_minutes > 0) row.interval = check.interval_minutes * 60000
+    if (check?.state === 'ready' && check.queued) {
       sideStatusDirty = true
       void runSidePump($, row.identity).catch(() => {})
-    }
+      next = row.interval
+    } else if (['instructions_required', 'awaiting_instructions'].includes(check?.state)) {
+      // One request per instruction epoch and host process; main's answer turn
+      // ends and arms the next check.
+      if (gateInstructionNoticed.get(row.identity) !== check.instruction_epoch) {
+        const texts = await parallelCall($, 'work_side_texts')
+        const instruction = texts?.texts?.gate_idle_instructions
+        if (!instruction) throw new Error('managed gate instruction unavailable')
+        if (await hostNoticeToMain($, instruction + '\n' + JSON.stringify(check),
+          'gate-instructions:' + row.identity + ':' + check.instruction_epoch, instruction))
+          gateInstructionNoticed.set(row.identity, check.instruction_epoch)
+        else next = row.interval
+      }
+    } else if (['not_idle_long_enough', 'not_due'].includes(check?.state) && Number.isInteger(check.due_in)) {
+      next = Math.max(1, check.due_in) * 1000
+    } else if (['in_flight', 'fork_state_unknown'].includes(check?.state)) next = row.interval
   } catch {
-    row.since = null
-    // A failed engine read breaks the continuous-idle proof just like an
-    // unknown status. Do not carry an old idle_since across an outage.
-    try {
-      await parallelCall($, 'work_side_gate_check', {
-        unified:true, operation:'poll', idle:!working, forks_running:0, forks:null,
-        activity_epoch:String(idleInputEpoch), fork_epoch:String(idleForkEpoch),
-      }, {}, row.identity)
-    } catch { /* The next successful tick repeats the observation. */ }
-  }
-  finally {
-    if (idleReminderCurrent(row) && !row.issued) row.timer = $.clock.after(delay, () => idleReminderTick($, row))
+    // A failed read breaks the idle proof like an unknown fork status; the
+    // router hears it, and the check runs again after the interval.
+    try { await parallelCall($, 'work_side_gate_check', gateObservation(!working, null), {}, row.identity) } catch {}
+    next = row.interval
+  } finally {
+    if (next !== null && gateCurrent(row)) row.timer = $.clock.after(next, () => gateCheck($, row))
   }
 }
-async function armIdleReminder($, turn, idleFence) {
-  const since = await $.clock.now()
-  const identity = await sessionId($)
-  if (!Number.isFinite(since) || !identity || idleFence !== idleInputEpoch || turn !== mainTurnEpoch || working || !enabled || !interactive) return
-  cancelIdleReminder()
-  const row = {identity, turn, lifecycle:starts, since, forkEpoch:idleForkEpoch, key:crypto.randomUUID(), timer:null}
-  idleReminder = row
-  await idleReminderTick($, row)
+// Every Work fork start goes through here: it is activity for the gate checker.
+async function gateTrackedSpawn($, start) {
+  gateForkEpoch++; gateForkStarting++
+  cancelGateTimer()
+  try { await gateObserve($, !working, [{ status:'starting' }]) }
+  catch { /* The next observation repeats the invalidation. */ }
+  try { return await start() }
+  finally { gateForkStarting--; gateForkEpoch++ }
 }
 async function idleTrackedSpawn($, options) {
-  idleForkEpoch++; idleForkStarting++
-  try {
-    await parallelCall($, 'work_side_gate_check', {
-      unified:true,operation:'poll',idle:!working,forks_running:1,forks:[{status:'starting'}],
-      activity_epoch:String(idleInputEpoch),fork_epoch:String(idleForkEpoch),
-    })
-  } catch { /* The next authoritative observation repeats the invalidation. */ }
-  try { return await $.agent.spawn(options) }
-  finally { idleForkStarting--; idleForkEpoch++ }
+  return gateTrackedSpawn($, () => $.agent.spawn(options))
+}
+// An operator's run (web, REST, ctl) queues a round without a host boundary;
+// the periodic pump starts its side actor.
+async function gateManualRound($) {
+  if (!routerCapabilities.has('gate_checker')) return
+  const status = await parallelCall($, 'work_side_gate_check', { operation:'status' })
+  if (status?.round_id && status.manual === true) {
+    sideStatusDirty = true
+    void runSidePump($, await sessionId($)).catch(() => {})
+  }
 }
 // A wait is preserved: discovery only asks for independent, scoped candidates.
 function discoveryNotice($, identity, s, reason, show = true) {
@@ -1146,8 +1151,7 @@ function graphicReceipts(identity) {
     // it was: the side's own summary, or what kind of event it is.
     const shown = eventView(receipt.original || receipt.recap || '').summary
       || clipped(receipt.result?.summary || receipt.result?.reply || '', 200)
-      || (receipt.route?.source_kind === 'gate_check' ? '블로커 확인 (게이트 재확인)'
-          : receipt.route?.source_kind === 'turn_investigation' ? '작업 현황 조사 (조사 포크)' : '')
+      || (receipt.route?.source_kind === 'gate_check' ? '게이트 체커 회차' : '')
     return { id, priority: sourcePriority(receipt.original), summary: shown || ('수신 ' + String(id).slice(0, 8)),
       stage: receipt.result ? receipt.result.delivery || 'decided' : receipt.processing ? 'processing'
         : receipt.side_failure?.quarantined ? 'quarantined' : receipt.stage || 'received',
@@ -1459,7 +1463,6 @@ function retryStart($, ticket, attempt = 0, hostPending = false) {
           if (ticket !== starts) return
           await parallelRecoverWorkers($, parallel)
           hostPending = false
-          hostPhaseReady = true
           await parallelPump($, 'start-retry')
           scheduleNativeObservation($)
         } catch { /* Durable leases are kept; the next capped retry runs the host phase again. */ }
@@ -1492,7 +1495,6 @@ async function sessionStartHost($, ticket, isInteractive, identity) {
     if (!await sessionStartHostCurrent($, ticket, identity)) return
     await parallelRecoverWorkers($, parallel)
     if (!await sessionStartHostCurrent($, ticket, identity)) return
-    hostPhaseReady = true
     // The pump reuses hydrate's status read when nothing was written since.
     if (isInteractive) await parallelPump($, 'session.start', null, null, parallel)
     startPeriodicPump($)
@@ -1503,46 +1505,31 @@ async function sessionStartHost($, ticket, isInteractive, identity) {
   // idle refresh only pumps, and never hydrates or recovers.
   if (isInteractive && (!s || (hostPending && s.enabled))) retryStart($, ticket, 0, hostPending)
   else if (isInteractive && s?.enabled) { notice($, ticket); startIdleRefresh($, cachedSession) }
-  if (isInteractive) scheduleGateCheck($, await sessionId($))
 }
 async function workTurnComplete($, e, next) {
   const turn = mainTurnEpoch
   const result = await next(e)
   if (e.agentId === undefined && turn === mainTurnEpoch) {
     working = false
-    if (e.reason === 'answer' && !e.isAborted && interactive) {
-      const idleFence = idleInputEpoch
-      void armIdleReminder($, turn, idleFence).catch(() => {})
-    }
+    // The gate checker's trigger: main's own answer ended the turn.
+    if (e.reason === 'answer' && !e.isAborted && interactive) void armGate($).catch(() => {})
     // Every unresolved idle-path prompt key gets a fresh idle window now.
     sidePromptTurnComplete($)
     if (interactive) startIdleRefresh($, await sessionId($))
-    scheduleGateCheck($, await sessionId($))
     startPeriodicPump($)
     // Main's workflow queue at a safe boundary (spec 6): one item, once.
     void workflowNotice($, await sessionId($)).catch(() => false)
+  } else if (e.agentId !== undefined && !working && (parallelBound.has(e.agentId) || ownedParallelAgents.has(e.agentId))) {
+    // A Work fork's turn ended while main is idle: the gate checker's idle
+    // clock may start now.
+    void armGate($).catch(() => {})
   }
   return result
 }
-// Gate re-check (user requirement 2026-11-15): blocked/waiting Work items are
-// re-checked by a side actor every N minutes (work_gate_check_minutes). The
-// router decides whether a check is due and queues it as one durable side event
-// (P0 gates first, then P1, then the rest); this timer only asks, once a
-// minute, with the host-observed main-idle and fork facts. KOBE hotfix
-// 2026-11-18: it backs up approvals lost on the network, so it runs while main
-// is busy too (KOBE: main stayed busy and no check ran for over an hour); it is
-// armed first thing in session.start and a main turn start no longer stops it.
-// One round at a time: the next tick is armed only after this one settled, and
-// the router holds a new round while the last one's events are open. Stage 3 (2026-11-17): running Work
-// forks no longer defer it, and every interval the host runs its own round as
-// well (gateHostRound: re-pump, per-priority diagnosis, at most one notice to
-// main per changed diagnosis, discovery for slots nothing can fill). With side
-// intake off that host round is what runs, and the router records it.
-const GATE_CHECK_TICK_MS = 60000
 // The mod's texts are managed prompts (work_texts.py; REST, web, ctl, menu).
-// The stored overrides are read at session start and every gate tick, so an
-// edit applies within a minute and needs no restart. A failed read keeps the
-// texts already in use.
+// The stored overrides are read at session start and every periodic pump tick,
+// so an edit applies within a minute and needs no restart. A failed read keeps
+// the texts already in use.
 let textsFingerprint = ''
 async function loadTexts($) {
   try {
@@ -1553,121 +1540,8 @@ async function loadTexts($) {
     textsFingerprint = value.fingerprint
   } catch { /* Keep the texts in use. */ }
 }
-let gateCheck = null
-// True once this start's host phase (hydrate and recovery) has run. The gate
-// timer is armed before it (KOBE hotfix 2026-11-18): the side re-check runs from
-// the first tick, while the host's own round (re-pump, diagnosis, notice) waits
-// for that phase, so it never pumps an unhydrated host (the X2 retry owns that).
-let hostPhaseReady = false
-function stopGateCheck() {
-  if (gateCheck?.timer) { try { gateCheck.timer.cancel() } catch {} }
-  gateCheck = null
-}
-function scheduleGateCheck($, identity) {
-  if (!interactive || !enabled || !identity
-      || (gateCheck?.identity === identity && gateCheck.lifecycle === starts)) return
-  stopGateCheck()
-  const poll = { identity, lifecycle: starts, timer: null, busy: false, run: null }
-  gateCheck = poll
-  // turnEnd: main's turn ended (user 2026-11-18). The side checks released
-  // blocks, approvals and missed work then; the router allows it once a minute.
-  const tick = async (turnEnd = false) => {
-    if (!turnEnd) poll.timer = null
-    if (gateCheck !== poll || poll.lifecycle !== starts) return
-    if (poll.busy) {
-      if (!turnEnd) poll.timer = $.clock.after(GATE_CHECK_TICK_MS, () => tick())
-      return
-    }
-    poll.busy = true
-    // Work switched off: the next main turn end or session start asks again.
-    if (!enabled) { stopGateCheck(); return }
-    try {
-      if (await sessionId($) !== identity) { stopGateCheck(); return }
-      let forks = 0
-      try {
-        const rows = await listNativeAgents($)
-        forks = rows.filter(row => row?.spawnedBy === 'ciel-work' && row?.type === 'fork'
-          && !sideOwned(row) && ['pending', 'running'].includes(row?.status)).length
-      } catch { forks = 0 /* Only recorded; running forks no longer defer the check. */ }
-      // One batch per tick (Andy 2026-11-18): the router names the gate threads
-      // to read; the host reads each once, after its cursor, and hands the reads
-      // back in the same tick. Nothing new on any gate: no side event, no fork.
-      // The approval re-check rides the same batch (spec 4.4.1): one read of the
-      // request message per awaiting_approval goal, returned with the same
-      // second call; host code decides, never a fork.
-      await loadTexts($)
-      // Main idle with results waiting for its review: it is told on the tick
-      // too, not only at a turn end (an idle main has no turn end).
-      if (!working) remindPendingReviews($)
-      const end = turnEnd === true ? { turn_end: true } : {}
-      const first = await parallelCall($, 'work_side_gate_check', { maintenance_only:true, idle: !working, forks_running: forks, thread_reads: true, ...end })
-      let value = first
-      const threads = first?.reason === 'read_threads' && Array.isArray(first.read_threads) ? first.read_threads.slice(0, 200) : []
-      const approvals = Array.isArray(first?.approvals_due) ? first.approvals_due.slice(0, 32) : []
-      const reads = []
-      for (const thread of threads) reads.push(await sideThreadReadAfter($, thread))
-      const approvalReads = approvals.length ? await workflowApprovalReads($, approvals) : { checks: [] }
-      if (threads.length || approvalReads.checks.length) {
-        const second = await parallelCall($, 'work_side_gate_check', { maintenance_only:true, idle: !working, forks_running: forks, thread_reads: true, ...end,
-          ...(threads.length ? { threads_read: reads } : {}),
-          ...(approvalReads.checks.length ? { approvals_read: approvalReads.checks } : {}) })
-        workflowApprovalResults($, second?.approval_results)
-        // The gate answer is the second call's when it carried the thread reads;
-        // the workflow rows the router handed out stay the first call's.
-        value = { ...(threads.length ? second : first),
-          queued: Boolean(first?.queued || second?.queued),
-          gate_lane: threads.length ? second?.gate_lane : first?.gate_lane,
-          workflow_delegations: first?.workflow_delegations,
-          approval_results: second?.approval_results }
-      }
-      if (value?.queued) {
-        $.ui.log('Gate re-check queued for ' + (value.gates || []).length + ' blocked/waiting item(s)')
-        sideStatusDirty = true
-        void runSidePump($, identity).catch(() => {})
-      }
-      if (value?.host_due && hostPhaseReady && gateCheck === poll && poll.lifecycle === starts)
-        await gateHostRound($, identity, value, forks)
-      if (gateCheck === poll && poll.lifecycle === starts) await workflowRound($, identity, value)
-    } catch { /* An unknown host state skips this tick only. */
-    } finally {
-      poll.busy = false
-      if (!turnEnd && gateCheck === poll && poll.lifecycle === starts) poll.timer = $.clock.after(GATE_CHECK_TICK_MS, () => tick())
-    }
-  }
-  poll.run = tick
-  poll.timer = $.clock.after(GATE_CHECK_TICK_MS, () => tick())
-}
-
-// Approval workflow (spec 4.4.1, 6, 6.1). The approval re-check is part of the
-// gate tick's own batch (the tick above): the request messages it reads go back
-// with the tick's second gate-check call, next to the thread reads. After it,
-// this tail of the same tick (no loop of its own):
-// start any delegated proposal/review fork; tell main about the first item of
-// its workflow queue once (router claim), waking it only when idle.
-const workflowAgents = new Map()
-const workflowPending = new Set()
-// The tick's approval reads (one per awaiting_approval request message).
-async function workflowApprovalReads($, due) {
-  let read = null
-  try { read = await sideApprovalRead($, due) } catch { read = null /* read again next tick */ }
-  for (const row of read?.refused || [])
-    $.ui.log('Work workflow: approval request of ' + clipped(row.root_id, 40) + ' not checked (' + row.reason + ')', { to: 'debug' })
-  return { checks: Array.isArray(read?.checks) ? read.checks : [], reads: read?.reads || 0 }
-}
-function workflowApprovalResults($, results) {
-  let approved = false
-  for (const row of Array.isArray(results) ? results : []) {
-    if (!row?.applied) continue
-    $.ui.log('Work workflow: ' + clipped(row.root_id, 40) + ' ' + row.decision + ' (periodic check of the request message)')
-    approved = approved || row.decision === 'approved'
-  }
-  if (approved) void parallelPump($, 'workflow-approved').catch(() => {})
-}
-async function workflowRound($, identity, check) {
-  for (const row of (Array.isArray(check?.workflow_delegations) ? check.workflow_delegations : []).slice(0, 2))
-    await workflowDelegate($, identity, row)
-  await workflowNotice($, identity)
-}
+// Approval workflow (spec 6): main is told about the first item of its
+// workflow queue once (router claim), and woken only when idle.
 // Keys of main's workflow items this process woke an idle main for. A notice
 // appended while main was busy (no wake) gets one wake once main is idle; a
 // restart wakes once more for the item still waiting (spec 6: the item stays
@@ -1692,52 +1566,6 @@ async function workflowNotice($, identity) {
   } else if (!working) workflowWoken.add(next.key)
   return delivered
 }
-async function workflowDelegate($, identity, row) {
-  if (!row || typeof row.root_id !== 'string' || typeof row.prompt !== 'string' || !['proposal', 'review'].includes(row.role)) return
-  let spawned = null
-  const description = 'Work workflow ' + row.role + ' ' + row.root_id
-  workflowPending.add(description)
-  try {
-    spawned = await idleTrackedSpawn($, { subagentType: 'fork', description, prompt: row.prompt })
-  } catch { spawned = null } finally { workflowPending.delete(description) }
-  if (!spawned?.agentId) return
-  workflowAgents.set(spawned.agentId, { root_id: row.root_id, role: row.role, item_id: row.item_id || null,
-    lease_id: row.lease_id || null, identity })
-  try {
-    await parallelCall($, 'work_side_workflow_event', { delegated: { root_id: row.root_id, role: row.role, state: 'bound', agent_id: spawned.agentId } })
-  } catch {}
-  $.ui.log('Work workflow: ' + row.role + ' fork started for ' + row.root_id + ' on main\'s model')
-}
-function workflowAnswer(text) {
-  const raw = String(text || '')
-  const start = raw.indexOf('{'), end = raw.lastIndexOf('}')
-  if (start < 0 || end <= start) return null
-  try { return JSON.parse(raw.slice(start, end + 1)) } catch { return null }
-}
-async function workflowAgentComplete($, e) {
-  const row = workflowAgents.get(e.agentId)
-  workflowAgents.delete(e.agentId)
-  const answer = e.reason === 'answer' ? workflowAnswer(e.answer) : null
-  try {
-    if (!answer) throw new Error('the ' + row.role + ' fork returned no JSON answer')
-    if (row.role === 'proposal') {
-      await parallelCall($, 'work_side_workflow_event', { delegated: { root_id: row.root_id, role: 'proposal', state: 'answer',
-        agent_id: e.agentId, proposal: answer.proposal || answer } })
-    } else {
-      const { lease_id, decision, qa_verdicts, evidence_checked, rework, evidence } = answer
-      await mainParallelReview($, { lease_id: lease_id || row.lease_id, decision, qa_verdicts, evidence_checked, rework,
-        evidence: typeof evidence === 'string' && evidence ? evidence : 'review fork ' + e.agentId, workflow_review_fork: e.agentId })
-    }
-    $.ui.log('Work workflow: ' + row.role + ' fork for ' + row.root_id + ' submitted')
-  } catch (error) {
-    try {
-      await parallelCall($, 'work_side_workflow_event', { delegated: { root_id: row.root_id, role: row.role, state: 'failed',
-        agent_id: e.agentId, reason: clipped(String(error?.message || error), 300) } })
-    } catch {}
-    $.ui.log('Work workflow: ' + row.role + ' fork for ' + row.root_id + ' failed: ' + clipped(String(error?.message || error), 200))
-  }
-  void workflowNotice($, row.identity).catch(() => false)
-}
 function workflowLine(state) {
   const w = state?.workflow
   if (!w || typeof w !== 'object' || !w.counts || !Object.keys(w.counts).length) return ''
@@ -1745,10 +1573,6 @@ function workflowLine(state) {
   return 'workflow ' + Object.entries(w.counts).map(([key, count]) => key.replace(/_/g, ' ') + ' ' + count).join(', ')
     + (queue.length ? ' · main next: ' + clipped(queue[0].root_id, 40) + ' ' + clipped(queue[0].state, 30) : '')
 }
-// The host's own gate-check round (Stage 3, 2026-11-17). Re-pump first, so a
-// parked worker whose wait is cleared resumes and free slots fill; then read
-// the per-priority diagnosis and record it on the router. This periodic
-// round never sends a generic reminder to main; the main Stop owns that.
 // A host notice main reads in its conversation. `wake` (optional) also starts an
 // idle main with a prompt that holds none of the notice.
 async function hostNoticeToMain($, text, wakeKey, wake) {
@@ -1799,29 +1623,15 @@ async function parallelP0Outcomes($, state, gateMissing) {
   }
   return delivered ? lines.length : 0
 }
-async function gateHostRound($, identity, check, forks) {
-  const round = { forks_running: forks, repumped: false, attention: [], notified: false, discovery_requested: false, summary: '' }
-  const report = extra => parallelCall($, 'work_side_gate_check', { idle: !working, forks_running: forks, host_report: extra })
-  try { await parallelPump($, 'gate-check'); round.repumped = true } catch { /* recorded as not re-pumped */ }
-  let diagnosis = null
-  try { diagnosis = (await hostStatus($))?.priority_diagnosis || null } catch {}
-  round.attention = Array.isArray(diagnosis?.attention) ? diagnosis.attention.slice(0, 7) : []
-  round.summary = clipped(diagnosis?.summary || '', 300)
-  try { await report({ round }) } catch { /* the next interval records again */ }
-  const gateItems = Number.isInteger(check.gate_item_count) ? check.gate_item_count
-    : Array.isArray(check.gates) ? check.gates.length : 0
-  if (gateItems > 0)
-    $.ui.log('Work gate check (host round): ' + (round.repumped ? 're-pumped' : 'pump failed')
-      + (round.attention.length ? ' · attention ' + round.attention.join(',') : '')
-      + (check.host_only ? ' · side intake off' : ''))
-  return round
-}
 // Stage 3 (user requirement 2026-11-17): a periodic pump that also runs while
 // Work forks run. The event pumps (turn ends, reports, ledger events, the idle
 // refresh) can all stay quiet for minutes while forks work and main waits or
 // runs one long tool call, so a slot that a parked or finished lease freed
 // stayed empty. Once a minute the host pumps, with or without forks; a pass
-// already running is never stacked (parallelPumpRunning).
+// already running is never stacked (parallelPumpRunning). The same tick reads
+// the managed texts, reminds an idle main of results awaiting its review,
+// tells main about its workflow queue and starts an operator's gate checker
+// round.
 const PERIODIC_PUMP_MS = 60000
 let periodicPump = null
 function stopPeriodicPump() {
@@ -1839,6 +1649,12 @@ function startPeriodicPump($) {
     if (!enabled) { stopPeriodicPump(); return }
     try { if (!parallelPumpRunning) await parallelPump($, 'periodic') }
     catch { /* an unknown host state skips this tick only */ }
+    try {
+      await loadTexts($)
+      if (!working) remindPendingReviews($)
+      void workflowNotice($, await sessionId($)).catch(() => false)
+      await gateManualRound($)
+    } catch { /* each repeats on the next tick */ }
     finally {
       if (periodicPump === poll && poll.lifecycle === starts) {
         try { poll.timer = $.clock.after(PERIODIC_PUMP_MS, tick) } catch {}
@@ -2427,8 +2243,7 @@ function parallelItemLabel(r) {
 function ownedWorkNotification(e) {
   if (e.agentId !== undefined || e.origin?.kind === 'composer') return false
   const id = /^<task-notification>\s*<task-id>([^<]{1,300})<\/task-id>[\s\S]*<\/task-notification>$/.exec(String(e.text || '').trim())?.[1]
-  return Boolean(id && (ownedParallelAgents.has(id) || retiredParallelAgents.has(id) || parallelBound.has(id)
-    || workflowAgents.has(id)))
+  return Boolean(id && (ownedParallelAgents.has(id) || retiredParallelAgents.has(id) || parallelBound.has(id)))
 }
 // Durable main-review queue (work_parallel_finalization.py). The status
 // projection carries it as review = {version, pending:[...]}; parallel_reviews
@@ -3446,8 +3261,15 @@ function parallelLeaseBlocksTarget(state, target) {
 // The router also refuses them without the host token (model_side_tool_probe).
 const HOST_ONLY_SIDE_TOOLS = new Set(['work_side_wake', 'work_side_fail', 'work_side_fallback', 'work_side_renew',
   'work_side_ack', 'work_side_understanding', 'work_side_reply', 'work_side_claim', 'work_side_retry_reply',
-  'work_side_gate_check', 'work_side_workflow_event', 'work_side_discard_failed', 'work_side_texts',
+  'work_side_workflow_event', 'work_side_discard_failed', 'work_side_texts',
   'work_side_status'].map(tool => PREFIX + tool))
+// What main does with the gate checker: read its status and the instruction
+// inventory, store its instructions, read a round's report. Observations are
+// the host's and a round's manifest and findings are its actor's.
+const GATE_MAIN_OPERATIONS = new Set(['status', 'instruction-page', 'instructions', 'report-page'])
+// The gate checker actor's own round calls, which ciel-work-gate bridges with the
+// host credential ($.mcp.call from that plugin passes through this hook too).
+const GATE_ACTOR_OPERATIONS = new Set(['status', 'page', 'report', 'finish'])
 // Explicit main answer/recovery uses the same host send path as a cleared wait.
 const parkedRecoveryFlights = new Set()
 async function recoverParkedWorker($, args) {
@@ -3611,7 +3433,13 @@ async function parallelToolCall($, e, next) {
   if (next.origin?.plugin === 'ciel-work' && (e.tool === PREFIX+'send_message' || e.tool.startsWith(PREFIX+'work_side_'))) return next(e)
   if (HOST_ONLY_SIDE_TOOLS.has(e.tool))
     return {deny:e.tool.slice(PREFIX.length)+' is called only by the Ciel Work host itself. A person retries an uncertain delivery from the Side pane or the Work web UI; acknowledge side events with work_side_handoff.'}
-  const mainSide = ['work_side_handoff','work_side_review','work_parallel_item_review','work_side_investigation'].find(tool => e.tool === PREFIX+tool)
+  // E2E 2026-12-09: without this the actor's page/report/finish were refused as
+  // main's calls and no round could finish.
+  if (next.origin?.plugin === FORK_GATE_PLUGIN && e.tool === PREFIX+'work_side_gate_check'
+      && GATE_ACTOR_OPERATIONS.has(e.operation)) return next(e)
+  if (e.tool === PREFIX+'work_side_gate_check' && !GATE_MAIN_OPERATIONS.has(e.operation))
+    return {deny:'work_side_gate_check: main uses operation status, instruction-page, instructions or report-page; the Ciel Work host sends the observations and the gate checker actor reads and reports its round.'}
+  const mainSide = ['work_side_handoff','work_side_review','work_parallel_item_review','work_side_gate_check'].find(tool => e.tool === PREFIX+tool)
   if (e.tool === PREFIX+'work_parallel_event' && e.event === 'recover_parked_worker') {
     if (e.agentId !== undefined || next.origin?.plugin !== 'engine') return {deny:'Only main can recover a parked Work worker'}
     try { return {result:JSON.stringify(await recoverParkedWorker($, e))} }
@@ -4253,17 +4081,10 @@ async function parallelAgentSpawn($, e, next) {
   // Names and descriptions in the side namespace are host-reserved for every
   // origin. A spawn using one that sideSpawnInput did not authorize is denied
   // before the Work policy read, so parallel off or unavailable never passes it.
-  // The role prefixes of the gate checker and investigator are side names too.
+  // The gate checker's role prefix is a side name too.
   const sideNamed = /^side-intake-/.test(String(e.name || ''))
-    || /^Side (?:SSE|gate-check|investigation) /.test(String(e.description || ''))
+    || /^Side (?:SSE|gate-check) /.test(String(e.description || ''))
   if (sideNamed) return { deny:'Side SSE native fork authorization did not match its pending host record.' }
-  // Approval workflow planning forks (spec 6.1): only this module's own spawn,
-  // with the exact description workflowDelegate recorded, on main's model.
-  if (/^Work workflow /.test(String(e.description || ''))) {
-    if (next.origin?.plugin === 'ciel-work' && workflowPending.delete(e.description)
-        && e.parentAgentId === undefined && !e.name) return next(e)
-    return { deny:'Work workflow fork authorization did not match its pending host record.' }
-  }
   // A fresh engine agent (fork or a specialist such as Explore/Plan) is not
   // a Work-board dispatch. Preserve native permissions and reserved names.
   if (next.origin?.plugin === 'engine' && e.parentAgentId === undefined
@@ -4364,12 +4185,11 @@ async function parallelAgentSpawn($, e, next) {
         }
       }
       let started
-      idleForkEpoch++; idleForkStarting++
-      try { started = await next(e) }
+      try { started = await gateTrackedSpawn($, () => next(e)) }
       catch (error) {
         if (held?.attempt) await recoveryUncertainThenRetry($, held.attempt)
         throw error
-      } finally { idleForkStarting--; idleForkEpoch++ }
+      }
       if (started?.agentId) {
         if (held?.attempt) await recoveryComplete($, held.attempt, 'sent')
         ownParallelAgent(started.agentId)
@@ -4409,10 +4229,7 @@ async function parallelAgentSpawn($, e, next) {
     // Reservation precedes native launch. If the host proves the launch itself
     // was denied, release only this still-unbound reservation; the Work item
     // remains queued rather than consuming a slot or being deleted.
-    idleForkEpoch++; idleForkStarting++
-    let started
-    try { started = await next(dispatch) }
-    finally { idleForkStarting--; idleForkEpoch++ }
+    const started = await gateTrackedSpawn($, () => next(dispatch))
     if (started?.deny) {
       rememberParallelFailure('native-spawn', started.deny)
       try {
@@ -4464,7 +4281,7 @@ let nativeTimer = null
 let lastNativeConfirmed = null
 async function parallelObserveNative($, observedAgents = null) {
   const lifecycle = starts
-  const observationForkEpoch = idleForkEpoch
+  const observationForkEpoch = gateForkEpoch
   const identity = await sessionId($)
   if (nativeObserving?.lifecycle === lifecycle && nativeObserving.identity === identity) return null
   const flight = { lifecycle, identity }
@@ -4475,7 +4292,7 @@ async function parallelObserveNative($, observedAgents = null) {
     const open = Object.values(state.leases || {}).filter(r => NATIVE_OPEN.has(r.state))
     const agents = Array.isArray(observedAgents) ? observedAgents : await listNativeAgents($)
     if (lifecycle !== starts || await sessionId($) !== identity
-        || observationForkEpoch !== idleForkEpoch) return null
+        || observationForkEpoch !== gateForkEpoch) return null
     const rows = []
     let complete = true
     for (const lease of open) {
@@ -4543,7 +4360,7 @@ function scheduleNativeObservation($, expectedIdentity = null) {
 }
 function sideOwned(row) {
   return row?.type === 'ciel-work:side-intake' || row?.type === 'ciel-work:side-fresh'
-    || row?.type === 'ciel-work:gate-checker-fresh' || row?.type === 'ciel-work:investigator-fresh'
+    || row?.type === 'ciel-work:gate-checker-fresh'
     || /^side-intake-/.test(String(row?.name || ''))
 }
 async function parallelHydrate($) {
@@ -6193,9 +6010,6 @@ async function workStop($, e, next) {
   // Fill only after every stale lifecycle/session guard has passed. A Stop from
   // an ended or superseded turn must never start a native fork.
   try { await parallelPump($, 'classic.Stop') } catch {}
-  // Main's turn ended: the side checks for released blocks, approvals and
-  // missed work and tidies the queue. It never holds or messages main.
-  if (gateCheck?.identity === identity && typeof gateCheck.run === 'function') void gateCheck.run(true).catch(() => {})
   remindPendingReviews($)
   // A pending main review still holds Stop even when the post-pump reread
   // misses its bounded deadline. The pump just projected the durable review
@@ -6432,7 +6246,7 @@ export function register(on) {
       argumentHint: 'on|off|status|{"event_key":"source:id","text":"request"}', immediate: true })
     await $.command.register({ name: 'work-mode', description: 'Work mode: summary, help, keyboard inspector, tree, raw status, discard failed side receipts',
       argumentHint: '[help|view|tree|status|settings [key=value]|discard-failed [category]|recover-review <lease_id>]', immediate: true })
-    cancelIdleReminder(); idleReminderSubmission = null
+    gateActivity()
     resetWorkMcpRecovery()
     const ticket = ++starts
     // A released wait resumes its parked worker from the host first (Stage 3);
@@ -6444,11 +6258,9 @@ export function register(on) {
     compactEpoch++; compacts.clear(); continuationSession = null
     continuationVersion = null; unchangedContinuations = 0
     stopIdleRefresh(); clearNativePlanPaths(); interactive = e.isInteractive
-    hostPhaseReady = false
     let identity = null
     try { identity = await sessionId($) } catch { /* Unknown identity: the slow phase reads it again. */ }
-    // The gate check is armed before any slow work, so a long start never delays it.
-    if (e.isInteractive && identity) { void loadTexts($); scheduleGateCheck($, identity) }
+    if (e.isInteractive && identity) void loadTexts($)
     void sessionStartHost($, ticket, e.isInteractive === true, identity).catch(() => {})
     return next(e)
   })
@@ -6472,15 +6284,14 @@ export function register(on) {
   })
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
-      idleReminderTurn = idleReminderSubmission?.text === e.text ? mainTurnEpoch + 1 : null
-      cancelIdleReminder()
-      void parallelCall($, 'work_side_gate_check', {
-        unified:true,operation:'poll',idle:false,forks_running:0,forks:null,
-        activity_epoch:String(idleInputEpoch),fork_epoch:String(idleForkEpoch),
-      }).catch(() => {})
-    } else if (parallelBound.has(e.agentId) || ownedParallelAgents.has(e.agentId) || workflowAgents.has(e.agentId)) idleForkEpoch++
+      gateActivity()
+      void gateObserve($, false, null).catch(() => {})
+    } else if (parallelBound.has(e.agentId) || ownedParallelAgents.has(e.agentId)) {
+      gateForkEpoch++
+      cancelGateTimer()
+      void gateObserve($, !working, [{ status:'running' }]).catch(() => {})
+    }
     if (e.agentId === undefined) { mainTurnId = e.turnId ?? null; mainStepIndex = -1; sidePromptTurnStart(); await sideMainTurnStart($, e.text) }
-    // The gate check keeps running through main's turn (KOBE hotfix 2026-11-18).
     if (e.agentId === undefined) { working = true; stopIdleRefresh(); generation++; mainTurnEpoch++; if (cached?.side_intake_enabled || cached?.enabled === false) pollBusySideReceipts($, await sessionId($), mainTurnEpoch) }
     return next(e)
   })
@@ -6523,10 +6334,6 @@ export function register(on) {
       for (const [key, waiting] of [...stopWakeWaiting]) if (!waiting.proven) stopWakeWaiting.delete(key)
       mainTurnId = null; mainStepIndex = -1
     }
-    if (e.agentId !== undefined && workflowAgents.has(e.agentId)) {
-      try { await workflowAgentComplete($, e) } catch {}
-      return next(e)
-    }
     if (!await completeSide($, e)) return parallelTurnComplete($, e, next)
     // completeSide has committed the decision; a P0 it activated (side_intake_mcp)
     // takes the pump's P0 lane here, past pause, approval and capacity.
@@ -6540,7 +6347,7 @@ export function register(on) {
   on('session.compact', async ($, e, next) => {
     // A child's transcript and a speculative summary do not replace main history.
     if (e.agentId !== undefined || e.trigger === 'precompute') return next(e)
-    cancelIdleReminder()
+    gateActivity()
     const compact = { lifecycle: starts, identity: null }
     compacts.add(compact); compactEpoch++
     try {
@@ -6578,9 +6385,7 @@ export function register(on) {
     return next(e)
   })
   on('prompt.submit', async ($, e, next) => {
-    if (e.agentId === undefined && !e.isMeta && e.origin?.kind !== 'plugin') cancelIdleReminder()
-    if (idleReminderSubmission?.text === e.text && e.origin?.kind === 'plugin' && !idleReminderSubmission.current())
-      return {drop:'Work idle interval is no longer current'}
+    if (e.agentId === undefined && !e.isMeta && e.origin?.kind !== 'plugin') gateActivity()
     // A person's own input ends Claude Code's Stop hold on plugin spawns.
     sidePersonInput(e)
     if (await sideReceiptReady($, e)) return {drop:'Ciel side receipt claimed outside main conversation'}
@@ -6716,9 +6521,8 @@ export function register(on) {
   on('tool.check', async ($, e, next) => parallelToolCheck($, e, next))
   on('session.end', async ($, e, next) => {
     resetWorkMcpRecovery()
-    cancelIdleReminder(); idleReminderSubmission = null
-    stopIdleRefresh(); stopGateCheck(); paneRecovery = null; interactive = false; working = false; clearNativePlanPaths(); starts++
-    hostPhaseReady = false
+    gateActivity()
+    stopIdleRefresh(); paneRecovery = null; interactive = false; working = false; clearNativePlanPaths(); starts++
     resetParallelHostState()
     generation++; cached = null; cachedSession = null; hinted = ''; continuationVersion = null; unchangedContinuations = 0
     stopNoticeKey = ''; compactEpoch++; compacts.clear(); continuationSession = null
@@ -6731,8 +6535,7 @@ export function register(on) {
     const agent = e.props
     const side = sideActors(cachedSession).find(row => row.id === agent.id)
     if (side) {
-      const role = side.source_kind === 'gate_check' ? 'gate-checker'
-        : side.source_kind === 'turn_investigation' ? 'investigator' : 'side'
+      const role = side.source_kind === 'gate_check' ? 'gate-checker' : 'side'
       return next({ ...e, props: { ...agent, body: role + ' [' + side.receipt_id.slice(0,12) + '] - ' + (agent.label || '') } })
     }
     const lease = Object.values(observatoryParallel?.leases || {}).find(row => row.host_id === agent.id)

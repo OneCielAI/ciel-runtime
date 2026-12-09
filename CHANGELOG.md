@@ -31,6 +31,51 @@ capability, followed by the complete commit ledger merged into each release.
   One router serves main, its forks and compaction, and their reasoning was
   attached to main's newest messages in arrival order.
 
+### Work gate checker: one checker, started by main's turn end
+
+- The gate checker is now the only blocker check. It is considered when main's
+  turn ends, or when a Work fork's turn ends while main is idle. It runs only
+  when all of these hold: no native Work fork is running,
+  at least one item is waiting or blocked, and nothing has happened for the
+  interval (`work_gate_check_minutes`, default 10). It then asks main once for
+  blocker-check instructions. A side actor on the side actor model investigates
+  every waiting and blocked item read-only and reports to main. With nothing left
+  to do, main asks for `compact_session`. Session start and elapsed time alone
+  start nothing; a person's input, a new main turn or a fork start cancels the
+  pending check.
+- After a round in which no fork ran and no wait was released, the checker runs
+  again one interval later with the same instructions.
+- Each item in a round's list that sits under a goal carries the goal's id, title,
+  priority and refs (its source thread), as the rows of the removed rounds did. A
+  pending item with only a `release_hint` is not a waiting item: Work dispatch
+  starts a fork for it.
+- `work_gate_check_enabled` turns automatic rounds on and off, separately from SSE
+  side intake. An operator run (`work_gate_check_run` from the web console, REST,
+  `ciel-runtimectl` or the menu) works either way. It needs a prompt or main's
+  stored instructions, and a running session picks it up at its next 60-second
+  pump tick.
+- Removed:
+  - the mod's 60-second gate host round, including its re-pump, dispatch
+    diagnosis notice and discovery request;
+  - the periodic approval re-check, since the approval SSE event carries the
+    approval;
+  - the delegation to a main-model fork (`work_workflow_delegate_pending` and
+    `work_workflow_delegate_minutes`);
+  - the older automatic investigation rounds and their Walkie thread cursor;
+  - the turn-end investigator (`work_side_investigation`,
+    `work_turn_investigation_scopes`);
+  - the stall, silent and parked-fork notices that only those rounds produced.
+
+  `work_workflow_main_delegates` (main plans and reviews, forks execute) is
+  unchanged.
+- `work_side_gate_check(operation=status)` now always returns `version` and
+  `instruction_epoch`. Before, `instruction_epoch` was missing until it first
+  advanced, so main could not store its first instructions as the instruction text
+  directs. The store was refused with "gate instructions require integer epoch".
+- The mod now receives main's instruction request text (`gate_idle_instructions`)
+  from `work_side_texts`. Before, it was never sent, so an edited text did not
+  reach the mod.
+
 ### Beta: side actors cannot edit the Work board, and their gates keep decisions
 
 - A side actor (SSE event processor) no longer changes the Work board itself. Its

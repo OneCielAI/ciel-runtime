@@ -1,4 +1,4 @@
-"""Unified idle checker policy boundaries without any live runtime state."""
+"""Gate checker policy boundaries without any live runtime state."""
 import unittest
 
 from ciel_runtime_support.work_gate_policy import due, observe, waiting_items
@@ -18,10 +18,14 @@ class GatePolicyTests(unittest.TestCase):
     def test_idle_boundary_and_same_interval_repeat(self):
         state = self.observation()
         state['instructions'] = {'epoch': 0, 'text': 'Look up current sources'}
-        self.assertEqual('not_idle_long_enough', due(state, now=599, main_idle=True, forks=[])['state'])
+        early = due(state, now=599, main_idle=True, forks=[])
+        self.assertEqual(('not_idle_long_enough', 2), (early['state'], early['due_in']))
         self.assertEqual('ready', due(state, now=600, main_idle=True, forks=[])['state'])
+        # User 2026-12-09: nothing released and no fork ran, so the same
+        # instructions run again one interval after the last round.
         state['last_trigger_at'] = 600
-        self.assertEqual('not_due', due(state, now=1199, main_idle=True, forks=[])['state'])
+        repeat = due(state, now=1199, main_idle=True, forks=[])
+        self.assertEqual(('not_due', 2), (repeat['state'], repeat['due_in']))
         self.assertEqual('ready', due(state, now=1200, main_idle=True, forks=[])['state'])
 
     def test_unknown_or_live_forks_never_trigger(self):
@@ -62,8 +66,21 @@ class GatePolicyTests(unittest.TestCase):
         board['nodes'][0]['note'] = 'Progress changed'
         same = observe(state, board, now=1799, activity_epoch='a', fork_epoch='f', main_idle=True, forks=[])
         self.assertEqual(0, same['inventory']['w']['since'])
-        self.assertEqual(['idle'], due(same, now=1799, main_idle=True, forks=[])['reasons'])
-        self.assertEqual(['idle', 'aged_wait'], due(same, now=1800, main_idle=True, forks=[])['reasons'])
+        self.assertEqual(0, same.get('instruction_epoch', 0))
+
+    def test_no_waiting_item_means_no_round_and_no_instruction_request(self):
+        # User 2026-12-08: nothing waits or is blocked, so there is nothing to check.
+        state = observe({}, {'nodes': [{'id': 'r', 'status': 'todo'}]}, now=0, activity_epoch='a',
+                        fork_epoch='f', main_idle=True, forks=[])
+        self.assertEqual('no_waiting_items', due(state, now=3600, main_idle=True, forks=[])['state'])
+
+    def test_a_long_wait_alone_is_no_trigger(self):
+        # User 2026-12-09: the 30-minute aged-wait trigger is removed.
+        state = self.observation()
+        state['instructions'] = {'epoch': 0, 'text': 'Investigate'}
+        state['last_trigger_at'] = 5000
+        self.assertEqual('not_due', due(state, now=5000 + 599, main_idle=True, forks=[])['state'])
+        self.assertNotIn('reasons', due(state, now=5600, main_idle=True, forks=[]))
 
     def test_activity_and_fork_changes_restart_idle_window(self):
         state = self.observation()

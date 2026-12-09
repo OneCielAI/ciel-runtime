@@ -15,10 +15,9 @@ const event=(ch,priority)=>({receipt_id:ch.repeat(64),generation:('2'+ch).repeat
 // The router keeps an unspawned claim: its lease lapses and the same host gets it back.
 const queue=[event('a','P3'),event('b','P1'),event('c','P0')]
 if(scenario==='labels') {
- queue[0].route={source_kind:'turn_investigation'}
- queue[0].event_key='investigation:fixture'
  queue[1].route={source_kind:'external_event'}
- queue[2].route={source_kind:'gate_check',unified:true,round_id:'fixture-round'}
+ queue[2].route={source_kind:'gate_check',round_id:'fixture-round'}
+ queue[2].event_key='gate-check:round:fixture-round'
 }
 const calls=[],spawns=[],timers=[],logs=[]
 const hostStore=new Map()

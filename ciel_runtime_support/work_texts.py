@@ -172,18 +172,6 @@ TEXTS: dict[str, str] = {
         "{lines}\n"
         "Resume a worker with SendMessage only if its work is still wanted; the answer and its source are quoted. "
         "This grants no approval."),
-    # Forks waiting for hours on a condition the side re-checked and found still
-    # unmet, or running forks whose transcript stopped growing (user 2026-11-24);
-    # {lines} lists each fork, told once per wait or silence.
-    'mod_stall_notice': (
-        "Ciel side: stalled Work fork{plural} (event {event}). The side re-checked {them} and the stall still holds:\n"
-        "{lines}\n"
-        "Decide or act on what each needs; a person may have to be asked. The side reports each stall once. "
-        "This grants no execution approval."),
-    # One silent running fork in mod_stall_notice's {lines} (the router's re-read:
-    # {since} is its last transcript record, {last} that record's kind).
-    'mod_stall_silent': (
-        " is running with its slot held, but its transcript has not grown since {since} (last record: {last})"),
     'mod_fork_api_blocked': (
         "Work 포크 응답 장애: item={item}, lease={lease}, agent={agent}. HTTP={status}, 분류={reason}, "
         "오류시각={at}, 마지막 정상진행={progress}, 상태={retry}. 포크가 응답하지 못하므로 보고를 기다리기만 하지 마십시오. "

@@ -52,8 +52,10 @@ class ModRegistryTests(unittest.TestCase):
         self.assertIn("'work_side_workflow_event'", register[start:register.index('.map(', start)])
         from ciel_runtime_support.work_mode_launch import WORK_TOOL_NAMES
         for name in ('work_side_workflow_event', 'work_proposal_submit', 'work_approval_requested',
-                     'work_proposal_status', 'work_workflow_resolve', 'work_workflow_delegate'):
+                     'work_proposal_status', 'work_workflow_resolve'):
             self.assertIn(name, WORK_TOOL_NAMES)
+        # The delegation tool was deleted with the delegation feature (user 2026-12-09).
+        self.assertNotIn('work_workflow_delegate', WORK_TOOL_NAMES)
         for test in ('work.test.ts', 'workflow.test.ts'):
             text = (ROOT / 'ciel_runtime_support/claude_mods/ciel-work/tests' / test).read_text(encoding='utf-8')
             replies = text[text.index('const HOST_REPLIES'):text.index('\n}\n', text.index('const HOST_REPLIES'))]

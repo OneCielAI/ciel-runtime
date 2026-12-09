@@ -14,14 +14,12 @@ class GateSettingsAliasTests(unittest.TestCase):
 
     def test_alias_write_migrates_and_preserves_disable(self):
         config = {'work_idle_reminder_minutes': 5,
-                  'work_gate_check': {'enabled': False},
-                  'work_turn_investigation': {'enabled_scopes': []}}
+                  'work_gate_check': {'enabled': False}}
         saved = []
         _set(config, 'work_idle_reminder_minutes', '12', lambda value: saved.append(value.copy()))
         self.assertNotIn('work_idle_reminder_minutes', config)
         self.assertEqual(12, minutes(config))
         self.assertFalse(config['work_gate_check']['enabled'])
-        self.assertEqual([], config['work_turn_investigation']['enabled_scopes'])
         self.assertEqual(1, len(saved))
 
     def test_reset_does_not_restore_obsolete_alias(self):

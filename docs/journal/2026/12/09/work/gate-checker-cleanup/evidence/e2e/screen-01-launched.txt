@@ -1,0 +1,10 @@
+Ciel Runtime startup: router_start completed in 7.2s.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────Accessingworkspace:C:\Users\djlov\AppData\Local\Temp\gate-checker-e2e-q2cxvcls\workspaceQuicksafetycheck:Isthisaprojectyoucreatedoroneyoutrust?(Likeyourowncode,awell-knownopensourceproject,orworkfromyourteam).Ifnot,takeamomenttoreviewwhat'sinthisfolderfirst.ClaudeCode'llbeabletoread,edit,andexecutefileshere.Security guide❯No,exitYes,ItrustthisfolderEntertoconfirm·Esctocancel
+ ▐▛███▛█   Claude Code v2.1.340
+▝▜██████▀  ciel-runtime-cielairouter-stub-model · API Usage Billing
+ ▝▝   ▝▝   ~\AppData\Local\Temp\gate-checker-e2e-q2cxvcls\workspace
+● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agentsw:Workunavailable[+][-]work: unavailable    ▝▝▝▝    ▝▝▝▝    ▝▝▗▟▄
+ ▘▝▝ ▐
+▝▀0/0 no goal   work: plan 0/0∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)

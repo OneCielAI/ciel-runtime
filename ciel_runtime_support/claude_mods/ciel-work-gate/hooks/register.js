@@ -11,7 +11,7 @@
 //
 // Scope (lead ruling G2): ciel-work forks only. A ciel-work fork whose spawn
 // has the exact side-actor shape (no name, subagentType fork, description
-// "Side SSE|gate-check|investigation <12 hex>") is left alone; every other ciel-work fork is a Work
+// "Side SSE|gate-check <12 hex>") is left alone; every other ciel-work fork is a Work
 // fork, including one whose name matches no Work pattern. Main, the user's
 // own subagents and forks main's model dispatched (no spawnedBy) are never
 // touched.
@@ -29,12 +29,11 @@ const OWNER = 'ciel-work'
 const PREFIX = 'mcp__ciel-runtime-router__'
 // " main-model": ciel-work's retry of an event after the side model failed; it
 // runs on main's own model (forkModel), never the side slot's.
-// ciel-work names the actor after its role (2026-12-05): gate checker and turn
-// investigator events carry their own prefix and run on the side-fork model slot
+// ciel-work names the actor after its role (2026-12-05): gate checker rounds
+// carry their own prefix and run on the side-fork model slot
 // (work_side_intake_model), like the SSE side actor. A retry after that model
-// failed is marked " main-model" and keeps main's model. The SSE prefix stays
-// accepted so an actor spawned by an earlier build is still classified.
-const SIDE_DESCRIPTION = /^Side (?:SSE|gate-check|investigation) [0-9a-f]{12}( main-model)?$/
+// failed is marked " main-model" and keeps main's model.
+const SIDE_DESCRIPTION = /^Side (?:SSE|gate-check) [0-9a-f]{12}( main-model)?$/
 // The names ciel-work gives Work forks: work_parallel_run's key (register.js
 // WORK_FORK_NAME), the pump's auto-fill key 'work-auto-<time>-<random>'
 // (parallelPump), and reworkForkLeaseId's 'work-rework-<lease>-a<N>'.
@@ -99,10 +98,9 @@ function spawnShape(e) {
 // empty conversation with main's system prompt (side-intake.js FRESH_SIDE_TYPE).
 const FRESH_SIDE_TYPE = 'ciel-work:side-fresh'
 const FRESH_CHECKER_TYPE = 'ciel-work:gate-checker-fresh'
-const FRESH_INVESTIGATOR_TYPE = 'ciel-work:investigator-fresh'
 function sideShape(shape) {
   return shape.name === null && (shape.subagentType === 'fork' || shape.subagentType === FRESH_SIDE_TYPE
-      || shape.subagentType === FRESH_CHECKER_TYPE || shape.subagentType === FRESH_INVESTIGATOR_TYPE)
+      || shape.subagentType === FRESH_CHECKER_TYPE)
     && SIDE_DESCRIPTION.test(shape.description)
 }
 // { kind: 'main' | 'other' | 'side' | 'work' | 'unclassified', name, recognized, cwd }
@@ -121,7 +119,7 @@ async function classify($, agentId) {
   }
   // agent.list is the authority for rules 1-2; the spawn record covers a fork
   // not yet (or no longer) listed.
-  const owned = row ? row.spawnedBy === OWNER && (row.type === 'fork' || row.type === FRESH_SIDE_TYPE || row.type === FRESH_CHECKER_TYPE || row.type === FRESH_INVESTIGATOR_TYPE) : spawn !== null
+  const owned = row ? row.spawnedBy === OWNER && (row.type === 'fork' || row.type === FRESH_SIDE_TYPE || row.type === FRESH_CHECKER_TYPE) : spawn !== null
   if (!owned) return { kind: 'other' }
   const shape = spawn || { name: typeof row.name === 'string' && row.name ? row.name : null,
     subagentType: row.type, description: typeof row.description === 'string' ? row.description : '', cwd: null }
@@ -491,12 +489,13 @@ export function register(on) {
     // own hooks never run in forks it spawned, so the read carried no session
     // and was refused; the gate names main's conversation here and drops any
     // model-supplied identity or host field. A list read shows every goal.
-    if (e.tool === PREFIX + 'work_side_investigation' && e.unified === true
-        && ['status','page','report','finish'].includes(e.operation)) {
+    // The gate checker actor reads its round and stores its findings the same
+    // way (work_side_gate_check status, page, report, finish).
+    if (e.tool === PREFIX + 'work_side_gate_check' && ['status','page','report','finish'].includes(e.operation)) {
       const fork = await classify($, e.agentId)
       if (fork.kind === 'side') {
         const {tool,tool_use_id,agentId,session_id,_host,...args} = e
-        try { return {result:JSON.stringify(await routerJson($, 'work_side_investigation', args))} }
+        try { return {result:JSON.stringify(await routerJson($, 'work_side_gate_check', args))} }
         catch (error) { return {deny:String(error?.message || error)} }
       }
     }

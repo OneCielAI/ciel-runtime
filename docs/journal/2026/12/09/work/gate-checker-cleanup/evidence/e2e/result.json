@@ -1,0 +1,713 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\gate-checker-e2e-q2cxvcls",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry",
+  "router_port": 59531,
+  "upstream_port": 59530,
+  "session_id": "claude:3275cba8-8e0f-41f0-9faa-e02be2b1eaa2",
+  "workspace_state": "C:\\Users\\djlov\\AppData\\Local\\Temp\\gate-checker-e2e-q2cxvcls\\tmp\\cfg",
+  "gate_timeline": [
+    {
+      "t": 15.1,
+      "idle_since": null,
+      "instruction_epoch": 0,
+      "instructions_requested": null,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 0
+    },
+    {
+      "t": 91.5,
+      "idle_since": null,
+      "instruction_epoch": 0,
+      "instructions_requested": null,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 1
+    },
+    {
+      "t": 92.8,
+      "idle_since": 1796783700.6504474,
+      "instruction_epoch": 0,
+      "instructions_requested": null,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 2
+    },
+    {
+      "t": 153.9,
+      "idle_since": null,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 4
+    },
+    {
+      "t": 156.2,
+      "idle_since": null,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 5
+    },
+    {
+      "t": 156.4,
+      "idle_since": 1796783764.2374392,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 6
+    },
+    {
+      "t": 217.5,
+      "idle_since": 1796783764.2374392,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796783825.262814,
+      "manual": false,
+      "report_round_id": "ad15a09d338d450a9eff7054c5742973",
+      "round_id": "ad15a09d338d450a9eff7054c5742973",
+      "version": 7
+    },
+    {
+      "t": 217.8,
+      "idle_since": 1796783764.2374392,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796783825.262814,
+      "manual": false,
+      "report_round_id": "ad15a09d338d450a9eff7054c5742973",
+      "round_id": "ad15a09d338d450a9eff7054c5742973",
+      "version": 8
+    },
+    {
+      "t": 218.0,
+      "idle_since": 1796783764.2374392,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796783825.262814,
+      "manual": false,
+      "report_round_id": "ad15a09d338d450a9eff7054c5742973",
+      "round_id": null,
+      "version": 9
+    },
+    {
+      "t": 218.3,
+      "idle_since": null,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796783825.262814,
+      "manual": false,
+      "report_round_id": "ad15a09d338d450a9eff7054c5742973",
+      "round_id": null,
+      "version": 10
+    },
+    {
+      "t": 221.6,
+      "idle_since": 1796783829.3783908,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796783825.262814,
+      "manual": false,
+      "report_round_id": "ad15a09d338d450a9eff7054c5742973",
+      "round_id": null,
+      "version": 11
+    },
+    {
+      "t": 282.7,
+      "idle_since": 1796783829.3783908,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796783890.4025369,
+      "manual": false,
+      "report_round_id": "44187eaeda9a4c8eb878d52c0cb8adb6",
+      "round_id": "44187eaeda9a4c8eb878d52c0cb8adb6",
+      "version": 12
+    },
+    {
+      "t": 282.9,
+      "idle_since": 1796783829.3783908,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796783890.4025369,
+      "manual": false,
+      "report_round_id": "44187eaeda9a4c8eb878d52c0cb8adb6",
+      "round_id": null,
+      "version": 14
+    },
+    {
+      "t": 283.2,
+      "idle_since": null,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796783890.4025369,
+      "manual": false,
+      "report_round_id": "44187eaeda9a4c8eb878d52c0cb8adb6",
+      "round_id": null,
+      "version": 15
+    },
+    {
+      "t": 283.4,
+      "idle_since": 1796783891.3095758,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796783890.4025369,
+      "manual": false,
+      "report_round_id": "44187eaeda9a4c8eb878d52c0cb8adb6",
+      "round_id": null,
+      "version": 16
+    },
+    {
+      "t": 306.1,
+      "idle_since": 1796783891.3095758,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796783890.4025369,
+      "manual": true,
+      "report_round_id": "930ae809db614b14a696465324c1575d",
+      "round_id": "930ae809db614b14a696465324c1575d",
+      "version": 17
+    },
+    {
+      "t": 306.8,
+      "idle_since": 1796783891.3095758,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796783890.4025369,
+      "manual": true,
+      "report_round_id": "930ae809db614b14a696465324c1575d",
+      "round_id": "930ae809db614b14a696465324c1575d",
+      "version": 18
+    },
+    {
+      "t": 307.1,
+      "idle_since": 1796783891.3095758,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796783890.4025369,
+      "manual": true,
+      "report_round_id": "930ae809db614b14a696465324c1575d",
+      "round_id": null,
+      "version": 19
+    },
+    {
+      "t": 307.3,
+      "idle_since": null,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796783890.4025369,
+      "manual": true,
+      "report_round_id": "930ae809db614b14a696465324c1575d",
+      "round_id": null,
+      "version": 20
+    },
+    {
+      "t": 308.6,
+      "idle_since": 1796783916.327526,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796783890.4025369,
+      "manual": true,
+      "report_round_id": "930ae809db614b14a696465324c1575d",
+      "round_id": null,
+      "version": 21
+    }
+  ],
+  "before_any_turn_end": {
+    "version": 0,
+    "instruction_epoch": 0,
+    "round_id": null,
+    "report_round_id": null,
+    "manual": false,
+    "total": 0,
+    "reported": 0,
+    "instruction_total": 0,
+    "instructions_requested": null
+  },
+  "instruction_request_status": {
+    "idle_since": null,
+    "version": 4,
+    "instruction_epoch": 0,
+    "round_id": null,
+    "report_round_id": null,
+    "manual": false,
+    "total": 0,
+    "reported": 0,
+    "instruction_total": 2,
+    "instructions_requested": 0
+  },
+  "round1_report": {
+    "round_id": "ad15a09d338d450a9eff7054c5742973",
+    "entries": [
+      {
+        "item_id": "n2",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\""
+      },
+      {
+        "item_id": "n3",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\""
+      }
+    ],
+    "next_offset": null,
+    "total": 2,
+    "cancelled": false,
+    "finished": true
+  },
+  "round2_report": {
+    "round_id": "44187eaeda9a4c8eb878d52c0cb8adb6",
+    "entries": [
+      {
+        "item_id": "n2",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\""
+      },
+      {
+        "item_id": "n3",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\""
+      }
+    ],
+    "next_offset": null,
+    "total": 2,
+    "cancelled": false,
+    "finished": true
+  },
+  "round2_same_epoch": true,
+  "instruction_requests": 1,
+  "operator_round": {
+    "round_id": "930ae809db614b14a696465324c1575d",
+    "manual": true,
+    "report": {
+      "round_id": "930ae809db614b14a696465324c1575d",
+      "entries": [
+        {
+          "item_id": "n2",
+          "finding": "unmet: fixture.txt has no CI result",
+          "evidence": "fixture.txt:1 \"gate checker fixture\""
+        },
+        {
+          "item_id": "n3",
+          "finding": "unmet: fixture.txt has no CI result",
+          "evidence": "fixture.txt:1 \"gate checker fixture\""
+        }
+      ],
+      "next_offset": null,
+      "total": 2,
+      "cancelled": false,
+      "finished": true
+    }
+  },
+  "side_receipts": [],
+  "ok": true,
+  "events": [
+    {
+      "t": 10.1,
+      "kind": "launched",
+      "session_id": "claude:3275cba8-8e0f-41f0-9faa-e02be2b1eaa2"
+    },
+    {
+      "t": 15.1,
+      "kind": "seeded",
+      "items": [
+        "n2 pending + waiting_on",
+        "n3 blocked"
+      ]
+    },
+    {
+      "t": 15.2,
+      "kind": "setting",
+      "key": "work_gate_check_minutes",
+      "value": "1",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 15.3,
+      "kind": "setting",
+      "key": "work_gate_check_enabled",
+      "value": "on",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 90.3,
+      "kind": "no_turn_end_status",
+      "status": {
+        "version": 0,
+        "instruction_epoch": 0,
+        "round_id": null,
+        "report_round_id": null,
+        "manual": false,
+        "total": 0,
+        "reported": 0,
+        "instruction_total": 0,
+        "instructions_requested": null
+      }
+    },
+    {
+      "t": 91.5,
+      "kind": "main_person_turn"
+    },
+    {
+      "t": 92.3,
+      "kind": "reached",
+      "label": "main person turn answered"
+    },
+    {
+      "t": 154.4,
+      "kind": "reached",
+      "label": "instruction request"
+    },
+    {
+      "t": 154.9,
+      "kind": "main_instruction_request",
+      "has_gate_tool": true,
+      "excerpt": "text\n<system-reminder>\nNote from the ciel-work plugin, not from the user:\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i"
+    },
+    {
+      "t": 156.0,
+      "kind": "main_status_read",
+      "status": {
+        "version": 4,
+        "instruction_epoch": 0,
+        "instructions_requested": 0
+      }
+    },
+    {
+      "t": 156.1,
+      "kind": "main_instructions_stored",
+      "result": {
+        "stored": true,
+        "instruction_epoch": 0,
+        "version": 5
+      }
+    },
+    {
+      "t": 156.4,
+      "kind": "reached",
+      "label": "instructions stored"
+    },
+    {
+      "t": 217.5,
+      "kind": "reached",
+      "label": "round 1 queued"
+    },
+    {
+      "t": 217.5,
+      "kind": "round",
+      "n": 1,
+      "round_id": "ad15a09d338d450a9eff7054c5742973",
+      "status": {
+        "instructions": {
+          "epoch": 0,
+          "text": "Fixture: for each item read fixture.txt and its release_hint lookup; report met/unmet with the line."
+        },
+        "idle_since": 1796783764.2374392,
+        "last_trigger_at": 1796783825.262814,
+        "version": 7,
+        "instruction_epoch": 0,
+        "round_id": "ad15a09d338d450a9eff7054c5742973",
+        "report_round_id": "ad15a09d338d450a9eff7054c5742973",
+        "manual": false,
+        "total": 2,
+        "reported": 0,
+        "instruction_total": 2,
+        "instructions_requested": 0
+      }
+    },
+    {
+      "t": 217.6,
+      "kind": "actor_page",
+      "round_id": "ad15a09d338d450a9eff7054c5742973",
+      "tool": "mcp__ciel-runtime-router__work_side_gate_check"
+    },
+    {
+      "t": 217.7,
+      "kind": "actor_report",
+      "round_id": "ad15a09d338d450a9eff7054c5742973",
+      "items": [
+        "n2",
+        "n3"
+      ],
+      "page_total": 2,
+      "goal_refs": {
+        "n2": [
+          "thread-77"
+        ],
+        "n3": [
+          "thread-77"
+        ]
+      }
+    },
+    {
+      "t": 217.8,
+      "kind": "actor_finish",
+      "round_id": "ad15a09d338d450a9eff7054c5742973",
+      "report_result": {
+        "reported": 2,
+        "total": 2,
+        "coverage_complete": true,
+        "version": 8
+      }
+    },
+    {
+      "t": 217.9,
+      "kind": "actor_decision",
+      "round_id": "ad15a09d338d450a9eff7054c5742973",
+      "finish_result": {
+        "coverage_complete": true,
+        "reported": 2,
+        "version": 9
+      }
+    },
+    {
+      "t": 218.2,
+      "kind": "main_report_notice",
+      "round_id": "ad15a09d338d450a9eff7054c5742973",
+      "excerpt": "text\n<system-reminder>\nprompt.submit hook additional context: Ciel Work 모드는 아이템 단위로 계획하고 실행하는 방식이며, 네이티브 Plan Mode가 아닙니다.\n\n메인의 역할 (필수 규칙).\n메인은 계획자이자 검수자입니다. 실행은 Work 포크가 합니다. 메인은 승인된 아이템의 코드를 직접 고치지 않습니다. 메인의 컨텍스트는 요청 이해, 분석, 설계, 검수에 씁니다.\n-"
+    },
+    {
+      "t": 218.5,
+      "kind": "reached",
+      "label": "round 1 report to main"
+    },
+    {
+      "t": 282.6,
+      "kind": "reached",
+      "label": "round 2 queued"
+    },
+    {
+      "t": 282.6,
+      "kind": "round",
+      "n": 2,
+      "round_id": "44187eaeda9a4c8eb878d52c0cb8adb6",
+      "status": {
+        "instructions": {
+          "epoch": 0,
+          "text": "Fixture: for each item read fixture.txt and its release_hint lookup; report met/unmet with the line."
+        },
+        "idle_since": 1796783829.3783908,
+        "last_trigger_at": 1796783890.4025369,
+        "version": 12,
+        "instruction_epoch": 0,
+        "round_id": "44187eaeda9a4c8eb878d52c0cb8adb6",
+        "report_round_id": "44187eaeda9a4c8eb878d52c0cb8adb6",
+        "manual": false,
+        "total": 2,
+        "reported": 0,
+        "instruction_total": 2,
+        "instructions_requested": 0
+      }
+    },
+    {
+      "t": 282.7,
+      "kind": "actor_page",
+      "round_id": "44187eaeda9a4c8eb878d52c0cb8adb6",
+      "tool": "mcp__ciel-runtime-router__work_side_gate_check"
+    },
+    {
+      "t": 282.8,
+      "kind": "actor_report",
+      "round_id": "44187eaeda9a4c8eb878d52c0cb8adb6",
+      "items": [
+        "n2",
+        "n3"
+      ],
+      "page_total": 2,
+      "goal_refs": {
+        "n2": [
+          "thread-77"
+        ],
+        "n3": [
+          "thread-77"
+        ]
+      }
+    },
+    {
+      "t": 282.9,
+      "kind": "actor_finish",
+      "round_id": "44187eaeda9a4c8eb878d52c0cb8adb6",
+      "report_result": {
+        "reported": 2,
+        "total": 2,
+        "coverage_complete": true,
+        "version": 13
+      }
+    },
+    {
+      "t": 282.9,
+      "kind": "actor_decision",
+      "round_id": "44187eaeda9a4c8eb878d52c0cb8adb6",
+      "finish_result": {
+        "coverage_complete": true,
+        "reported": 2,
+        "version": 14
+      }
+    },
+    {
+      "t": 283.3,
+      "kind": "main_report_notice",
+      "round_id": "44187eaeda9a4c8eb878d52c0cb8adb6",
+      "excerpt": "text\n<system-reminder>\nprompt.submit hook additional context: Ciel Work 모드는 아이템 단위로 계획하고 실행하는 방식이며, 네이티브 Plan Mode가 아닙니다.\n\n메인의 역할 (필수 규칙).\n메인은 계획자이자 검수자입니다. 실행은 Work 포크가 합니다. 메인은 승인된 아이템의 코드를 직접 고치지 않습니다. 메인의 컨텍스트는 요청 이해, 분석, 설계, 검수에 씁니다.\n-"
+    },
+    {
+      "t": 283.6,
+      "kind": "reached",
+      "label": "round 2 report to main"
+    },
+    {
+      "t": 283.7,
+      "kind": "setting",
+      "key": "work_gate_check_enabled",
+      "value": "off",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 283.7,
+      "kind": "hold",
+      "note": "operator run from the web console; create OUT/release when done"
+    },
+    {
+      "t": 306.6,
+      "kind": "actor_page",
+      "round_id": "930ae809db614b14a696465324c1575d",
+      "tool": "mcp__ciel-runtime-router__work_side_gate_check"
+    },
+    {
+      "t": 306.7,
+      "kind": "actor_report",
+      "round_id": "930ae809db614b14a696465324c1575d",
+      "items": [
+        "n2",
+        "n3"
+      ],
+      "page_total": 2,
+      "goal_refs": {
+        "n2": [
+          "thread-77"
+        ],
+        "n3": [
+          "thread-77"
+        ]
+      }
+    },
+    {
+      "t": 306.8,
+      "kind": "reached",
+      "label": "operator round queued"
+    },
+    {
+      "t": 306.8,
+      "kind": "actor_finish",
+      "round_id": "930ae809db614b14a696465324c1575d",
+      "report_result": {
+        "reported": 2,
+        "total": 2,
+        "coverage_complete": true,
+        "version": 18
+      }
+    },
+    {
+      "t": 306.9,
+      "kind": "actor_decision",
+      "round_id": "930ae809db614b14a696465324c1575d",
+      "finish_result": {
+        "coverage_complete": true,
+        "reported": 2,
+        "version": 19
+      }
+    },
+    {
+      "t": 307.2,
+      "kind": "main_report_notice",
+      "round_id": "930ae809db614b14a696465324c1575d",
+      "excerpt": "text\n<system-reminder>\nprompt.submit hook additional context: Ciel Work 모드는 아이템 단위로 계획하고 실행하는 방식이며, 네이티브 Plan Mode가 아닙니다.\n\n메인의 역할 (필수 규칙).\n메인은 계획자이자 검수자입니다. 실행은 Work 포크가 합니다. 메인은 승인된 아이템의 코드를 직접 고치지 않습니다. 메인의 컨텍스트는 요청 이해, 분석, 설계, 검수에 씁니다.\n-"
+    },
+    {
+      "t": 307.8,
+      "kind": "reached",
+      "label": "operator round report to main"
+    },
+    {
+      "t": 352.8,
+      "kind": "reached",
+      "label": "release"
+    }
+  ],
+  "actor_calls": [
+    {
+      "operation": "page",
+      "round_id": "ad15a09d338d450a9eff7054c5742973"
+    },
+    {
+      "operation": "report",
+      "round_id": "ad15a09d338d450a9eff7054c5742973",
+      "items": [
+        "n2",
+        "n3"
+      ]
+    },
+    {
+      "operation": "finish",
+      "round_id": "ad15a09d338d450a9eff7054c5742973"
+    },
+    {
+      "operation": "page",
+      "round_id": "44187eaeda9a4c8eb878d52c0cb8adb6"
+    },
+    {
+      "operation": "report",
+      "round_id": "44187eaeda9a4c8eb878d52c0cb8adb6",
+      "items": [
+        "n2",
+        "n3"
+      ]
+    },
+    {
+      "operation": "finish",
+      "round_id": "44187eaeda9a4c8eb878d52c0cb8adb6"
+    },
+    {
+      "operation": "page",
+      "round_id": "930ae809db614b14a696465324c1575d"
+    },
+    {
+      "operation": "report",
+      "round_id": "930ae809db614b14a696465324c1575d",
+      "items": [
+        "n2",
+        "n3"
+      ]
+    },
+    {
+      "operation": "finish",
+      "round_id": "930ae809db614b14a696465324c1575d"
+    }
+  ],
+  "main_gate_calls": [
+    "status",
+    "instructions"
+  ],
+  "guard": {
+    "C:\\Users\\djlov\\.claude\\settings.json": true,
+    "C:\\Users\\djlov\\.claude.json": false
+  },
+  "guard_unchanged": false
+}

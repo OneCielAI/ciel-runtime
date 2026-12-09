@@ -51,34 +51,28 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertFalse(row['unreadable'], row)
         self.assertIn('n2', row['block'], row)
 
-    def test_periodic_pump_and_gate_host_round_run_while_a_fork_runs(self):
-        # Stage 3 (2026-11-17): HEAD had no periodic pump and skipped the gate
-        # check while any Work fork ran (and the router refused side intake off).
-        row = self.run_scenario('stage3-periodic-pump-and-gate-host-round')
+    def test_gate_actor_round_calls_bridged_by_the_gate_plugin_pass(self):
+        # E2E 2026-12-09: the actor's page/report/finish arrive through ciel-work-gate's
+        # $.mcp.call and were refused as main's calls; no round could finish.
+        row = self.run_scenario('gate-actor-bridge-origin')
+        for operation in ('page', 'report', 'finish', 'status'):
+            self.assertEqual('reached', row['gate:' + operation], row)
+        # Only the actor's operations: the host's poll is not bridged.
+        self.assertEqual('deny', row['gate:poll'], row)
+        # Main (engine origin) still cannot call the actor's operations.
+        for operation in ('page', 'report', 'finish'):
+            self.assertEqual('deny', row['engine:' + operation], row)
+
+    def test_periodic_pump_runs_while_a_fork_runs(self):
+        # Stage 3 (2026-11-17): HEAD had no periodic pump while any Work fork ran.
+        # The gate host round that rode on this tick was deleted (user 2026-12-09):
+        # a router without the gate_checker capability gets no gate calls at all.
+        row = self.run_scenario('stage3-periodic-pump-while-a-fork-runs')
         self.assertGreaterEqual(row['periodicArmed'], 1, row)
         self.assertTrue(row['periodicPumped'], row)
         self.assertGreaterEqual(row['rearmed'], 1, row)
-        self.assertEqual({'idle': True, 'forks_running': 1}, row['firstGate'])
-        self.assertEqual([], row['claims'])
-        self.assertTrue(row['round']['repumped'], row)
-        self.assertFalse(row['round']['notified'], row)
-        self.assertFalse(row['round']['discovery_requested'], row)
-        self.assertEqual(['P2'], row['round']['attention'])
-        self.assertEqual('', row['wake'])
-        self.assertEqual(0, row['notices'])
-        self.assertGreaterEqual(row['rounds'], 2)
-        self.assertTrue(any('side intake off' in line for line in row['logs']), row['logs'])
-
-    def test_host_gate_round_is_silent_without_waiting_or_blocked_items(self):
-        for mode in ('no-waits', 'count-zero'):
-            with self.subTest(mode=mode):
-                row = self.run_scenario('stage3-periodic-pump-and-gate-host-round', mode)
-                self.assertTrue(row['periodicPumped'], row)
-                self.assertGreaterEqual(row['rounds'], 2, row)
-                self.assertEqual([], row['logs'], row)
-                self.assertEqual('', row['wake'], row)
-        active = self.run_scenario('stage3-periodic-pump-and-gate-host-round', 'count-positive')
-        self.assertTrue(active['logs'], active)
+        self.assertEqual(0, row['gateCalls'], row)
+        self.assertEqual([], row['logs'], row)
 
     def test_recovered_fork_checks_its_independent_goal_phase(self):
         self.assertEqual({'scenario': 'recovered-fork-independent-phase', 'check': 'allow', 'call': 'allow'},
@@ -926,9 +920,8 @@ class WorkModWriteGateTests(unittest.TestCase):
                 self.assertIn('Side fork proof failed', attempts['engineLookAlike']['deny'])
                 self.assertIn('Side SSE native fork authorization', attempts['reservedName']['deny'])
                 self.assertIn('Side SSE native fork authorization', attempts['prefixLookAlike']['deny'])
-                # The gate checker's and investigator's role prefixes are reserved too.
+                # The gate checker's role prefix is reserved too.
                 self.assertIn('Side SSE native fork authorization', attempts['reservedGateCheck']['deny'])
-                self.assertIn('Side SSE native fork authorization', attempts['reservedInvestigation']['deny'])
                 # Decided before any Work ledger read; nothing reached a native spawn.
                 self.assertEqual(0, attempts['sideReads'])
                 self.assertEqual([], result['reached'])

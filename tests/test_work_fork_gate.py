@@ -85,15 +85,14 @@ class WorkForkGateTests(unittest.TestCase):
     def test_side_fork_uses_side_model(self):
         self.assertEqual("model-side", self.scenario("fork_model_side")["first"])
 
-    def test_gate_checker_and_investigator_use_the_side_model_slot(self):
-        # User 2026-12-05: both background roles run on work_side_intake_model.
-        value = self.scenario("fork_model_checker_and_investigator_use_side_slot")
+    def test_gate_checker_uses_the_side_model_slot(self):
+        # User 2026-12-05: the gate checker runs on work_side_intake_model.
+        value = self.scenario("fork_model_checker_uses_side_slot")
         self.assertEqual("model-side", value["checker"])
-        self.assertEqual("model-side", value["investigator"])
         # A retry after that model failed keeps main's chosen model.
         self.assertEqual("ciel-runtime-p-chosen", value["retry"])
-        # An actor spawned by an earlier build (SSE prefix) is still a side actor.
-        self.assertEqual("model-side", value["legacySse"])
+        # An SSE-prefixed actor is a side actor too.
+        self.assertEqual("model-side", value["sse"])
 
     def test_side_retry_after_side_model_failure_uses_main_model(self):
         value = self.scenario("fork_model_side_retry_uses_main_model")

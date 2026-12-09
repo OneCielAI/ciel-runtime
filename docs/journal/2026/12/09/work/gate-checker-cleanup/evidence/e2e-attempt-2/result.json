@@ -1,0 +1,85 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\gate-checker-e2e-rcxrmq5t",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry",
+  "router_port": 60324,
+  "upstream_port": 60323,
+  "session_id": "claude:0d9650cb-a2a0-4ee5-95fc-60945996f77b",
+  "workspace_state": "C:\\Users\\djlov\\AppData\\Local\\Temp\\gate-checker-e2e-rcxrmq5t\\tmp\\cfg",
+  "before_any_turn_end": {
+    "round_id": null,
+    "report_round_id": null,
+    "manual": false,
+    "total": 0,
+    "reported": 0,
+    "instruction_total": 0,
+    "instructions_requested": null
+  },
+  "error": "RuntimeError('timed out waiting for main person turn answered')",
+  "gate_status_at_error": {
+    "version": 2,
+    "idle_since": 1796780921.6952226,
+    "round_id": null,
+    "report_round_id": null,
+    "manual": false,
+    "total": 0,
+    "reported": 0,
+    "instruction_total": 0,
+    "instructions_requested": null
+  },
+  "events": [
+    {
+      "t": 10.1,
+      "kind": "launched",
+      "session_id": "claude:0d9650cb-a2a0-4ee5-95fc-60945996f77b"
+    },
+    {
+      "t": 15.2,
+      "kind": "seeded",
+      "items": [
+        "n2 pending + waiting_on",
+        "n3 blocked"
+      ]
+    },
+    {
+      "t": 15.2,
+      "kind": "setting",
+      "key": "work_gate_check_minutes",
+      "value": "1",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 15.4,
+      "kind": "setting",
+      "key": "work_gate_check_enabled",
+      "value": "on",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 90.4,
+      "kind": "no_turn_end_status",
+      "status": {
+        "round_id": null,
+        "report_round_id": null,
+        "manual": false,
+        "total": 0,
+        "reported": 0,
+        "instruction_total": 0,
+        "instructions_requested": null
+      }
+    },
+    {
+      "t": 151.4,
+      "kind": "timeout",
+      "label": "main person turn answered"
+    }
+  ],
+  "actor_calls": [],
+  "main_gate_calls": [],
+  "guard": {
+    "C:\\Users\\djlov\\.claude\\settings.json": true,
+    "C:\\Users\\djlov\\.claude.json": false
+  },
+  "guard_unchanged": false
+}

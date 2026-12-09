@@ -79,8 +79,14 @@ class WorkflowReviewTests(unittest.TestCase):
                   "messages": [{"id": "77", "text": record["proposal"]["code"], "approvers": ["u1"],
                                 "approvals": [{"user_id": "u1", "decision": "approved", "superseded_by": None,
                                                "withdrawn_at": None}]}]}
-        verdict = verify(record, event=None, thread=source)
-        self.assertEqual("approved", verdict["decision"])
+        # The Walkie approval SSE event (the periodic re-check that verified a
+        # thread without an event was deleted on 2026-12-09).
+        event = {"specversion": "1.0", "id": "evt-approved-77", "type": "com.ciel.walkie.message.approved",
+                 "data": {"conversation_id": "c-1", "message_id": "77", "sender_id": "u-bot",
+                          "payload": {"message_id": "77", "conversation_id": "c-1", "approver_id": "u1",
+                                      "decision": "approved", "all_approved": True, "note": "ok"}}}
+        verdict = verify(record, event=event, thread=source, event_id="evt-approved-77")
+        self.assertEqual("approved", verdict["decision"], verdict)
 
         def approve(doc):
             wf.apply_decision(doc, root, verdict)
@@ -257,37 +263,20 @@ class WorkflowReviewTests(unittest.TestCase):
             "root_id": self.root, "action": "cancel"}, self.board, self.tmp, SCOPE, self.config, None,
             host_verified=False))
 
-    def test_ac12_review_fork_on_mains_model_never_the_implementer(self):
+    def test_the_review_fork_was_deleted_with_the_delegation(self):
+        # User 2026-12-09: the whole delegation feature, the review fork with it,
+        # is gone; main reviews every step itself.
+        with self.assertRaises(tree.WorkPlanError):
+            dispatch("work_workflow_delegate", {"root_id": self.root, "role": "review"}, self.board, self.tmp, SCOPE,
+                     self.config, None, host_verified=False)
         reserve, workspace = self.started(worker="worker-1")
         lease = reserve["lease_id"]
         self.report(lease, reserve["worker_token"], reserve["plan_version"], workspace)
         self.idle(lease)
-        dispatch("work_workflow_delegate", {"root_id": self.root, "role": "review"}, self.board, self.tmp, SCOPE,
-                 self.config, None, host_verified=False)
-        from ciel_runtime_support.work_workflow_tools import delegated_event, delegations_due
-        offered = delegations_due(self.board, self.tmp, self.config, now=1e9)
-        self.assertEqual(("review", self.item, lease), (offered[0]["role"], offered[0]["item_id"], offered[0]["lease_id"]))
-        from ciel_runtime_support.work_workflow_prompts import render
-        review_instruction, _ = render(self.tmp, "review_fork")
-        self.assertTrue(review_instruction)
-        self.assertIn(review_instruction, offered[0]["prompt"])
-        # The implementer cannot be the review fork.
-        delegated_event({"root_id": self.root, "role": "review", "state": "bound", "agent_id": "worker-1"},
-                        self.board, self.tmp)
-        with self.assertRaises(WorkParallelError):
-            self.review(lease, "approve", "fork-a", qa_verdicts=self.verdicts(), evidence_checked=True,
-                        workflow_review_fork="worker-1")
-        # A separate fork reviews it; the record names it and main's model.
-        self.board.transaction(lambda d: wf.record(d, self.root).update(
-            delegation={**wf.record(d, self.root)["delegation"], "state": "requested"}))
-        delegations_due(self.board, self.tmp, self.config, now=2e9)
-        delegated_event({"root_id": self.root, "role": "review", "state": "bound", "agent_id": "reviewer-9"},
-                        self.board, self.tmp)
-        final = self.review(lease, "approve", "fork-b", qa_verdicts=self.verdicts(), evidence_checked=True,
-                            workflow_review_fork="reviewer-9")
+        final = self.review(lease, "approve", "main-a", qa_verdicts=self.verdicts(), evidence_checked=True)
         self.assertEqual("finalized", final["state"])
-        reviews = wf.record(self.board.read(), self.root)["steps"][self.item]["reviews"]
-        self.assertEqual({"kind": "review_fork", "id": "reviewer-9", "model": "main"}, reviews[-1]["reviewer"])
+        reviewer = wf.record(self.board.read(), self.root)["steps"][self.item]["reviews"][-1]["reviewer"]
+        self.assertEqual("main", reviewer if isinstance(reviewer, str) else reviewer.get("kind"))
 
     def test_review_apply_validates_without_writing(self):
         before = self.board.read()["version"]

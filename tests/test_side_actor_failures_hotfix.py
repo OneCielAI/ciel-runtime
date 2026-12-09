@@ -143,9 +143,8 @@ CONVERSATION = '34886995-4a66-4527-a618-814e9cb0a5bf'
 HOST = {'token': 'x' * 40}
 
 
-class GateThreadTests(unittest.TestCase):
-    """Andy 2026-11-18 (user design): the gate re-check is one batch per tick and
-    reads only what changed in each gate's source thread."""
+class ThreadBindingTests(unittest.TestCase):
+    """A Work node created or updated from a Walkie thread event is bound to that thread (Andy 2026-11-18)."""
 
     def setUp(self):
         from ciel_runtime_support.work_plan_store import session_work_plan_store
@@ -154,9 +153,7 @@ class GateThreadTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.identity = 'claude:parent'
         self.config = {'work_mode': True, 'work_side_intake': {'enabled': True},
-                       'work_parallel_host': {'token': 'x' * 40},
-                       # These cases cover one whole tick; the round size has its own tests.
-                       'work_gate_check': {'minutes': 5, 'round_gates': 100}}
+                       'work_parallel_host': {'token': 'x' * 40}}
         self.store = session_work_plan_store(self.root, self.identity)
 
     def invoke(self, name, args, host=None):
@@ -167,93 +164,7 @@ class GateThreadTests(unittest.TestCase):
         self.assertFalse(result['error'], result)
         return json.loads(result['text'])
 
-    def gates(self, count, title):
-        doc, goal = self.store.transaction(lambda d: tree.add_node(d, None, title))
-        ids = []
-        for n in range(count):
-            doc, item = self.store.transaction(lambda d: tree.add_node(d, goal, '%s %d' % (title, n),
-                                                                       waiting_on='approval %s %d' % (title, n)))
-            ids.append(item)
-        return ids
-
-    def check(self, **args):
-        return self.invoke('work_side_gate_check', {'idle': True, 'forks_running': 0, 'thread_reads': True, **args})
-
-    def pending(self):
-        return SideIntakeInbox(self.root, self.identity).pending(100)
-
-    def cursors(self):
-        from ciel_runtime_support import work_gate_threads as threads
-        return json.loads(threads._path(self.root, self.identity).read_text(encoding='utf-8'))
-
-    def test_twenty_gates_on_three_threads_make_three_reads_and_one_event(self):
-        from ciel_runtime_support import work_gate_threads as threads
-        t1, t2, t3 = self.gates(8, 'alpha'), self.gates(7, 'beta'), self.gates(3, 'gamma')
-        loose = self.gates(2, 'ci')
-        for ids, root, cursor in ((t1, '40', '2035'), (t2, '5000', '5003'), (t3, '7000', '7001')):
-            for item in ids:
-                threads.bind(self.root, self.identity, item, CONVERSATION, root, last_seen=cursor)
-        plan = self.check()
-        self.assertEqual('read_threads', plan['reason'])
-        self.assertEqual([(CONVERSATION + '|40', '2035', 8), (CONVERSATION + '|5000', '5003', 7),
-                          (CONVERSATION + '|7000', '7001', 3)],
-                         sorted((row['key'], row['after'], len(row['gates'])) for row in plan['read_threads']))
-        self.assertEqual([], self.pending())
-        reads = [{'key': CONVERSATION + '|40', 'messages': [{'id': '2036', 'text': 'approved by Kim', 'sender': 'Kim'},
-                                                            {'id': '2035', 'text': 'old, at the cursor'}]},
-                 {'key': CONVERSATION + '|5000', 'messages': []},
-                 {'key': CONVERSATION + '|7000', 'messages': [{'id': '7002', 'text': 'still waiting'}]}]
-        queued = self.check(threads_read=reads)
-        self.assertEqual((True, 1, 3), (queued['queued'], queued['events'], queued['threads_read']))
-        # Thread 5000 had nothing new: its 7 gates are not in this tick.
-        self.assertEqual(set(t1 + t3 + loose), set(queued['gates']))
-        events = self.pending()
-        self.assertEqual(1, len(events))
-        text = events[0]['text']
-        self.assertEqual(1, text.count('#2036 Kim: approved by Kim'))
-        self.assertNotIn('old, at the cursor', text)
-        self.assertEqual(7, text.count('위의 ' + t1[0] + ' 참고 (같은 스레드)'))
-        self.assertIn('스레드 전체나 이력은 읽지 마십시오', text)
-        # The cursors moved to the newest message read.
-        self.assertEqual({'40': '2036', '5000': '5003', '7000': '7002'},
-                         {row['root_id']: row['last_seen'] for row in self.cursors()['threads'].values()})
-
-    def test_nothing_new_means_no_event_and_no_fork(self):
-        from ciel_runtime_support import work_gate_threads as threads
-        ids = self.gates(3, 'alpha')
-        for item in ids:
-            threads.bind(self.root, self.identity, item, CONVERSATION, '40', last_seen='100')
-        self.assertEqual('read_threads', self.check()['reason'])
-        quiet = self.check(threads_read=[{'key': CONVERSATION + '|40', 'messages': []}])
-        self.assertEqual(('nothing_new', False), (quiet['reason'], quiet['queued']))
-        self.assertEqual([], self.pending())
-        # The tick is recorded: inside the interval the next ask is not due.
-        self.assertEqual('not_due', self.check()['reason'])
-
-    def test_quiet_thread_preserves_blocked_and_explicit_lookup_gates(self):
-        from ciel_runtime_support import work_gate_threads as threads
-        blocked, hinted, plain = self.gates(3, 'quiet')
-        self.store.transaction(lambda d: tree.update_node(d, blocked, status='blocked'))
-        self.store.transaction(lambda d: tree.update_node(d, hinted, release_hint={
-            'condition': 'Workflow 42 succeeds', 'lookup': 'Read workflow 42 status'}))
-        for item in (blocked, hinted, plain):
-            threads.bind(self.root, self.identity, item, CONVERSATION, '40', last_seen='100')
-        self.assertEqual('read_threads', self.check()['reason'])
-        queued = self.check(threads_read=[{'key': CONVERSATION + '|40', 'messages': []}])
-        self.assertEqual([blocked, hinted], queued['gates'])
-        self.assertIn('호스트 관측 UTC:', self.pending()[0]['text'])
-
-    def test_a_failed_read_checks_its_gates_like_gates_without_a_thread(self):
-        from ciel_runtime_support import work_gate_threads as threads
-        ids = self.gates(2, 'alpha')
-        for item in ids:
-            threads.bind(self.root, self.identity, item, CONVERSATION, '40', last_seen='100')
-        self.check()
-        queued = self.check(threads_read=[{'key': CONVERSATION + '|40', 'error': 'Source thread read failed'}])
-        self.assertEqual(set(ids), set(queued['gates']))
-        self.assertNotIn('이후 새 메시지', self.pending()[0]['text'])
-
-    def test_an_sse_event_of_the_thread_advances_its_cursor_and_binds_the_item(self):
+    def test_an_sse_event_of_the_thread_binds_the_item(self):
         from ciel_runtime_support import work_gate_threads as threads
         text = json.dumps({'specversion': '1.0', 'type': 'com.ciel.walkie.message', 'id': 'e1',
                            'data': {'event_type': 'message.created', 'conversation': CONVERSATION, 'message_id': '2050',
@@ -261,27 +172,14 @@ class GateThreadTests(unittest.TestCase):
         SideIntakeInbox(self.root, self.identity).receive(text, 'walkie:e1')
         event = self.invoke('work_side_claim', {'owner': 'actor'})['claim']
         host = {**HOST, 'receipt_id': event['receipt_id'], 'generation': event['generation']}
-        resolved = self.invoke('work_side_resolve', {'decision': {'refs': ['999'], 
+        resolved = self.invoke('work_side_resolve', {'decision': {'refs': ['999'],
             'action': 'create', 'kind': 'request', 'title': 'deploy after approval', 'summary': 'deploy waits',
             'reply': 'queued'}, 'expected_version': self.store.read()['version']}, host)
         item = resolved['result']['item_id']
-        key = CONVERSATION + '|40'
-        self.assertEqual(key, self.cursors()['nodes'][item])
-        self.assertEqual('2050', self.cursors()['threads'][key]['last_seen'])
-        # A later event of the same thread moves the cursor on; an older id never moves it back.
-        for message, expected in (('2061', '2061'), ('2055', '2061')):
-            threads.record_event(self.root, self.identity, {'classification': 'thread', 'conversation_id': CONVERSATION,
-                                                             'root_id': '40', 'target_message_id': message},
-                                 {'action': 'answer'})
-            self.assertEqual(expected, self.cursors()['threads'][key]['last_seen'])
-
-    def test_a_host_without_thread_reads_gets_one_event_for_all_gates(self):
-        # A mod from before this fix sends no thread_reads: one batch, as before
-        # minus the split into 24-gate events.
-        for n in range(3):
-            self.gates(20, 'g%d' % n)
-        queued = self.invoke('work_side_gate_check', {'idle': True, 'forks_running': 0})
-        self.assertEqual((True, 1, 60), (queued['queued'], queued['events'], len(queued['gates'])))
+        self.assertEqual({'matches': [item], 'excluded': []}, threads.source_bindings(
+            self.root, self.identity, {'conversation_id': CONVERSATION, 'root_id': '40'}))
+        stored = json.loads(threads._path(self.root, self.identity).read_text(encoding='utf-8'))
+        self.assertEqual({'nodes': {item: CONVERSATION + '|40'}}, stored)
 
 
 @unittest.skipUnless(shutil.which('node'), 'node required')

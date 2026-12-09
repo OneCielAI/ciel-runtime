@@ -6,15 +6,16 @@ import { expect, mock, test } from 'claude-code/testing'
 function retiredStop(..._args: unknown[]): void {}
 const T = 'mcp__ciel-runtime-router__'
 const HOST_REPLIES = {
-  work_parallel_status: { version: 1, active_device: 0, leases: {}, policy: { max_active: 5, p1_reserved: 1 } },
+  work_parallel_status: { version: 1, active_device: 0, leases: {}, policy: { max_active: 5, p1_reserved: 1 },
+    capabilities: ['gate_checker'] },
   work_side_claim: { claim: null, settings: {}, handoff_replies: [] },
   work_side_ack: { state: 'not_applicable' },
   work_side_status: { side_inbox_receipts: [] },
   // The fork-gate presence report is display-only; its reply is not read.
   work_parallel_event: { recorded: true },
-  // The idle gate re-check timer asks once a minute; nothing is due here.
-  work_side_gate_check: { interval_minutes: 5, queued: false, reason: 'no_gates' },
-  // Approval workflow: the host's queue read (nothing due) and its host-only event tool.
+  // The gate checker's observation at a turn end; nothing waits here.
+  work_side_gate_check: { interval_minutes: 5, state: 'no_waiting_items' },
+  // Approval workflow: main's queue read (nothing due) and the host-only event tool.
   work_proposal_status: { enabled: false, goals: [], todo: [], counts: {} },
   work_side_workflow_event: { applied: false, decision: 'invalid', reason: 'no workflow request matches this event' },
   // /work-mode discard-failed (2026-11-18): the router's counts.
@@ -41,11 +42,6 @@ function setup(on, extra = {}) {
         : e.tool === 'work_parallel_event' && s.parallelEvent ? s.parallelEvent(e.args)
         : HOST_REPLIES[e.tool]
       return { value: { isError: false, content: [{ type: 'text', text: JSON.stringify(reply) }] } }
-    }
-    // A stand-in Walkie server for the gate tick's thread reads.
-    if (e.server === 'walkie' && s.walkie) {
-      s.walkieCalls = [...(s.walkieCalls || []), e.args]
-      return { value: { isError: false, content: [{ type: 'text', text: JSON.stringify(s.walkie(e.args)) }] } }
     }
     s.calls.push(e)
     if (e.tool === "work_node_update" && s.updateNode) return s.updateNode(e.args)
@@ -494,7 +490,7 @@ function continuing(on, extra = {}) {
   on('classic.Stop', () => s.stopResult)
   return s
 }
-test('unified idle checker polls after completion without submitting the retired reminder', async ($, on) => {
+test('gate checker observes at a turn end and submits no prompt of its own', async ($, on) => {
   const s = continuing(on, { continuation: { actionable: 0, next: null,
     waiting: [{ id: 'n586', waiting_on: 'connector' }], blocked: 0 } })
   const clock = mock.clock(on)
@@ -515,13 +511,115 @@ test('unified idle checker polls after completion without submitting the retired
   expect(prompts).toEqual([])
   await clock.advance(1)
   expect(prompts).toHaveLength(0)
-  const polls = s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.unified && e.args.idle)
+  const polls = s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll' && e.args.idle)
   expect(polls.length).toBeGreaterThan(0)
   expect(polls.every(e => Array.isArray(e.args.forks) && e.args.forks.length === 0)).toBe(true)
   await clock.advance(360000)
   expect(prompts).toHaveLength(0)
 })
-test('unified idle gate uses native zero despite stale validating ledger work', async ($, on) => {
+test('gate checker: no turn end, no check; a turn end arms one deferred check at due_in', async ($, on) => {
+  const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
+  const clock = mock.clock(on)
+  s.agents = []
+  s.gateReply = args => args.operation === 'poll' && args.idle
+    ? {state:'not_idle_long_enough',due_in:600,interval_minutes:10} : {state:'main_active'}
+  const idlePolls = () => s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll' && e.args.idle)
+  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  // Session start and thirty idle minutes are no trigger (user 2026-12-09).
+  await clock.advance(30 * 60000)
+  expect(s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll').length).toBe(0)
+  await $.turn.start({turnId:'t',text:'work'})
+  await clock.settle()
+  expect(s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.idle === false).length).toBe(1)
+  await $.turn.complete({...TURN_DONE,turnId:'t'})
+  await clock.settle()
+  expect(idlePolls().length).toBe(1)
+  expect(idlePolls()[0].args.forks).toEqual([])
+  await clock.advance(599000)
+  expect(idlePolls().length).toBe(1)
+  await clock.advance(2000)
+  expect(idlePolls().length).toBe(2)
+})
+test('gate checker: a queued round starts the side pump and the next check waits one interval', async ($, on) => {
+  const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
+  const clock = mock.clock(on)
+  s.agents = []
+  s.gateReply = args => args.operation === 'poll' && args.idle
+    ? {state:'ready',queued:true,round_id:'r1',receipt_id:'1'.repeat(64),total:1,interval_minutes:10} : {state:'main_active'}
+  const idlePolls = () => s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll' && e.args.idle)
+  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  await $.turn.start({turnId:'t',text:'work'})
+  await $.turn.complete({...TURN_DONE,turnId:'t'})
+  await clock.settle()
+  expect(idlePolls().length).toBe(1)
+  expect(s.hostCalls.some(e => e.tool === 'work_side_claim')).toBe(true)
+  await clock.advance(10 * 60000 - 1000)
+  expect(idlePolls().length).toBe(1)
+  await clock.advance(2000)
+  // Nothing changed: the same instructions run again after the interval.
+  expect(idlePolls().length).toBe(2)
+})
+test('gate checker: person input cancels the deferred check', async ($, on) => {
+  const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
+  const clock = mock.clock(on)
+  s.agents = []
+  s.gateReply = args => args.operation === 'poll' && args.idle
+    ? {state:'not_idle_long_enough',due_in:600,interval_minutes:10} : {state:'main_active'}
+  const idlePolls = () => s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll' && e.args.idle)
+  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  await $.turn.start({turnId:'t',text:'work'})
+  await $.turn.complete({...TURN_DONE,turnId:'t'})
+  await clock.settle()
+  expect(idlePolls().length).toBe(1)
+  const epoch = idlePolls()[0].args.activity_epoch
+  await $.prompt.submit({text:'a person types', origin:{kind:'composer'}})
+  await clock.advance(20 * 60000)
+  expect(idlePolls().length).toBe(1)
+  await $.turn.start({turnId:'u',text:'a person types'})
+  await $.turn.complete({...TURN_DONE,turnId:'u'})
+  await clock.settle()
+  expect(idlePolls().length).toBe(2)
+  expect(idlePolls()[1].args.activity_epoch).not.toBe(epoch)
+})
+test('gate checker: an operator\'s round queued out of band is started by the periodic pump', async ($, on) => {
+  const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
+  const clock = mock.clock(on)
+  let manual = false
+  s.gateReply = args => args.operation === 'status' ? (manual ? {round_id:'r9',manual:true,total:1} : {round_id:null,manual:false})
+    : {state:'main_active'}
+  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  await clock.advance(61000)
+  const claims = () => s.hostCalls.filter(e => e.tool === 'work_side_claim').length
+  const before = claims()
+  manual = true
+  await clock.advance(61000)
+  expect(claims()).toBeGreaterThan(before)
+  expect(s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll').length).toBe(0)
+})
+test('gate checker: an older router without the capability gets no gate calls', async ($, on) => {
+  const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
+  const clock = mock.clock(on)
+  s.parallelStatus = () => ({ version: 1, active_device: 0, leases: {}, policy: { max_active: 5, p1_reserved: 1 } })
+  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  await $.turn.start({turnId:'t',text:'work'})
+  await $.turn.complete({...TURN_DONE,turnId:'t'})
+  await clock.advance(30 * 60000)
+  expect(s.hostCalls.filter(e => e.tool === 'work_side_gate_check').length).toBe(0)
+})
+test('gate checker: main reads status and stores instructions; observations are the host\'s', async ($, on) => {
+  const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
+  s.gateReply = args => args.operation === 'instructions' ? {stored:true,instruction_epoch:0,version:3} : {version:2,instruction_epoch:0}
+  const stored = await $.tool.call({tool:T+'work_side_gate_check',operation:'instructions',epoch:0,text:'check CI run',expected_version:2})
+  expect(stored.deny).toBeUndefined()
+  expect(JSON.parse(stored.result).stored).toBe(true)
+  const sent = s.hostCalls.find(e => e.tool === 'work_side_gate_check' && e.args.operation === 'instructions')
+  expect(sent.args.session_id).toBe('claude:session-a')
+  expect(sent.args._host).toBeDefined()
+  const poll = await $.tool.call({tool:T+'work_side_gate_check',operation:'poll',idle:true,forks:[],activity_epoch:'9',fork_epoch:'9'})
+  expect(poll.deny).toContain('main uses operation status')
+  expect(s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll').length).toBe(0)
+})
+test('gate checker counts native forks, not stale validating ledger work', async ($, on) => {
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n446',waiting_on:'CI'}]}})
   const clock = mock.clock(on)
   s.liveSettings = [{key:'work_gate_check_minutes',value:10}]
@@ -533,11 +631,11 @@ test('unified idle gate uses native zero despite stale validating ledger work', 
   await $.turn.start({turnId:'t',text:'work'})
   await $.turn.complete({...TURN_DONE,turnId:'t'})
   await clock.advance(60000)
-  const polls = s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.unified && e.args.idle)
+  const polls = s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll' && e.args.idle)
   expect(polls.length).toBeGreaterThan(0)
   expect(polls.every(e => Array.isArray(e.args.forks) && e.args.forks.length === 0)).toBe(true)
 })
-test('unified instruction request wakes main once without spawning an investigator', async ($, on) => {
+test('gate checker asks main for instructions once per instruction epoch', async ($, on) => {
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
   const clock = mock.clock(on)
   const appends = []
@@ -547,7 +645,7 @@ test('unified instruction request wakes main once without spawning an investigat
   s.textReply = {texts:{gate_idle_instructions:'Read every instruction inventory page.'},fingerprint:'unified'}
   let requested = false
   s.gateReply = args => {
-    if (!args.unified || !args.idle) return {queued:false,state:'main_active'}
+    if (args.operation !== 'poll' || !args.idle) return {state:'main_active'}
     const state = requested ? 'awaiting_instructions' : 'instructions_required'
     requested = true
     return {state,instruction_epoch:0,total:501,version:1}
@@ -564,7 +662,7 @@ test('unified instruction request wakes main once without spawning an investigat
   await clock.advance(600000)
   expect(appends.filter(text => text.includes('Read every instruction inventory page.')).length).toBe(1)
 })
-test('unified gate withholds idle admission while a native fork is resuming', async ($, on) => {
+test('gate checker withholds idle admission while a native fork is resuming', async ($, on) => {
   const s = continuing(on, { continuation: { actionable: 0, waiting: [{id:'n1',waiting_on:'CI'}] } })
   const clock = mock.clock(on)
   s.liveSettings = [{key:'work_gate_check_minutes',value:10}]
@@ -574,12 +672,12 @@ test('unified gate withholds idle admission while a native fork is resuming', as
   await $.turn.start({turnId:'t',text:'work'})
   await $.turn.complete({...TURN_DONE,turnId:'t'})
   await clock.advance(600000)
-  const polls = s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.unified && e.args.idle)
+  const polls = s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll' && e.args.idle)
   expect(polls.length).toBeGreaterThan(0)
   expect(polls.every(e => e.args.forks === null || e.args.forks.some(f => f.status === 'resuming'))).toBe(true)
   expect(s.promptTexts || []).toEqual([])
 })
-test('unified gate treats an unknown native status as unknown, not zero', async ($, on) => {
+test('gate checker treats an unknown native status as unknown, not zero', async ($, on) => {
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
   const clock = mock.clock(on)
   s.liveSettings = [{key:'work_gate_check_minutes',value:10}]
@@ -588,7 +686,7 @@ test('unified gate treats an unknown native status as unknown, not zero', async 
   await $.turn.start({turnId:'t',text:'work'})
   await $.turn.complete({...TURN_DONE,turnId:'t'})
   await clock.advance(60000)
-  const polls = s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.unified && e.args.idle)
+  const polls = s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll' && e.args.idle)
   expect(polls.length).toBeGreaterThan(0)
   expect(polls.every(e => e.args.forks === null)).toBe(true)
 })
@@ -623,7 +721,7 @@ test('periodic native observation retries after a failed list while main is busy
   const after = s.hostCalls.filter(e => e.tool === 'work_parallel_event' && e.args.event === 'native_observation').length
   expect(after).toBeGreaterThan(before)
 })
-test('unified gate reports a failed native list as unknown, never zero', async ($, on) => {
+test('gate checker reports a failed native list as unknown, never zero', async ($, on) => {
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
   const clock = mock.clock(on)
   s.liveSettings = [{key:'work_gate_check_minutes',value:10}]
@@ -632,7 +730,7 @@ test('unified gate reports a failed native list as unknown, never zero', async (
   await $.turn.start({turnId:'t',text:'work'})
   await $.turn.complete({...TURN_DONE,turnId:'t'})
   await clock.advance(60000)
-  const polls = s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.unified)
+  const polls = s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll')
   expect(polls.some(e => e.args.forks === null)).toBe(true)
   expect(polls.some(e => Array.isArray(e.args.forks) && e.args.forks.length === 0)).toBe(false)
 })
@@ -1195,24 +1293,6 @@ function hints(on, extra = {}) {
   on('ui.toast', (_, e) => { s.toasts.push(e.text); return { value: undefined } })
   return s
 }
-test('host gate rounds are silent without waiting or blocked items', async ($, on) => {
-  const s = hints(on, {phase:'executing',total:0,active_root:null})
-  const clock = mock.clock(on)
-  let count = 0, rounds = 0
-  s.gateReply = args => {
-    if (args.host_report) { rounds++; return {recorded:true} }
-    return {interval_minutes:1,queued:false,host_due:true,gate_item_count:count}
-  }
-  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
-  await clock.settle()
-  await clock.advance(120000)
-  expect(rounds).toBeGreaterThan(0)
-  expect(s.logs.filter(text => text.includes('Work gate check (host round):'))).toEqual([])
-  count = 1
-  await clock.advance(60000)
-  expect(s.logs.some(text => text.includes('Work gate check (host round):'))).toBe(true)
-})
-
 test('interactive start logs one person-facing notice; -p and off do not', async ($, on) => {
   // KOBE hotfix 2026-11-18: the start's board read runs after the hook returns.
   const s = hints(on); const clock = mock.clock(on)
@@ -1314,7 +1394,7 @@ test('idle refresh pauses in a main turn but not a child turn, and stops at end 
   expect(s.calls.length).toBe(busy + 1) // reconciliation checks live Work enablement
   await $.turn.complete(TURN_DONE)
   await clock.advance(1000)
-  expect(s.calls.length).toBe(busy + 4) // live check, resumed refresh and unified gate settings
+  expect(s.calls.length).toBe(busy + 3) // live check and resumed refresh
   s.snapshot.enabled = false
   await clock.advance(2000)
   const disabled = s.calls.length
@@ -1326,125 +1406,6 @@ test('idle refresh pauses in a main turn but not a child turn, and stops at end 
   const ended = s.calls.length
   await clock.advance(120000)
   expect(s.calls.length).toBe(ended)
-})
-test('gate re-check asks once a minute, also while main is busy and while Work forks run', async ($, on) => {
-  const s = hints(on); const clock = mock.clock(on)
-  const gateCalls = () => s.hostCalls.filter(c => c.tool === 'work_side_gate_check' && !c.args.unified)
-  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
-  await clock.advance(59000)
-  expect(gateCalls().length).toBe(0)
-  await clock.advance(1000)
-  expect(gateCalls().length).toBe(1)
-  expect(gateCalls()[0].args.idle).toBe(true)
-  expect(gateCalls()[0].args.forks_running).toBe(0)
-  expect(gateCalls()[0].args.session_id).toBe('claude:session-a')
-  // KOBE hotfix 2026-11-18: a main turn no longer stops it (it backs up an
-  // approval lost on the network); each busy tick says main is not idle, one
-  // tick a minute, never stacked. A child turn changes nothing.
-  await $.turn.start({ turnId: 'turn-1', text: 'run' })
-  await clock.advance(180000)
-  expect(gateCalls().length).toBe(4)
-  expect(gateCalls().slice(1).map(c => c.args.idle)).toEqual([false, false, false])
-  await $.turn.complete({ ...TURN_DONE, agentId: 'child' })
-  await clock.advance(120000)
-  expect(gateCalls().length).toBe(6)
-  expect(gateCalls().at(-1).args.idle).toBe(false)
-  await $.turn.complete(TURN_DONE)
-  await clock.advance(60000)
-  expect(gateCalls().length).toBe(7)
-  expect(gateCalls().at(-1).args.idle).toBe(true)
-  // Stage 3 (user decision 2026-11-17): a running Work fork no longer holds it;
-  // the count is reported. A side-intake fork is not counted as a Work fork.
-  s.agents = [{ agentId: 'w1', name: 'work-n1', type: 'fork', spawnedBy: 'ciel-work', status: 'running' }]
-  await clock.advance(120000)
-  expect(gateCalls().length).toBe(9)
-  expect(gateCalls().at(-1).args.forks_running).toBe(1)
-  s.agents = [{ agentId: 's1', name: 'side-intake-abc', type: 'fork', spawnedBy: 'ciel-work', status: 'running' }]
-  await clock.advance(60000)
-  expect(gateCalls().length).toBe(10)
-  expect(gateCalls().at(-1).args.forks_running).toBe(0)
-  // Work off stops it; session end stops it; -p never starts it.
-  s.agents = []
-  await $.session.end({ reason: 'clear' })
-  await clock.advance(180000)
-  expect(gateCalls().length).toBe(10)
-  await $.session.start({ surface: null, isInteractive: false, cwd: '/isolated' })
-  await clock.advance(180000)
-  expect(gateCalls().length).toBe(10)
-  expect(s.tools.length).toBe(0)
-})
-test('KOBE: the gate check is armed before the start phase and fires while that phase is still held', async ($, on) => {
-  const s = hints(on); const clock = mock.clock(on)
-  const gateCalls = () => s.hostCalls.filter(c => c.tool === 'work_side_gate_check' && !c.args.unified)
-  // The board read of the start phase never answers: the start used to wait on it.
-  let release
-  s.waitStatus = () => new Promise(resolve => { release = resolve })
-  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
-  await $.turn.start({ turnId: 'turn-1', text: 'run' })
-  await clock.advance(60000)
-  expect(gateCalls().length).toBe(1)
-  expect(gateCalls()[0].args.idle).toBe(false)
-  s.waitStatus = null; release?.()
-  await clock.settle()
-})
-// Andy 2026-11-18 (user design): one batch per tick, latest state only. The
-// router names each gate thread once with its cursor; the host reads only the
-// messages after it (at most 2 pages), never the thread's history, and hands
-// the reads back in the same tick.
-const C = '34886995-4a66-4527-a618-814e9cb0a5bf'
-const thread = (count, root = '40') => args => {
-  const from = Number(args.arguments.after) + 1
-  const rows = []
-  for (let id = Math.max(from, Number(root) + 1); id <= Number(root) + count && rows.length < 200; id++)
-    rows.push({ id: String(id), conversation_id: C, thread_root_id: root, text: 'msg ' + id })
-  return rows
-}
-test('gate tick: 20 gates on 3 threads make 3 reads after each cursor and one batch', async ($, on) => {
-  const s = hints(on); const clock = mock.clock(on)
-  const threads = [
-    { key: C + '|40', server: 'walkie', conversation_id: C, root_id: '40', after: '2035', gates: Array.from({ length: 8 }, (_, i) => 'a' + i) },
-    { key: C + '|5000', server: 'walkie', conversation_id: C, root_id: '5000', after: '5003', gates: Array.from({ length: 7 }, (_, i) => 'b' + i) },
-    { key: C + '|7000', server: 'walkie', conversation_id: C, root_id: '7000', after: '7001', gates: Array.from({ length: 5 }, (_, i) => 'c' + i) }]
-  // Thread 40 has 2,000 replies (41..2040): only the 5 after its cursor are read.
-  const sizes = { '40': 2000, '5000': 3, '7000': 1 }
-  s.walkie = args => thread(sizes[args.arguments.root_id], args.arguments.root_id)(args)
-  s.gateReply = args => args.threads_read
-    ? { interval_minutes: 5, queued: true, receipt_id: 'r'.repeat(64), receipt_ids: ['r'.repeat(64)], events: 1, gates: ['a0'] }
-    : { interval_minutes: 5, queued: false, reason: 'read_threads', read_threads: threads }
-  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
-  await clock.advance(60000)
-  const gate = s.hostCalls.filter(c => c.tool === 'work_side_gate_check')
-  expect(gate.length).toBe(2)
-  expect(gate[0].args.thread_reads).toBe(true)
-  expect(s.walkieCalls.length).toBe(3)
-  expect(s.walkieCalls.map(a => a.arguments.after)).toEqual(['2035', '5003', '7001'])
-  const reads = gate[1].args.threads_read
-  expect(reads.map(r => [r.key, r.messages.map(m => m.id), r.more])).toEqual([
-    [C + '|40', ['2036', '2037', '2038', '2039', '2040'], false], [C + '|5000', [], false], [C + '|7000', [], false]])
-})
-test('gate tick: a cursor far behind reads at most two pages, never the history', async ($, on) => {
-  const s = hints(on); const clock = mock.clock(on)
-  s.walkie = thread(2000)
-  s.gateReply = args => args.threads_read ? { interval_minutes: 5, queued: false, reason: 'nothing_new' }
-    : { interval_minutes: 5, queued: false, reason: 'read_threads', read_threads: [
-      { key: C + '|40', server: 'walkie', conversation_id: C, root_id: '40', after: '40', gates: ['g1'] }] }
-  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
-  await clock.advance(60000)
-  expect(s.walkieCalls.map(a => a.arguments.after)).toEqual(['40', '240'])
-  const read = s.hostCalls.filter(c => c.tool === 'work_side_gate_check')[1].args.threads_read[0]
-  expect([read.messages.length, read.more]).toEqual([400, true])
-})
-test('gate tick: a malformed or foreign thread row is returned as a failed read, not used', async ($, on) => {
-  const s = hints(on); const clock = mock.clock(on)
-  s.walkie = () => [{ id: '42', conversation_id: C, thread_root_id: '39', text: 'other thread' }]
-  s.gateReply = args => args.threads_read ? { interval_minutes: 5, queued: false, reason: 'not_due' }
-    : { interval_minutes: 5, queued: false, reason: 'read_threads', read_threads: [
-      { key: C + '|40', server: 'walkie', conversation_id: C, root_id: '40', after: '41', gates: ['g1'] }] }
-  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
-  await clock.advance(60000)
-  const read = s.hostCalls.filter(c => c.tool === 'work_side_gate_check')[1].args.threads_read[0]
-  expect(read.error).toContain('lineage')
-  expect(read.messages).toBeUndefined()
 })
 test('idle refresh never overlaps a slow poll and discards its late response after end', async ($, on) => {
   const s = hints(on); const clock = mock.clock(on)

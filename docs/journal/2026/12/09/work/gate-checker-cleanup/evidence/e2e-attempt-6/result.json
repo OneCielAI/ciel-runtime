@@ -1,0 +1,407 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\gate-checker-e2e-5ycw5564",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry",
+  "router_port": 61001,
+  "upstream_port": 61000,
+  "session_id": "claude:d4e22739-0ce3-45af-ba90-695a4553fd76",
+  "workspace_state": "C:\\Users\\djlov\\AppData\\Local\\Temp\\gate-checker-e2e-5ycw5564\\tmp\\cfg",
+  "before_any_turn_end": {
+    "version": 0,
+    "instruction_epoch": 0,
+    "round_id": null,
+    "report_round_id": null,
+    "manual": false,
+    "total": 0,
+    "reported": 0,
+    "instruction_total": 0,
+    "instructions_requested": null
+  },
+  "instruction_request_status": {
+    "idle_since": 1796782319.7459054,
+    "version": 3,
+    "instruction_epoch": 0,
+    "round_id": null,
+    "report_round_id": null,
+    "manual": false,
+    "total": 0,
+    "reported": 0,
+    "instruction_total": 2,
+    "instructions_requested": 0
+  },
+  "round1_report": {
+    "round_id": "6c945f3070234d059a07cad99ffc0407",
+    "entries": [
+      {
+        "item_id": "n2",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\""
+      },
+      {
+        "item_id": "n3",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\""
+      }
+    ],
+    "next_offset": null,
+    "total": 2,
+    "cancelled": false,
+    "finished": true
+  },
+  "round2_report": {
+    "round_id": "57f7a3dbc1984684851dd33f7a0d2f4c",
+    "entries": [
+      {
+        "item_id": "n2",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\""
+      },
+      {
+        "item_id": "n3",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\""
+      }
+    ],
+    "next_offset": null,
+    "total": 2,
+    "cancelled": false,
+    "finished": true
+  },
+  "round2_same_epoch": true,
+  "instruction_requests": 1,
+  "error": "RuntimeError('timed out waiting for operator round queued')",
+  "gate_status_at_error": {
+    "instructions": {
+      "epoch": 0,
+      "text": "Fixture: for each item read fixture.txt and its release_hint lookup; report met/unmet with the line."
+    },
+    "idle_since": 1796782573.3825467,
+    "last_trigger_at": 1796782571.4185002,
+    "version": 17,
+    "instruction_epoch": 0,
+    "round_id": null,
+    "report_round_id": "57f7a3dbc1984684851dd33f7a0d2f4c",
+    "manual": false,
+    "total": 2,
+    "reported": 2,
+    "instruction_total": 2,
+    "instructions_requested": 0
+  },
+  "events": [
+    {
+      "t": 10.1,
+      "kind": "launched",
+      "session_id": "claude:d4e22739-0ce3-45af-ba90-695a4553fd76"
+    },
+    {
+      "t": 15.1,
+      "kind": "seeded",
+      "items": [
+        "n2 pending + waiting_on",
+        "n3 blocked"
+      ]
+    },
+    {
+      "t": 15.2,
+      "kind": "setting",
+      "key": "work_gate_check_minutes",
+      "value": "1",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 15.3,
+      "kind": "setting",
+      "key": "work_gate_check_enabled",
+      "value": "on",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 90.4,
+      "kind": "no_turn_end_status",
+      "status": {
+        "version": 0,
+        "instruction_epoch": 0,
+        "round_id": null,
+        "report_round_id": null,
+        "manual": false,
+        "total": 0,
+        "reported": 0,
+        "instruction_total": 0,
+        "instructions_requested": null
+      }
+    },
+    {
+      "t": 91.5,
+      "kind": "main_person_turn"
+    },
+    {
+      "t": 92.4,
+      "kind": "reached",
+      "label": "main person turn answered"
+    },
+    {
+      "t": 155.4,
+      "kind": "reached",
+      "label": "instruction request"
+    },
+    {
+      "t": 156.0,
+      "kind": "main_instruction_request",
+      "has_gate_tool": true,
+      "excerpt": "text\n<system-reminder>\nNote from the ciel-work plugin, not from the user:\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i"
+    },
+    {
+      "t": 156.1,
+      "kind": "main_status_read",
+      "status": {
+        "version": 3,
+        "instruction_epoch": 0,
+        "instructions_requested": 0
+      }
+    },
+    {
+      "t": 157.2,
+      "kind": "main_instructions_stored",
+      "result": {
+        "stored": true,
+        "instruction_epoch": 0,
+        "version": 4
+      }
+    },
+    {
+      "t": 157.5,
+      "kind": "reached",
+      "label": "instructions stored"
+    },
+    {
+      "t": 280.6,
+      "kind": "reached",
+      "label": "round 1 queued"
+    },
+    {
+      "t": 280.6,
+      "kind": "round",
+      "n": 1,
+      "round_id": "6c945f3070234d059a07cad99ffc0407",
+      "status": {
+        "instructions": {
+          "epoch": 0,
+          "text": "Fixture: for each item read fixture.txt and its release_hint lookup; report met/unmet with the line."
+        },
+        "idle_since": 1796782445.359978,
+        "last_trigger_at": 1796782506.3922014,
+        "version": 8,
+        "instruction_epoch": 0,
+        "round_id": "6c945f3070234d059a07cad99ffc0407",
+        "report_round_id": "6c945f3070234d059a07cad99ffc0407",
+        "manual": false,
+        "total": 2,
+        "reported": 0,
+        "instruction_total": 2,
+        "instructions_requested": 0
+      }
+    },
+    {
+      "t": 280.7,
+      "kind": "actor_page",
+      "round_id": "6c945f3070234d059a07cad99ffc0407",
+      "tool": "mcp__ciel-runtime-router__work_side_gate_check"
+    },
+    {
+      "t": 280.8,
+      "kind": "actor_report",
+      "round_id": "6c945f3070234d059a07cad99ffc0407",
+      "items": [
+        "n2",
+        "n3"
+      ],
+      "page_total": 2,
+      "goal_refs": {
+        "n2": [
+          "thread-77"
+        ],
+        "n3": [
+          "thread-77"
+        ]
+      }
+    },
+    {
+      "t": 280.9,
+      "kind": "actor_finish",
+      "round_id": "6c945f3070234d059a07cad99ffc0407",
+      "report_result": {
+        "reported": 2,
+        "total": 2,
+        "coverage_complete": true,
+        "version": 9
+      }
+    },
+    {
+      "t": 281.0,
+      "kind": "actor_decision",
+      "round_id": "6c945f3070234d059a07cad99ffc0407",
+      "finish_result": {
+        "coverage_complete": true,
+        "reported": 2,
+        "version": 10
+      }
+    },
+    {
+      "t": 282.3,
+      "kind": "main_report_notice",
+      "round_id": "6c945f3070234d059a07cad99ffc0407",
+      "excerpt": "text\n<system-reminder>\nprompt.submit hook additional context: Ciel Work 모드는 아이템 단위로 계획하고 실행하는 방식이며, 네이티브 Plan Mode가 아닙니다.\n\n메인의 역할 (필수 규칙).\n메인은 계획자이자 검수자입니다. 실행은 Work 포크가 합니다. 메인은 승인된 아이템의 코드를 직접 고치지 않습니다. 메인의 컨텍스트는 요청 이해, 분석, 설계, 검수에 씁니다.\n-"
+    },
+    {
+      "t": 282.6,
+      "kind": "reached",
+      "label": "round 1 report to main"
+    },
+    {
+      "t": 345.7,
+      "kind": "actor_page",
+      "round_id": "57f7a3dbc1984684851dd33f7a0d2f4c",
+      "tool": "mcp__ciel-runtime-router__work_side_gate_check"
+    },
+    {
+      "t": 345.7,
+      "kind": "reached",
+      "label": "round 2 queued"
+    },
+    {
+      "t": 345.7,
+      "kind": "round",
+      "n": 2,
+      "round_id": "57f7a3dbc1984684851dd33f7a0d2f4c",
+      "status": {
+        "instructions": {
+          "epoch": 0,
+          "text": "Fixture: for each item read fixture.txt and its release_hint lookup; report met/unmet with the line."
+        },
+        "idle_since": 1796782510.3909774,
+        "last_trigger_at": 1796782571.4185002,
+        "version": 13,
+        "instruction_epoch": 0,
+        "round_id": "57f7a3dbc1984684851dd33f7a0d2f4c",
+        "report_round_id": "57f7a3dbc1984684851dd33f7a0d2f4c",
+        "manual": false,
+        "total": 2,
+        "reported": 0,
+        "instruction_total": 2,
+        "instructions_requested": 0
+      }
+    },
+    {
+      "t": 345.8,
+      "kind": "actor_report",
+      "round_id": "57f7a3dbc1984684851dd33f7a0d2f4c",
+      "items": [
+        "n2",
+        "n3"
+      ],
+      "page_total": 2,
+      "goal_refs": {
+        "n2": [
+          "thread-77"
+        ],
+        "n3": [
+          "thread-77"
+        ]
+      }
+    },
+    {
+      "t": 345.9,
+      "kind": "actor_finish",
+      "round_id": "57f7a3dbc1984684851dd33f7a0d2f4c",
+      "report_result": {
+        "reported": 2,
+        "total": 2,
+        "coverage_complete": true,
+        "version": 14
+      }
+    },
+    {
+      "t": 346.0,
+      "kind": "actor_decision",
+      "round_id": "57f7a3dbc1984684851dd33f7a0d2f4c",
+      "finish_result": {
+        "coverage_complete": true,
+        "reported": 2,
+        "version": 15
+      }
+    },
+    {
+      "t": 346.3,
+      "kind": "main_report_notice",
+      "round_id": "57f7a3dbc1984684851dd33f7a0d2f4c",
+      "excerpt": "text\n<system-reminder>\nprompt.submit hook additional context: Ciel Work 모드는 아이템 단위로 계획하고 실행하는 방식이며, 네이티브 Plan Mode가 아닙니다.\n\n메인의 역할 (필수 규칙).\n메인은 계획자이자 검수자입니다. 실행은 Work 포크가 합니다. 메인은 승인된 아이템의 코드를 직접 고치지 않습니다. 메인의 컨텍스트는 요청 이해, 분석, 설계, 검수에 씁니다.\n-"
+    },
+    {
+      "t": 346.7,
+      "kind": "reached",
+      "label": "round 2 report to main"
+    },
+    {
+      "t": 346.8,
+      "kind": "setting",
+      "key": "work_gate_check_enabled",
+      "value": "off",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 346.8,
+      "kind": "hold",
+      "note": "operator run from the web console; create OUT/release when done"
+    },
+    {
+      "t": 947.7,
+      "kind": "timeout",
+      "label": "operator round queued"
+    }
+  ],
+  "actor_calls": [
+    {
+      "operation": "page",
+      "round_id": "6c945f3070234d059a07cad99ffc0407"
+    },
+    {
+      "operation": "report",
+      "round_id": "6c945f3070234d059a07cad99ffc0407",
+      "items": [
+        "n2",
+        "n3"
+      ]
+    },
+    {
+      "operation": "finish",
+      "round_id": "6c945f3070234d059a07cad99ffc0407"
+    },
+    {
+      "operation": "page",
+      "round_id": "57f7a3dbc1984684851dd33f7a0d2f4c"
+    },
+    {
+      "operation": "report",
+      "round_id": "57f7a3dbc1984684851dd33f7a0d2f4c",
+      "items": [
+        "n2",
+        "n3"
+      ]
+    },
+    {
+      "operation": "finish",
+      "round_id": "57f7a3dbc1984684851dd33f7a0d2f4c"
+    }
+  ],
+  "main_gate_calls": [
+    "status",
+    "instructions"
+  ],
+  "guard": {
+    "C:\\Users\\djlov\\.claude\\settings.json": true,
+    "C:\\Users\\djlov\\.claude.json": false
+  },
+  "guard_unchanged": false
+}

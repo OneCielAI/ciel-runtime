@@ -83,9 +83,9 @@ class WorkTextsTests(unittest.TestCase):
         side = prompts.DEFAULTS['side_external_wait_routing']
         for phrase in ('head SHA', 'run ID', 'release_waits', 'relay', 'ask_main', 'work_status', '실행 승인'):
             self.assertIn(phrase, side)
-        gate = prompts.DEFAULTS['gate_recheck']
-        for phrase in ('head SHA', '조건 전체', '최신 원본'):
-            self.assertIn(phrase, gate)
+        # The gate checker reads each waiting item's latest original source.
+        for name in ('gate_idle_instructions', 'gate_idle_event'):
+            self.assertIn('최신 원본', prompts.DEFAULTS[name])
         with tempfile.TemporaryDirectory() as raw:
             state = Path(raw)
             combined = side_instruction({}, state, '')
@@ -158,16 +158,16 @@ class WorkTextsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as raw:
             root = Path(raw)
             before = prompts.mod_overrides(root)
-            # The turn investigator's instruction request (e235313) always travels in its
-            # effective form: the mod sends it to main when the investigator needs guidance.
-            investigation = {"investigation_instructions": prompts.effective(root, "investigation_instructions")}
-            self.assertEqual(investigation, before["texts"])
+            # The gate checker's instruction request always travels in its effective
+            # form: the mod sends it to main when the checker needs instructions.
+            asked = {"gate_idle_instructions": prompts.effective(root, "gate_idle_instructions")}
+            self.assertEqual(asked, before["texts"])
             prompts.set_prompt(root, "mod_planning", "계획 승인 전에는 수정하지 않습니다.",
                                prompts.fingerprint(prompts.effective(root, "mod_planning")))
-            prompts.set_prompt(root, "gate_recheck", "게이트 규칙", prompts.fingerprint(prompts.effective(root, "gate_recheck")))
+            prompts.set_prompt(root, "gate_idle_event", "게이트 규칙", prompts.fingerprint(prompts.effective(root, "gate_idle_event")))
             after = prompts.mod_overrides(root)
             # Only the mod's own stored texts (plus that request) travel to the mod.
-            self.assertEqual({**investigation, "mod_planning": "계획 승인 전에는 수정하지 않습니다."}, after["texts"])
+            self.assertEqual({**asked, "mod_planning": "계획 승인 전에는 수정하지 않습니다."}, after["texts"])
             self.assertNotEqual(before["fingerprint"], after["fingerprint"])
 
 

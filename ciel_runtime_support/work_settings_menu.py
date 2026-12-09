@@ -1,5 +1,5 @@
 """Independent first-screen Work and side-intake selection panels."""
-from .work_live_settings import IDLE_REMINDER_KEY, IDLE_REMINDER_RANGE, UNREADABLE, settings
+from .work_live_settings import UNREADABLE, settings
 from .work_parallel_menu import RANGES as _PARALLEL_RANGES
 from .side_intake_settings import LIMITS as _SIDE_LIMITS, PREFIX as _SIDE_PREFIX
 from .recent_menu_text import menu_text
@@ -15,9 +15,7 @@ BOOLEANS = {'work_mode', 'work_plan_approval_ask', 'work_auto_continue',
 # The bounds come from the write authorities (work_parallel_menu.RANGES,
 # side_intake_settings.LIMITS) and only phrase the hint here.
 NUMBER_RANGES = {**_PARALLEL_RANGES, **{_SIDE_PREFIX + name: bounds for name, bounds in _SIDE_LIMITS.items()},
-                 'work_gate_check_minutes': (0, 1440), 'work_worktree_retention_days': (0, 365),
-                 IDLE_REMINDER_KEY: IDLE_REMINDER_RANGE,
-                 'work_workflow_delegate_pending': (0, 1440), 'work_workflow_delegate_minutes': (0, 1440)}
+                 'work_gate_check_minutes': (0, 1440), 'work_worktree_retention_days': (0, 365)}
 NUMBER_PRESETS = {
     **{f'work_parallel_p{n}_limit': (1, 2, 3, 4, 5, 8, 10, 16) for n in range(1, 6)},
     'work_parallel_launches_per_minute': (1, 2, 4, 8, 16, 30, 60),
@@ -25,9 +23,6 @@ NUMBER_PRESETS = {
     'work_side_intake_aging_seconds': (10, 30, 60, 120, 300, 600),
     'work_gate_check_minutes': (0, 1, 2, 5, 10, 15, 30, 60),
     'work_worktree_retention_days': (0, 1, 3, 7, 14, 30, 90),
-    IDLE_REMINDER_KEY: (1, 2, 5, 10, 15, 30, 60),
-    'work_workflow_delegate_pending': (0, 2, 3, 5, 10),
-    'work_workflow_delegate_minutes': (0, 5, 10, 15, 30, 60),
 }
 RANGE_HINT = {
     'en': 'Other: any integer from {low} to {high}.',
@@ -147,9 +142,9 @@ DESCRIPTIONS = {
     'work_completed_auto_delete': ('Expire completed records after 24 hours; unfinished work is preserved.', '완료 기록을 24시간 후 만료시킵니다. 미완료 작업은 보존합니다.', '完了記録を24時間後に失効させます。未完了の作業は保持します。', '已完成记录在 24 小时后过期；未完成任务会保留。'),
     'work_parallel_enabled': ('Allow concurrent workers; this is not a queue registration limit.', '병렬 작업자 실행을 허용합니다. 큐 등록 개수 제한이 아닙니다.', '並行ワーカーを許可します。キュー登録数の制限ではありません。', '允许并发工作器；这不是队列登记数量限制。'),
     'work_parallel_paused': ('Pause new worker launches without terminating running workers.', '새 작업자 실행만 일시정지하며 실행 중 작업자는 종료하지 않습니다.', '新しいワーカーの起動を一時停止し、実行中のワーカーは終了しません。', '暂停启动新的工作器，但不会终止正在运行的工作器。'),
-    IDLE_REMINDER_KEY: ('Minutes of uninterrupted main and Work fork inactivity before sending one model reminder.', '메인과 Work 포크가 계속 유휴인 상태가 이 시간(분)만큼 유지되면 모델에 한 번 알립니다.', 'メインと Work フォークの継続したアイドル状態がこの分数に達するとモデルに一度通知します。', '主会话与 Work 分支持续空闲达到此分钟数后，向模型提醒一次。'),
-    'work_gate_check_enabled': ('Run scheduled read-only gate checks independently of SSE side intake. This does not control manual checks.', '일반 SSE 사이드 접수와 별개로 읽기 전용 주기 검사를 실행합니다. 수동 검사에는 영향을 주지 않습니다.', 'SSE サイド受付とは別に読み取り専用の定期確認を行います。手動確認には影響しません。', '独立于 SSE 侧边接收运行只读定期检查。不影响手动检查。'),
-    'work_gate_check_minutes': ('Default 10 minutes of inactivity after the main turn ends, with no active or starting forks. Repeats at this interval while unchanged. Every wait/block is checked read-only. 0 disables automatic checks.', '기본 10분입니다. 메인 턴 종료 후 활성·시작 대기 포크 없이 무활동이 지속되면 모든 대기·차단을 읽기 전용으로 검사합니다. 변화 없으면 같은 주기로 반복하며 0은 자동 검사를 끕니다.', '定期確認の間隔（分）。メインが作業中でも P0、P1、その他の順に確認します。0 は自動確認のみを無効にします。Work を変更せずメインに報告します。', '定期检查间隔（分钟）。主会话忙碌时也会按 P0、P1、其余的顺序检查。0 仅关闭自动检查。结果报告给主会话，不修改 Work。'),
+    'work_gate_check_enabled': ('Automatic gate checker rounds, separate from SSE side intake. An operator run (web, REST, ctl) works either way.', '자동 게이트 체커 회차입니다. SSE 사이드 접수와 별개입니다. 운영자 실행(웹, REST, ctl)은 이 설정과 무관하게 동작합니다.', '自動ゲートチェッカーの回です。SSE サイド受付とは別です。オペレーター実行（Web、REST、ctl）はこの設定に関係なく動作します。', '自动门控检查轮次，与 SSE 侧边接收相互独立。操作员运行（Web、REST、ctl）不受此设置影响。'),
+    'work_gate_check_minutes': ('Default 10. After main\'s turn ends, with no native Work fork running and no activity for this many minutes, main is asked for blocker-check instructions and a side actor investigates every waiting and blocked item read-only; the report goes to main. It runs again after the same interval while no fork ran and nothing was released. No waiting item, no round. 0 turns automatic rounds off.', '기본 10분입니다. 메인 턴이 끝나고 실행 중인 네이티브 Work 포크 없이 이 시간 동안 활동이 없으면, 메인에게 차단 조사 지침을 받아 사이드 액터가 모든 대기·차단 아이템을 읽기 전용으로 조사하고 메인에게 보고합니다. 포크가 돌지 않았고 해제된 것이 없으면 같은 주기로 다시 돕니다. 대기 아이템이 없으면 돌지 않습니다. 0은 자동 회차를 끕니다.', '既定 10 分。メインのターン終了後、実行中のネイティブ Work フォークがなくこの分数だけ操作がなければ、メインから確認指示を受け、サイドアクターがすべての待機・ブロック項目を読み取り専用で調査してメインに報告します。フォークが動かず解除もなければ同じ間隔で再実行します。待機項目がなければ実行しません。0 で自動実行をオフにします。', '默认 10 分钟。主会话回合结束后，若没有运行中的原生 Work 分支且持续这么多分钟无活动，会先向主会话索取阻塞检查指令，再由侧边执行者只读调查所有等待和阻塞项并报告给主会话。若期间没有分支运行且没有解除任何项，会按同一间隔再次运行。没有等待项则不运行。0 关闭自动轮次。'),
+    'work_gate_check_run': ('Run the gate checker once now in the chosen conversation, regardless of the setting: every waiting and blocked item is investigated read-only and the report goes to main. Edit adds a prompt: <conversation>=<instructions>; without one, main\'s current instructions are used.', '선택한 대화에서 설정과 무관하게 게이트 체커를 지금 한 번 실행합니다. 모든 대기·차단 아이템을 읽기 전용으로 조사해 메인에게 보고합니다. Edit로 지침을 붙일 수 있습니다: <대화>=<지침>. 없으면 메인의 현재 지침을 씁니다.', '選んだ会話で設定に関係なくゲートチェッカーを今すぐ一度実行します。すべての待機・ブロック項目を読み取り専用で調査し、メインに報告します。Edit で指示を付けられます: <会話>=<指示>。なければメインの現在の指示を使います。', '在所选会话中立即运行一次门控检查，不受设置影响：只读调查所有等待和阻塞项并报告给主会话。可用 Edit 附加指令：<会话>=<指令>；没有时使用主会话当前的指令。'),
     'work_worktree_retention_days': ('Remove clean owned worktrees of completed Work items after N days (default 7, 0 = off). The branch is kept at the worktree HEAD, so the work can be checked out again; active, dirty, untracked or ignored-file worktrees are never deleted.', '완료된 Work 아이템의 깨끗한 소유 워크트리를 N일 후 정리합니다(기본 7일, 0 = 끔). 브랜치는 워크트리 HEAD 그대로 유지되어 다시 체크아웃할 수 있으며, 활성·미커밋·추적 안 된 파일·무시된 파일이 있는 워크트리는 삭제하지 않습니다.', '完了した Work 項目のクリーンな所有ワークツリーを N 日後に整理します（既定 7 日、0 = オフ）。ブランチはワークツリーの HEAD のまま残り再チェックアウトできます。実行中・未コミット・未追跡・無視ファイルがあるものは削除しません。', '在 N 天后清理已完成 Work 项目的干净工作树（默认 7 天，0 = 关闭）。分支保留在工作树 HEAD，可重新检出；不删除活跃、含未提交、未跟踪或被忽略文件的工作树。'),
     'work_workflow_main_delegates': ('Main plans and reviews; Work forks execute. While on and parallel execution can run, main\'s direct code edits are refused in the executing phase (documents, evidence and mockups stay writable). Off lets main edit code itself.', '메인은 계획과 검수를 하고 실행은 Work 포크가 합니다. 켜져 있고 병렬 실행이 가능한 동안, 실행 단계에서 메인의 코드 직접 수정은 거부됩니다(문서, 증거, 목업은 쓸 수 있음). 끄면 메인이 직접 코드를 고칠 수 있습니다.', 'メインは計画とレビューを行い、実行は Work フォークが行います。オンで並列実行が可能な間、実行フェーズでのメインの直接コード編集は拒否されます（文書・証拠・モックアップは書き込み可）。オフにするとメインが直接編集できます。', '主会话负责计划和评审，执行由 Work 分叉完成。开启且可并行执行时，执行阶段主会话直接修改代码会被拒绝（文档、证据和样机仍可写）。关闭后主会话可直接修改代码。'),
     'work_workflow_enabled': ('A goal the SSE side actor registers runs only after main\'s technical proposal is approved in Walkie by the requester (host-verified message.approved); forks then report QA evidence and main reviews each step. Off keeps today\'s behaviour.', '사이드 액터가 등록한 goal은 메인의 기술 제안을 요청자가 Walkie에서 승인(호스트가 검증한 message.approved)한 뒤에만 실행됩니다. 포크는 QA 증거를 보고하고 메인이 단계마다 리뷰합니다. 끄면 지금과 같습니다.', 'サイドアクターが登録した goal は、メインの技術提案を依頼者が Walkie で承認（ホストが検証した message.approved）した後にのみ実行されます。フォークは QA 証拠を報告し、メインが各段階をレビューします。オフなら現在と同じです。', '侧边执行者登记的 goal 只有在请求者于 Walkie 中批准主会话的技术提案（主机验证的 message.approved）后才执行；分支提交 QA 证据，主会话逐步评审。关闭则保持现状。'),
@@ -173,7 +168,6 @@ DESCRIPTIONS = {
     'work_discovery_test_default_override': ('Use the default discovery instruction instead of custom text.', '사용자 지정 문구 대신 기본 작업 탐색 지시를 사용합니다.', 'カスタム文ではなく既定の検索指示を使用します。', '使用默认查找指令而不是自定义文本。'),
     'work_discovery_instruction': ('Instruction used to discover outstanding requests; not approval to execute.', '미결 요청 탐색에 사용할 지시입니다. 실행 승인이 아닙니다.', '未処理要求の検索に使う指示であり、実行承認ではありません。', '用于查找未完成请求的指令；不是执行审批。'),
     'work_discovery_file_path': ('Load discovery instructions from this file; empty clears the path.', '이 파일에서 탐색 지시를 읽습니다. 빈 값으로 경로를 해제합니다.', 'このファイルから検索指示を読み込みます。空欄でパスを解除します。', '从此文件加载查找指令；留空会清除路径。'),
-    'work_turn_investigation_scopes': ('Exact Claude conversation IDs enabled for report-only turn-end investigation (JSON array; empty disables). Separate from external SSE side intake.', '보고 전용 턴 종료 조사원을 켤 정확한 Claude 대화 ID 목록(JSON 배열, 빈 배열이면 끔). 외부 SSE 사이드 수신과는 별도입니다.', '報告専用のターン終了調査員を有効にする正確な Claude 会話 ID 一覧（JSON 配列、空でオフ）。外部 SSE サイド受信とは別です。', '启用仅报告回合结束调查员的精确 Claude 会话 ID 列表（JSON 数组，留空关闭）。与外部 SSE 侧边接收相互独立。'),
 }
 
 VALUE_PREFIX = {
@@ -272,6 +266,16 @@ def choices(config, key):
             pairs = []
         return ([label for label, _ in pairs] + [menu_text('settings_edit_text', language), menu_text('state_back', language)],
                 [value for _, value in pairs] + ['__edit__', 'back'])
+    elif key == 'work_gate_check_run':
+        # One choice per Work conversation of this workspace; Edit enters
+        # <conversation>=<prompt>. The same REST command as the web and ctl.
+        try:
+            sessions = _gate_run_sessions(config)
+        except (ValueError, OSError, RuntimeError):
+            sessions = []
+        return ([session + ' → run now' for session in sessions]
+                + [menu_text('settings_edit_text', language), menu_text('state_back', language)],
+                sessions + ['__edit__', 'back'])
     elif key == 'work_parallel_orphans':
         # Each value embeds the digest of the preview that produced it. Apply
         # therefore releases only the exact lease the person selected, against
@@ -297,6 +301,12 @@ def choices(config, key):
     localized = {'on', 'off', 'ask', 'auto'}
     return ([menu_text('state_' + v, language) if v in localized else v for v in values]
             + [menu_text('state_back', language)], list(values) + ['back'])
+
+
+def _gate_run_sessions(config):
+    from .work_ctl import WorkCtl, state_dir
+    ctl = WorkCtl(lambda: config, lambda _config: None, state_dir())
+    return [row['session'] for row in ctl.sessions() if row.get('session') and row.get('work_state')]
 
 
 def apply(config, key, value, save, *, expected_fingerprint=None, load=None):
@@ -335,6 +345,14 @@ def apply(config, key, value, save, *, expected_fingerprint=None, load=None):
             raise ValueError('storage menu action must be one of ' + ', '.join(READ_ACTIONS + WRITE_ACTIONS))
         result = WorkStorageApplication(WORKSPACE_STATE_DIR, CONFIG_DIR).execute(
             action, target=target, options=options, confirmed=confirmed)
+        return json.dumps(result, ensure_ascii=False, indent=1)
+    if key == 'work_gate_check_run':
+        from .work_ctl import WorkCtl, state_dir
+        session, _, prompt = str(value or '').partition('=')
+        if not session.strip():
+            raise ValueError('choose a conversation, or enter <conversation>=<prompt> with Edit')
+        ctl = WorkCtl(load or (lambda: config), save, state_dir())
+        result = ctl.post(ctl.require_session(session.strip()), 'gate-check-run', {'prompt': prompt.strip()}, None)
         return json.dumps(result, ensure_ascii=False, indent=1)
     if key in MENU_KEYS:
         # Approval workflow rows run the REST operator commands through ctl.

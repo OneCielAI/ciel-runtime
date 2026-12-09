@@ -1,4 +1,4 @@
-"""Approval workflow surfaces: REST, ciel-runtimectl, menu, settings, web console, prompts, proposal fork.
+"""Approval workflow surfaces: REST, ciel-runtimectl, menu, settings, web console, prompts.
 
 The REST controller is the one the router mounts; ctl and the menu build it in
 process (work_ctl.WorkCtl), so every surface runs the same operator code.
@@ -12,9 +12,9 @@ from ciel_runtime_support import work_workflow as wf
 from ciel_runtime_support import work_plan_tree as tree
 from ciel_runtime_support.work_ctl import CtlError, WorkCtl
 from ciel_runtime_support.work_workflow_prompts import DEFAULTS, render
-from ciel_runtime_support.work_workflow_tools import delegated_event, delegations_due, dispatch, status
+from ciel_runtime_support.work_workflow_tools import dispatch, status
 
-from test_work_approval_workflow import CONVERSATION, REQUESTER, WorkflowCase, approval, proposal, thread
+from test_work_approval_workflow import WorkflowCase
 
 
 class SurfaceTests(WorkflowCase):
@@ -141,16 +141,17 @@ class SurfaceTests(WorkflowCase):
         self.assertFalse(wf.enabled(self.config))
         settings(self.config, {'key': 'work_workflow_enabled', 'value': 'on'}, self.saved.append)
         self.assertTrue(wf.enabled(self.config))
-        settings(self.config, {'key': 'work_workflow_delegate_pending', 'value': '3'}, self.saved.append)
-        self.assertEqual(3, wf.settings(self.config)['delegate_pending'])
+        # The delegation to a main-model fork was deleted (user 2026-12-09).
+        with self.assertRaises(Exception):
+            settings(self.config, {'key': 'work_workflow_delegate_pending', 'value': '3'}, self.saved.append)
         keys = {row['key']: row for row in settings(self.config, {}, None)['settings']}
         self.assertEqual((True, 'boolean'), (keys['work_workflow_enabled']['value'],
                                              keys['work_workflow_enabled']['kind']))
         from ciel_runtime_support.work_settings_menu import choices, description
         self.assertIn('on', choices(self.config, 'work_workflow_enabled')[1])
         self.assertIn('Walkie', description(self.config, 'work_workflow_enabled'))
-        # Unified idle gate (2026-12-06): only after main's turn ends with no active or starting forks.
-        self.assertIn('after the main turn ends, with no active or starting forks',
+        # The gate checker (2026-12-09): only after main's turn ends with no native Work fork running.
+        self.assertIn("After main's turn ends, with no native Work fork running",
                       description(self.config, 'work_gate_check_minutes'))
         # REST settings_update (web Settings tab) uses the same key.
         from ciel_runtime_support.work_live_settings import settings_fingerprint
@@ -187,36 +188,15 @@ class SurfaceTests(WorkflowCase):
         listing = self.ctl.view('workflow-prompts', self.identity, None)
         self.assertEqual(['set', 'reset'], [row['action'] for row in listing['history']])
 
-    def test_ac12_proposal_fork_runs_on_mains_model_and_is_recorded_as_author(self):
+    def test_a_work_fork_cannot_call_mains_workflow_tools(self):
         root = self.create()
-        self.ctl.post(self.identity, 'workflow-delegate', {'root_id': root, 'role': 'proposal'}, None)
-        offered = delegations_due(self.store, self.root, self.config, now=1e9)
-        self.assertEqual('proposal', offered[0]['role'])
-        self.assertIn('메인의 모델로 도는 계획 포크', offered[0]['prompt'])
-        # A fork that is not the bound proposal fork cannot submit.
-        with self.assertRaises(Exception):
-            delegated_event({'root_id': root, 'role': 'proposal', 'state': 'answer', 'agent_id': 'fork-x',
-                             'proposal': proposal()}, self.store, self.root)
-        delegated_event({'root_id': root, 'role': 'proposal', 'state': 'bound', 'agent_id': 'fork-p'},
-                        self.store, self.root)
-        done = delegated_event({'root_id': root, 'role': 'proposal', 'state': 'answer', 'agent_id': 'fork-p',
-                                'proposal': proposal()}, self.store, self.root)
-        self.assertEqual('approval_request_due', done['state'])
-        record = wf.record(self.store.read(), root)
-        self.assertEqual({'kind': 'fork', 'id': 'fork-p', 'model': 'main'}, record['proposal']['author'])
-        self.assertEqual('done', record['delegation']['state'])
-        # A Work fork cannot call main's tools directly (no host token, no delegation).
+        # No host token for a fork: main's approval request is refused.
         with self.assertRaises(Exception):
             dispatch('work_approval_requested', {'root_id': root}, self.store, self.root, self.identity, self.config,
                      {'agent_id': 'fork-p'}, host_verified=True)
-
-    def test_auto_delegation_by_pending_count_and_wait(self):
-        self.config['work_workflow'] = {'enabled': True, 'delegate_pending': 2}
-        first = self.create(message_id='9501')
-        second = self.create(message_id='9502')
-        offered = delegations_due(self.store, self.root, self.config, now=1e12)
-        self.assertEqual([second], [row['root_id'] for row in offered])
-        self.assertIsNotNone(first)
+        # The proposal-fork operation was deleted with the delegation (user 2026-12-09).
+        with self.assertRaises(Exception):
+            self.ctl.post(self.identity, 'workflow-delegate', {'root_id': root, 'role': 'proposal'}, None)
 
     def test_metrics_and_web_console(self):
         from ciel_runtime_support.work_web_ui import render_work_web_ui
@@ -226,19 +206,6 @@ class SurfaceTests(WorkflowCase):
             self.assertIn(needle, page)
         metrics = self.ctl.view('workflow-metrics', self.identity, None) if self.create() else None
         self.assertEqual([], metrics['models'])
-
-    def test_periodic_check_reads_the_registered_thread_in_order(self):
-        root = self.create('P1')
-        self.submit(root)
-        self.register(root, 1)
-        self.config['work_gate_check'] = {'minutes': 1}
-        due = self.call('work_side_gate_check', {'idle': True})['approvals_due'][0]
-        self.assertEqual(('9100', '9001'), (due['request_read']['message_id'], due['request_read']['thread_root_id']))
-        done = self.call('work_side_workflow_event', {'check': True, 'root_id': root, 'source_message':
-                                                      thread('9100', self.code(root), approvals=[approval()])})
-        self.assertTrue(done['applied'])
-        self.assertEqual(CONVERSATION, wf.record(self.store.read(), root)['approval_request']['conversation_id'])
-        self.assertEqual(REQUESTER, wf.record(self.store.read(), root)['approval']['approver_id'])
 
 
 if __name__ == '__main__':

@@ -20,7 +20,7 @@ def protected_receipts(inbox, board=None):
         protected.update(key for key in value.get('receipts') or [] if isinstance(key, str))
     issuing = (inbox._read_file(inbox.directory / 'notices-issuing.json') or {}).get('issuing') or {}
     protected.update(key for key in issuing if isinstance(key, str))
-    for name in ('gate_check-active.json', 'turn_investigation-active.json', 'checker-active.json'):
+    for name in ('gate_check-active.json',):
         value = (inbox._read_file(inbox.directory / name) or {}).get('receipt_id')
         if isinstance(value, str):
             protected.add(value)

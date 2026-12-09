@@ -1,0 +1,20 @@
+[
+  {
+    "id": "e794fdb6437c466d9fd78e9af546d012",
+    "item_id": "n3",
+    "state": "unreported",
+    "role": "worker",
+    "priority": "P2",
+    "host_id": "a44b68c2a6fe72996",
+    "created_at": 1.0
+  },
+  {
+    "id": "69b0337661c8437bbe8bcdf403059ddc",
+    "item_id": "n3",
+    "state": "running",
+    "role": "worker",
+    "priority": "P2",
+    "host_id": "a3d48107a39ee6ac3",
+    "created_at": 1.0
+  }
+]

@@ -99,7 +99,7 @@ def claim(state_dir, session_id, owner, **options):
 
 
 def _checker(row):
-    return (row.get('route') or {}).get('source_kind') in ('gate_check', 'turn_investigation')
+    return (row.get('route') or {}).get('source_kind') == 'gate_check'
 
 
 def _claim(state_dir, session_id, owner, *, now=None, lease_seconds=120, aging_seconds=60,
@@ -123,12 +123,10 @@ def _claim(state_dir, session_id, owner, *, now=None, lease_seconds=120, aging_s
             inbox._save_file(cursor_path, {'after': rows[-1]['receipt_id'] if len(rows) == 100 else ''})
             for row in rows if eligible is None else ():
                 inbox._index_priority(row['receipt_id'], row)
-    # Independent single-flight lanes. The legacy shared pointer is read only
-    # to adopt its owner into the matching lane, never to block another kind.
-    legacy_id = (inbox._read_file(inbox.directory / 'checker-active.json') or {}).get('receipt_id')
-    for kind in ('gate_check', 'turn_investigation'):
+    # The gate checker's single-flight lane: one gate round claimed at a time.
+    for kind in ('gate_check',):
         lane_path = inbox.directory / (kind + '-active.json')
-        holder_id = (inbox._read_file(lane_path) or {}).get('receipt_id') or legacy_id
+        holder_id = (inbox._read_file(lane_path) or {}).get('receipt_id')
         loaded = inbox._load(holder_id) if holder_id else None
         holder = dict(loaded, receipt_id=holder_id) if loaded else None
         def holds(row):
@@ -236,39 +234,6 @@ def _claim(state_dir, session_id, owner, *, now=None, lease_seconds=120, aging_s
 
 
 DISCARD_REASON = 'discarded by operator'
-
-
-def supersede_unclaimed(state_dir, session_id, keys, *, now=None, reason='superseded by a newer gate re-check'):
-    """Close host events nobody claimed, so the next round can replace them.
-
-    A gate re-check carries a snapshot of the gates; one still unclaimed when
-    the next interval comes is stale, and holding the new round for it stopped
-    the re-check altogether (Andy 2026-11-19: 12 events unclaimed for 9.6 h).
-    A row with a live lease is being worked on and stays. Nothing is deleted:
-    the row is quarantined like an operator discard and kept for audit.
-    Returns the keys that are still open (leased), which the caller waits for.
-    """
-    stamp = time.time() if now is None else now
-    inbox = SideIntakeInbox(state_dir, session_id)
-    still_open = []
-    for key in keys:
-        with exclusive_file_lock(inbox._event_path('locks', key)):
-            row = inbox._load(key)
-            if row is None or row.get('stage') != 'received':
-                continue
-            failure = row.get('side_failure') or {}
-            if failure.get('quarantined'):
-                continue
-            if float((row.get('processing') or {}).get('lease_until') or 0) > stamp:
-                still_open.append(key)
-                continue
-            row['side_failure'] = {**failure, 'category': failure.get('category') or 'superseded', 'quarantined': True,
-                                   'retryable': False, 'superseded': True, 'superseded_at': stamp, 'reason': reason}
-            row.pop('processing', None)
-            inbox._save_file(inbox._event_path('pending', key), row)
-        inbox.mark_quarantined(key)
-        inbox._clear_priority(key)
-    return still_open
 
 
 def discard_failed(state_dir, session_id, *, category=None, now=None):

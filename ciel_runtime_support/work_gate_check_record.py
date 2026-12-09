@@ -1,4 +1,4 @@
-"""Per-session gate re-check round record (formerly sessions/<scope>/gate-check.json)."""
+"""Per-session gate checker record (formerly sessions/<scope>/gate-check.json)."""
 from __future__ import annotations
 
 from pathlib import Path

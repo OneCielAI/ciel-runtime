@@ -34,8 +34,8 @@ READS = ("storage", "mode-health", "item", "ledger-history", "ledger-assets", "w
 WRITES = ("ledger-archive-preview", "ledger-archive-apply", "worktree-ref-add", "worktree-ref-remove", "alias-add", "alias-remove", "review-approve", "review-rework", "launch-resolve", "recover-ended", "legacy-accept", "orphan-release", "orphan-reconcile",
           "wake-retry", "reappend-retry", "review-reappend-retry", "notice-retry", "reply-retry",
           "side-review-ok", "side-review-corrected", "handoff-ack", "side-drain", "side-discard-failed",
-          "operation-reconcile", "operation-release", "execute", "priority",
-          "workflow-resolve", "workflow-delegate", "prompt-set", "prompt-reset", "storage-manage")
+          "operation-reconcile", "operation-release", "execute", "priority", "gate-check-run",
+          "workflow-resolve", "prompt-set", "prompt-reset", "storage-manage")
 ACTIONS = READS + WRITES
 
 # The exact danger texts the web console shows before the same commands.
@@ -695,6 +695,11 @@ class WorkCtl:
         if action == "side-drain":
             limit = int(value) if value and value.isdigit() else 10
             return self.post(session, "side-drain", {"limit": limit}, op)
+        if action == "gate-check-run":
+            # The web Side tab's gate checker run: one round now, regardless of
+            # the gate check setting; the positional text is its optional prompt.
+            prompt = " ".join(part for part in (target, value) if part)
+            return self.post(session, "gate-check-run", {"prompt": prompt}, op)
         if action == "side-discard-failed":
             category = target or value or None
             if not args.confirm:
@@ -736,10 +741,6 @@ class WorkCtl:
             if choice in ("cancel", "reopen", "escalate_model", "escalate_main"):
                 gate(action, body, action=choice, root=target, title=goal.get("title") or "", state=goal.get("state"))
             return self.post(session, "workflow-resolve", body, op)
-        if action == "workflow-delegate":
-            if not target or value not in ("proposal", "review"):
-                raise CtlError("work workflow-delegate ROOT proposal|review --session S")
-            return self.post(session, "workflow-delegate", {"root_id": target, "role": value}, op)
         if action in ("prompt-set", "prompt-reset"):
             # The web prompt editor: compare-and-set against the fingerprint just read.
             rows = self.get(session, "/ca/work/api/v1/workflow/prompts").get("prompts") or []

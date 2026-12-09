@@ -1,0 +1,31 @@
+=== Windows unit (final tree, rerun)
+Ran 5859 tests in 2944.548s
+OK (skipped=130)
+exit=0
+
+=== Windows router/channel/runtime (before the three E2E-found fixes and the waiting_items revert)
+=== router ===
+Ran 1751 tests in 529.472s
+OK (skipped=1)
+exit_router=0
+=== channel ===
+Ran 649 tests in 25.372s
+OK (skipped=80)
+exit_channel=0
+=== runtime ===
+Ran 460 tests in 40.148s
+OK (skipped=19)
+exit_runtime=0
+
+=== Windows unit first run (started before those fixes): 7 failures + 2 errors, all tests of deleted features; fixed and those files re-run green
+ERROR: test_explicit_utc_wait_cannot_release_before_deadline (test_side_work_decision.SideDecisionTests.test_explicit_utc_wait_cannot_release_before_deadline)
+ERROR: test_superseded_and_gate_check_quarantines_never_forward_to_main (test_side_forward.SideForwardTests.test_superseded_and_gate_check_quarantines_never_forward_to_main)
+FAIL: test_ac12_review_fork_on_mains_model_never_the_implementer (test_work_approval_workflow_review.WorkflowReviewTests.test_ac12_review_fork_on_mains_model_never_the_implementer)
+FAIL: test_ac6_report_without_evidence_is_refused_and_with_evidence_moves_to_review (test_work_approval_workflow_review.WorkflowReviewTests.test_ac6_report_without_evidence_is_refused_and_with_evidence_moves_to_review)
+FAIL: test_ac7_rework_then_approve_completes_once_and_the_fork_gets_the_packet (test_work_approval_workflow_review.WorkflowReviewTests.test_ac7_rework_then_approve_completes_once_and_the_fork_gets_the_packet)
+FAIL: test_host_only_workflow_tool_is_listed_everywhere (test_work_approval_workflow_mod.ModRegistryTests.test_host_only_workflow_tool_is_listed_everywhere)
+FAIL: test_legacy_escalated_step_can_be_reworked_without_count_grants (test_work_approval_workflow_review.WorkflowReviewTests.test_legacy_escalated_step_can_be_reworked_without_count_grants)
+FAIL: test_review_apply_validates_without_writing (test_work_approval_workflow_review.WorkflowReviewTests.test_review_apply_validates_without_writing)
+FAIL: test_workflow_rework_is_unlimited_until_main_approves (test_work_approval_workflow_review.WorkflowReviewTests.test_workflow_rework_is_unlimited_until_main_approves)
+FAILED (failures=7, errors=2, skipped=130)
+Ran 5858 tests in 2787.151s

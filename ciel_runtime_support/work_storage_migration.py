@@ -137,22 +137,9 @@ def migrate_all(state_dir, config_dir, *, current_pid=None, process_identity=Non
     for threads in sorted((state_dir / 'sessions').glob('*/gate-threads.json')):
         step('gate_threads:' + threads.parent.name,
              lambda scope=threads.parent.name: work_gate_threads.migrate_storage(state_dir, scope, **q))
-    for investigation in sorted((state_dir / 'sessions').glob('*/turn-investigation.json')):
-        step('turn_investigation:' + investigation.parent.name,
-             lambda path=investigation: _migrate_investigation(state_dir, path))
     step('workflow_prompts', lambda: work_workflow_prompts.migrate_storage(state_dir, **q))
     step('workflow_state', lambda: work_workflow_state.migrate_storage(state_dir, **q))
     step('work_lineage', lambda: work_session_lineage.migrate_storage(state_dir, **q))
     result['status'] = 'partial' if any(row['status'] == 'failed' for row in steps) else 'completed'
     return result
 
-
-def _migrate_investigation(state_dir: Path, path: Path) -> dict[str, Any]:
-    """Investigation records are keyed by a hash of the scope; the scope is inside."""
-    from .work_turn_investigation import InvestigationStore
-    value = json.loads(path.read_text(encoding='utf-8'))
-    scope = value.get('scope') if isinstance(value, dict) else None
-    store = InvestigationStore(state_dir, scope)
-    if store.path.resolve() != path.resolve():
-        raise ValueError('migration_blocked: turn investigation scope does not match its folder; source preserved')
-    return store.migrate_storage(writers_quiesced=True)

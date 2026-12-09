@@ -2214,14 +2214,8 @@ def _main_review(store, board_store, identity, host, args):
     if ((not isinstance(decision_id, str) or not decision_id)
             and isinstance(args.get("lease_id"), str) and isinstance(args.get("decision"), str)):
         args = {**args, "decision_id": review_decision_id(args["lease_id"], args["decision"])}
-    if host.get("agent_id") is not None and not _workflow_review_fork(store, board_store, host, args):
+    if host.get("agent_id") is not None:
         raise WorkParallelError("main-session item review required")
-    if isinstance(args.get("workflow_review_fork"), str) and host.get("agent_id") is None:
-        # The host submits a delegated review fork's decision (spec 6.1); the
-        # fork must be the goal's review fork and not the step's implementer.
-        if not _workflow_review_fork(store, board_store, {"agent_id": args["workflow_review_fork"]}, args):
-            raise WorkParallelError("review fork is not this goal's reviewer or implemented the step")
-        host = {**host, "workflow_review_fork": args["workflow_review_fork"]}
     reviews = finalization(store)
     lease_id = args.get("lease_id")
     decision = args.get("decision")
@@ -2288,9 +2282,7 @@ def _main_review(store, board_store, identity, host, args):
                 workflow_root = review_target(board_store, lease_row) if lease_row else None
                 if workflow_root is not None:
                     try:
-                        review_apply(board_store, workflow_root, lease_row, decision, args,
-                                             reviewer=_workflow_reviewer(host, board_store, workflow_root),
-                                             dry_run=True)
+                        review_apply(board_store, workflow_root, lease_row, decision, args, dry_run=True)
                     except tree.WorkPlanError as error:
                         raise WorkParallelError(str(error)) from None
             if decision == "rework":
@@ -2316,8 +2308,7 @@ def _main_review(store, board_store, identity, host, args):
                 expected_review_pin=expected_pin if row["decision"] is None else None)
             if workflow_root is not None:
                 from .work_workflow_parallel import review_apply
-                review_apply(board_store, workflow_root, store.read()["leases"][lease_id], decision, args,
-                             reviewer=_workflow_reviewer(host, board_store, workflow_root))
+                review_apply(board_store, workflow_root, store.read()["leases"][lease_id], decision, args)
             rolled = _roll_forward(store, board_store, identity, host, lease_id)
             if workflow_root is not None:
                 from .work_workflow_parallel import step_approved_after_board
@@ -2332,36 +2323,6 @@ def _main_review(store, board_store, identity, host, args):
 def _board_snapshot(board_store):
     from .work_workflow_parallel import snapshot
     return snapshot(board_store)
-
-
-def _workflow_review_fork(store, board_store, host, args):
-    """A delegated review fork (spec 6.1) reviews only its goal's step, never one it implemented."""
-    lease = store.read()["leases"].get(args.get("lease_id"))
-    if not lease:
-        return False
-    from .work_workflow_parallel import review_target
-    from .work_workflow import record
-    root_id = review_target(board_store, lease)
-    if root_id is None:
-        return False
-    delegation = (record(_board_snapshot(board_store), root_id) or {}).get("delegation") or {}
-    agent = host.get("agent_id")
-    implementers = {row.get("host_id") for row in store.read()["leases"].values()
-                    if row.get("item_id") == lease["item_id"] and row.get("host_id")}
-    return (delegation.get("role") == "review" and delegation.get("state") == "running"
-            and delegation.get("agent_id") == agent and agent not in implementers)
-
-
-def _workflow_reviewer(host, board_store, root_id):
-    """Who decided a workflow review: main, or the goal's review fork (never its implementer)."""
-    agent = (host or {}).get("agent_id") or (host or {}).get("workflow_review_fork")
-    if agent is None:
-        return {"kind": "main", "id": "main"}
-    from .work_workflow import record
-    delegation = (record(_board_snapshot(board_store), root_id) or {}).get("delegation") or {}
-    if delegation.get("role") != "review" or delegation.get("agent_id") != agent:
-        raise WorkParallelError("only main or this goal's review fork reviews it")
-    return {"kind": "review_fork", "id": str(agent), "model": str(delegation.get("model") or "main")}
 
 
 CLOSE_RESOLVED_LIMIT = 24

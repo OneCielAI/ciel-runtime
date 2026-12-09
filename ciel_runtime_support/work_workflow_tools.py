@@ -3,7 +3,7 @@
 The state machine is work_workflow (board records); host approval checks are
 work_workflow_approval; prompts are work_workflow_prompts. This module wires
 them into the router: main's tools (proposal, approval request registration,
-status, resolve, delegate), the host-only event tool, the side intake hooks
+status, resolve), the host-only event tool, the side intake hooks
 (P1 claim marking, P3 ACK exclusion, the create context), the fork assignment
 packet, the completion-report and review checks, and the immutable bodies in
 the session folder ``workflow/<root_id>/`` (spec 7).
@@ -22,8 +22,7 @@ from .work_workflow_parallel import (folder, load_body, model_overrides, report_
                                      review_apply, review_target, save_body, snapshot, step_approved_after_board)
 from .work_workflow_prompts import render
 
-MAIN_TOOLS = ("work_proposal_submit", "work_approval_requested", "work_proposal_status", "work_workflow_resolve",
-              "work_workflow_delegate")
+MAIN_TOOLS = ("work_proposal_submit", "work_approval_requested", "work_proposal_status", "work_workflow_resolve")
 HOST_TOOLS = ("work_side_workflow_event",)
 NAMES = MAIN_TOOLS + HOST_TOOLS
 
@@ -62,20 +61,12 @@ def schemas() -> list[dict[str, Any]]:
              "root_id": root, "action": {"type": "string", "enum": ["cancel", "reopen", "resend", "escalate_model",
                                                                     "escalate_main"]},
              "model": {"type": "string"}, "reason": {"type": "string"}}, "required": ["root_id", "action"]}},
-        {"name": "work_workflow_delegate",
-         "description": "Approval workflow: hand the detailed proposal (role proposal) or the result review (role "
-                        "review) of a goal to a new fork on main's own model while main is busy. The review fork is "
-                        "never the fork that implemented the step.",
-         "inputSchema": {"type": "object", "properties": {"root_id": root,
-                                                          "role": {"type": "string", "enum": ["proposal", "review"]},
-                                                          "item_id": {"type": "string"}},
-                         "required": ["root_id", "role"]}},
         {"name": "work_side_workflow_event",
-         "description": "Host-only: verify one Walkie approval/rejection of a registered approval request (SSE "
-                        "receipt, or the periodic check with the host-read thread) and apply it once.",
+         "description": "Host-only: verify one Walkie approval/rejection SSE receipt of a registered approval "
+                        "request against the host's read of the request message, and apply it once.",
          "inputSchema": {"type": "object", "properties": {
-             "receipt_id": {"type": "string"}, "root_id": {"type": "string"}, "check": {"type": "boolean"},
-             "source_message": {"type": "object"}}}},
+             "receipt_id": {"type": "string"}, "source_message": {"type": "object"},
+             "reply_cursor": {"type": "string"}, "row_digest": {"type": "string"}}}},
     ]
 
 
@@ -119,8 +110,8 @@ def claim_workflow_event(config: Mapping[str, Any], document: Mapping[str, Any],
     marked = {"root_id": root, "kind": event_kind(parse_event(text))}
     request = (wf.record(document, root) or {}).get("approval_request") or {}
     if request.get("message_id") and request.get("conversation_id"):
-        # The host reads the registered request message once (the reader the
-        # periodic re-check uses), never the thread (2026-11-18). No row digest:
+        # The host reads the registered request message once, never the
+        # thread (2026-11-18). No row digest:
         # the event itself says something changed, so replies after the
         # recorded cursor are read when the row carries no approvals[].
         row = {"root_id": root, **request}
@@ -366,14 +357,9 @@ def dispatch(name: str, args: Mapping[str, Any], store: Any, state_dir: Path, id
     if not isinstance(root_id, str) or not root_id:
         raise tree.WorkPlanError("root_id required")
     who = _caller(host)
+    if who["kind"] == "fork":
+        raise tree.WorkPlanError(name + " is main's")
     if name == "work_proposal_submit":
-        if who["kind"] == "fork":
-            # Only the host submits a proposal fork's answer (delegated_event).
-            delegation = ((wf.record(snapshot(store), root_id) or {}).get("delegation") or {})
-            if not (host or {}).get("_delegated") or delegation.get("role") != "proposal" \
-                    or delegation.get("agent_id") != who["id"]:
-                raise tree.WorkPlanError("only main or this goal's proposal fork submits its proposal")
-            who = {**who, "model": delegation.get("model", "") or "main"}
         _, digest = _workflow_prompt(state_dir, "main_proposal")
         holder = {}
 
@@ -386,8 +372,6 @@ def dispatch(name: str, args: Mapping[str, Any], store: Any, state_dir: Path, id
             if changed:
                 holder["steps"] = _create_steps(doc, root_id, body)
                 tree.set_phase(doc, tree.PHASE_PLANNING, root_id)
-                if (row.get("delegation") or {}).get("role") == "proposal":
-                    row["delegation"] = {**row["delegation"], "state": "done"}
             return {"changed": changed, "proposal": dict(row["proposal"]), "state": row["state"]}
 
         document, result = store.transaction(mutate)
@@ -401,8 +385,6 @@ def dispatch(name: str, args: Mapping[str, Any], store: Any, state_dir: Path, id
                                         {k: row[k] for k in ("product", "screen", "lesson")} for row in body["benchmarks"]],
                                     "steps": [{"id": s["id"], "title": s["title"]} for s in body["steps"]],
                                     "qa": [{"id": q["id"], "claim": q["claim"]} for q in body["qa"]]}}
-    if who["kind"] == "fork" and name != "work_workflow_delegate":
-        raise tree.WorkPlanError(name + " is main's")
     if name == "work_approval_requested":
         _, digest = _workflow_prompt(state_dir, "main_approval_request")
 
@@ -417,10 +399,6 @@ def dispatch(name: str, args: Mapping[str, Any], store: Any, state_dir: Path, id
         return {**result, "root_id": root_id, "version": document["version"]}
     if name == "work_workflow_resolve":
         return resolve(store, root_id, str(args.get("action") or ""), args, actor="main")
-    if name == "work_workflow_delegate":
-        if who["kind"] == "fork":
-            raise tree.WorkPlanError("work_workflow_delegate is main's")
-        return delegate(store, root_id, str(args.get("role") or ""), args.get("item_id"))
     raise tree.WorkPlanError("unknown workflow tool " + name)
 
 
@@ -490,161 +468,13 @@ def resolve(store: Any, root_id: str, action: str, args: Mapping[str, Any], *, a
     return result
 
 
-def delegate(store: Any, root_id: str, role: str, item_id: Any = None) -> dict[str, Any]:
-    if role not in ("proposal", "review"):
-        raise tree.WorkPlanError("role must be proposal or review")
-
-    def mutate(doc):
-        row = wf.record(doc, root_id)
-        if row is None:
-            raise tree.WorkPlanError(f"goal {root_id} has no workflow")
-        if role == "proposal" and row["state"] not in ("proposal_due", "changes_requested"):
-            raise tree.WorkPlanError("a proposal fork applies while the proposal is due")
-        if role == "review" and row["state"] not in ("awaiting_review", "escalated"):
-            raise tree.WorkPlanError("a review fork applies while a report awaits review")
-        target = item_id
-        if role == "review":
-            waiting = [key for key, step in (row.get("steps") or {}).items() if step.get("state") == "awaiting_review"]
-            target = item_id if item_id in waiting else (waiting[0] if waiting else None)
-            if target is None:
-                raise tree.WorkPlanError("no step awaits review")
-        current = row.get("delegation") or {}
-        if current.get("state") in ("requested", "running") and current.get("role") == role:
-            return dict(current)
-        row["delegation"] = {"role": role, "item_id": target, "state": "requested", "agent_id": None,
-                             "implemented_by": [*(((row.get("steps") or {}).get(target) or {}).get("leases") or [])],
-                             "requested_at": wf._now(None)}
-        return dict(row["delegation"])
-
-    document, delegation = store.transaction(mutate)
-    return {"root_id": root_id, "delegation": delegation, "version": document["version"]}
-
-
-def delegation_bound(store: Any, root_id: str, agent_id: str, model: str = "") -> dict[str, Any]:
-    """The host spawned the delegated fork; record which agent it is."""
-    def mutate(doc):
-        row = wf.record(doc, root_id)
-        current = (row or {}).get("delegation") or {}
-        if current.get("state") not in ("requested", "spawning"):
-            raise tree.WorkPlanError("no delegation awaits a fork")
-        row["delegation"] = {**current, "state": "running", "agent_id": str(agent_id)[:120],
-                             "model": str(model)[:120], "started_at": wf._now(None)}
-        return dict(row["delegation"])
-    _, delegation = store.transaction(mutate)
-    return delegation
-
-
-def auto_delegations(document: Mapping[str, Any], config: Mapping[str, Any], *, now: float) -> list[dict[str, Any]]:
-    """Main-queue items to delegate automatically (pending count / waiting minutes thresholds)."""
-    settings = wf.settings(config)
-    if not settings["delegate_pending"] and not settings["delegate_minutes"]:
-        return []
-    queue = [row for row in wf.todo(document) if row["state"] in ("proposal_due", "awaiting_review")
-             and not row["delegated"]]
-    out = []
-    for index, row in enumerate(queue):
-        waited = (now - float(row["due_at"] or now)) / 60
-        over_count = settings["delegate_pending"] and len(queue) >= settings["delegate_pending"] and index > 0
-        over_time = settings["delegate_minutes"] and waited >= settings["delegate_minutes"]
-        if over_count or over_time:
-            out.append({"root_id": row["root_id"], "role": "proposal" if row["state"] == "proposal_due" else "review"})
-    return out[:4]
-
-
-def delegated_event(row: Mapping[str, Any], store: Any, state_dir: Path) -> dict[str, Any]:
-    """The host reports a delegated planning fork (spec 6.1): bound, its answer, or a failure."""
-    root_id, role, agent = row.get("root_id"), row.get("role"), str(row.get("agent_id") or "")
-    if not isinstance(root_id, str) or role not in ("proposal", "review") or not agent:
-        raise tree.WorkPlanError("delegated needs root_id, role and agent_id")
-    state = row.get("state")
-    if state == "bound":
-        return {"delegation": delegation_bound(store, root_id, agent, "main")}
-    if state == "failed":
-        def fail(doc):
-            record = wf.record(doc, root_id) or {}
-            current = record.get("delegation") or {}
-            if current.get("agent_id") == agent:
-                record["delegation"] = {**current, "state": "failed", "reason": str(row.get("reason") or "")[:300]}
-            return dict(record.get("delegation") or {})
-        _, delegation = store.transaction(fail)
-        return {"delegation": delegation}
-    if state == "answer" and role == "proposal":
-        current = (wf.record(snapshot(store), root_id) or {}).get("delegation") or {}
-        if current.get("role") != "proposal" or current.get("agent_id") != agent or current.get("state") != "running":
-            raise tree.WorkPlanError("no running proposal fork with this agent id")
-        return dispatch("work_proposal_submit", {"root_id": root_id, "proposal": row.get("proposal")}, store, state_dir,
-                        "", {}, {"agent_id": agent, "_delegated": True}, host_verified=True)
-    raise tree.WorkPlanError("delegated state must be bound, answer (proposal) or failed")
-
-
-def delegations_due(store: Any, state_dir: Path, config: Mapping[str, Any], *, now: float) -> list[dict[str, Any]]:
-    """Delegations the host should start a fork for, with the fork prompt (spec 6.1)."""
-    document = snapshot(store)
-    if not document.get("workflows"):
-        return []
-    for row in auto_delegations(document, config, now=now):
-        try:
-            delegate(store, row["root_id"], row["role"])
-        except tree.WorkPlanError:
-            pass
-
-    def mark(doc):
-        out = []
-        for root_id, record in (doc.get("workflows") or {}).items():
-            current = record.get("delegation") or {}
-            stale = current.get("state") == "spawning" and now - float(current.get("spawn_at") or 0) > 600
-            if (current.get("state") == "requested" or stale) and len(out) < 2:
-                record["delegation"] = {**current, "state": "spawning", "spawn_at": now}
-                out.append((root_id, dict(record["delegation"])))
-        return out
-
-    _, rows = store.transaction(mark)
-    offered = []
-    for root_id, delegation in rows:
-        steps = (wf.record(snapshot(store), root_id) or {}).get("steps") or {}
-        offered.append({"root_id": root_id, "role": delegation["role"], "item_id": delegation.get("item_id"),
-                        "lease_id": (steps.get(delegation.get("item_id")) or {}).get("lease_id"),
-                        "prompt": delegation_prompt(store, state_dir, root_id, delegation)})
-    return offered
-
-
-def delegation_prompt(store: Any, state_dir: Path, root_id: str, delegation: Mapping[str, Any]) -> str:
-    document = snapshot(store)
-    record = wf.record(document, root_id) or {}
-    goal = wf.view(document, root_id)
-    node = next((n for n in document["nodes"] if n["id"] == root_id), {})
-    proposal = record.get("proposal") or {}
-    if delegation["role"] == "proposal":
-        head, _ = _workflow_prompt(state_dir, "proposal_fork")
-        rules, _ = _workflow_prompt(state_dir, "main_proposal")
-        material = {"goal": goal, "request": {"title": node.get("title"), "note": node.get("note"),
-                                             "understanding": (record.get("source") or {}).get("understanding")},
-                    "previous_proposal": load_body(store, root_id, "proposal", proposal.get("digest", ""))
-                    if proposal else None, "rejections": record.get("rejections") or []}
-        answer = 'Answer with one JSON object: {"proposal": {...the full proposal...}}.'
-    else:
-        head, _ = _workflow_prompt(state_dir, "review_fork")
-        rules, _ = _workflow_prompt(state_dir, "main_review")
-        step = (record.get("steps") or {}).get(delegation.get("item_id")) or {}
-        report = (step.get("reports") or [{}])[-1]
-        material = {"goal": goal, "item_id": delegation.get("item_id"), "lease_id": step.get("lease_id"),
-                    "report": load_body(store, root_id, "report", report.get("digest", "")),
-                    "evidence_folder": str(folder(store, root_id) / "evidence" / str(step.get("lease_id") or "")),
-                    "proposal": load_body(store, root_id, "proposal", proposal.get("digest", "")) if proposal else None}
-        answer = ('Answer with one JSON object: {"lease_id": "...", "decision": "approve" or "rework", "qa_verdicts": '
-                  '[{"id": "QA-1", "verdict": "pass" or "fail", "note": "..."}], "evidence_checked": true or false, '
-                  '"rework": {"failed_qa": [...], "observed": "...", "fix": "...", "evidence_required": "..."}, '
-                  '"evidence": "what you checked"}.')
-    return "\n\n".join([head, rules, answer, "Material:\n" + json.dumps(material, ensure_ascii=False)[:60000]])
-
-
 def _check_file(store: Any, root_id: str) -> Path:
     return folder(store, root_id) / "approval-check.json"
 
 
 def note_check(store: Any, root_id: str, request: Mapping[str, Any] | None, reply_cursor: Any, row_digest: Any) -> None:
-    """What the periodic check last read of a request (session folder, not the board):
-    an unchanged request message is read once and nothing else (2026-11-18)."""
+    """What the host last read of a request message (session folder, not the board):
+    the reply cursor the next approval event's read starts after (2026-11-18)."""
     if not isinstance(request, Mapping):
         return
     cursor, value = str(reply_cursor or ""), str(row_digest or "")
@@ -656,7 +486,7 @@ def note_check(store: Any, root_id: str, request: Mapping[str, Any] | None, repl
 
 
 def check_state(store: Any, row: Mapping[str, Any]) -> dict[str, Any]:
-    """The reply cursor and row digest the last check recorded for this request message."""
+    """The reply cursor and row digest the last read recorded for this request message."""
     from .work_workflow_state import read as read_workflow_state
     try:
         data = read_workflow_state(_check_file(store, row["root_id"]), tolerant=True)
@@ -683,40 +513,22 @@ def approval_request_read(config: Mapping[str, Any], row: Mapping[str, Any]) -> 
 
 def workflow_event(args: Mapping[str, Any], store: Any, state_dir: Path, identity: str, config: Mapping[str, Any],
                    host: Mapping[str, Any]) -> dict[str, Any]:
-    """Apply a host-verified approval/rejection once (spec 4.4 / 4.4.1)."""
+    """Apply a host-verified approval/rejection SSE receipt once (spec 4.4)."""
     thread = args.get("source_message")
-    if isinstance(args.get("delegated"), dict):
-        return delegated_event(args["delegated"], store, state_dir)
-    if args.get("check") is True and isinstance(args.get("checks"), list):
-        # One call per tick for every request read (batched).
-        results = []
-        for item in args["checks"][:32]:
-            if not isinstance(item, Mapping) or not isinstance(item.get("root_id"), str):
-                continue
-            results.append(workflow_event({"check": True, "root_id": item["root_id"],
-                                           "source_message": item.get("source_message"),
-                                           "reply_cursor": item.get("reply_cursor"),
-                                           "row_digest": item.get("row_digest")},
-                                          store, state_dir, identity, config, host))
-        return {"results": results}
-    if args.get("check") is True:
-        root_id = args.get("root_id")
-        event, event_id, receipt_id = None, "", None
-    else:
-        from .side_intake_inbox import SideIntakeInbox
-        from .side_intake_processing import verify_claim
-        receipt_id = host.get("receipt_id") or args.get("receipt_id")
-        inbox = SideIntakeInbox(state_dir, identity)
-        row = inbox._load(str(receipt_id or ""))
-        if not row:
-            raise tree.WorkPlanError("unknown side receipt")
-        if row.get("stage") != "processed":
-            verify_claim(inbox, receipt_id, host.get("generation"))
-        event = parse_event(row.get("text"))
-        if event is None:
-            raise tree.WorkPlanError("side receipt is not a CloudEvent")
-        root_id = is_workflow_event(row.get("text"), snapshot(store))
-        event_id = "sse:" + str(event.get("id") or hashlib.sha256(row["text"].encode()).hexdigest()[:24])[:100]
+    from .side_intake_inbox import SideIntakeInbox
+    from .side_intake_processing import verify_claim
+    receipt_id = host.get("receipt_id") or args.get("receipt_id")
+    inbox = SideIntakeInbox(state_dir, identity)
+    row = inbox._load(str(receipt_id or ""))
+    if not row:
+        raise tree.WorkPlanError("unknown side receipt")
+    if row.get("stage") != "processed":
+        verify_claim(inbox, receipt_id, host.get("generation"))
+    event = parse_event(row.get("text"))
+    if event is None:
+        raise tree.WorkPlanError("side receipt is not a CloudEvent")
+    root_id = is_workflow_event(row.get("text"), snapshot(store))
+    event_id = "sse:" + str(event.get("id") or hashlib.sha256(row["text"].encode()).hexdigest()[:24])[:100]
     holder: dict[str, Any] = {}
 
     def mutate(doc):
@@ -736,13 +548,13 @@ def workflow_event(args: Mapping[str, Any], store: Any, state_dir: Path, identit
 
     document, applied = store.transaction(mutate)
     verdict = holder["verdict"]
-    if root_id and "row_digest" in args and verdict["decision"] in ("pending", "approved", "rejected"):
+    if root_id and "row_digest" in args and verdict["decision"] in ("approved", "rejected"):
         note_check(store, root_id, (wf.record(document, root_id) or {}).get("approval_request"),
                    args.get("reply_cursor"), args.get("row_digest"))
     result = {"root_id": root_id, "applied": applied, "decision": verdict["decision"], "reason": verdict["reason"],
-              "via": verdict.get("via"), "state": (wf.record(document, root_id) or {}).get("state") if root_id else None,
+              "state": (wf.record(document, root_id) or {}).get("state") if root_id else None,
               "version": document["version"]}
-    if receipt_id and args.get("check") is not True:
+    if receipt_id:
         result["receipt"] = _settle_receipt(state_dir, identity, receipt_id, host.get("generation"), result, document)
     return result
 
@@ -770,8 +582,8 @@ def _settle_receipt(state_dir, identity, receipt_id, generation, result, documen
         return {"error": str(error)[:200]}
 
 
-__all__ = ["HOST_TOOLS", "MAIN_TOOLS", "NAMES", "assignment_packet", "attach_packet", "auto_delegations",
-           "claim_workflow_event", "delegate", "delegation_bound", "dispatch", "folder", "is_settled_workflow_event",
+__all__ = ["HOST_TOOLS", "MAIN_TOOLS", "NAMES", "assignment_packet", "attach_packet",
+           "claim_workflow_event", "dispatch", "folder", "is_settled_workflow_event",
            "load_body", "main_notice", "model_overrides", "report_check", "report_record", "resolve", "review_apply",
            "review_target", "save_body", "schemas", "side_instruction", "side_workflow_context", "status",
            "workflow_event"]

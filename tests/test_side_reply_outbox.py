@@ -64,13 +64,14 @@ class SideReplyTests(unittest.TestCase):
             with self.assertRaisesRegex(Exception, 'stale source status attempt'):
                 mark('submitted', out['attempt_id'])
 
-    def test_turn_investigation_reply_is_not_applicable(self):
+    def test_gate_checker_round_reply_is_not_applicable(self):
+        # A gate checker round reports to main, never to an external source.
         with tempfile.TemporaryDirectory() as raw:
             root = Path(raw)
             identity = 'claude:test'
             inbox = SideIntakeInbox(root, identity)
-            key = inbox.receive('investigation round', 'investigation:r1',
-                                route={'source_kind': 'turn_investigation', 'round_id': 'r1'})['receipt_id']
+            key = inbox.receive('gate round', 'gate-check:round:r1',
+                                route={'source_kind': 'gate_check', 'round_id': 'r1'})['receipt_id']
             leased = claim(root, identity, 'actor')
             finish(root, identity, key, leased['generation'], {'action': 'answer', 'kind': 'info',
                                                                'summary': 'Checked', 'reply': 'Report for main'})

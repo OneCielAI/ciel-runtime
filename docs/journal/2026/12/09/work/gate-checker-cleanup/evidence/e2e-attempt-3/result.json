@@ -1,0 +1,206 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\gate-checker-e2e-0sw6rnlv",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry",
+  "router_port": 54034,
+  "upstream_port": 54033,
+  "session_id": "claude:3a2c378c-d8f7-4c66-ac9a-0db945946fcf",
+  "workspace_state": "C:\\Users\\djlov\\AppData\\Local\\Temp\\gate-checker-e2e-0sw6rnlv\\tmp\\cfg",
+  "before_any_turn_end": {
+    "round_id": null,
+    "report_round_id": null,
+    "manual": false,
+    "total": 0,
+    "reported": 0,
+    "instruction_total": 0,
+    "instructions_requested": null
+  },
+  "instruction_request_status": {
+    "version": 4,
+    "idle_since": null,
+    "round_id": null,
+    "report_round_id": null,
+    "manual": false,
+    "total": 0,
+    "reported": 0,
+    "instruction_total": 2,
+    "instructions_requested": 0
+  },
+  "error": "RuntimeError('timed out waiting for instructions stored')",
+  "gate_status_at_error": {
+    "version": 4,
+    "idle_since": null,
+    "round_id": null,
+    "report_round_id": null,
+    "manual": false,
+    "total": 0,
+    "reported": 0,
+    "instruction_total": 2,
+    "instructions_requested": 0
+  },
+  "events": [
+    {
+      "t": 10.1,
+      "kind": "launched",
+      "session_id": "claude:3a2c378c-d8f7-4c66-ac9a-0db945946fcf"
+    },
+    {
+      "t": 15.2,
+      "kind": "seeded",
+      "items": [
+        "n2 pending + waiting_on",
+        "n3 blocked"
+      ]
+    },
+    {
+      "t": 15.2,
+      "kind": "setting",
+      "key": "work_gate_check_minutes",
+      "value": "1",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 15.3,
+      "kind": "setting",
+      "key": "work_gate_check_enabled",
+      "value": "on",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 90.3,
+      "kind": "no_turn_end_status",
+      "status": {
+        "round_id": null,
+        "report_round_id": null,
+        "manual": false,
+        "total": 0,
+        "reported": 0,
+        "instruction_total": 0,
+        "instructions_requested": null
+      }
+    },
+    {
+      "t": 92.5,
+      "kind": "main_person_turn"
+    },
+    {
+      "t": 93.3,
+      "kind": "reached",
+      "label": "main person turn answered"
+    },
+    {
+      "t": 154.4,
+      "kind": "reached",
+      "label": "instruction request"
+    },
+    {
+      "t": 154.9,
+      "kind": "main_instruction_request",
+      "has_gate_tool": true,
+      "excerpt": "text\n<system-reminder>\nNote from the ciel-work plugin, not from the user:\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i"
+    },
+    {
+      "t": 154.9,
+      "kind": "stub_error",
+      "role": "main",
+      "error": "UnicodeEncodeError('charmap', '{\"t\": 154.9, \"kind\": \"main_instruction_request\", \"has_gate_tool\": true, \"excerpt\": \"text\\\\n<system-reminder>\\\\nNote from the ciel-work plugin, not from the user:\\\\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i\"}', 161, 164, 'character maps to <undefined>')"
+    },
+    {
+      "t": 155.8,
+      "kind": "main_instruction_request",
+      "has_gate_tool": true,
+      "excerpt": "text\n<system-reminder>\nNote from the ciel-work plugin, not from the user:\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i"
+    },
+    {
+      "t": 155.8,
+      "kind": "stub_error",
+      "role": "main",
+      "error": "UnicodeEncodeError('charmap', '{\"t\": 155.8, \"kind\": \"main_instruction_request\", \"has_gate_tool\": true, \"excerpt\": \"text\\\\n<system-reminder>\\\\nNote from the ciel-work plugin, not from the user:\\\\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i\"}', 161, 164, 'character maps to <undefined>')"
+    },
+    {
+      "t": 157.5,
+      "kind": "main_instruction_request",
+      "has_gate_tool": true,
+      "excerpt": "text\n<system-reminder>\nNote from the ciel-work plugin, not from the user:\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i"
+    },
+    {
+      "t": 157.5,
+      "kind": "stub_error",
+      "role": "main",
+      "error": "UnicodeEncodeError('charmap', '{\"t\": 157.5, \"kind\": \"main_instruction_request\", \"has_gate_tool\": true, \"excerpt\": \"text\\\\n<system-reminder>\\\\nNote from the ciel-work plugin, not from the user:\\\\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i\"}', 161, 164, 'character maps to <undefined>')"
+    },
+    {
+      "t": 160.1,
+      "kind": "main_instruction_request",
+      "has_gate_tool": true,
+      "excerpt": "text\n<system-reminder>\nNote from the ciel-work plugin, not from the user:\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i"
+    },
+    {
+      "t": 160.1,
+      "kind": "stub_error",
+      "role": "main",
+      "error": "UnicodeEncodeError('charmap', '{\"t\": 160.1, \"kind\": \"main_instruction_request\", \"has_gate_tool\": true, \"excerpt\": \"text\\\\n<system-reminder>\\\\nNote from the ciel-work plugin, not from the user:\\\\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i\"}', 161, 164, 'character maps to <undefined>')"
+    },
+    {
+      "t": 164.7,
+      "kind": "main_instruction_request",
+      "has_gate_tool": true,
+      "excerpt": "text\n<system-reminder>\nNote from the ciel-work plugin, not from the user:\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i"
+    },
+    {
+      "t": 164.7,
+      "kind": "stub_error",
+      "role": "main",
+      "error": "UnicodeEncodeError('charmap', '{\"t\": 164.7, \"kind\": \"main_instruction_request\", \"has_gate_tool\": true, \"excerpt\": \"text\\\\n<system-reminder>\\\\nNote from the ciel-work plugin, not from the user:\\\\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i\"}', 161, 164, 'character maps to <undefined>')"
+    },
+    {
+      "t": 179.4,
+      "kind": "main_instruction_request",
+      "has_gate_tool": true,
+      "excerpt": "text\n<system-reminder>\nNote from the ciel-work plugin, not from the user:\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i"
+    },
+    {
+      "t": 179.4,
+      "kind": "stub_error",
+      "role": "main",
+      "error": "UnicodeEncodeError('charmap', '{\"t\": 179.4, \"kind\": \"main_instruction_request\", \"has_gate_tool\": true, \"excerpt\": \"text\\\\n<system-reminder>\\\\nNote from the ciel-work plugin, not from the user:\\\\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i\"}', 161, 164, 'character maps to <undefined>')"
+    },
+    {
+      "t": 207.3,
+      "kind": "main_instruction_request",
+      "has_gate_tool": true,
+      "excerpt": "text\n<system-reminder>\nNote from the ciel-work plugin, not from the user:\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i"
+    },
+    {
+      "t": 207.3,
+      "kind": "stub_error",
+      "role": "main",
+      "error": "UnicodeEncodeError('charmap', '{\"t\": 207.3, \"kind\": \"main_instruction_request\", \"has_gate_tool\": true, \"excerpt\": \"text\\\\n<system-reminder>\\\\nNote from the ciel-work plugin, not from the user:\\\\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i\"}', 161, 164, 'character maps to <undefined>')"
+    },
+    {
+      "t": 227.2,
+      "kind": "main_instruction_request",
+      "has_gate_tool": true,
+      "excerpt": "text\n<system-reminder>\nNote from the ciel-work plugin, not from the user:\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i"
+    },
+    {
+      "t": 227.2,
+      "kind": "stub_error",
+      "role": "main",
+      "error": "UnicodeEncodeError('charmap', '{\"t\": 227.2, \"kind\": \"main_instruction_request\", \"has_gate_tool\": true, \"excerpt\": \"text\\\\n<system-reminder>\\\\nNote from the ciel-work plugin, not from the user:\\\\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i\"}', 161, 164, 'character maps to <undefined>')"
+    },
+    {
+      "t": 244.5,
+      "kind": "timeout",
+      "label": "instructions stored"
+    }
+  ],
+  "actor_calls": [],
+  "main_gate_calls": [],
+  "guard": {
+    "C:\\Users\\djlov\\.claude\\settings.json": true,
+    "C:\\Users\\djlov\\.claude.json": false
+  },
+  "guard_unchanged": false
+}

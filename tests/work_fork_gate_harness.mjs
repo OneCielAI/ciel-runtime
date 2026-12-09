@@ -491,19 +491,14 @@ await scenario('fork_model_side', async () => {
   const first = await step(gate, w, { agentId: 's9', index: 0, model: ALIAS_MAIN })
   return { first: first?.model }
 })
-// User 2026-12-05: the gate checker and the turn investigator run on the same
-// side-fork model slot as the SSE actor, named by their role prefix, and a
-// " main-model" retry keeps main's model. An actor spawned by an earlier build
-// keeps the SSE prefix and is classified the same way.
-await scenario('fork_model_checker_and_investigator_use_side_slot', async () => {
+// User 2026-12-05: the gate checker runs on the same side-fork model slot as
+// the SSE actor, named by its role prefix, and a " main-model" retry keeps
+// main's model. An SSE-prefixed actor is classified the same way.
+await scenario('fork_model_checker_uses_side_slot', async () => {
   const gate = await load()
   const checker = world({ rows: [{ id: 'g1', type: 'ciel-work:gate-checker-fresh', status: 'running',
     spawnedBy: 'ciel-work', description: 'Side gate-check 0123456789ab' }], forkModels: MODELS })
   const checkerStep = await step(gate, checker, { agentId: 'g1', index: 0, model: ALIAS_MAIN })
-  const gate2 = await load()
-  const investigator = world({ rows: [{ id: 'i1', type: 'ciel-work:investigator-fresh', status: 'running',
-    spawnedBy: 'ciel-work', description: 'Side investigation 0123456789ab' }], forkModels: MODELS })
-  const investigatorStep = await step(gate2, investigator, { agentId: 'i1', index: 0, model: ALIAS_MAIN })
   const gate3 = await load()
   const retry = world({ rows: [{ id: 'g2', type: 'ciel-work:gate-checker-fresh', status: 'running',
     spawnedBy: 'ciel-work', description: 'Side gate-check 0123456789ab main-model' }],
@@ -513,8 +508,7 @@ await scenario('fork_model_checker_and_investigator_use_side_slot', async () => 
   const legacy = world({ rows: [{ id: 'g3', type: 'fork', status: 'running', spawnedBy: 'ciel-work',
     description: 'Side SSE 0123456789ab' }], forkModels: MODELS })
   const legacyStep = await step(gate4, legacy, { agentId: 'g3', index: 0, model: ALIAS_MAIN })
-  return { checker: checkerStep?.model, investigator: investigatorStep?.model,
-    retry: retryStep?.model, legacySse: legacyStep?.model }
+  return { checker: checkerStep?.model, retry: retryStep?.model, sse: legacyStep?.model }
 })
 // A side retry after the side model failed (ciel-work marks it " main-model"):
 // main's chosen model, or the inherited engine model (main's) when none is set.

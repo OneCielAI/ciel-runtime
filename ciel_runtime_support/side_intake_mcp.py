@@ -201,7 +201,7 @@ def _parked_projection(store, identity, decision):
     A fork answer (``fork_answers``) is checked against it: only a parked
     worker of this conversation is answered.
     """
-    if not (isinstance(decision, dict) and (decision.get('fork_answers') or decision.get('stall_notices') or (
+    if not (isinstance(decision, dict) and (decision.get('fork_answers') or (
             decision.get('action') == 'update' and decision.get('release_waits')))):
         return None, None
     try:
@@ -209,18 +209,7 @@ def _parked_projection(store, identity, decision):
         from .work_wait_release import parked_projection
         parallel = ledger()
         document, board = parallel.read(), store.read()
-        projection = parked_projection(document, board, identity)
-        if any(isinstance(row, dict) and row.get('kind') == 'silent' for row in decision.get('stall_notices') or []):
-            # A silent-fork notice is told only while the router itself still
-            # sees that running fork's transcript stopped (user 2026-11-24).
-            try:
-                from .work_silent_forks import silent_projection
-                silent = silent_projection(document, board, identity, resolve=True)
-            except Exception:  # noqa: BLE001 - an unreadable transcript refuses the silent notice
-                silent = None
-            if silent is not None:
-                projection['silent'] = silent
-        return projection, parallel.path
+        return parked_projection(document, board, identity), parallel.path
     except Exception:
         try:
             from .work_parallel_mcp import ledger
@@ -363,25 +352,25 @@ def run(name, args, config, state_dir, identity, store):
     from .work_gate_check import is_gate_receipt
 
     def background_receipt(row):
-        # Independent lanes: gate checks and enabled turn investigations stay
-        # runnable while external SSE side intake is off.
+        # The gate checker's current round stays runnable while external SSE
+        # side intake is off: an automatic round while the setting is on, an
+        # operator's run regardless of it (user 2026-12-04). A cancelled round,
+        # or a receipt that names no recorded round, never runs.
         if not is_gate_receipt(row):
             return False
-        route = (row or {}).get('route') or {}
-        if route.get('unified') is True:
-            from .work_gate_cycle import GateCycle
-            from .work_gate_check import enabled as gate_enabled, minutes
-            try:
-                page = GateCycle(state_dir, identity).report_page(round_id=route.get('round_id'), limit=1)
-            except WorkPlanError:
-                return False
-            return gate_enabled(config) and minutes(config) > 0 and not page['cancelled']
-        # Legacy automatic rounds (Andy 2026-12-07: one queued before a restart
-        # ran under the new router while a Work fork was running) ran whenever
-        # they were due, regardless of main or fork activity, so they never
-        # claim. Only an event an operator explicitly requested (gate_check_run,
-        # event key "manual:") is a legacy report that may still run.
-        return str((row or {}).get('event_key') or '').startswith('gate-check:manual:')
+        round_id = ((row or {}).get('route') or {}).get('round_id')
+        if not isinstance(round_id, str) or not round_id:
+            return False
+        from .work_gate_cycle import GateCycle
+        from .work_gate_check import enabled as gate_enabled, minutes
+        try:
+            cycle = GateCycle(state_dir, identity)
+            page = cycle.report_page(round_id=round_id, limit=1)
+        except WorkPlanError:
+            return False
+        if page['cancelled']:
+            return False
+        return cycle.manual(round_id) or (gate_enabled(config) and minutes(config) > 0)
     gate_only = config.get('work_side_intake', {}).get('enabled') is not True
     if gate_only and name != 'work_side_claim':
         if name in ('work_side_understanding', 'work_side_resolve', 'work_side_renew', 'work_side_fail'):
@@ -419,9 +408,9 @@ def run(name, args, config, state_dir, identity, store):
                                  attempt_ref=args.get('attempt_ref'), revision=args.get('revision'))}
     if name == 'work_side_renew':
         renewing = SideIntakeInbox(state_dir, identity)._load(host.get('receipt_id'))
-        if (((renewing or {}).get('route') or {}).get('source_kind') in ('gate_check', 'turn_investigation')
+        if (((renewing or {}).get('route') or {}).get('source_kind') == 'gate_check'
                 and not background_receipt(renewing)):
-            raise WorkPlanError('side processing is disabled; gate round cancelled or retired; stop the actor and reread gate status')
+            raise WorkPlanError('gate round cancelled or finished; stop the actor and reread gate status')
         from .side_intake_processing import renew
         return renew(state_dir, identity, host.get('receipt_id'), host.get('generation'),
                      source_bounded=args.get('source_bounded'))
@@ -530,18 +519,8 @@ def run(name, args, config, state_dir, identity, store):
                 return side_notice.retry(inbox, event_id, attempt_ref=args.get('attempt_ref'),
                                          revision=args.get('revision'),
                                          confirmed=args.get('confirmed') is True)
-            res = side_notice.record(inbox, event_id, state[len('notice_'):], args.get('attempt_id'),
-                                     owner_nonce=args.get('owner_nonce'), receipt=args.get('receipt'))
-            if state == 'notice_appended':
-                try:
-                    ev = inbox._load(event_id)
-                    route = (ev or {}).get('route') or {}
-                    if route.get('source_kind') == 'turn_investigation' and route.get('round_id'):
-                        from .work_turn_investigation import InvestigationStore
-                        InvestigationStore(state_dir, identity).mark_delivery(route['round_id'], 'appended')
-                except Exception:  # noqa: BLE001 - best-effort delivery status sync
-                    pass
-            return res
+            return side_notice.record(inbox, event_id, state[len('notice_'):], args.get('attempt_id'),
+                                      owner_nonce=args.get('owner_nonce'), receipt=args.get('receipt'))
         if isinstance(state, str) and state.startswith('review_'):
             # Parallel-review delivery sidecar (review_delivery.py): where the
             # review payload was appended and whether main read it. Never the
@@ -620,8 +599,8 @@ def run(name, args, config, state_dir, identity, store):
             model_fingerprint=NATIVE_SIDE_FINGERPRINTS,
             workflow_events=not gate_only and _workflow_on(config),
             eligible=background_receipt if gate_only else lambda row: (
-                background_receipt(row) if ((row or {}).get('route') or {}).get('source_kind')
-                in ('gate_check', 'turn_investigation') else True))
+                background_receipt(row) if ((row or {}).get('route') or {}).get('source_kind') == 'gate_check'
+                else True))
         recovered = None
         if active:
             # A board commit can survive a later receipt-write failure. Recover
@@ -650,8 +629,7 @@ def run(name, args, config, state_dir, identity, store):
                 # The decision fields this router accepts: the mod sends no field
                 # a router does not list (refs, 2026-11-20, is refused by older ones).
                 from .side_work_decision import FIELDS as DECISION_FIELDS
-                active['decision_fields'] = (['action', 'kind', 'summary', 'reply', 'ask_main', 'investigation_report']
-                    if (active.get('route') or {}).get('source_kind') == 'turn_investigation' else sorted(DECISION_FIELDS))
+                active['decision_fields'] = sorted(DECISION_FIELDS)
                 from .side_reply_connector import source_read
                 active['source_read'] = source_read(config, active.get('route', {}), active['text'])
                 active['source_context'] = (active['source_read'] or {}).get('classification', 'not_walkie')
@@ -702,16 +680,13 @@ def run(name, args, config, state_dir, identity, store):
         settings['actor'] = 'native_fork'
         from .work_workflow_tools import side_instruction
         settings['instruction'] = side_instruction(config, state_dir, settings.get('instruction'))
-        # The blocker-check actor runs on its own instruction (managed prompt
-        # gate_actor), not on the SSE side instruction.
-        # It travels only with a gate re-check claim: on every claim it pushed
-        # the response over the page size (24 kB) and paged all claims.
-        if isinstance(active, dict) and (active.get('route') or {}).get('source_kind') in ('gate_check', 'turn_investigation'):
+        # The gate checker actor runs on its own instruction (managed prompt
+        # gate_idle_event), not on the SSE side instruction. It travels only
+        # with a gate checker claim: on every claim it pushed the response
+        # over the page size (24 kB) and paged all claims.
+        if isinstance(active, dict) and (active.get('route') or {}).get('source_kind') == 'gate_check':
             from .work_workflow_prompts import effective as _prompt_text
-            names = (('gate_idle_event',) if (active.get('route') or {}).get('unified') is True
-                     else ('investigation_actor',) if (active.get('route') or {}).get('source_kind') == 'turn_investigation'
-                     else ('gate_actor', 'gate_verification_contract'))
-            settings['gate_instruction'] = '\n\n'.join(_prompt_text(state_dir, name) for name in names)
+            settings['gate_instruction'] = _prompt_text(state_dir, 'gate_idle_event')
         # wake_protocol 2: main_wakes lists every appended row main has not read.
         # main_notices: released-wait notices a host may issue once more (a
         # definite failure, or a person-confirmed release); each is claimed
@@ -767,7 +742,7 @@ def run(name, args, config, state_dir, identity, store):
         return {'receipt': understanding_record(state_dir, identity, key, args.get('state'),
                                                 attempt_id=host.get('attempt_id'))}
     inbox = SideIntakeInbox(state_dir, identity)
-    investigation_notice = None
+    report_notice = None
     with exclusive_file_lock(inbox._event_path('locks', key)):
         row = inbox._load(key)
         if row and row.get('stage') == 'processed' and row.get('processing', {}).get('generation') == generation:
@@ -790,50 +765,32 @@ def run(name, args, config, state_dir, identity, store):
             args = {**args, 'decision': decision}
         from .side_intake_inbox import source_identity as _resolve_source_identity
         route = (row or {}).get('route') or {}
-        gate_check = is_gate_receipt(row)
-        investigation = route.get('source_kind') == 'turn_investigation'
-        if gate_check:
-            # Treat the actor output as a report, never as an instruction to
-            # change the board, contact the source, or resume a worker.
+        if is_gate_receipt(row):
+            # The gate checker's answer is a report for main, never an
+            # instruction to change the board, contact a source, or resume a
+            # worker. The full findings are the round's stored report pages.
             summary = decision.get('summary')
             reply = decision.get('reply')
             if not isinstance(summary, str) or not summary.strip():
                 raise WorkPlanError('gate check report requires a summary')
             if not isinstance(reply, str) or not reply.strip():
                 reply = summary
-            if route.get('unified') is True:
-                from .work_gate_cycle import GateCycle
-                from .work_workflow_prompts import effective
-                cycle = GateCycle(state_dir, identity)
-                page = cycle.report_page(round_id=route.get('round_id'), limit=1)
-                if page['cancelled'] or not page['finished']:
-                    raise WorkPlanError('gate report is cancelled or incomplete; reread gate status and finish every manifest item before resolving')
-                investigation_notice = (effective(state_dir, 'gate_idle_report') + '\n'
-                                        + json.dumps({'round_id': route['round_id'], 'total': page['total']})
-                                        + '\n' + reply.strip()[:2000])
-            else:
-                investigation_notice = 'Ciel side asks main — Work 대기 재검사 보고 (검토용, 상태 변경 없음):\n' + reply.strip()[:4000]
+            from .work_gate_cycle import GateCycle
+            from .work_workflow_prompts import effective
+            page = GateCycle(state_dir, identity).report_page(round_id=route.get('round_id'), limit=1)
+            if page['cancelled'] or not page['finished']:
+                raise WorkPlanError('gate report is cancelled or incomplete; reread gate status and finish every manifest item before resolving')
+            # "Ciel side asks main" is the notice lead the host's idle wake names.
+            report_notice = ('Ciel side asks main — gate checker report\n' + effective(state_dir, 'gate_idle_report') + '\n'
+                             + json.dumps({'round_id': route['round_id'], 'total': page['total']})
+                             + '\n' + reply.strip()[:2000])
             result = {'action': 'answer', 'kind': 'info', 'ask_main': True,
-                      'summary': summary.strip()[:2000], 'reply': investigation_notice}
-            changed = None
-        elif investigation:
-            from .work_turn_investigation import InvestigationStore, format_report_notice, validate_decision
-            try:
-                validate_decision(decision)
-                report = InvestigationStore(state_dir, identity).report(
-                    store.read(), route.get('round_id'), decision.get('investigation_report'))
-            except ValueError as error:
-                raise WorkPlanError(str(error)) from None
-            investigation_notice = format_report_notice(decision.get('summary') or '', report)
-            result = {'action': 'answer', 'kind': 'info', 'ask_main': True,
-                      'summary': str(decision.get('summary') or '')[:2000],
-                      'reply': investigation_notice, 'investigation': report}
+                      'summary': summary.strip()[:2000], 'reply': report_notice}
             changed = None
         else:
-            gate_pins = route.get('gate_pins') if gate_check else None
             # A saved proposal passed the refs check when it was saved; one saved by
             # an older router (before refs, 2026-11-20) is final and still commits.
-            source_has_ids = (_resolve_source_identity((row or {}).get('text')) is not None and not gate_check
+            source_has_ids = (_resolve_source_identity((row or {}).get('text')) is not None
                               and not isinstance(saved, dict))
             validate(decision, source_has_ids=source_has_ids, strict_releases=not isinstance(saved, dict))
             if decision.get('action') == 'create' and route.get('source_kind') == 'external_event':
@@ -862,8 +819,7 @@ def run(name, args, config, state_dir, identity, store):
                                observed_digest=observed if isinstance(observed, str) else None,
                                source=source_identity(original), source_priority=source_priority(original),
                                p0_roots=p0_roots, source_context=(row or {}).get('source_context'),
-                               parked_projection=parked, gate_check=gate_check, gate_pins=gate_pins,
-                               source_has_ids=source_has_ids,
+                               parked_projection=parked, source_has_ids=source_has_ids,
                                workflow=side_workflow_context(config, state_dir, row))
             except WorkChanged as error:
                 changed = str(error)
@@ -882,9 +838,9 @@ def run(name, args, config, state_dir, identity, store):
                 acked = _work_ack(host.get('work_ack'))
                 if acked:
                     result.update(acked)
-    if investigation_notice is not None:
-        receipt = finish(state_dir, identity, key, generation, result, main_notice=investigation_notice, config=config)
-        return {'receipt': receipt, 'result': result, 'main_notice': investigation_notice}
+    if report_notice is not None:
+        receipt = finish(state_dir, identity, key, generation, result, main_notice=report_notice, config=config)
+        return {'receipt': receipt, 'result': result, 'main_notice': report_notice}
     if changed is not None:
         # Decided "new" against goals main has since changed: decide again once.
         from .side_intake_processing import release_for_recheck
@@ -894,11 +850,11 @@ def run(name, args, config, state_dir, identity, store):
     # recovers the same application if this receipt write was interrupted.
     main_notice = _complaint_notice(state_dir, key, result)
     receipt = finish(state_dir, identity, key, generation, result, main_notice=main_notice, config=config)
-    # Gate re-check thread cursors (Andy 2026-11-18): every committed event of a
-    # Walkie thread advances that thread's cursor, and a node the decision
-    # created or updated is bound to the thread. The thread is the host's own
-    # classification of the event, never the model's. Advisory: a failed write
-    # only makes the next gate check read like a gate without a thread.
+    # Walkie thread bindings (Andy 2026-11-18): a node the decision created or
+    # updated is bound to the event's thread, so later events of that thread
+    # are scoped to it (thread_bindings in the claim). The thread is the host's
+    # own classification of the event, never the model's. Advisory: a failed
+    # write only leaves the node unbound.
     try:
         from .side_reply_connector import source_read as event_source
         from .work_gate_threads import record_event

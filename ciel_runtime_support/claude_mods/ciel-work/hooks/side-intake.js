@@ -343,46 +343,6 @@ function exactLineage(row,spec) {
     if (fetchedLineage(row,field) !== spec[field]) throw new SourcePrefetchError('Source thread target lineage mismatch')
   }
 }
-// Gate re-check (Andy 2026-11-18, user design): the host reads one gate thread
-// only after its cursor, at most GATE_THREAD_PAGES pages of 200, never its
-// history. Each row must be in that conversation and thread, ascending past the
-// cursor. Called by register.js's gate tick; a failure is returned, not thrown,
-// so the router checks that thread's gates like gates without a thread.
-const GATE_THREAD_PAGES = 2
-function threadRows(text) {
-  let value = parseJsonText(text,'Source thread page malformed')
-  if (!Array.isArray(value) && Array.isArray(value?.content)) {
-    value = parseJsonText(value.content.filter(c=>c?.type==='text').map(c=>c.text).join('\n'),'Source thread page content malformed')
-  }
-  const rows = Array.isArray(value) ? value : value?.messages ?? value?.rows
-  if (!Array.isArray(rows)) throw new SourcePrefetchError('Source thread page rows malformed')
-  return rows
-}
-export async function sideThreadReadAfter($,thread) {
-  const key = thread?.key
-  try {
-    if (!WALKIE_UUID.test(String(thread?.conversation_id || '')) || !messageId(thread?.root_id) || !WALKIE_AFTER.test(String(thread?.after || '')))
-      throw malformed('gate thread reference malformed')
-    const messages = []
-    let after = String(thread.after), previous = BigInt(after), more = false
-    for (let page = 0; page < GATE_THREAD_PAGES; page++) {
-      const rows = threadRows(await mcpText($,String(thread.server || 'walkie'),'walkie_call_tool',{operation_id:'threads.read',
-        schema_version:1,arguments:{conversation_id:thread.conversation_id,root_id:thread.root_id,after}},'Source thread read failed'))
-      for (const row of rows.slice(0,200)) {
-        const id = validateMessage(row,thread.conversation_id)
-        if (BigInt(id) <= previous) throw new SourcePrefetchError('Source thread ids are not strictly increasing')
-        if (fetchedLineage(row,'thread_root_id') !== thread.root_id) throw new SourcePrefetchError('Source thread reply lineage mismatch')
-        previous = BigInt(id)
-        messages.push({id,sender:line(row.sender_name ?? row.sender ?? row.user_name ?? row.author ?? '',80),
-          text:line(row.text ?? row.content ?? '',400)})
-      }
-      if (rows.length < 200) { more = false; break }
-      more = true
-      after = String(previous)
-    }
-    return {key,messages,more}
-  } catch (error) { return {key,error:line(String(error?.message || error),200)} }
-}
 // A readable preview for delivery, without copying an opaque JSON envelope.
 function relayMessage(original) {
   const raw = String(original || '')
@@ -681,18 +641,14 @@ function trackRetiredSide(id) {
 // this plugin's registered side type; actors of the retired registered type
 // (older builds) are still stopped on reload.
 // ciel-work names each actor after its role (2026-12-05 user request): the gate
-// checker and the turn investigator run on the same side-fork model slot
-// (work_side_intake_model) as the SSE actor, and the ciel-work-gate turn.step
-// recognizes this exact prefix shape. The SSE prefix stays accepted so an actor
-// spawned by an earlier build is still recognized.
-const SIDE_ACTOR_DESCRIPTION = /^Side (?:SSE|gate-check|investigation) [0-9a-f]{12}( main-model)?$/
-const SIDE_ACTOR_PREFIX = { gate_check: 'Side gate-check ', turn_investigation: 'Side investigation ', side: 'Side SSE ' }
+// checker runs on the same side-fork model slot (work_side_intake_model) as the
+// SSE actor, and the ciel-work-gate turn.step recognizes this exact prefix shape.
+const SIDE_ACTOR_DESCRIPTION = /^Side (?:SSE|gate-check) [0-9a-f]{12}( main-model)?$/
+const SIDE_ACTOR_PREFIX = { gate_check: 'Side gate-check ', side: 'Side SSE ' }
 const FRESH_SIDE_NAME = 'side-fresh'
 const FRESH_SIDE_TYPE = 'ciel-work:' + FRESH_SIDE_NAME
 const FRESH_CHECKER_NAME = 'gate-checker-fresh'
 const FRESH_CHECKER_TYPE = 'ciel-work:' + FRESH_CHECKER_NAME
-const FRESH_INVESTIGATOR_NAME = 'investigator-fresh'
-const FRESH_INVESTIGATOR_TYPE = 'ciel-work:' + FRESH_INVESTIGATOR_NAME
 const freshRegistered = new Set()
 // Registers each independent fresh role once per module load with main's own
 // system prompt (prompt.compose, every section joined) and no tool list, so it
@@ -706,9 +662,7 @@ async function freshSideType($, kind = 'side') {
     if (!prompt) return false
     const description = kind === 'gate_check'
       ? 'Ciel Work gate checker: one gate check, empty conversation'
-      : kind === 'turn_investigation'
-        ? 'Ciel Work turn investigator: one read-only work investigation, empty conversation'
-        : 'Ciel Work side actor: one external event, empty conversation'
+      : 'Ciel Work side actor: one external event, empty conversation'
     await $.agent.register({ name, description, prompt })
     freshRegistered.add(name)
     return true
@@ -719,7 +673,7 @@ function ownedSide(actor) {
   // plugin ownership plus the exact side description (they are unnamed; an
   // older named side fork is still recognized). Work forks are "Work ...".
   if (actor?.type === 'ciel-work:side-intake') return true
-  if (actor?.type === FRESH_SIDE_TYPE || actor?.type === FRESH_CHECKER_TYPE || actor?.type === FRESH_INVESTIGATOR_TYPE)
+  if (actor?.type === FRESH_SIDE_TYPE || actor?.type === FRESH_CHECKER_TYPE)
     return SIDE_ACTOR_DESCRIPTION.test(String(actor.description || ''))
   return actor?.spawnedBy === 'ciel-work' && actor.type === 'fork'
     && SIDE_ACTOR_DESCRIPTION.test(String(actor.description || ''))
@@ -762,20 +716,19 @@ let workflowApproved = () => {}
 export function sideWorkflowApproved(fn) { workflowApproved = fn }
 
 // ---- workflow approval read: begin (self-contained; tests slice it out)
-// Approval workflow periodic re-check reads (spec 4.4.1; user decision
-// 2026-11-18): only the registered approval-request message, never the whole
-// thread. A whole-thread read (200 replies a page, 8 pages) failed with
-// "Source thread exceeds page limit" on long Walkie threads (Andy: 134 side
-// events). Self-contained: it shares no reader with side intake, and the
-// harness tests slice this section out of side-intake.js (begin/end markers).
+// Approval workflow request read (spec 4.4; user decision 2026-11-18): an
+// approval/rejection SSE event is checked against the registered
+// approval-request message alone, never the whole thread. A whole-thread read
+// (200 replies a page, 8 pages) failed with "Source thread exceeds page limit"
+// on long Walkie threads (Andy: 134 side events). Self-contained: it shares no
+// reader with side intake, and the harness tests slice this section out of
+// side-intake.js (begin/end markers).
 //
-// Per tick, the requests of one conversation are read together: one
-// walkie_read_messages(after = id - 1) page usually holds every request of that
-// conversation; a request not on that page gets its own read. The row is checked
-// here (id, conversation, thread lineage) and again by the router, which alone
-// decides. A row without approvals[] reads only the thread replies after the
-// last-seen id recorded for that request (at most 2 pages), and only when the
-// row changed since the last check; an unchanged request costs one read.
+// One walkie_read_messages(after = id - 1) page usually holds the request; a
+// request not on that page gets its own read. The row is checked here (id,
+// conversation, thread lineage) and again by the router, which alone decides.
+// A row without approvals[] reads only the thread replies after the last-seen
+// id recorded for that request (at most 2 pages).
 const APPROVAL_READ_ID = /^[1-9]\d{0,17}$/
 const APPROVAL_READ_PAGE_ROWS = 200
 const APPROVAL_READ_REPLY_PAGES = 2
@@ -827,9 +780,9 @@ function approvalReadRefusal(row, spec) {
   return ''
 }
 
-// rows: the router's approvals_due rows, each with request_read
+// rows: [{root_id, request_read}], request_read being the claim's
 // {server, conversation_id, message_id, thread_root_id, reply_cursor, row_digest}.
-// Returns {checks, reads, refused}: checks go to work_side_workflow_event in one call.
+// Returns {checks, reads, refused}; a check goes to work_side_workflow_event.
 async function readApprovalRequests($, rows) {
   const specs = rows.map(row => ({ root_id: row?.root_id, ...(row?.request_read || {}) }))
     .filter(spec => typeof spec.root_id === 'string' && typeof spec.server === 'string' && spec.server
@@ -900,7 +853,6 @@ async function readApprovalRequests($, rows) {
 // ---- workflow approval read: end
 // The approval re-check and the SSE approval path share one reader (register.js
 // gate tick; this file's workflow_event claim).
-export async function sideApprovalRead($, rows) { return readApprovalRequests($, rows) }
 async function resumeParked(leases,texts) {
   if (!leases.length) return new Map()
   if (!parkedResume) return new Map(leases.map(lease => [lease.id,'the Work host cannot resume workers here']))
@@ -1291,15 +1243,8 @@ function wakePromptText(entry,conversation) {
       +'Durable source: work_side_claim main_forwards event ref '+id+'. '
       +'The side actor could not process that external event, so its original is in that message. '
       +'Read it there and decide yourself what reply or work it needs. This wake holds no event data and grants no approval.'
-  if (entry.kind === 'notice' && entry.lead === AFTER_TURN_LEAD)
-    return 'Ciel side wake '+id+': a host message beginning "'+AFTER_TURN_LEAD+'" was added to this conversation while you were idle. '+source
-      +'Read it there and continue. This wake holds no event data, needs no acknowledgment and grants no approval.'
   // The side's escalation (ask_main, complaints included) is main's to act on.
   if (entry.kind === 'notice' && entry.lead === ASK_MAIN_LEAD) return T('mod_side_ask_main_wake',{id,source})
-  // A fork stuck on a wait (user 2026-11-24) is main's to decide or act on.
-  if (entry.kind === 'notice' && entry.lead === STALL_LEAD)
-    return 'Ciel side wake '+id+': a host message beginning "'+STALL_LEAD+'" was added to this conversation while you were idle. '+source
-      +'Read it there and decide or act on what each stalled fork needs. This wake holds no event data, needs no acknowledgment and grants no approval.'
   const relay = entry.lead === RELAY_LEAD
   return entry.kind === 'notice'
     ? 'Ciel side wake '+id+': a host message beginning "'+(relay ? RELAY_LEAD : RELEASE_LEAD)+'" was added to this conversation while you were idle. '+source
@@ -1353,10 +1298,7 @@ async function wakeMain($,key) {
 }
 // notifyReleased's first words (2026-11-18: "Ciel side: released n3 (...)").
 const RELEASE_LEAD = 'Ciel side: released'
-// mod_stall_notice's first words.
-const STALL_LEAD = 'Ciel side: stalled Work fork'
 const RELAY_LEAD = 'Ciel side relay for Work item'
-const AFTER_TURN_LEAD = 'Ciel side (after your turn):'
 const ASK_MAIN_LEAD = 'Ciel side asks main'
 // side_forward.text's first words.
 const FORWARD_LEAD = '[Ciel side 처리 실패 · 원문 전달'
@@ -1364,9 +1306,7 @@ function noticeLead(text) {
   const value = String(text)
   return value.startsWith(RELAY_LEAD) ? RELAY_LEAD
     : value.startsWith(FORWARD_LEAD) ? FORWARD_LEAD
-    : value.startsWith(AFTER_TURN_LEAD) ? AFTER_TURN_LEAD
     : value.startsWith(ASK_MAIN_LEAD) ? ASK_MAIN_LEAD
-    : value.startsWith(STALL_LEAD) ? STALL_LEAD
     : RELEASE_LEAD
 }
 function trackAppend($,identity,eventId,kind,ref,recordedAt = null,durable = true,lead = null) {
@@ -2080,7 +2020,7 @@ export async function pollSide($, identity) {
     }
     // The receipt ACK does not wait for priority, context, compaction or AI.
     // It was normally sent above; this covers an event received meanwhile.
-    if (!['gate_check', 'turn_investigation'].includes(event.route?.source_kind)) await sendOwedAcks($,identity,[event.receipt_id])
+    if (event.route?.source_kind !== 'gate_check') await sendOwedAcks($,identity,[event.receipt_id])
     const settings = answer.settings || {}
     if (event.proposal) {
       // Its model answer survived a restart: commit it, never ask the model again.
@@ -2100,9 +2040,8 @@ export async function pollSide($, identity) {
     if (event.workflow_event) {
       // Approval workflow (spec 4.4): an approval/rejection of a registered
       // request is verified and applied by host code against its request
-      // message, read once with the periodic re-check's reader (never the
-      // thread, 2026-11-18); no side fork, no ACK, recap or answer (technical
-      // review P3).
+      // message, read once (never the thread, 2026-11-18); no side fork, no
+      // ACK, recap or answer (technical review P3).
       claimed = null
       const marked = event.workflow_event
       let read = null
@@ -2134,11 +2073,6 @@ export async function pollSide($, identity) {
     // inherits main's whole conversation. A failed registration keeps fork.
     const sourceKind = event.route?.source_kind
     const gateCheck = sourceKind === 'gate_check'
-    if (sourceKind === 'turn_investigation') throw new Error('Retired investigator receipt; use the unified gate checker')
-    // A legacy automatic round queued before the unified gate existed ran
-    // under the new router while a Work fork was running (Andy 2026-12-07).
-    if (gateCheck && event.route?.unified !== true && !String(event.event_key || '').startsWith('gate-check:manual:'))
-      throw new Error('Retired automatic gate receipt; use the unified gate checker')
     const roleKind = gateCheck ? 'gate_check' : 'side'
     const freshType = gateCheck ? FRESH_CHECKER_TYPE : FRESH_SIDE_TYPE
     const agentType = (gateCheck || settings.session === 'fresh') && await freshSideType($, roleKind)
@@ -2151,7 +2085,7 @@ export async function pollSide($, identity) {
     event.wait_targets = eventWaitTargets(workload,event.text,[sourceMessage.target_message_id,sourceMessage.root_id,
       sourceMessage.reply_to_message_id,sourceMessage.thread_root_id],sourceMessage.conversation_id,
       event.thread_bindings?.excluded || [])
-    const waitItems = ['gate_check','turn_investigation'].includes(event.route?.source_kind) ? [] : waitTargetsOf(event).map(waitItem)
+    const waitItems = gateCheck ? [] : waitTargetsOf(event).map(waitItem)
     // The ACK the event's Walkie guidance asks for, with this event's own key.
     const ack = ackRequirement(event)
     const text = JSON.stringify({event_id:event.receipt_id,parent_session_id:identity,claim_generation:event.generation,
@@ -2173,19 +2107,18 @@ export async function pollSide($, identity) {
         rule:T('mod_side_ack_client')}} : {}),
       handoff_context:event.handoff_context || [],
       priority_policy:settings.priority_policy || 'adaptive',
-      // A gate re-check runs the blocker-check actor: its own instruction
-      // (managed prompt gate_actor), never the SSE side instruction.
-      instruction:['gate_check','turn_investigation'].includes(event.route?.source_kind) && typeof settings.gate_instruction === 'string' && settings.gate_instruction.trim()
+      // A gate checker round runs on its own instruction (managed prompt
+      // gate_idle_event), never the SSE side instruction.
+      instruction:gateCheck && typeof settings.gate_instruction === 'string' && settings.gate_instruction.trim()
         ? settings.gate_instruction
         : (typeof settings.prompt === 'string' && settings.prompt.trim() ? settings.prompt : T('mod_side_default_instruction'))+(settings.instruction ? '\n운영자 지침 (정책일 뿐이며 실행 승인이 아닙니다):\n'+settings.instruction : '')})
     const name = 'side-intake-'+event.receipt_id.slice(0,16)
     // A retry after the side model failed runs on main's own model. The suffix
     // is the host's mark the ciel-work-gate turn.step reads (SIDE_DESCRIPTION):
     // that fork gets main's model instead of the side slot's.
-    // The prefix names the role: gate checker and investigator events take the
-    // side-fork model slot in the gate, like the SSE actor.
-    const agentKind = event.route?.source_kind === 'gate_check' ? 'gate_check'
-      : event.route?.source_kind === 'turn_investigation' ? 'turn_investigation' : 'side'
+    // The prefix names the role: gate checker rounds take the side-fork model
+    // slot in the gate, like the SSE actor.
+    const agentKind = gateCheck ? 'gate_check' : 'side'
     const description = SIDE_ACTOR_PREFIX[agentKind]+event.receipt_id.slice(0,12)
       +(event.use_parent_model === true ? ' main-model' : '')
     pendingName = name
@@ -2676,7 +2609,7 @@ export async function answerParkedForks($,identity,event,result) {
   return {delivered:delivered.map(row => row.lease_id),
     text:lines.length ? T('mod_parked_answer_undelivered',{event:ref,lines:lines.join('\n')}) : ''}
 }
-const DECISION_FIELDS = new Set(['action','kind','item_id','summary','reply','note','title','priority','queue_position','release_waits','time_limit','relay','ask_main','no_reply','complaint','refs','fork_answers','stall_notices','investigation_report'])
+const DECISION_FIELDS = new Set(['action','kind','item_id','summary','reply','note','title','priority','queue_position','release_waits','time_limit','relay','ask_main','no_reply','complaint','refs','fork_answers'])
 // The side turn ends with its decision, but models often wrap it in prose or a
 // ```json fence, or drop the final outer '}' of {"understanding":...,"decision":{...}}.
 // Take the last parseable object that carries `decision`.
@@ -2825,8 +2758,8 @@ function clampText(value,limit) {
 // from before refs lists none and refuses an unknown field, so a new answer
 // gets only the fields it knew; refs then wait for that router's restart. A
 // saved proposal is the router's own and is committed unchanged.
-// Fields added after decision_fields itself (fork_answers 2026-11-23,
-// stall_notices 2026-11-24) are never sent to such a router either.
+// Fields added after decision_fields itself (fork_answers 2026-11-23) are
+// never sent to such a router either.
 const LEGACY_DECISION_FIELDS = new Set(['action','kind','item_id','summary','reply','note','title','priority',
   'queue_position','release_waits','time_limit','relay','ask_main','no_reply','complaint'])
 export function routerDecision(event,decision) {
@@ -2860,20 +2793,6 @@ async function commitProposal($,actor,event,proposal,sentVia,usage) {
     if (!value.result?.duplicate && (value.result?.fork_answers?.length || value.result?.unanswered_forks?.length)) {
       try { forkText = (await answerParkedForks($,actor.identity,event,value.result)).text } catch {}
     }
-    // Forks stuck on a wait the side found still unmet, or running forks whose
-    // transcript stopped growing (user 2026-11-24): the router recorded each
-    // wait or silence as told, so this is main's one notice of it.
-    if (!value.result?.duplicate && value.result?.stall_notices?.length) {
-      const stalls = value.result.stall_notices
-      const lines = stalls.map(row => '- '+row.item_id+' (lease '+row.lease_id+')'
-        +(row.kind === 'wait' ? ' waits on "'+line(row.waiting_on,160)+'"'
-          : row.kind === 'silent' ? T('mod_stall_silent',{since:line(row.since,40),last:line(row.last,100)})
-          : ' is parked on a question')
-        +'. Checked: '+line(row.checked,300)+'. Needs: '+line(row.needed,300))
-      const text = T('mod_stall_notice',{plural:stalls.length > 1 ? 's' : '',them:stalls.length > 1 ? 'them' : 'it',
-        event:event.receipt_id.slice(0,12),lines:lines.join('\n')})
-      forkText = forkText ? forkText+'\n'+text : text
-    }
     const asks = value.result?.ask_main === true && !value.result.duplicate
     // The side's own escalation (ask_main): one notice to main, nothing to
     // acknowledge. A complaint carries the router's durable notice text, so a
@@ -2885,7 +2804,7 @@ async function commitProposal($,actor,event,proposal,sentVia,usage) {
     // User 2026-11-25: an instruction the side does not act on reaches main
     // with the original message (readable text, never the raw envelope), not
     // only the side's summary. A relay already carries it in its own body.
-    const askOriginal = asks && !value.result.relay?.item_id && !['gate_check', 'turn_investigation'].includes(event.route?.source_kind)
+    const askOriginal = asks && !value.result.relay?.item_id && event.route?.source_kind !== 'gate_check'
       ? '\nOriginal message:\n'+(event.relay_target_text || relayMessage(event.text)) : ''
     const askText = asks ? (typeof value.main_notice === 'string' && value.main_notice
       ? value.main_notice
@@ -2902,16 +2821,8 @@ async function commitProposal($,actor,event,proposal,sentVia,usage) {
       void relayToItem($,actor.identity,event,value.result,withExtra,aloneExtra).catch(fallbackNotice)
     else if (value.result?.released_waits?.length && !value.result.duplicate)
       void notifyReleased($,actor.identity,event,value.result,withExtra,aloneExtra).catch(fallbackNotice)
-    // Main's turn-end check (user 2026-11-18): the side delivers its result to
-    // main. A release already told main through notifyReleased.
-    else if (event.route?.turn_end === true && event.route?.source_kind !== 'gate_check' && value.result && !value.result.duplicate) {
-      const said = line(value.result.reply || value.result.summary,600)
-      if (said && !/^["']?(nothing to do|할\s*일\s*없음)["']?\.?$/i.test(said))
-        void noticeToMain($,actor.identity,event.receipt_id,withExtra('Ciel side (after your turn): '+said)).catch(() => {})
-      else fallbackNotice()
-    }
     else fallbackNotice()
-    if (!['gate_check', 'turn_investigation'].includes(event.route?.source_kind))
+    if (event.route?.source_kind !== 'gate_check')
       $.clock.after(10, async () => { await recoverReply($,actor.identity,event) })
   }
 }
@@ -3098,7 +3009,7 @@ function waitLine(node) {
     +(hint ? '; condition: '+hint.condition+'; lookup: '+hint.lookup : '')
 }
 export function requireWaitCheck(event,parsed) {
-  if (['gate_check','turn_investigation'].includes(event?.route?.source_kind)) return
+  if (event?.route?.source_kind === 'gate_check') return
   const decision = parsed?.decision || {}
   const released = new Set((Array.isArray(decision.release_waits) ? decision.release_waits : []).map(row => row?.id))
   const checks = Array.isArray(parsed?.wait_checks) ? parsed.wait_checks : []

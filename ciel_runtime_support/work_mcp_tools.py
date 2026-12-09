@@ -112,30 +112,17 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
          "inputSchema": {"type": "object", "properties": {}}},
         {"name": "work_side_drain", "description": "Coordinator-only: retry pending durable side inbox admission without approving execution. Full board remains queued.",
          "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 100}}}},
-        {"name": "work_side_investigation", "description": "Coordinator investigation instructions/status. unified=true selects the unified idle gate instruction contract.",
-         "inputSchema": {"type": "object", "properties": {"operation": {"type": "string", "enum": ["status", "instructions", "instruction-page", "report-page", "page", "report", "finish"]},
-             "offset": {"type": "integer", "minimum": 0},
-             "limit": {"type": "integer", "minimum": 1, "maximum": 100},
-             "unified": {"type": "boolean"}, "epoch": {"type": "integer", "minimum": 0},
-             "text": {"type": "string"}, "round_id": {"type": "string"},
-             "entries": {"type": "array", "items": {"type": "object"}}, "expected_version": {"type": "integer"}}, "required": ["operation"]}},
-        {"name": "work_side_gate_check", "description": "Host-only unified idle gate: main turn ended, configured inactivity (default 10 minutes), no active/starting/resuming forks. All waits/blocks, one round at a time; unchanged cycles repeat at that interval. maintenance_only preserves non-AI approval/workflow recovery while main is busy. Legacy manual reports remain compatible.",
+        {"name": "work_side_gate_check", "description": "The gate checker (Ciel Work host): after main's turn ended, with no native Work fork running and no activity for work_gate_check_minutes, it asks main for blocker-check instructions, a side actor investigates every waiting and blocked item, and main gets the report. Host: poll (observations). Main: status, instruction-page, instructions, report-page. Actor: status, page, report, finish.",
          "inputSchema": {"type": "object", "properties": {
-                                                          "maintenance_only": {"type": "boolean"},
-                                                          "unified": {"type": "boolean"},
-                                                          "operation": {"type": "string", "enum": ["poll", "status", "page", "report", "report-page", "finish"]},
-                                                          "activity_epoch": {"type": "string"}, "fork_epoch": {"type": "string"},
-                                                          "forks": {"type": ["array", "null"], "items": {"type": "object"}},
-                                                          "round_id": {"type": "string"},
-                                                          "offset": {"type": "integer", "minimum": 0},
-                                                          "limit": {"type": "integer", "minimum": 1, "maximum": 100},
-                                                          "entries": {"type": "array", "items": {"type": "object"}},
-                                                          "idle": {"type": "boolean"}, "forks_running": {"type": "integer", "minimum": 0},
-                                                          "host_report": {"type": "object"},
-                                                          "thread_reads": {"type": "boolean", "description": "The host reads each gate thread after its cursor (two calls per tick)."},
-                                                          "threads_read": {"type": "array", "items": {"type": "object"}},
-                                                          "approvals_read": {"type": "array", "items": {"type": "object"}, "description": "Approval workflow: the request messages the host read for approvals_due this tick."}},
-                         "required": ["idle", "forks_running"]}},
+             "operation": {"type": "string", "enum": ["poll", "status", "instruction-page", "instructions", "page",
+                                                      "report", "finish", "report-page"]},
+             "idle": {"type": "boolean"}, "activity_epoch": {"type": "string"}, "fork_epoch": {"type": "string"},
+             "forks": {"type": ["array", "null"], "items": {"type": "object"}},
+             "epoch": {"type": "integer", "minimum": 0}, "text": {"type": "string"},
+             "expected_version": {"type": "integer"}, "round_id": {"type": "string"},
+             "offset": {"type": "integer", "minimum": 0}, "limit": {"type": "integer", "minimum": 1, "maximum": 100},
+             "entries": {"type": "array", "items": {"type": "object"}}},
+             "required": ["operation"]}},
         {"name": "work_side_intake", "description": "Durably queue an untrusted side request without approving execution or changing the active goal. Stable event_key deduplicates retries; host coordinator only.",
          "inputSchema": {"type": "object", "properties": {"text": {"type": "string", "maxLength": SIDE_INTAKE_TEXT_MAX_CHARS},
              "event_key": {"type": "string", "maxLength": 300}}, "required": ["text", "event_key"]}},
@@ -468,49 +455,6 @@ def dispatch_work_tool(
                 args.get('action', 'status'), target=args.get('target', 'workspace'), options=options,
                 confirmed=args.get('confirmed') is True, scope_identity=identity)
             return respond(request_id, json.dumps({'ok': True, 'session_id': identity, **result}, ensure_ascii=False))
-        if name == 'work_side_investigation':
-            from .work_parallel_mcp import host_context
-            from .work_turn_investigation import InvestigationStore
-            host, _ = host_context(args, config)
-            if host.get('agent_id') is not None or not _host_verified(args, config):
-                raise tree.WorkPlanError('investigation instructions require coordinator host')
-            scoped = store or session_work_plan_store(state_dir, identity, log=log)
-            if args.get('unified') is True:
-                from .work_gate_cycle import GateCycle
-                cycle = GateCycle(state_dir, identity)
-                if args.get('operation') == 'status':
-                    value = cycle.status()
-                elif args.get('operation') == 'page':
-                    value = cycle.page(round_id=args.get('round_id'), offset=args.get('offset', 0),
-                                       limit=args.get('limit', 20))
-                elif args.get('operation') == 'report':
-                    value = cycle.report(round_id=args.get('round_id'), entries=args.get('entries'))
-                elif args.get('operation') == 'finish':
-                    value = cycle.finish(round_id=args.get('round_id'))
-                elif args.get('operation') == 'report-page':
-                    value = cycle.report_page(round_id=args.get('round_id'), offset=args.get('offset', 0),
-                                              limit=args.get('limit', 20))
-                elif args.get('operation') == 'instruction-page':
-                    value = cycle.instruction_page(epoch=args.get('epoch'), offset=args.get('offset', 0),
-                                                   limit=args.get('limit', 20))
-                elif args.get('operation') == 'instructions':
-                    value = cycle.instructions(epoch=args.get('epoch'), text=args.get('text'),
-                                               expected_version=args.get('expected_version'))
-                else:
-                    raise tree.WorkPlanError('unknown gate instruction operation')
-                return respond(request_id, json.dumps(value, ensure_ascii=False))
-            service = InvestigationStore(state_dir, identity)
-            try:
-                if args.get('operation') == 'status':
-                    leases, reviews, priority = _investigation_context(identity)
-                    value = service.status(scoped.read(), leases=leases, reviews=reviews, priority=priority)
-                elif args.get('operation') == 'instructions':
-                    value = service.instructions(scoped.read(), args.get('entries'), expected_version=args.get('expected_version'))
-                else:
-                    raise tree.WorkPlanError('unknown investigation operation')
-            except ValueError as error:
-                raise tree.WorkPlanError(str(error)) from None
-            return respond(request_id, json.dumps(value, ensure_ascii=False))
         if name == "work_priority_command":
             from .work_parallel_mcp import host_context, ledger
             from .work_priority_service import mutate_existing_priority
@@ -700,287 +644,52 @@ def dispatch_work_tool(
             return respond(request_id, json.dumps(drain(state_dir, identity, admit=False, limit=args.get('limit', 10)), ensure_ascii=False))
         if name == "work_side_gate_check":
             from .work_parallel_mcp import host_context
-            from .work_gate_check import enabled as gate_enabled, gates, minutes
-            host, _ = host_context(args, config)
-            if host.get("agent_id") is not None:
-                raise tree.WorkPlanError("gate check requires coordinator host")
-            if args.get('unified') is True:
-                from .work_gate_cycle import GateCycle
-                import time
-                cycle = GateCycle(state_dir, identity)
-                operation = args.get('operation', 'poll')
-                if operation == 'status':
-                    answer = cycle.status()
-                elif operation == 'page':
-                    answer = cycle.page(round_id=args.get('round_id'), offset=args.get('offset', 0),
-                                        limit=args.get('limit', 20))
-                elif operation == 'report-page':
-                    answer = cycle.report_page(round_id=args.get('round_id'), offset=args.get('offset', 0),
-                                               limit=args.get('limit', 20))
-                elif operation == 'report':
-                    answer = cycle.report(round_id=args.get('round_id'), entries=args.get('entries'))
-                elif operation == 'finish':
-                    answer = cycle.finish(round_id=args.get('round_id'))
-                elif operation == 'poll':
-                    if not all(isinstance(args.get(key), str) and args[key]
-                               for key in ('activity_epoch', 'fork_epoch')):
-                        raise tree.WorkPlanError('gate observations require activity_epoch and fork_epoch; refresh host observations')
-                    forks = args.get('forks')
-                    if forks is not None and (not isinstance(forks, list) or any(
-                            not isinstance(row, dict) or not isinstance(row.get('status'), str) for row in forks)):
-                        raise tree.WorkPlanError('invalid fork observations; refresh native and ledger status or pass null when unavailable')
-                    scoped = store or session_work_plan_store(state_dir, identity, log=log)
-                    answer = cycle.poll(scoped.read(), now=time.time(), activity_epoch=args['activity_epoch'],
-                                        fork_epoch=args['fork_epoch'], main_idle=args.get('idle') is True,
-                                        forks=forks, idle_minutes=minutes(config),
-                                        enabled=gate_enabled(config) and minutes(config) > 0)
-                    if answer['state'] == 'ready':
-                        from .side_intake_service import receive
-                        from .work_workflow_prompts import effective
-                        packet = {'round_id': answer['round_id'], 'total': answer['total'],
-                                  'instruction_epoch': answer['instruction_epoch'], 'reasons': answer['reasons']}
-                        try:
-                            receipt = receive(state_dir, identity,
-                                              effective(state_dir, 'gate_idle_event') + '\n' + json.dumps(packet),
-                                              'gate-check:unified:' + answer['round_id'], admit=False,
-                                              route={'source_kind': 'gate_check', 'unified': True,
-                                                     'round_id': answer['round_id']})
-                            if not receipt.get('receipt_id'):
-                                raise tree.WorkPlanError('gate inbox admission failed; retry unified poll after inspecting side status')
-                        except Exception:
-                            cycle.cancel(round_id=answer['round_id'])
-                            raise
-                        answer.update(queued=True, receipt_id=receipt['receipt_id'])
-                else:
-                    raise tree.WorkPlanError('unknown gate operation; use status, poll, page, report or finish')
-                return respond(request_id, json.dumps(answer, ensure_ascii=False))
-            # The turn-end investigator lane is retired (unified gate, 2026-12-06):
-            # this tick queues the gate round only, whatever work_turn_investigation holds.
-            interval = minutes(config) if gate_enabled(config) else 0
-            side_on = (config.get("work_side_intake") or {}).get("enabled") is True
-            status = {"interval_minutes": interval, "queued": False, "side_intake": side_on}
-
-            def gate_reply(gate_reason, **extra):
-                body = {**status, **extra, "gate_lane": {"queued": False, "reason": gate_reason}}
-                body["reason"] = gate_reason
-                return respond(request_id, json.dumps(body, ensure_ascii=False))
-            if isinstance(args.get("approvals_read"), list):
-                # Approval workflow 4.4.1, one batch per tick (2026-11-18): the
-                # request messages the host read for this tick's approvals_due
-                # come back with the tick's own call. Host code decides each
-                # (work_workflow_approval.verify); no side fork is involved.
-                from .work_workflow_tools import workflow_event as apply_workflow_checks
-                applied = apply_workflow_checks({"check": True, "checks": args["approvals_read"]},
-                                                store or session_work_plan_store(state_dir, identity, log=log),
-                                                state_dir, identity, config, host)
-                status["approval_results"] = applied["results"]
-                if args.get("threads_read") is None:
-                    # This tick's gate part was answered by its first call.
-                    return respond(request_id, json.dumps({**status, "reason": "approvals_checked"},
-                                                          ensure_ascii=False))
-            if interval == 0 and args.get('maintenance_only') is not True:
-                return respond(request_id, json.dumps({**status, "reason": "off"}))
-            # Disabling AI checks never disables deterministic approval recovery.
-            if args.get('maintenance_only') is True:
-                interval = 1
-            # Stage 3 (2026-11-17): the check also runs while Work forks run and
-            # with side intake off. KOBE hotfix (2026-11-18): main's busy turn no
-            # longer defers it either; it backs up approvals lost on the network.
-            status["main_idle"] = args.get("idle") is True
-            from .work_gate_check import effective_priority_for
-            priority = effective_priority_for(identity)
-            from .channel_message_repository import exclusive_file_lock
-            from .side_intake_service import receive
-            from .work_gate_check import host_report
-            from hashlib import sha256
+            from .work_gate_check import enabled as gate_enabled, minutes
+            from .work_gate_cycle import GateCycle, queue_round
             import time
-            from .work_gate_check_record import GateCheckRecord
-            record = GateCheckRecord(state_dir, sha256(identity.encode()).hexdigest()[:24])
-            with exclusive_file_lock(record.lock_path):
-                last = record.read()
-                if args.get("host_report") is not None:
-                    # The host's own round (re-pump, diagnosis, notice): a claim
-                    # of the one notice per changed diagnosis, or its record.
-                    try:
-                        updated, answer = host_report(config, last, args.get("host_report"), side_on=side_on,
-                                                      forks_running=args.get("forks_running"))
-                    except ValueError as error:
-                        raise tree.WorkPlanError(str(error)) from None
-                    if updated is not None:
-                        record.write(updated)
-                    return respond(request_id, json.dumps({**status, **answer}, ensure_ascii=False))
-                round_at = float(((last or {}).get("host_round") or {}).get("at") or 0)
-                status["host_due"] = time.time() - round_at >= interval * 60
-                doc = (store or session_work_plan_store(state_dir, identity, log=log)).read()
-                if doc.get("workflows") and args.get("threads_read") is None and args.get("approvals_read") is None:
-                    # Only a tick's first call (its second carries the reads).
-                    # Approval requests the host re-reads from Walkie once per
-                    # interval (SSE may drop an approval), in the gate check's
-                    # own order (effective_priority_for: P0, P1, then the rest);
-                    # and delegated planning forks to start.
-                    from .work_workflow import approvals_due
-                    from .work_workflow_tools import approval_request_read, check_state, delegations_due
-                    if time.time() - float((last or {}).get("approvals_at") or 0) >= interval * 60:
-                        effective = {node["id"]: priority(node) for node in doc.get("nodes", [])
-                                     if node.get("parent_id") is None}
-                        rows = approvals_due(doc, effective)[:32]
-                        board_store = store or session_work_plan_store(state_dir, identity, log=log)
-                        rows = [{**row, **check_state(board_store, row)} for row in rows]
-                        status["approvals_due"] = [{**row, "request_read": approval_request_read(config, row)}
-                                                   for row in rows]
-                        if rows:
-                            last = {**(last or {}), "approvals_at": time.time()}
-                            record.write(last)
-                    status["workflow_delegations"] = delegations_due(
-                        store or session_work_plan_store(state_dir, identity, log=log), state_dir, config,
-                        now=time.time())
-                if args.get('maintenance_only') is True:
-                    return respond(request_id, json.dumps({**status, 'reason': 'maintenance_only',
-                                                          'gate_item_count': len(gates(doc))}, ensure_ascii=False))
-                # One round at a time: a new round waits until every event of the
-                # last one has finished, so a slow side queue never piles up.
-                from .side_intake_inbox import SideIntakeInbox
-                inbox = SideIntakeInbox(state_dir, identity)
-                previous = [rid for rid in ((last or {}).get("receipt_ids") or [(last or {}).get("receipt_id")])
-                            if isinstance(rid, str) and len(rid) == 64]
-                # The public stage: processed, duplicate and quarantined rows are
-                # finished; received, claimed (processing) and backed-off (failed)
-                # rows are still in this round.
-                checked_at = time.time()
-                open_rows = [rid for rid in previous
-                             if (row := inbox._load(rid)) is not None
-                             and SideIntakeInbox._stage(SideIntakeInbox._stage_inputs(row), checked_at)
-                             in ("received", "processing", "failed")]
-                if open_rows and checked_at - float((last or {}).get("at") or 0) >= interval * 60:
-                    # The interval passed and the last round is still open: its
-                    # unclaimed events are stale snapshots, replaced by this round.
-                    from .side_intake_processing import supersede_unclaimed
-                    open_rows = supersede_unclaimed(state_dir, identity, open_rows, now=checked_at)
-                    status["superseded_previous_round"] = True
-                if open_rows:
-                    return gate_reply("previous_round_pending", pending=len(open_rows))
-                from .work_gate_check import parked_forks, stalled_forks, tick_event, tick_rows
-                # Forks parked on a question with nothing recorded on the board
-                # are checked too (Celly 2026-11-23: five waited for main unseen).
-                ledger_leases = None
-                try:
-                    from .work_parallel_mcp import ledger
-                    current_ledger = ledger()
-                    ledger_leases = current_ledger.read().get("leases") or {}
-                except Exception:  # noqa: BLE001 - an unreadable ledger checks the gates alone
-                    current_ledger = None
-                parked = parked_forks(ledger_leases, identity, doc, priority) if ledger_leases is not None else []
-                # Forks whose wait has not moved for hours are checked once more
-                # and reported to main once per wait (user 2026-11-24).
-                stalled = stalled_forks(ledger_leases, identity, doc, priority=priority) if ledger_leases is not None else []
-                # Running forks whose own transcript stopped growing are checked
-                # the same way, once per silence (user 2026-11-24, Prody n1200).
-                if ledger_leases is not None:
-                    try:
-                        from .work_silent_forks import silent_forks
-                        stalled = stalled + silent_forks(ledger_leases, identity, doc, priority=priority)
-                    except Exception:  # noqa: BLE001 - an unreadable transcript leaves the other rows
-                        pass
-                tick = tick_rows(config, doc, last, priority=priority, turn_end=args.get("turn_end") is True,
-                                 parked=parked, stalled=stalled)
-                if tick is None:
-                    return gate_reply("not_due" if gates(doc, priority) or parked or stalled else "no_gates")
-                rows, current, stamp = tick
-                # Andy 2026-11-18 (user design): one batch per tick, latest state
-                # only. Gates bound to a Walkie thread are checked against the
-                # messages after that thread's cursor, read once per thread by
-                # the host (thread_reads); a thread with nothing new drops its
-                # gates from this tick, and no gate left means no side event.
-                threads_by_gate, newest, reads_count = None, {}, 0
-                if args.get("thread_reads") is True:
-                    from .work_gate_threads import advance as advance_threads, clean_reads, threads_for
-                    planned = threads_for(state_dir, identity, rows)
-                    if planned and args.get("threads_read") is None:
-                        return gate_reply("read_threads", read_threads=[
-                            {key: plan[key] for key in ("key", "server", "conversation_id", "root_id", "after", "gates")}
-                            for plan in planned.values()])
-                    if planned:
-                        reads = clean_reads(args.get("threads_read"), planned)
-                        reads_count = len(reads)
-                        threads_by_gate, quiet = {}, set()
-                        for key, plan in planned.items():
-                            read = reads.get(key)
-                            if read is None or read.get("error"):
-                                continue  # Unread: checked as a gate without a thread.
-                            if not read["messages"]:
-                                quiet.update(plan["gates"])
-                                continue
-                            for gate in plan["gates"]:
-                                threads_by_gate[gate] = {"key": key, "root_id": plan["root_id"], "after": plan["after"],
-                                                         "messages": read["messages"], "more": read["more"]}
-                        newest = {key: read["newest"] for key, read in reads.items() if read.get("newest")}
-                        from .work_gate_check import INTERNAL_WAIT
-                        rows = [row for row in rows if row["id"] not in quiet
-                                or row.get("release_hint") or row.get("blocked")
-                                or INTERNAL_WAIT.search(row.get("waiting_on") or "")]
-                        if not rows and not parked and not stalled:
-                            advance_threads(state_dir, identity, newest)
-                            record.write({**(last or {}), "at": stamp, "digest": current, "receipt_ids": []})
-                            return gate_reply("nothing_new", threads_read=reads_count)
-                turn_end = args.get("turn_end") is True
-                # Lease facts per gate, the results awaiting main, and a rotating
-                # start so a board with more gates than one event holds is covered.
-                from .work_gate_check import lease_facts, reviewable_items, round_gates, round_rows
-                review_pending = []
-                try:
-                    from .work_parallel_mcp import finalization
-                    if current_ledger is None or ledger_leases is None:
-                        raise ValueError("ledger unreadable")
-                    facts, _ = lease_facts(ledger_leases, identity)
-                    rows = [{**row, "lease": facts.get(row["id"], "")} for row in rows]
-                    review_pending = reviewable_items(finalization(current_ledger).read(), identity)
-                except Exception:  # noqa: BLE001 - an unreadable ledger leaves the gates without the fact
-                    pass
-                # A round carries a few gates so the actor looks each one up
-                # outside: P0 first, the others continuing after the last round.
-                # Main is told about results awaiting its review at most every 20 minutes.
-                told = float((last or {}).get("review_told_at") or 0)
-                if review_pending and stamp - told < 1200:
-                    review_pending = []
-                elif review_pending:
-                    told = stamp
-                rows, next_offsets = round_rows(rows, round_gates(config), (last or {}).get("offsets"))
-                # Parked forks rotate like the gates: P0 first, the rest continuing.
-                from .work_gate_check import PARKED_PER_ROUND
-                parked_round, parked_offsets = round_rows(
-                    [{**row, "id": row["lease_id"]} for row in parked], PARKED_PER_ROUND,
-                    ((last or {}).get("offsets") or {}).get("parked"))
-                next_offsets["parked"] = parked_offsets
-                from .work_gate_check import STALLED_PER_ROUND
-                stalled_round, stalled_offsets = round_rows(
-                    [{**row, "id": row["lease_id"]} for row in stalled], STALLED_PER_ROUND,
-                    ((last or {}).get("offsets") or {}).get("stalled"))
-                next_offsets["stalled"] = stalled_offsets
-                # The instructions are managed prompts: an edit applies on this tick.
-                from .work_workflow_prompts import effective as prompt_text
-                event = tick_event(config, rows, current, stamp, threads_by_gate, turn_end=turn_end,
-                                   review_pending=review_pending, rules=prompt_text(state_dir, "gate_recheck"),
-                                   turn_text=prompt_text(state_dir, "turn_end"),
-                                   review_text=prompt_text(state_dir, "gate_review"), parked=parked_round,
-                                   stalled=stalled_round)
-                receipts = [receive(state_dir, identity, part["text"], part["event_key"], admit=False,
-                                    route={"source_kind": "gate_check", "gate_pins": part["gate_pins"],
-                                           **({"turn_end": True} if turn_end else {})}
-                                    ).get("receipt_id")
-                            for part in event["events"]]
-                record.write({**(last or {}), "at": event["at"], "digest": event["digest"],
-                              "receipt_ids": receipts, "offsets": next_offsets, "review_told_at": told})
-                if newest:
-                    from .work_gate_threads import advance as advance_threads
-                    advance_threads(state_dir, identity, newest)
-            return respond(request_id, json.dumps({**status, "queued": True, "receipt_id": receipts[0],
-                                                  "receipt_ids": receipts, "events": len(receipts),
-                                                  "gates": event["gates"], "parked": event["parked"],
-                                                  "stalled": event["stalled"],
-                                                  "gate_lane": {"queued": True, "receipt_id": receipts[0],
-                                                                "receipt_ids": receipts},
-                                                  "threads_read": reads_count},
-                                                 ensure_ascii=False))
+            host, _ = host_context(args, config)
+            if host.get("agent_id") is not None or not _host_verified(args, config):
+                raise tree.WorkPlanError("gate check requires the coordinator host")
+            cycle = GateCycle(state_dir, identity)
+            operation = args.get('operation')
+            if operation == 'status':
+                answer = cycle.status()
+            elif operation == 'instruction-page':
+                answer = cycle.instruction_page(epoch=args.get('epoch'), offset=args.get('offset', 0),
+                                                limit=args.get('limit', 20))
+            elif operation == 'instructions':
+                answer = cycle.instructions(epoch=args.get('epoch'), text=args.get('text'),
+                                            expected_version=args.get('expected_version'))
+            elif operation == 'page':
+                answer = cycle.page(round_id=args.get('round_id'), offset=args.get('offset', 0),
+                                    limit=args.get('limit', 20))
+            elif operation == 'report':
+                answer = cycle.report(round_id=args.get('round_id'), entries=args.get('entries'))
+            elif operation == 'finish':
+                answer = cycle.finish(round_id=args.get('round_id'))
+            elif operation == 'report-page':
+                answer = cycle.report_page(round_id=args.get('round_id'), offset=args.get('offset', 0),
+                                           limit=args.get('limit', 20))
+            elif operation == 'poll':
+                if not all(isinstance(args.get(key), str) and args[key] for key in ('activity_epoch', 'fork_epoch')):
+                    raise tree.WorkPlanError('gate observations require activity_epoch and fork_epoch; refresh host observations')
+                forks = args.get('forks')
+                if forks is not None and (not isinstance(forks, list) or any(
+                        not isinstance(row, dict) or not isinstance(row.get('status'), str) for row in forks)):
+                    raise tree.WorkPlanError('invalid fork observations; refresh native status or pass null when unavailable')
+                interval = minutes(config)
+                scoped = store or session_work_plan_store(state_dir, identity, log=log)
+                answer = cycle.poll(scoped.read(), now=time.time(), activity_epoch=args['activity_epoch'],
+                                    fork_epoch=args['fork_epoch'], main_idle=args.get('idle') is True,
+                                    forks=forks, idle_minutes=interval,
+                                    enabled=gate_enabled(config) and interval > 0)
+                answer['interval_minutes'] = interval
+                if answer['state'] == 'ready':
+                    answer = queue_round(state_dir, identity, cycle, answer)
+            else:
+                raise tree.WorkPlanError('unknown gate check operation; use poll, status, instruction-page, '
+                                         'instructions, page, report, finish or report-page')
+            return respond(request_id, json.dumps(answer, ensure_ascii=False))
         from .work_workflow_tools import NAMES as WORKFLOW_TOOLS
         if name in WORKFLOW_TOOLS:
             # Approval workflow (spec 8): main's tools, the fork packet and the
@@ -1379,23 +1088,6 @@ def _after(doc: dict[str, Any], message: str) -> str:
     # Versions advance only when a change commits; state the real one so a
     # follow-up mutation never has to guess it.
     return f"{message}\nVersion: {doc.get('version', 0)} (expected_version for the next change)\n\n{tree.render(doc)}"
-
-
-def _investigation_context(identity: str):
-    leases, reviews, priority = None, None, None
-    try:
-        from .work_gate_check import effective_priority_for
-        priority = effective_priority_for(identity)
-    except Exception:
-        priority = None
-    try:
-        from .work_parallel_mcp import finalization, ledger
-        current = ledger()
-        leases = current.read().get('leases') or {}
-        reviews = finalization(current).read().get('reviews') or {}
-    except Exception:
-        pass
-    return leases, reviews, priority
 
 
 def _investigation_receipt_active(state_dir: Path, identity: str, active_round: Any) -> bool | None:

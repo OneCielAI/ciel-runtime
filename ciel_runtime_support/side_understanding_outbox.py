@@ -70,19 +70,12 @@ def save_proposal(state_dir, identity, receipt_id, generation, proposal, *, exis
         if not isinstance(decision, dict):
             raise WorkPlanError('side decision object required')
         prior = row.get('proposal')
-        # Refs are judged against this exact event: a host gate re-check names
+        # Refs are judged against this exact event: a gate checker round names
         # board ids only, and its actor must not invent message ids. A proposal
         # already saved (an older router saved it without refs) is final.
         gate_check = str(row.get('event_key') or '').startswith(GATE_CHECK_PREFIX)
-        if (row.get('route') or {}).get('source_kind') == 'turn_investigation':
-            from .work_turn_investigation import validate_decision
-            try:
-                validate_decision(decision)
-            except ValueError as error:
-                raise WorkPlanError(str(error)) from None
-        else:
-            validate(decision, source_has_ids=source_identity(row.get('text')) is not None and not gate_check
-                     and not isinstance(prior, dict), strict_releases=not isinstance(prior, dict))
+        validate(decision, source_has_ids=source_identity(row.get('text')) is not None and not gate_check
+                 and not isinstance(prior, dict), strict_releases=not isinstance(prior, dict))
         if expected is not None and type(expected) is not int:
             raise WorkPlanError('expected Work version must be an integer')
         if not isinstance(prior, dict) and existing_item_ids is not None:

@@ -933,8 +933,7 @@ class MainReviewTests(unittest.TestCase):
 
     def test_question_wait_records_structured_gate_and_resumes_original_lease(self):
         from ciel_runtime_support.side_work_decision import apply as side_apply
-        from ciel_runtime_support import work_gate_check as gate_check
-        from ciel_runtime_support import work_workflow_prompts as prompts
+        from ciel_runtime_support.work_gate_policy import waiting_items
 
         receipt = "a" * 64
         detail = {
@@ -969,12 +968,10 @@ class MainReviewTests(unittest.TestCase):
         self.assertEqual(detail["release_hint"],
                          coord.detail(question_receipt["digest"])["release_hint"])
 
-        gates = gate_check.gates(board_via_report)
-        gate_text = gate_check.event_text(gates, 10)
-        self.assertEqual([self.board.item], [row["id"] for row in gates if row["id"] == self.board.item])
-        for phrase in ("Ticket 227 decision", "Ticket 227 has an affirmative decision",
-                       "Read ticket 227's latest decision reply"):
-            self.assertIn(phrase, gate_text)
+        # The gate checker's inventory carries the wait and its release hint whole.
+        gate_row = next(row for row in waiting_items(board_via_report) if row["id"] == self.board.item)
+        self.assertEqual(("Ticket 227 decision", detail["release_hint"]),
+                         (gate_row["waiting_on"], gate_row["release_hint"]))
         self.assertFalse(m.parked_wait_cleared(board_via_report, self.board.item))
         self.assertFalse(host_unreleased["leases"][lease_id]["wait_cleared"])
         self.assertFalse(host_unreleased["leases"][lease_id]["wait_clear_now"])
@@ -992,7 +989,6 @@ class MainReviewTests(unittest.TestCase):
                 "release_waits": [{"id": self.board.item, "waiting_on": "Ticket 227 decision"}],
             },
             board_via_report["version"],
-            gate_check=True,
         )
         board_via_release = self.board.read()
         host_released = m.project(self.store, SCOPE, board_via_release, host_view=True)
@@ -1011,8 +1007,6 @@ class MainReviewTests(unittest.TestCase):
         self.call("event", {}, event="resume", lease_id=lease_id,
                   plan_version=plan_version, evidence="Ticket 227 answered yes")
         self.assertEqual("running", self.store.read()["leases"][lease_id]["state"])
-        self.assertIn("메인에게만 보고", prompts.DEFAULTS["gate_actor"])
-        self.assertIn("읽기 전용", prompts.DEFAULTS["gate_recheck"])
 
     def test_question_wait_is_not_faked_from_missing_or_malformed_detail(self):
         doc, item_three = self.board.transaction(

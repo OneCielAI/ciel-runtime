@@ -15,9 +15,9 @@ BASIC = ('work_mode', 'work_plan_approval_ask', 'work_auto_continue', 'work_comp
 INJECTION_KEY = 'sse_injection_mode'
 SIDE_KEYS = ('work_side_intake_enabled', 'work_side_intake_type')
 DISCOVERY_FILE_KEY = 'work_discovery_file_path'
+# The retired idle reminder's key (2026-12-03); a write migrates to the gate
+# checker interval (work_gate_check.set_minutes) and an old value is still read.
 IDLE_REMINDER_KEY = 'work_idle_reminder_minutes'
-IDLE_REMINDER_DEFAULT = 10
-IDLE_REMINDER_RANGE = (1, 1440)
 PARALLEL_KINDS = {
     **{key: 'boolean' for key in ('work_parallel_enabled', 'work_parallel_paused', 'work_discovery_enabled',
                                   'work_discovery_test_default_override')},
@@ -31,10 +31,10 @@ def known_keys():
     from .claude_user_settings import KEYS as CLAUDE_KEYS
     from .side_intake_settings import PREFIX, FIELDS
     from .work_fork_models import KEYS as MODEL_KEYS
-    from .work_gate_check import ENABLED_KEY as GATE_ENABLED, KEY as GATE_KEY
+    from .work_gate_check import ENABLED_KEY as GATE_ENABLED, KEY as GATE_KEY, RUN_KEY as GATE_RUN
     from .work_worktree_retention import KEY as WORKTREE_RETENTION_KEY
     from .work_workflow import KEYS as WORKFLOW_KEYS, MENU_KEYS as WORKFLOW_MENU_KEYS
-    return (*BASIC, INJECTION_KEY, *CLAUDE_KEYS, *KEYS, *MODEL_KEYS, DISCOVERY_FILE_KEY, *SIDE_KEYS, GATE_KEY, GATE_ENABLED, IDLE_REMINDER_KEY, WORKTREE_RETENTION_KEY, 'work_turn_investigation_scopes',
+    return (*BASIC, INJECTION_KEY, *CLAUDE_KEYS, *KEYS, *MODEL_KEYS, DISCOVERY_FILE_KEY, *SIDE_KEYS, GATE_KEY, GATE_ENABLED, GATE_RUN, IDLE_REMINDER_KEY, WORKTREE_RETENTION_KEY,
             *(PREFIX + name for name in FIELDS), *WORKFLOW_KEYS, *WORKFLOW_MENU_KEYS)
 
 
@@ -73,15 +73,9 @@ def _set(config, key, value, save):
                 # through ctl); REST and the web use workflow-resolve/prompt-set.
                 raise WorkPlanError(key + ' is a menu row: use the menu, the web Workflow tab, REST '
                                     'workflow-resolve/workflow-prompt-set or ciel-runtimectl')
-        elif key == 'work_turn_investigation_scopes':
-            # Retired with the separate turn-end investigator (unified gate,
-            # 2026-12-06). The stored list is kept untouched and has no effect.
-            raise WorkPlanError(
-                'work_turn_investigation_scopes is retired: the turn-end investigator was merged into the idle '
-                'gate checker, so this list no longer starts anything and was not changed. Use '
-                'work_gate_check_enabled (on/off) and work_gate_check_minutes (default 10, 0 = off) in '
-                'work_live_settings; main writes the gate instructions with work_side_investigation '
-                '(unified=true, operation=instructions) and reads results with operation=report-page.')
+        elif key == 'work_gate_check_run':
+            raise WorkPlanError('work_gate_check_run is an operation: use the menu, the web Side tab, '
+                                'REST gate-check-run or ciel-runtimectl work gate-check-run')
         elif key == 'work_gate_check_enabled':
             config['work_gate_check'] = {**(config.get('work_gate_check') or {}), 'enabled': switch(value, reset=False)}
             save(config)
@@ -273,6 +267,8 @@ def settings(config, args, save, *, load=None):
                       'value': gate_enabled(config), 'kind': 'boolean', 'status': 'next_idle_check'})
     projected.append({'key': 'work_gate_check_minutes', 'label': menu_text('work_gate_check_minutes', language),
                       'value': gate_minutes(config), 'kind': 'number', 'status': 'next_idle_check'})
+    projected.append({'key': 'work_gate_check_run', 'label': menu_text('work_gate_check_run', language),
+                      'value': '', 'kind': 'action', 'status': 'live'})
     from .work_worktree_retention import KEY as WORKTREE_RETENTION_KEY, retention_days as worktree_retention_days
     projected.append({'key': WORKTREE_RETENTION_KEY, 'label': menu_text(WORKTREE_RETENTION_KEY, language),
                       'value': worktree_retention_days(config), 'kind': 'number', 'status': 'next_retention_sweep'})
@@ -283,8 +279,6 @@ def settings(config, args, save, *, load=None):
     projected.append({'key': 'work_workflow_main_delegates', 'label': menu_text('work_workflow_main_delegates', language),
                       'value': workflow_value(config, 'work_workflow_main_delegates'), 'kind': 'boolean',
                       'status': 'live'})
-    projected += [{'key': k, 'label': menu_text(k, language), 'value': workflow_value(config, k), 'kind': 'number',
-                   'status': 'next_gate_check'} for k in ('work_workflow_delegate_pending', 'work_workflow_delegate_minutes')]
     projected += [{'key': k, 'label': menu_text(k, language), 'value': '', 'kind': 'action', 'status': 'live'}
                   for k in ('work_workflow_actions', 'work_workflow_prompts')]
     from .side_intake_settings import DEFAULT_SIDE_INSTRUCTION, instruction_view, values

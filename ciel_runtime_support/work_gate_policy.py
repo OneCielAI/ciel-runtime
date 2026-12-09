@@ -1,7 +1,10 @@
-"""Pure policy for the unified idle gate checker.
+"""Pure policy for the gate checker.
 
-Observations, not polling, advance activity/instruction generations. The caller
-persists the returned state with its existing session store transaction.
+The checker runs after main's turn ended, with no native Work fork running and
+no activity for the configured interval, when at least one item waits or is
+blocked (user 2026-12-06, 2026-12-08, 2026-12-09). The host sends observations
+at its boundaries (turn end, fork end, turn start, spawn); the caller persists
+the returned state with its existing session store transaction.
 """
 from __future__ import annotations
 
@@ -9,7 +12,6 @@ import copy
 from typing import Any
 
 DEFAULT_IDLE_MINUTES = 10
-AGED_WAIT_SECONDS = 30 * 60
 LIVE_FORK_STATES = frozenset(('pending', 'starting', 'running', 'resuming'))
 IDLE_FORK_STATES = frozenset(('waiting', 'idle', 'completed', 'failed', 'killed'))
 
@@ -22,10 +24,35 @@ def forks_known(forks):
 
 
 def waiting_items(board: dict[str, Any]) -> list[dict[str, Any]]:
-    """An exhaustive inventory; never use continuation previews or rotation."""
-    return [copy.deepcopy(row) for row in board.get('nodes', [])
-            if row.get('status') not in ('done', 'cancelled')
-            and (str(row.get('waiting_on') or '').strip() or row.get('status') == 'blocked')]
+    """An exhaustive inventory; never use continuation previews or rotation.
+
+    A recorded wait or a blocked status is a gate. A pending item with only a
+    release hint is not: Work dispatch runs it. An item under a goal carries that
+    goal's id, title, priority and refs (its source thread), as the gate rows of
+    the removed rounds did.
+    """
+    nodes = board.get('nodes', [])
+    by_id = {row.get('id'): row for row in nodes}
+
+    def goal_of(row):
+        seen = set()
+        while row.get('parent_id') in by_id and row.get('id') not in seen:
+            seen.add(row.get('id'))
+            row = by_id[row['parent_id']]
+        return row
+
+    items = []
+    for row in nodes:
+        if row.get('status') in ('done', 'cancelled') or not (
+                str(row.get('waiting_on') or '').strip() or row.get('status') == 'blocked'):
+            continue
+        item = copy.deepcopy(row)
+        goal = goal_of(row)
+        if goal is not row:
+            item['goal'] = {'id': goal.get('id'), 'title': goal.get('title', ''),
+                            'priority': goal.get('priority', ''), 'refs': list(goal.get('refs') or [])}
+        items.append(item)
+    return items
 
 
 def observe(state: dict[str, Any], board: dict[str, Any], *, now: float,
@@ -85,7 +112,12 @@ def observe(state: dict[str, Any], board: dict[str, Any], *, now: float,
 
 def due(state: dict[str, Any], *, now: float, idle_minutes: int = DEFAULT_IDLE_MINUTES,
         enabled: bool = True, main_idle: bool, forks: list[dict[str, Any]] | None) -> dict[str, Any]:
-    """Both trigger reasons share inactivity, zero-fork and single-flight gates."""
+    """Whether a round starts now. ``due_in`` (seconds) tells the host when to ask again.
+
+    After a round the same instructions run again once another interval passed,
+    as long as no fork ran and nothing was released (either one advances the
+    instruction epoch in ``observe`` and main is asked again).
+    """
     if not enabled:
         return {'state': 'disabled'}
     if not main_idle:
@@ -96,21 +128,20 @@ def due(state: dict[str, Any], *, now: float, idle_minutes: int = DEFAULT_IDLE_M
         return {'state': 'fork_active'}
     if type(idle_minutes) is not int or not 1 <= idle_minutes <= 1440:
         return {'state': 'invalid_interval'}
+    if not state.get('inventory'):
+        return {'state': 'no_waiting_items'}
     since = state.get('idle_since')
     if since is None or now - since < idle_minutes * 60:
-        return {'state': 'not_idle_long_enough'}
+        start = now if since is None else since
+        return {'state': 'not_idle_long_enough', 'due_in': max(1, int(start + idle_minutes * 60 - now) + 1)}
     if state.get('active_round'):
         return {'state': 'in_flight'}
     last = state.get('last_trigger_at')
     if last is not None and now - last < idle_minutes * 60:
-        return {'state': 'not_due'}
+        return {'state': 'not_due', 'due_in': max(1, int(last + idle_minutes * 60 - now) + 1)}
     epoch = int(state.get('instruction_epoch', 0))
     instructions = state.get('instructions') or {}
     if instructions.get('epoch') != epoch or not str(instructions.get('text') or '').strip():
         return {'state': 'awaiting_instructions' if state.get('instructions_requested') == epoch
                 else 'instructions_required', 'instruction_epoch': epoch}
-    aged = any(now - row['since'] >= AGED_WAIT_SECONDS
-               for row in state.get('inventory', {}).values())
-    return {'state': 'ready', 'instruction_epoch': epoch,
-            'reasons': ['idle', 'aged_wait'] if aged else ['idle'],
-            'item_ids': list(state.get('inventory', {}))}
+    return {'state': 'ready', 'instruction_epoch': epoch, 'item_ids': list(state.get('inventory', {}))}

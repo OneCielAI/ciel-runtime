@@ -16,8 +16,9 @@ from ciel_runtime_support.side_intake_settings import DEFAULT_SIDE_INSTRUCTION
 from ciel_runtime_support.work_workflow_prompts import DEFAULTS
 
 SIDE_JS = Path(__file__).resolve().parents[1] / "ciel_runtime_support/claude_mods/ciel-work/hooks/side-intake.js"
-INSTRUCTIONS = {"side": DEFAULT_SIDE_INSTRUCTION, "gate_actor": DEFAULTS["gate_actor"],
-                "gate_recheck": DEFAULTS["gate_recheck"]}
+INSTRUCTIONS = {"side": DEFAULT_SIDE_INSTRUCTION, "gate_idle_event": DEFAULTS["gate_idle_event"],
+                "gate_idle_instructions": DEFAULTS["gate_idle_instructions"],
+                "gate_idle_report": DEFAULTS["gate_idle_report"]}
 
 
 class SideBackgroundPromptTests(unittest.TestCase):
@@ -37,15 +38,20 @@ class SideBackgroundPromptTests(unittest.TestCase):
                 self.assertNotIn("그대로 물려받은 포크", text)
                 self.assertNotIn("이미 컨텍스트에 있습니다", text)
                 self.assertNotIn("물려받은 대화 기록에서", text)
-    def test_gate_prompts_require_read_only_evidence_and_main_reporting(self):
-        actor = INSTRUCTIONS['gate_actor']
-        self.assertIn('메인에게만 보고', actor)
-        self.assertIn('충족/유지/확인 불가', actor)
-        self.assertIn('출처·관측 시각', actor)
-        self.assertIn('보드·승인·포크를 변경하지', actor)
-        rules = INSTRUCTIONS['gate_recheck']
-        for phrase in ('head SHA', '조건 전체', '최신 원본', '접근할 수 없다면'):
-            self.assertIn(phrase, rules)
+    def test_gate_checker_prompts_are_read_only_and_report_to_main(self):
+        # The gate checker (user 2026-12-09): main writes the blocker-check
+        # instructions, the actor investigates every waiting and blocked item
+        # read-only and reports to main, and main compacts when nothing is left.
+        actor = INSTRUCTIONS['gate_idle_event']
+        for phrase in ('읽기 전용', '모든 대기·차단 항목', '최신 원본', 'operation=finish', 'ask_main=true',
+                       '변경·승인·대기 해제·포크 시작/중지는 하지 마십시오'):
+            self.assertIn(phrase, actor)
+        asked = INSTRUCTIONS['gate_idle_instructions']
+        for phrase in ('instruction-page', '충족 기준', '모른다고 기록', 'operation=instructions'):
+            self.assertIn(phrase, asked)
+        report = INSTRUCTIONS['gate_idle_report']
+        for phrase in ('report-page', 'compact_session'):
+            self.assertIn(phrase, report)
 
     def test_a_status_or_spec_question_on_a_running_item_goes_to_its_fork(self):
         # User 2026-11-24: a status question or a spec change about an item a

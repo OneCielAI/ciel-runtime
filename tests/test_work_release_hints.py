@@ -4,14 +4,14 @@ from pathlib import Path
 
 from ciel_runtime_support import work_plan_tree as tree
 from ciel_runtime_support.work_application import WorkApplication
-from ciel_runtime_support.work_gate_check import digest, event_text, gates
+from ciel_runtime_support.work_gate_policy import waiting_items
 from ciel_runtime_support.work_http_controller import WorkHttpController, WorkHttpServices
 from ciel_runtime_support.work_mcp_tools import dispatch_work_tool
 from ciel_runtime_support.work_plan_store import session_work_plan_store
 
 
 class WorkReleaseHintTests(unittest.TestCase):
-    def test_pending_hold_survives_reload_and_reaches_actor(self):
+    def test_a_wait_and_its_hint_reach_the_gate_checker(self):
         doc = tree.empty_document()
         root = tree.add_node(doc, None, 'Goal', refs=['thread-7'])
         node = tree.add_node(doc, root, 'Change')
@@ -19,15 +19,20 @@ class WorkReleaseHintTests(unittest.TestCase):
         tree.update_node(doc, node, status='pending', release_hint={
             'condition': 'CI is green', 'lookup': 'Read job 13', 'prompt': 'Verify the exact SHA'})
         doc = tree.normalize_document(doc)
-        rows = gates(doc)
+        # A pending item with only a release hint is runnable, not waiting: Work
+        # dispatch starts a fork for it, so the gate checker does not list it.
+        self.assertEqual([], waiting_items(doc))
+        tree.update_node(doc, node, waiting_on='CI job 13', release_hint={
+            'condition': 'CI is green', 'lookup': 'Read job 13', 'prompt': 'Verify the exact SHA'})
+        # A wait reaches the gate checker's round manifest with its hint and goal.
+        rows = waiting_items(doc)
         self.assertEqual([node], [r['id'] for r in rows])
-        self.assertIn('Read job 13', event_text(rows, 10))
-        self.assertEqual(['thread-7'], rows[0]['refs'])
-        pin = digest(rows)
+        self.assertEqual('Read job 13', rows[0]['release_hint']['lookup'])
+        self.assertEqual((root, ['thread-7']), (rows[0]['goal']['id'], rows[0]['goal']['refs']))
         tree.update_node(doc, node, release_hint={'condition': 'Job B', 'lookup': 'Read job 14'})
-        self.assertNotEqual(pin, digest(gates(doc)))
-        tree.update_node(doc, node, status='in_progress')
-        self.assertFalse(gates(doc))
+        self.assertEqual('Read job 14', waiting_items(doc)[0]['release_hint']['lookup'])
+        tree.update_node(doc, node, status='in_progress', waiting_on='')
+        self.assertFalse(waiting_items(doc))
 
     def test_mcp_and_application_store_update_and_clear_release_hint(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -89,10 +94,10 @@ class WorkReleaseHintTests(unittest.TestCase):
             )
             self.assertFalse(upd['isError'], upd)
             doc3 = store.read_snapshot()
-            rows = gates(doc3)
+            rows = waiting_items(doc3)
             self.assertEqual([leaf['id']], [r['id'] for r in rows])
             self.assertEqual('Reviewer posts LGTM', rows[0]['release_hint']['condition'])
-            self.assertEqual(['thread-42'], rows[0]['refs'])
+            self.assertEqual(['thread-42'], rows[0]['goal']['refs'])
 
     def test_rest_http_controller_accepts_and_validates_release_hint(self):
         with tempfile.TemporaryDirectory() as tmp:

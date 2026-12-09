@@ -1,15 +1,17 @@
-"""Persistent unified checker cycles, instructions and exhaustive report pages."""
+"""The gate checker's persistent cycle: observations, main's instructions, rounds and report pages."""
 from __future__ import annotations
 
 import copy
 import hashlib
+import json
 import uuid
 from pathlib import Path
 from typing import Any
 
 from .channel_message_repository import exclusive_file_lock
+from .work_gate_check import EVENT_PREFIX
 from .work_gate_check_record import GateCheckRecord
-from .work_gate_policy import due, forks_known, observe, waiting_items
+from .work_gate_policy import LIVE_FORK_STATES, due, forks_known, observe, waiting_items
 from .work_plan_tree import WorkPlanError
 
 
@@ -20,6 +22,8 @@ class GateCycle:
         scope = hashlib.sha256(identity.encode()).hexdigest()[:24]
         self.record = GateCheckRecord(state_dir, scope)
 
+    # The record keeps the checker's state under "unified" (its storage key
+    # since 2026-12-06); a write keeps nothing else.
     def _change(self, fn):
         with exclusive_file_lock(self.record.lock_path):
             record = self.record.read() or {}
@@ -27,7 +31,7 @@ class GateCycle:
             result = fn(state)
             if state != record.get('unified'):
                 state['version'] = int((record.get('unified') or {}).get('version', 0)) + 1
-                self.record.write({**record, 'unified': state})
+                self.record.write({'unified': state})
             return {**result, 'version': state.get('version', 0)}
 
     def poll(self, board: dict[str, Any], *, now: float, activity_epoch: str,
@@ -40,9 +44,11 @@ class GateCycle:
                                fork_epoch=fork_epoch, main_idle=main_idle, forks=forks)
             state.clear()
             state.update(observed)
-            # A running round cannot retain authority across resumed work.
-            if (not enabled or not main_idle or activity_changed or not forks_known(forks)
-                    or any(f.get('status') in ('pending', 'starting', 'running', 'resuming') for f in forks)
+            # A running round cannot retain authority across resumed work. The
+            # setting stops automatic rounds only; an operator's run ignores it.
+            manual = (state.get('round') or {}).get('manual') is True
+            if ((not enabled and not manual) or not main_idle or activity_changed or not forks_known(forks)
+                    or any(f.get('status') in LIVE_FORK_STATES for f in forks)
                     or int(state.get('instruction_epoch', 0)) != previous_epoch):
                 if state.get('active_round'):
                     state['last_cancelled_round'] = state.pop('active_round')
@@ -59,16 +65,55 @@ class GateCycle:
                                   'items': waiting_items(board), 'reports': {}, 'at': now,
                                   'instructions': state['instructions']['text']}
                 state['last_trigger_at'] = now
-                result.update(round_id=ident, total=len(state['round']['items']))
+                result.update(round_id=ident, total=len(state['round']['items']), trigger='idle')
             return result
         return self._change(change)
+
+    def run(self, board: dict[str, Any], *, now: float, prompt: str = ''):
+        """An operator's run (REST, web, ctl, menu), regardless of the setting.
+
+        It uses main's current instructions with the operator's prompt added, or
+        the prompt alone; with neither there is nothing to investigate with. It
+        never moves the automatic schedule (``last_trigger_at``).
+        """
+        if not isinstance(prompt, str) or len(prompt) > 2000 or '\x00' in prompt:
+            raise WorkPlanError('gate check prompt must be at most 2000 characters')
+
+        def change(state):
+            if state.get('active_round'):
+                return {'state': 'in_flight', 'round_id': state['active_round']}
+            items = waiting_items(board)
+            if not items:
+                return {'state': 'no_waiting_items'}
+            epoch = int(state.get('instruction_epoch', 0))
+            stored = state.get('instructions') or {}
+            current = str(stored.get('text') or '').strip() if stored.get('epoch') == epoch else ''
+            extra = prompt.strip()
+            if not current and not extra:
+                raise WorkPlanError('gate check needs instructions: pass a prompt, or let main store its instructions first')
+            text = '\n\n'.join(part for part in (
+                current, ('Operator instructions for this run: ' + extra) if current and extra else extra) if part)
+            ident = uuid.uuid4().hex
+            state['active_round'] = ident
+            state['round'] = {'id': ident, 'epoch': epoch, 'items': items, 'reports': {}, 'at': now,
+                              'instructions': text, 'manual': True}
+            return {'state': 'ready', 'round_id': ident, 'total': len(items), 'instruction_epoch': epoch,
+                    'trigger': 'manual'}
+        return self._change(change)
+
+    def manual(self, round_id: str) -> bool:
+        """Whether ``round_id`` is the current round and an operator started it."""
+        with exclusive_file_lock(self.record.lock_path):
+            cycle = ((self.record.read() or {}).get('unified') or {}).get('round') or {}
+            return cycle.get('id') == round_id and cycle.get('manual') is True
 
     def cancel(self, *, round_id: str):
         """Release a cycle whose durable inbox admission failed, permitting retry."""
         def change(state):
             if state.get('active_round') == round_id:
                 state['last_cancelled_round'] = state.pop('active_round')
-                state.pop('last_trigger_at', None)
+                if (state.get('round') or {}).get('manual') is not True:
+                    state.pop('last_trigger_at', None)
             return {'cancelled': True}
         return self._change(change)
 
@@ -105,9 +150,13 @@ class GateCycle:
         with exclusive_file_lock(self.record.lock_path):
             state = (self.record.read() or {}).get('unified') or {}
             cycle = state.get('round') or {}
+            # version and instruction_epoch are always present: main stores its
+            # instructions with exactly these two values (gate_idle_instructions).
             return {key: copy.deepcopy(state[key]) for key in (
-                'version', 'instruction_epoch', 'instructions', 'idle_since', 'last_trigger_at') if key in state} | {
+                'instructions', 'idle_since', 'last_trigger_at') if key in state} | {
+                    'version': state.get('version', 0), 'instruction_epoch': int(state.get('instruction_epoch', 0)),
                     'round_id': state.get('active_round'), 'report_round_id': cycle.get('id'),
+                    'manual': cycle.get('manual') is True,
                     'total': len(cycle.get('items', [])), 'reported': len(cycle.get('reports', {})),
                     'instruction_total': len(state.get('instruction_items', [])),
                     'instructions_requested': state.get('instructions_requested')}
@@ -179,3 +228,20 @@ class GateCycle:
             cycle['finished'] = True
             return {'coverage_complete': True, 'reported': len(cycle['reports'])}
         return self._change(change)
+
+
+def queue_round(state_dir: Path | str, identity: str, cycle: GateCycle, answer: dict[str, Any]) -> dict[str, Any]:
+    """Admit a started round as one side receipt; a failed admission releases the round."""
+    from .side_intake_service import receive
+    from .work_workflow_prompts import effective
+    packet = {key: answer[key] for key in ('round_id', 'total', 'instruction_epoch', 'trigger')}
+    try:
+        receipt = receive(state_dir, identity, effective(Path(state_dir), 'gate_idle_event') + '\n' + json.dumps(packet),
+                          EVENT_PREFIX + 'round:' + answer['round_id'], admit=False,
+                          route={'source_kind': 'gate_check', 'round_id': answer['round_id']})
+        if not receipt.get('receipt_id'):
+            raise WorkPlanError('gate inbox admission failed; retry after inspecting side status')
+    except Exception:
+        cycle.cancel(round_id=answer['round_id'])
+        raise
+    return {**answer, 'queued': True, 'receipt_id': receipt['receipt_id']}

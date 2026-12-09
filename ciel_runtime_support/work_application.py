@@ -956,7 +956,10 @@ OPERATOR_BODIES: dict[str, Any] = {
                                            "live lease is skipped. Returns discarded, skipped_leased, "
                                            "already_terminal. Also POST /ca/work/api/v1/side/discard-failed."},
     "gate-check-run": {**_obj((), prompt={"type": "string", "maxLength": 2000}),
-                       "description": "Queue one fresh read-only gate report for main. Does not change the schedule or release waits."},
+                       "description": "Run the gate checker once, regardless of the gate check setting: one round over every "
+                                      "waiting and blocked item, with main's current instructions plus this prompt, or the "
+                                      "prompt alone. Returns state ready (queued, round_id, receipt_id, total), in_flight "
+                                      "or no_waiting_items. Does not change the automatic schedule or release waits."},
     "side-drain": {**_obj((), limit={"type": "integer", "minimum": 1, "maximum": 100, "default": 10}),
                    "description": "The console side drain without admission: the newest side receipts as "
                                   "redacted receipt details (GET /side/receipt shape). A read: not audited."},

@@ -23,10 +23,10 @@ SETTLED = ('appended', 'uncertain', 'issuing')
 
 
 def _is_non_forwardable(row, failure):
-    """Host-timer gate checks and superseded/discarded rows never flood main."""
+    """Gate checker rounds and operator-discarded rows never flood main."""
     if not isinstance(row, dict) or not isinstance(failure, dict):
         return True
-    if failure.get('operator_discarded') or failure.get('superseded') or failure.get('category') == 'superseded':
+    if failure.get('operator_discarded'):
         return True
     from .work_gate_check import EVENT_PREFIX as GATE_CHECK_PREFIX
     if str(row.get('event_key') or '').startswith(GATE_CHECK_PREFIX):
@@ -37,8 +37,8 @@ def _is_non_forwardable(row, failure):
 def is_forward(row):
     """A quarantined event whose original is to be delivered to main."""
     failure = row.get('side_failure') if isinstance(row, dict) else None
-    # A receipt the operator discarded (side-discard-failed), a superseded
-    # snapshot, or a host-timer gate re-check never goes to main.
+    # A receipt the operator discarded (side-discard-failed) or a gate checker
+    # round never goes to main.
     return bool(isinstance(failure, dict) and failure.get('quarantined') and row.get(FIELD)
                 and not _is_non_forwardable(row, failure))
 

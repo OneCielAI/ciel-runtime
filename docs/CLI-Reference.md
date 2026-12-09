@@ -216,7 +216,7 @@ ciel-runtimectl work execute [ROOT] --session S --confirm [--expected-version N]
 ciel-runtimectl work workflow [ROOT] --session S        # 승인 워크플로우: 단계·담당·차단 사유·제안서·승인·QA·재작업·메인 할 일
 ciel-runtimectl work workflow-prompts|workflow-metrics --session S
 ciel-runtimectl work workflow-resolve ROOT resend|cancel|escalate_main|escalate_model=MODEL --session S [--confirm]
-ciel-runtimectl work workflow-delegate ROOT proposal|review --session S
+ciel-runtimectl work gate-check-run ["지침"] --session S   # 게이트 체커를 설정과 무관하게 지금 한 번 실행
 ciel-runtimectl work prompt-set NAME "새 프롬프트" --session S
 ciel-runtimectl work prompt-reset NAME --session S
 ```
@@ -240,13 +240,25 @@ ciel-runtimectl work prompt-reset NAME --session S
 | `operation-reconcile` | `operation-reconcile` | `--confirm` |
 | `operation-release` | `operation-release` | `--confirm`(효과가 이미 일어났을 수 있음, 재시도는 중복 가능) |
 | `workflow-resolve` | `workflow-resolve` | `cancel`·`escalate_*`만 `--confirm` |
-| `workflow-delegate` | `workflow-delegate` | 없음 |
+| `gate-check-run [PROMPT]` | `gate-check-run` (`prompt` 선택) | 없음(진행 중인 회차가 있으면 `in_flight`, 대기 아이템이 없으면 `no_waiting_items`) |
 | `prompt-set` / `prompt-reset` | `workflow-prompt-set` / `workflow-prompt-reset` | 없음(방금 읽은 지문에 고정, 그 사이 바뀌면 409 `prompt_conflict`) |
 
 승인 워크플로우(`work_workflow_enabled`, 기본 꺼짐)의 조회와 조치는 웹 콘솔 Workflow 탭,
 REST(`GET /ca/work/api/v1/workflow`, `/workflow/prompts`, `/workflow/metrics`), 메뉴의
 `Approval workflow status and actions`·`Approval workflow stage prompts` 행, 세션 안의
 `/work-mode workflow`와 같은 코드다.
+
+게이트 체커(`work_gate_check_enabled`, 기본 켜짐, SSE 사이드 접수와 별개)는 메인 턴이 끝나고
+실행 중인 네이티브 Work 포크 없이 `work_gate_check_minutes`(기본 10분, 0 = 자동 끔) 동안 활동이
+없을 때, 대기(`waiting_on`)·차단(blocked) 아이템이 하나 이상 있으면 돈다. 메인에게 차단 조사 지침을 받고, 사이드 액터
+모델로 모든 대기·차단 아이템을 읽기 전용 조사해 메인에게 보고한다. 할 일이 없으면 메인이
+런타임 `compact_session`을 요청한다. 포크가 돌지 않았고 해제된 것이 없으면 같은 주기 뒤에 다시
+돈다. 트리거는 메인 턴 종료 훅(그리고 Work 포크의 턴 종료)이며 주기 폴링 타이머는 없다. 한
+번에 한 회차만 돈다. 설정과 무관한 즉시 실행은 메뉴 `Run the gate checker now` 행, 웹 콘솔
+Side 탭 `Run gate checker`, REST `POST /ca/work/api/v1/commands/gate-check-run`(`prompt` 선택),
+`ciel-runtimectl work gate-check-run ["지침"] --session S`로 같은 코드를 쓴다. 즉시 실행은 지침
+인자나 메인이 저장한 지침이 있어야 하고, 실행 중인 세션은 기존 60초 펌프 틱에 그 회차를 집어 사이드
+액터를 시작한다.
 
 `operation-reconcile`·`operation-release`는 `work audit`에서 결과가 `unknown`인 운영자
 영수증 하나를 정리한다. 대상은 그 영수증의 `operation_id`다(전체 또는 8자 이상의 고유한 앞부분). reconcile은
@@ -315,7 +327,7 @@ SSE 이벤트 하나는 **네이티브 `fork` 하나**로 처리한다. 포크�
 대화 문맥·도구·권한 모드를 그대로 상속한다. 별도 사이드 모델과 라우터 부모 문맥
 투영(`isolated`/`full`/`recent`, 문맥 비율)은 2026-11-11에 제거했고, 모델 선택만
 `work_side_intake_model`(사이드 액터 모델)로 다시 열었다. 이 설정은 **SSE 사이드,
-게이트 검사(gate checker), 턴 조사(investigator)** 세 액터에 모두 적용되며
+게이트 체커(gate checker)** 두 액터에 모두 적용되며
 `ciel-work-gate`의 `turn.step`이 요청 모델로 지정한다. `inherit`이면 메인 모델을
 쓴다. 사이드 모델 실패 뒤의 재시도는 ` main-model` 표식으로 메인 모델에서 돈다.
 이전 빌드가 저장한 `context_mode`·`context_percent` 값은 디스크에 남아도 무시된다.

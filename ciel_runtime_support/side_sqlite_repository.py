@@ -121,7 +121,7 @@ def _put(db, scope, relative, row, *, modified_ns=None, session_id=''):
         validate_receipt_row(key, row)
         route = row.get('route') or {}
         kind = route.get('source_kind') or ''
-        priority = 'P0' if kind in ('gate_check', 'turn_investigation') else source_priority(row['text']) or ''
+        priority = 'P0' if kind == 'gate_check' else source_priority(row['text']) or ''
         quarantined = int(bool((row.get('side_failure') or {}).get('quarantined')))
         # Committing a receipt consumes pending atomically. A later pending
         # write must not resurrect a processed receipt after an interrupted move.
@@ -525,6 +525,9 @@ def _commit_migration(db_path, scope, session_id, sources):
     return {'status': 'migrated', 'scope': scope, 'records': imported, 'source_preserved': True}
 
 
+# Every side state file a build has written, so migration recognizes an older
+# inbox (checker-active.json and turn_investigation-active.json are no longer
+# written).
 AUXILIARY_NAMES = frozenset({
     'mailbox-v2.json', 'quarantine-index.json', 'checker-admission.json',
     'decision-cursor.json', 'checker-active.json', 'gate_check-active.json',

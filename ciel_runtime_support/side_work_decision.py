@@ -17,19 +17,12 @@ KINDS = ('status', 'info', 'request', 'clarify')
 # The one valid kind of each action that has exactly one (see validate).
 KIND_FOR_ACTION = {'clarify': 'clarify', 'create': 'request', 'update': 'request', 'prioritize': 'request'}
 FIELDS = {'action', 'kind', 'item_id', 'summary', 'reply', 'note', 'title', 'priority', 'queue_position', 'release_waits', 'time_limit',
-          'relay', 'ask_main', 'no_reply', 'complaint', 'refs', 'fork_answers', 'stall_notices'}
+          'relay', 'ask_main', 'no_reply', 'complaint', 'refs', 'fork_answers'}
 MAX_RELEASES = 100
 # Answers to forks parked on a question (user 2026-11-23): the side quotes a
 # decision already recorded (board progress, approval, thread reply) and the
 # host resumes that exact fork with it. Each answer names its source.
 MAX_FORK_ANSWERS = 8
-# Stall notices (user 2026-11-24): a fork parked for hours whose wait the side
-# re-checked and found still unmet. Main hears of each wait once.
-MAX_STALL_NOTICES = 8
-MAX_STALL_TEXT = 600
-# silent: a running fork whose transcript stopped growing (work_silent_forks).
-STALL_KINDS = ('wait', 'question', 'silent')
-STALL_FIELDS = {'item_id', 'lease_id', 'kind', 'waiting_on', 'checked', 'needed'}
 MAX_FORK_ANSWER_CHARS = 4000
 MAX_FORK_ANSWER_SOURCE_CHARS = 300
 MAX_TIME_LIMIT_TEXT = 1000
@@ -73,12 +66,6 @@ def _utc_wait_refusal(waiting_on, now):
     return 'UTC wait deadline has not passed' if now <= deadline else None
 
 
-def _gate_pin_matches(pins, node):
-    from .work_gate_check import wait_pin
-    return isinstance(pins, dict) and pins.get(node['id']) == wait_pin(
-        node.get('waiting_on', ''), node.get('release_hint'), node.get('status') == 'blocked')
-
-
 def _release_leaf(doc, node_id, line, now):
     """Release one exact leaf wait without touching any other node.
 
@@ -99,104 +86,6 @@ def _release_leaf(doc, node_id, line, now):
     node['updated_at'] = now
     nodes[index] = node
     return unblocked
-
-
-def _stall_row_ok(row):
-    if not isinstance(row, dict) or set(row) != STALL_FIELDS or row.get('kind') not in STALL_KINDS:
-        return False
-    for key in ('item_id', 'lease_id'):
-        if not isinstance(row.get(key), str) or not 0 < len(row[key]) <= 200:
-            return False
-    wait = row.get('waiting_on')
-    if not isinstance(wait, str) or len(wait) > tree.MAX_WAIT_CHARS or (row['kind'] == 'wait' and not wait.strip()):
-        return False
-    return all(isinstance(row.get(key), str) and 0 < len(row[key].strip()) <= MAX_STALL_TEXT
-               for key in ('checked', 'needed'))
-
-
-def _append_note(doc, node_id, line, now):
-    """Append one bounded line to one node's note; no other node, status or phase changes."""
-    nodes = doc['nodes']
-    index = next(i for i, row in enumerate(nodes) if row['id'] == node_id)
-    node = dict(nodes[index])
-    note = node.get('note', '') + line
-    node['note'] = note if len(note) <= tree.MAX_TEXT_CHARS else note[-tree.MAX_TEXT_CHARS:]
-    node['updated_at'] = now
-    nodes[index] = node
-
-
-def _record_stalls(doc, notices, parked_projection, receipt_id):
-    """Record each verified stall on its waiting node once: (noticed, refused).
-
-    Only a fork of this conversation parked on that item (the host's ledger
-    pre-read) is a stall. A wait is told once: its node's note records the
-    notice with the wait text, and work_gate_check.stalled_forks stops listing
-    it until the wait text changes. A question stall records the lease id.
-    A silent stall (a running fork whose transcript stopped growing) is told
-    only while the router's own re-read (``parked_projection['silent']``,
-    work_silent_forks.silent_projection) still sees that silence; it records
-    the router's mark (lease and last record time), once per silence.
-    """
-    from .work_gate_check import STALL_TOLD
-    rows = ({row['lease_id']: row for row in parked_projection['rows']
-             if type(row) is dict and row.get('state') == 'waiting_input' and row.get('slot') is False}
-            if type(parked_projection) is dict and type(parked_projection.get('rows')) is list else None)
-    silences = ({row['lease_id']: row for row in parked_projection['silent'] if type(row) is dict}
-                if rows is not None and type(parked_projection.get('silent')) is list else None)
-    by_id = {node['id']: node for node in doc['nodes']}
-    noticed, refused, now = [], [], time.time()
-    for row in notices:
-        if rows is None:
-            refused.append({'item_id': row['item_id'], 'reason': 'the Work ledger was unreadable'})
-            continue
-        if row['kind'] == 'silent':
-            from .work_silent_forks import told as silence_told
-            silence = (silences or {}).get(row['lease_id'])
-            node = by_id.get(row['item_id'])
-            if silences is None:
-                refused.append({'item_id': row['item_id'], 'reason': 'the fork transcript was unreadable'})
-            elif silence is None or silence.get('item_id') != row['item_id'] or node is None or node['status'] == 'done':
-                refused.append({'item_id': row['item_id'], 'reason': 'not a silent running worker of this item'})
-            elif silence_told(node.get('note'), silence['mark']):
-                refused.append({'item_id': row['item_id'], 'reason': 'already_notified'})
-            else:
-                checked = row['checked'].strip().splitlines()[0][:300]
-                _append_note(doc, node['id'], NEWLINES + STALL_TOLD + receipt_id[:12] + '): ' + silence['mark']
-                             + ' — ' + checked, now)
-                by_id = {entry['id']: entry for entry in doc['nodes']}
-                noticed.append({**{key: row[key] for key in ('item_id', 'lease_id', 'kind', 'waiting_on', 'checked',
-                                                             'needed')},
-                                'since': str(silence.get('since') or ''), 'last': str(silence.get('last') or '')})
-            continue
-        lease = rows.get(row['lease_id'])
-        node = by_id.get(row['item_id'])
-        if lease is None or lease.get('item_id') != row['item_id'] or node is None or node['status'] == 'done':
-            refused.append({'item_id': row['item_id'], 'reason': 'not a parked worker of this item'})
-            continue
-        chain, current = [], node
-        while current is not None and len(chain) <= tree.MAX_DEPTH:
-            chain.append(current)
-            current = by_id.get(current.get('parent_id'))
-        if row['kind'] == 'wait':
-            target = next((entry for entry in chain if entry.get('waiting_on') == row['waiting_on']), None)
-            mark = row['waiting_on']
-        else:
-            target, mark = node, 'lease ' + row['lease_id']
-        if target is None:
-            refused.append({'item_id': row['item_id'], 'reason': 'wait changed since side observation'})
-            continue
-        told = str(target.get('note') or '')
-        if STALL_TOLD in told and told.rsplit(STALL_TOLD, 1)[1].find(mark) >= 0:
-            refused.append({'item_id': row['item_id'], 'reason': 'already_notified'})
-            continue
-        checked = row['checked'].strip().splitlines()[0][:300]
-        _append_note(doc, target['id'], NEWLINES + STALL_TOLD + receipt_id[:12] + '): ' + mark + ' — ' + checked, now)
-        by_id = {entry['id']: entry for entry in doc['nodes']}
-        noticed.append({key: row[key] for key in ('item_id', 'lease_id', 'kind', 'waiting_on', 'checked', 'needed')})
-    return noticed, refused
-
-
-NEWLINES = '\n\n'
 
 
 def _parked_lease(parked_projection, item_id, root_id):
@@ -361,14 +250,6 @@ def validate(decision, *, source_has_ids=False, strict_releases=False):
             raise tree.WorkPlanError('invalid side decision fork_answers')
         if not answers:
             decision.pop('fork_answers', None)
-    stalls = decision.get('stall_notices')
-    if stalls is not None:
-        if (not isinstance(stalls, list) or len(stalls) > MAX_STALL_NOTICES
-                or any(not _stall_row_ok(row) for row in stalls)
-                or len({row['lease_id'] for row in stalls}) != len(stalls)):
-            raise tree.WorkPlanError('invalid side decision stall_notices')
-        if not stalls:
-            decision.pop('stall_notices', None)
     if 'relay' in decision and type(decision['relay']) is not bool:
         raise tree.WorkPlanError('invalid side decision relay')
     for flag in ('ask_main', 'complaint'):
@@ -519,8 +400,8 @@ def _record_review(doc, receipt_id, result, source):
 
 
 def apply(store, receipt_id, decision, expected_version, *, main_reply=False, observed_digest=None, source=None,
-          source_context=None, parked_projection=None, gate_check=False, workflow=None,
-          source_priority=None, p0_roots=frozenset(), source_has_ids=False, gate_pins=None):
+          source_context=None, parked_projection=None, workflow=None,
+          source_priority=None, p0_roots=frozenset(), source_has_ids=False):
     """``workflow`` (approval workflow on): {'source': {...}, 'prompt': digest}.
 
     A create then opens the goal's workflow record (intake -> proposal_due) and
@@ -531,9 +412,9 @@ def apply(store, receipt_id, decision, expected_version, *, main_reply=False, ob
     exact active P0 root identities (id, created_at), read before the board lock.
     ``source_has_ids`` says the event's source names a concrete message or
     thread (the host's own reading, mcp), so a queued decision must register
-    every related id in refs. Gate re-checks carry board ids only and are exempt.
+    every related id in refs.
     """
-    validate(decision, source_has_ids=source_has_ids and not gate_check)
+    validate(decision, source_has_ids=source_has_ids)
     # User 2026-11-18: ask_main is the side's one way to reach main (truly
     # urgent, or the person wants main's accountable answer), workflow or not.
     asks_main = decision.get('ask_main') is True
@@ -582,16 +463,11 @@ def apply(store, receipt_id, decision, expected_version, *, main_reply=False, ob
             release_at = time.time()
             for wait in decision.get('release_waits') or []:
                 node = by_id.get(wait['id'])
-                # A gate re-check covers every goal's gates in one event, so its
-                # releases are not limited to the goal of item_id (2026-11-19).
-                if node is None or node['status'] == 'done' or (
-                        not gate_check and tree._root_of(by_id, node['id']) != goal):
+                if node is None or node['status'] == 'done' or tree._root_of(by_id, node['id']) != goal:
                     unreleased.append({'id': wait['id'], 'reason': 'not an unfinished node of this goal'})
                 elif node.get('waiting_on', '') != wait['waiting_on']:
                     unreleased.append({'id': wait['id'], 'reason': 'wait changed since side observation'
                                        if node.get('waiting_on') else 'no recorded wait'})
-                elif gate_pins is not None and not _gate_pin_matches(gate_pins, node):
-                    unreleased.append({'id': wait['id'], 'reason': 'gate absent or changed since scheduled check'})
                 elif reason := _utc_wait_refusal(node['waiting_on'], release_at):
                     unreleased.append({'id': wait['id'], 'reason': reason})
                 else:
@@ -653,7 +529,7 @@ def apply(store, receipt_id, decision, expected_version, *, main_reply=False, ob
             refs = decision.get('refs') or []
             item = tree.add_node(doc, None, title, note=note, priority=board_priority,
                                   ref=refs[0] if refs else 'side:' + receipt_id[:40], refs=refs)
-            if workflow is not None and not main_reply and not gate_check:
+            if workflow is not None and not main_reply:
                 from .work_workflow import start as workflow_start
                 workflow_start(doc, item, receipt_id=receipt_id, source=workflow.get('source'),
                                priority='P0' if wants_p0 else board_priority,
@@ -785,12 +661,6 @@ def apply(store, receipt_id, decision, expected_version, *, main_reply=False, ob
             result['unblocked_waits'] = unblocked
         if unreleased:
             result['unreleased_waits'] = unreleased
-        if decision.get('stall_notices'):
-            noticed, unnoticed = _record_stalls(doc, decision['stall_notices'], parked_projection, receipt_id)
-            if noticed:
-                result['stall_notices'] = noticed
-            if unnoticed:
-                result['unnoticed_stalls'] = unnoticed
         if decision.get('fork_answers'):
             # Only a parked worker of this conversation (the host's ledger
             # pre-read) is answered; the host then resumes that exact fork.
@@ -859,10 +729,8 @@ def apply(store, receipt_id, decision, expected_version, *, main_reply=False, ob
             if decision.get('no_reply') is True:
                 relay_payload['fork_responds'] = True
             result['relay'] = relay_payload
-        if not main_reply and not gate_check and needs_main_review(result, decision):
+        if not main_reply and needs_main_review(result, decision):
             # Main's own handoff answers come back as follow-ups; main already knows them.
-            # A host gate re-check has no person behind it: a release or a
-            # handoff already reaches main, and "no change" is not news.
             _record_review(doc, receipt_id, result, source)
         return {**result, 'duplicate': False}
     # An already-committed event may be recovered after a version change.

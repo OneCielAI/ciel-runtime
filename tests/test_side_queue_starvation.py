@@ -1,8 +1,7 @@
 """Side queue starvation (Andy and KOBE, 2026-11-19).
 
 Agent status echoes filled the side queue (Andy: 2,728 unclaimed events, 1,700
-in six hours on four threads). The gate re-check sat unclaimed for 9.6 h and
-held every later round; requests waited behind the echoes; ask_main never
+in six hours on four threads); requests waited behind the echoes; ask_main never
 reached the router because the mod dropped the field.
 """
 import json
@@ -12,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from ciel_runtime_support.side_intake_inbox import SideIntakeInbox
-from ciel_runtime_support.side_intake_processing import claim, finish, supersede_unclaimed
+from ciel_runtime_support.side_intake_processing import claim, finish
 from ciel_runtime_support.side_reply_outbox import prepare
 from ciel_runtime_support.side_work_decision import apply, validate
 from ciel_runtime_support.work_plan_store import session_work_plan_store
@@ -48,20 +47,6 @@ class SideQueueStarvationTests(unittest.TestCase):
             expected.append(row['receipt_id'])
             actual = [claim(root, IDENTITY, f'side-{n}', now=110)['receipt_id'] for n in range(len(expected))]
             self.assertEqual(expected, actual)
-
-    def test_an_unclaimed_round_is_superseded_and_a_leased_one_is_kept(self):
-        with tempfile.TemporaryDirectory() as raw:
-            root = Path(raw)
-            inbox = SideIntakeInbox(root, IDENTITY)
-            old = inbox.receive('gate old', 'gate-check:old', route={'source_kind': 'gate_check'})['receipt_id']
-            busy = inbox.receive('gate busy', 'gate-check:busy', route={'source_kind': 'gate_check'})['receipt_id']
-            leased = claim(root, IDENTITY, 'side-1')['receipt_id']
-            other = busy if leased == old else old
-            self.assertEqual([leased], supersede_unclaimed(root, IDENTITY, [old, busy]))
-            row = inbox._load(other)
-            self.assertTrue(row['side_failure']['quarantined'] and row['side_failure']['superseded'])
-            # The superseded snapshot is never claimed again.
-            self.assertIsNone(claim(root, IDENTITY, 'side-2'))
 
     def test_no_reply_is_recorded_and_nothing_is_posted(self):
         with tempfile.TemporaryDirectory() as raw:
@@ -152,62 +137,6 @@ class SideQueueStarvationTests(unittest.TestCase):
             self.assertIn(name, fields)
 
 
-class BlockerCheckActorTests(unittest.TestCase):
-    """The blocker-check side actor (user 2026-11-19): its own instruction, releases across goals."""
-
-    def two_goals(self, store, waits):
-        from ciel_runtime_support import work_plan_tree as tree
-        out = []
-        for title, wait in zip(('goal A', 'goal B'), waits):
-            _, goal = store.transaction(lambda d, title=title: tree.add_node(d, None, title))
-            _, leaf = store.transaction(lambda d, goal=goal, wait=wait: tree.add_node(d, goal, 'step', waiting_on=wait))
-            out.append({'id': leaf, 'waiting_on': wait})
-        return out
-
-    def test_a_gate_recheck_releases_waits_of_different_goals_in_one_decision(self):
-        import hashlib
-        key = hashlib.sha256(b'gate').hexdigest()
-        with tempfile.TemporaryDirectory() as raw:
-            store = session_work_plan_store(Path(raw), IDENTITY)
-            waits = self.two_goals(store, ('CI run 1 green', 'Work host cleanup of lease abc12345'))
-            result = apply(store, key, {'action': 'update', 'kind': 'request', 'item_id': waits[0]['id'],
-                                        'summary': 'checked both', 'reply': 'released', 'release_waits': waits},
-                           store.read()['version'], gate_check=True)
-            self.assertEqual(sorted(w['id'] for w in waits), sorted(w['id'] for w in result['released_waits']))
-            # An ordinary side event stays limited to the goal of its item.
-            other = session_work_plan_store(Path(raw), 'claude:other')
-            waits = self.two_goals(other, ('x', 'y'))
-            result = apply(other, key, {'action': 'update', 'kind': 'request', 'item_id': waits[0]['id'], 'summary': 's',
-                                        'reply': 'r', 'release_waits': waits}, other.read()['version'])
-            self.assertEqual([waits[0]['id']], [w['id'] for w in result['released_waits']])
-
-    def test_lease_facts_say_how_the_last_fork_ended(self):
-        from ciel_runtime_support.work_gate_check import lease_facts
-        leases = {'a': {'scope': IDENTITY, 'item_id': 'n1', 'state': 'submitted', 'created_at': 2},
-                  'b': {'scope': IDENTITY, 'item_id': 'n2', 'state': 'orphaned', 'created_at': 1},
-                  'c': {'scope': IDENTITY, 'item_id': 'n2', 'state': 'unreported', 'created_at': 3},
-                  'd': {'scope': 'claude:else', 'item_id': 'n3', 'state': 'running', 'created_at': 1}}
-        facts, waiting = lease_facts(leases, IDENTITY)
-        self.assertEqual({'n1': 'submitted', 'n2': '없음 (마지막 포크: unreported)'}, facts)
-        self.assertEqual(['n1'], waiting)
-
-    def test_the_blocker_check_actor_has_its_own_managed_instruction(self):
-        from ciel_runtime_support import work_workflow_prompts as prompts
-        with tempfile.TemporaryDirectory() as raw:
-            text = prompts.effective(Path(raw), 'gate_actor')
-        for phrase in ('읽기 전용', '메인에게만 보고', 'ask_main=true'):
-            self.assertIn(phrase, text)
-        # Default instructions are workspace-neutral: no agent or person names.
-        for name in ('Daniel', 'Andy', 'Celly', 'Bob', 'KOBE', 'Sarah', 'Eric', 'Grant', 'JUNNY', 'Prody'):
-            self.assertNotIn(name, text)
-            self.assertNotIn(name, prompts.effective(Path(raw), 'gate_recheck'))
-        source = SIDE_JS.read_text(encoding='utf-8')
-        self.assertIn("instruction:['gate_check','turn_investigation'].includes(event.route?.source_kind) && typeof settings.gate_instruction === 'string'", source)
-
-
-if __name__ == '__main__':
-    unittest.main()
-
 
 class ContextBeforeAckTests(unittest.TestCase):
     """An ACK needs the context first (user 2026-11-19: Andy and Celly acknowledged each other without end)."""
@@ -271,40 +200,5 @@ class ContextBeforeAckTests(unittest.TestCase):
         self.assertNotEqual('not_applicable', states[1])
 
 
-class RoundSizeTests(unittest.TestCase):
-    """A round carries few gates so the actor looks each one up (user 2026-11-19)."""
-
-    def test_p0_gates_lead_every_round_and_the_others_take_turns(self):
-        from ciel_runtime_support.work_gate_check import round_gates, round_rows
-        rows = [{'id': 'p%d' % i, 'priority': 'P0'} for i in range(4)] + [{'id': 'n%d' % i, 'priority': 'P1'} for i in range(25)]
-        seen, offsets = [], None
-        for _ in range(5):
-            picked, offsets = round_rows(rows, 10, offsets)
-            self.assertEqual(['p0', 'p1', 'p2', 'p3'], [row['id'] for row in picked[:4]])
-            self.assertEqual(10, len(picked))
-            seen += [row['id'] for row in picked[4:]]
-        # Five rounds of six cover all 25 other gates and start over.
-        self.assertEqual({'n%d' % i for i in range(25)}, set(seen))
-        self.assertEqual((10, 25, 10), (round_gates({}), round_gates({'work_gate_check': {'round_gates': 25}}),
-                                        round_gates({'work_gate_check': {'round_gates': 0}})))
-
-
-class ReviewPendingTests(unittest.TestCase):
-    """The blocker-check actor tells main about results awaiting its review (user 2026-11-19)."""
-
-    def test_the_event_names_the_results_awaiting_main_and_the_actor_may_ask_main(self):
-        import time
-        from ciel_runtime_support import work_gate_check as gate
-        from ciel_runtime_support.work_workflow_prompts import DEFAULTS
-        rows = [{'id': 'n1098', 'priority': 'P0', 'title': 't', 'root_id': 'n1006', 'root_title': 'g', 'status': 'pending',
-                 'waiting_on': 'n1097 reviewed by main', 'evidence': '', 'note': ''}]
-        told = gate.tick_event({}, rows, 'd', time.time(), review_pending=['n1097', 'n1074'])['text']
-        self.assertIn('메인 검수 대기: 포크 결과 2건', told)
-        self.assertIn('n1097, n1074', told)
-        self.assertNotIn('메인 검수 대기', gate.tick_event({}, rows, 'd', time.time())['text'])
-        self.assertIn('ask_main=true', DEFAULTS['gate_actor'])
-        # Andy 2026-11-19: 42 notices for 20 published reviews. submitted is a
-        # result submission, not review readiness; only "메인 검수 대기" rows are.
-        self.assertIn('lease가 submitted이면 결과가 제출된 것입니다. 검수 준비 완료를 뜻하지는 않습니다.', DEFAULTS['gate_actor'])
-        self.assertIn('lease 줄의 submitted만으로 검수하라고 알리지 않습니다.', DEFAULTS['gate_actor'])
-        self.assertNotIn('submitted이면 포크는 일을 끝냈고 메인의 검수만 남은', DEFAULTS['gate_actor'])
+if __name__ == '__main__':
+    unittest.main()

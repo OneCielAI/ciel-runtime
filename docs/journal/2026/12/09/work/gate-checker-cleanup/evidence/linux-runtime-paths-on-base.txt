@@ -1,0 +1,4 @@
+FAIL: test_isolated_flag_rejects_inherited_live_profile (test_runtime_paths.RuntimePathsTest.test_isolated_flag_rejects_inherited_live_profile)
+FAIL: test_loose_test_entrypoint_isolates_even_without_the_flag (test_runtime_paths.RuntimePathsTest.test_loose_test_entrypoint_isolates_even_without_the_flag)
+Ran 7 tests in 0.203s
+FAILED (failures=2)

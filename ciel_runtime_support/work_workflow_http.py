@@ -3,8 +3,7 @@
 Mounted by WorkHttpController: GET /ca/work/api/v1/workflow (goals, stage,
 owner, blocking reason, proposal, approval, QA, reworks, main's queue,
 metrics), /workflow/prompts and /workflow/metrics; operator commands
-workflow-resolve, workflow-delegate, workflow-prompt-set and
-workflow-prompt-reset. The web console, ciel-runtimectl (in-process controller)
+workflow-resolve, workflow-prompt-set and workflow-prompt-reset. The web console, ciel-runtimectl (in-process controller)
 and the menu (through ctl) run these same functions.
 """
 from __future__ import annotations
@@ -14,7 +13,7 @@ from typing import Any
 from . import work_plan_tree as tree
 
 PATHS = ("/ca/work/api/v1/workflow", "/ca/work/api/v1/workflow/prompts", "/ca/work/api/v1/workflow/metrics")
-ACTIONS = ("workflow_resolve", "workflow_delegate", "workflow_prompt_set", "workflow_prompt_reset")
+ACTIONS = ("workflow_resolve", "workflow_prompt_set", "workflow_prompt_reset")
 
 
 def get_payload(controller: Any, identity: str, path: str, query: dict[str, list[str]]) -> dict[str, Any]:
@@ -35,18 +34,13 @@ def get_payload(controller: Any, identity: str, path: str, query: dict[str, list
 
 def effect(controller: Any, identity: str, action: str, body: dict[str, Any], source: str) -> dict[str, Any]:
     from .work_workflow_prompts import PromptConflict, reset_prompt, set_prompt
-    from .work_workflow_tools import delegate, resolve
+    from .work_workflow_tools import resolve
     services = controller.services
     if action == "workflow_resolve":
         root = body.get("root_id")
         if not isinstance(root, str) or not root:
             raise tree.WorkPlanError("root_id required")
         return resolve(controller._store(identity), root, str(body.get("action") or ""), body, actor=source)
-    if action == "workflow_delegate":
-        root = body.get("root_id")
-        if not isinstance(root, str) or not root:
-            raise tree.WorkPlanError("root_id required")
-        return delegate(controller._store(identity), root, str(body.get("role") or ""), body.get("item_id"))
     try:
         if action == "workflow_prompt_set":
             return set_prompt(services.state_dir, str(body.get("name") or ""), body.get("value"),

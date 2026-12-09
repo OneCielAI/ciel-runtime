@@ -91,8 +91,8 @@ function host(respond) {
       cwd: async () => '/fixture-default', root: async () => '/fixture-default',
       send: async args => { (state.sent ||= []).push(args); return { isDelivered: true } },
       append: async args => { (state.appended ||= []).push(args); return {uuid:'append-fixture'} } },
-    // The gate checker and investigator run as this plugin's registered fresh
-    // agent types, which are registered with main's composed system prompt.
+    // The gate checker runs as this plugin's registered fresh agent type,
+    // registered with main's composed system prompt.
     prompt: { submit: async args => { (state.submitted ||= []).push(args); return {} },
       compose: async () => ({ sections: [{ text: 'fixture system prompt' }] }) },
     state: {get:async ref=>{const held=hostStore.get(ref.plugin+'/'+ref.key);return {value:held?structuredClone(held.value):undefined,version:held?.version||0}},set:async (ref,value,options={})=>{const name=ref.plugin+'/'+ref.key,held=hostStore.get(name)||{version:0};if(options.ifVersion!==undefined&&options.ifVersion!==held.version)return {isSet:false,version:held.version};hostStore.set(name,{value:structuredClone(value),version:held.version+1});return {isSet:true,version:held.version+1}}},
@@ -732,7 +732,7 @@ const scenarios = {
           if (claimed) return text({ claim:null, settings:{ max_active:1 } })
           claimed = true
           return text({ claim:{ receipt_id:id, generation:'1000000000000000000000000000000'+(parent ? 'a' : 'b'), text:'event',
-            route:role === 'gate_check' ? { source_kind:'gate_check', unified:true, round_id:'fixture-round' } : {},
+            route:role === 'gate_check' ? { source_kind:'gate_check', round_id:'fixture-round' } : {},
             lease_until:Date.now() / 1000 + 600, use_parent_model:parent,
             workload:{ version:5, truncated:false, nodes:[], queue_order:[] } }, settings:{ max_active:1 } })
         }
@@ -785,9 +785,8 @@ const scenarios = {
     // Reserved side namespace with no pending row (after the event ended).
     const engine=async input=>{reached.push(input.description);return {agentId:'must-not-run'}};engine.origin={plugin:'engine'}
     attempts.reservedName=await handlers['agent.spawn']($,{name:'side-intake-0123456789abcdef',description:'x',subagentType:'fork',fork:true},engine)
-    // The gate checker's and investigator's role prefixes are side names too (2026-12-05).
+    // The gate checker's role prefix is a side name too (2026-12-05).
     attempts.reservedGateCheck=await handlers['agent.spawn']($,{description:'Side gate-check 0123456789ab',subagentType:'fork',fork:true},engine)
-    attempts.reservedInvestigation=await handlers['agent.spawn']($,{description:'Side investigation 0123456789ab',subagentType:'fork',fork:true},engine)
     const unrelatedNext=async e=>({passed:e.name});unrelatedNext.origin={plugin:'engine'}
     const unrelated=await handlers['agent.spawn']($,{name:'ordinary-fork',description:'ordinary',subagentType:'fork',fork:true},unrelatedNext)
     return {attempts,reached,unrelated}
@@ -5271,32 +5270,32 @@ Object.assign(scenarios, {
 // Walkie 2026-11-16: slots were free but no fork started while main worked
 // inline through a long turn: nothing woke the pump until the turn ended.
 Object.assign(scenarios, {
-  // Stage 3 (2026-11-17): a periodic pump runs while a Work fork runs, and the
-  // gate check runs with a fork running and side intake off: the host round
-  // re-pumps, reads the diagnosis, claims one notice and records what it did.
-  async 'stage3-periodic-pump-and-gate-host-round'() {
-    const noWaits = ['no-waits', 'count-zero'].includes(process.argv[3])
-    const countOnly = ['count-zero', 'count-positive'].includes(process.argv[3])
+  // E2E 2026-12-09: ciel-work-gate bridges the gate checker actor's round calls
+  // through $.mcp.call, which passes this hook with that plugin's origin.
+  async 'gate-actor-bridge-origin'() {
+    const { $ } = host(async () => text({}))
+    await handlers['session.start']($, { isInteractive:true }, next({ cwd:'C:/w' }))
+    const via = plugin => { const fn = async e => ({ reached:e.operation }); fn.origin = { plugin }; return fn }
+    const out = {}
+    for (const operation of ['page', 'report', 'finish', 'status', 'poll'])
+      out['gate:' + operation] = await handlers['tool.call']($, { tool:'mcp__ciel-runtime-router__work_side_gate_check',
+        operation, round_id:'r1' }, via('ciel-work-gate'))
+    for (const operation of ['page', 'report', 'finish'])
+      out['engine:' + operation] = await handlers['tool.call']($, { tool:'mcp__ciel-runtime-router__work_side_gate_check',
+        operation, round_id:'r1' }, via('engine'))
+    return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v?.deny ? 'deny' : v?.reached ? 'reached' : 'other']))
+  },
+  // Stage 3 (2026-11-17): a periodic pump runs while a Work fork runs. The
+  // gate check's host round that rode on it was deleted (user 2026-12-09).
+  async 'stage3-periodic-pump-while-a-fork-runs'() {
     const timers = [], gate = [], statusAt = []
-    const diagnosis = { rows:[{ priority:'P1', limit:3, active:1, free:2, candidates:2, state:'can_fill', reason:'2 runnable' },
-      { priority:'P2', limit:2, active:0, free:2, candidates:0, state:'no_candidates', reason:'free slot but no runnable item (goal in planning 1)' }],
-      summary:'P1 1/3 can fill · P2 0/2 no candidates', attention:['P2'], attention_digest:'ab'.repeat(8) }
     const { $, state } = host(async (tool, args) => {
       if (tool === 'work_status') return text(snapshot())
       if (tool === 'work_parallel_status') { statusAt.push(tool); return text({ version:1, policy:{ enabled:true, paused:false,
         priority_limits:{P1:3,P2:2,P3:1,P4:1,P5:1}, launches_per_minute:4 },
-        leases:{ L1:{ id:'L1', item_id:'n2', role:'worker', state:'running', slot:true, host_id:'agent-run', agent_name:'work-auto-r', plan_version:7, priority:'P1' } },
-        priority_diagnosis:diagnosis }) }
+        leases:{ L1:{ id:'L1', item_id:'n2', role:'worker', state:'running', slot:true, host_id:'agent-run', agent_name:'work-auto-r', plan_version:7, priority:'P1' } } }) }
       if (tool === 'work_parallel_event') throw new Error('no eligible candidate')
-      if (tool === 'work_side_gate_check') {
-        gate.push(args)
-        const report = args.host_report
-        if (!report) return text({ interval_minutes:5, queued:false, side_intake:false, host_only:true, host_due:true,
-          reason:'side_intake_off', ...(countOnly ? {gate_item_count:noWaits ? 0 : 1} : {gates:noWaits ? [] : ['n3']}) })
-        if (report.claim === 'diagnosis') return text({ claimed: gate.filter(g => g.host_report?.claim === 'diagnosis').length === 1 })
-        if (report.claim === 'discovery') return text({ claimed:false })
-        return text({ recorded:true, host_round:report.round })
-      }
+      if (tool === 'work_side_gate_check') { gate.push(args); return text({ state:'fork_active', interval_minutes:10 }) }
       if (tool === 'work_side_claim') return text({ claim:null, settings:{}, handoff_replies:[], main_wakes:[] })
       if (tool === 'work_side_status') return text({ side_inbox_receipts:[] })
       return text({})
@@ -5311,21 +5310,12 @@ Object.assign(scenarios, {
     await fire()
     const periodicPumped = statusAt.length > beforePeriodic
     const rearmed = timers.filter(t => t.delay === 60000 && !t.cancelled).length
-    // Main's turn ends with a fork still running: the gate check is scheduled and runs.
     await handlers['turn.complete']($, {}, next(undefined))
     await sleep(30)
     await fire(); await sleep(30)
-    const first = gate.find(g => !g.host_report)
-    const rounds = gate.filter(g => g.host_report?.round).map(g => g.host_report.round)
-    const appended = (state.appended || []).map(a => a.message?.content?.[0]?.text || '')
-    // A second interval with the same diagnosis: the router refuses the claim, no second notice.
     await fire(); await sleep(30)
-    const appendedAfter = (state.appended || []).map(a => a.message?.content?.[0]?.text || '').filter(t => t.startsWith('Ciel Work dispatch check')).length
-    return { periodicArmed, periodicPumped, rearmed, firstGate:first ? { idle:first.idle, forks_running:first.forks_running } : null,
-      claims:gate.filter(g => g.host_report?.claim).map(g => g.host_report.claim), round:rounds[0] || null, rounds:rounds.length,
-      notice:appended.find(t => t.startsWith('Ciel Work dispatch check')) || '', notices:appendedAfter,
-      wake:(state.submitted || []).map(s => s.text).find(t => /dispatch wake/.test(t)) || '',
-      logs:state.logs.filter(l => /gate check \(host round\)/.test(l)) }
+    return { periodicArmed, periodicPumped, rearmed, gateCalls:gate.length,
+      logs:state.logs.filter(l => /host round/.test(l)) }
   },
   // 2026-11-18: each P0 goal's outcome reaches main once: fork started, or the
   // exact refusal. A pending launch says nothing; a failed delivery can retry.

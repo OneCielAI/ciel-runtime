@@ -1,0 +1,138 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\gate-checker-e2e-wci5vd1v",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry",
+  "router_port": 61229,
+  "upstream_port": 61228,
+  "session_id": "claude:6375df2b-c271-4a32-9d0a-5670414893c6",
+  "workspace_state": "C:\\Users\\djlov\\AppData\\Local\\Temp\\gate-checker-e2e-wci5vd1v\\tmp\\cfg",
+  "before_any_turn_end": {
+    "round_id": null,
+    "report_round_id": null,
+    "manual": false,
+    "total": 0,
+    "reported": 0,
+    "instruction_total": 0,
+    "instructions_requested": null
+  },
+  "instruction_request_status": {
+    "version": 4,
+    "idle_since": 1796781412.3307276,
+    "round_id": null,
+    "report_round_id": null,
+    "manual": false,
+    "total": 0,
+    "reported": 0,
+    "instruction_total": 2,
+    "instructions_requested": 0
+  },
+  "error": "RuntimeError('timed out waiting for round 1 queued')",
+  "gate_status_at_error": {
+    "version": 6,
+    "idle_since": 1796781474.3755324,
+    "round_id": null,
+    "report_round_id": null,
+    "manual": false,
+    "total": 0,
+    "reported": 0,
+    "instruction_total": 2,
+    "instructions_requested": 0
+  },
+  "events": [
+    {
+      "t": 10.1,
+      "kind": "launched",
+      "session_id": "claude:6375df2b-c271-4a32-9d0a-5670414893c6"
+    },
+    {
+      "t": 15.2,
+      "kind": "seeded",
+      "items": [
+        "n2 pending + waiting_on",
+        "n3 blocked"
+      ]
+    },
+    {
+      "t": 15.3,
+      "kind": "setting",
+      "key": "work_gate_check_minutes",
+      "value": "1",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 15.4,
+      "kind": "setting",
+      "key": "work_gate_check_enabled",
+      "value": "on",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 90.4,
+      "kind": "no_turn_end_status",
+      "status": {
+        "round_id": null,
+        "report_round_id": null,
+        "manual": false,
+        "total": 0,
+        "reported": 0,
+        "instruction_total": 0,
+        "instructions_requested": null
+      }
+    },
+    {
+      "t": 91.6,
+      "kind": "main_person_turn"
+    },
+    {
+      "t": 92.4,
+      "kind": "reached",
+      "label": "main person turn answered"
+    },
+    {
+      "t": 153.0,
+      "kind": "main_instruction_request",
+      "has_gate_tool": true,
+      "excerpt": "text\n<system-reminder>\nNote from the ciel-work plugin, not from the user:\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i"
+    },
+    {
+      "t": 153.1,
+      "kind": "main_status_read",
+      "status": {
+        "version": 3,
+        "instruction_epoch": null,
+        "instructions_requested": 0
+      }
+    },
+    {
+      "t": 153.2,
+      "kind": "main_instructions_stored",
+      "result": {}
+    },
+    {
+      "t": 153.5,
+      "kind": "reached",
+      "label": "instruction request"
+    },
+    {
+      "t": 153.5,
+      "kind": "reached",
+      "label": "instructions stored"
+    },
+    {
+      "t": 303.7,
+      "kind": "timeout",
+      "label": "round 1 queued"
+    }
+  ],
+  "actor_calls": [],
+  "main_gate_calls": [
+    "status",
+    "instructions"
+  ],
+  "guard": {
+    "C:\\Users\\djlov\\.claude\\settings.json": true,
+    "C:\\Users\\djlov\\.claude.json": false
+  },
+  "guard_unchanged": false
+}

@@ -65,13 +65,12 @@ MAX_HISTORY = 60
 MAX_EVENTS = 64
 MAX_TEXT = 20000
 CONFIG = "work_workflow"
-KEYS = ("work_workflow_enabled", "work_workflow_main_delegates", "work_workflow_delegate_pending",
-        "work_workflow_delegate_minutes")
+KEYS = ("work_workflow_enabled", "work_workflow_main_delegates")
 # The settings menu's two workflow rows (work_workflow_menu); their values are observations.
 MENU_KEYS = ("work_workflow_actions", "work_workflow_prompts")
 # main_delegates (user 2026-11-19): main plans and reviews, Work forks execute; main's direct code edits
 # are refused in the executing phase while forks can run.
-DEFAULTS = {"enabled": False, "main_delegates": True, "delegate_pending": 0, "delegate_minutes": 0}
+DEFAULTS = {"enabled": False, "main_delegates": True}
 
 
 class WorkflowError(ValueError):
@@ -87,10 +86,6 @@ def settings(config: Mapping[str, Any]) -> dict[str, Any]:
         out["enabled"] = True
     if stored.get("main_delegates") is False:
         out["main_delegates"] = False
-    for key in ("delegate_pending", "delegate_minutes"):
-        value = stored.get(key)
-        if type(value) is int and 0 <= value <= 1440:
-            out[key] = value
     return out
 
 
@@ -111,27 +106,13 @@ def set_value(config: dict[str, Any], key: str, raw: Any) -> None:
             stored["enabled"] = True
         else:
             raise WorkflowError("work_workflow_enabled must be on or off")
-    elif field == "main_delegates":
+    else:
         if token in ("", "default", "reset", "on", "true", "1", "yes"):
             stored.pop("main_delegates", None)
         elif token in ("off", "false", "0", "no"):
             stored["main_delegates"] = False
         else:
             raise WorkflowError("work_workflow_main_delegates must be on or off")
-    else:
-        if token in ("", "default", "reset", "off"):
-            stored.pop(field, None)
-        else:
-            try:
-                value = int(token)
-            except ValueError:
-                raise WorkflowError(key + " must be 0-1440") from None
-            if not 0 <= value <= 1440:
-                raise WorkflowError(key + " must be 0-1440")
-            if value:
-                stored[field] = value
-            else:
-                stored.pop(field, None)
     if stored:
         config[CONFIG] = stored
     else:
@@ -422,22 +403,6 @@ def find_request(doc: Mapping[str, Any], conversation_id: str, message_id: str) 
     return None
 
 
-def approvals_due(doc: Mapping[str, Any], effective: Mapping[str, str] | None = None) -> list[dict[str, Any]]:
-    """awaiting_approval requests the periodic check re-reads, P0 then P1 then the rest."""
-    rows = []
-    order = {node["id"]: index for index, node in enumerate(doc.get("nodes", []))}
-    for root_id, row in (doc.get("workflows") or {}).items():
-        request = row.get("approval_request") or {}
-        if row["state"] != "awaiting_approval" or not request.get("message_id"):
-            continue
-        priority = (effective or {}).get(root_id) or row.get("priority") or ""
-        rows.append({"root_id": root_id, "priority": priority, "conversation_id": request["conversation_id"],
-                     "message_id": request["message_id"], "thread_root_id": request.get("thread_root_id"),
-                     "proposal_version": request["proposal_version"]})
-    rows.sort(key=lambda r: (_rank(r["priority"]), order.get(r["root_id"], 0)))
-    return rows
-
-
 def _rank(priority: str) -> int:
     return {"P0": 0, "P1": 1, "P2": 2, "P3": 3, "P4": 4, "P5": 5}.get(priority or "", 6)
 
@@ -460,7 +425,7 @@ def apply_decision(doc: dict[str, Any], root_id: str, verdict: Mapping[str, Any]
     if decision not in ("approved", "rejected"):
         raise WorkflowError("verdict must be approved or rejected")
     if row["state"] != "awaiting_approval" or verdict.get("proposal_version") != (row.get("proposal") or {}).get("version"):
-        # Already decided (SSE and the periodic check both saw it) or stale.
+        # Already decided (the same approval arrived twice) or stale.
         if event_id:
             row["events"] = (seen + [event_id])[-MAX_EVENTS:]
         return row, False
@@ -599,8 +564,7 @@ def report_accepted(doc: dict[str, Any], root_id: str, item_id: str, lease_id: s
 
 
 def review(doc: dict[str, Any], root_id: str, item_id: str, lease_id: str, decision: str, args: Mapping[str, Any],
-           *, reviewer: Mapping[str, Any] | None = None,
-           now: float | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+           *, now: float | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
     """Main's per-QA review of one step (spec 4.7): (record, recorded review).
 
     approve: every linked QA has a ``pass`` verdict and ``evidence_checked``
@@ -627,9 +591,8 @@ def review(doc: dict[str, Any], root_id: str, item_id: str, lease_id: str, decis
     if missing:
         raise WorkflowError("qa_verdicts misses " + ", ".join(missing))
     stamp = _now(now)
-    who = dict(reviewer or {"kind": "main", "id": "main"})
     entry = {"decision": decision, "lease_id": lease_id, "at": stamp, "verdicts": list(seen.values()),
-             "reviewer": {k: str(v)[:120] for k, v in who.items()}}
+             "reviewer": {"kind": "main", "id": "main"}}
     if decision == "approve":
         failed = [qa for qa, v in seen.items() if v["verdict"] != "pass"]
         if failed:
@@ -654,7 +617,7 @@ def review(doc: dict[str, Any], root_id: str, item_id: str, lease_id: str, decis
     else:
         raise WorkflowError("decision must be approve or rework")
     step["reviews"] = (step.get("reviews") or [])[-9:] + [entry]
-    _settle(row, str(who.get("kind") or "main"), decision + " " + item_id, stamp)
+    _settle(row, "main", decision + " " + item_id, stamp)
     return row, entry
 
 
@@ -709,13 +672,13 @@ def resolve(doc: dict[str, Any], root_id: str, action: str, args: Mapping[str, A
         # readable; even identical content gets a fresh version on submission.
         previous = {key: json.loads(json.dumps(row.get(key))) for key in (
             "state", "proposal", "approval_request", "approval", "steps", "events", "history",
-            "rejections", "reworks", "delegation", "final_report", "escalation", "cancel_reason")}
+            "rejections", "reworks", "final_report", "escalation", "cancel_reason")}
         previous.update(reopened_at=stamp, reason=reason)
         row.setdefault("reopened_cycles", []).append(previous)
         row["approval"] = None
         row["approval_request"] = None
         row["steps"] = {}
-        for key in ("delegation", "final_report", "escalation", "cancel_reason"):
+        for key in ("final_report", "escalation", "cancel_reason"):
             row.pop(key, None)
         _move(row, "proposal_due", actor, "reopen", stamp)
         return row
@@ -768,8 +731,7 @@ def todo(doc: Mapping[str, Any], effective: Mapping[str, str] | None = None) -> 
             continue
         priority = (effective or {}).get(root_id) or row.get("priority") or ""
         rows.append({"root_id": root_id, "title": titles[root_id][:200], "state": row["state"],
-                     "priority": priority, "due_at": row.get("main_due_at") or row.get("updated_at") or 0,
-                     "delegated": (row.get("delegation") or {}).get("state") == "running"})
+                     "priority": priority, "due_at": row.get("main_due_at") or row.get("updated_at") or 0})
     rows.sort(key=lambda r: (_rank(r["priority"]), r["due_at"], r["root_id"]))
     return rows
 
@@ -794,7 +756,7 @@ def view(doc: Mapping[str, Any], root_id: str, effective: Mapping[str, str] | No
                                                                   "mockups_attached")} if request else None,
             "approval": row.get("approval"), "rejections": (row.get("rejections") or [])[-3:],
             "steps": steps, "reworks": row.get("reworks", 0), "escalation": row.get("escalation"),
-            "delegation": row.get("delegation"), "final_report": row.get("final_report"),
+            "final_report": row.get("final_report"),
             "history": (row.get("history") or [])[-12:], "updated_at": row.get("updated_at")}
 
 
@@ -852,7 +814,7 @@ def metrics(doc: Mapping[str, Any]) -> dict[str, Any]:
 
 
 __all__ = ["CONFIG", "KEYS", "MAIN_STATES", "OWNER", "QA_METHODS", "RUN_STATES", "STATES", "TERMINAL", "TRANSITIONS",
-           "WorkflowError", "apply_decision", "approval_requested", "approvals_due", "complete_if_done",
+           "WorkflowError", "apply_decision", "approval_requested", "complete_if_done",
            "confirmation_code", "digest", "enabled", "find_request", "gate", "gate_text", "linked_qa", "metrics",
            "normalize", "projection", "record", "report_accepted", "resolve", "review", "set_value",
            "setting_value", "settings", "start", "step_for_item", "submit_proposal", "todo", "validate_proposal",

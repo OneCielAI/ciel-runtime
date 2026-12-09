@@ -201,13 +201,10 @@ class AcceptanceTests(WorkflowCase):
                                        route={'source_kind': 'external_event'})
         self.assertEqual(receipt['receipt_id'], duplicate['receipt_id'])
         self.assertIsNone(self.claim())
-        # Redelivered under another key, and the periodic check: nothing applies again.
+        # Redelivered under another key: nothing applies again.
         version = self.store.read()['version']
         again = self.approve(root, key='walkie:redelivery')
         self.assertEqual((False, 'executing'), (again['applied'], again['state']))
-        check = self.call('work_side_workflow_event', {'check': True, 'root_id': root, 'source_message':
-                                                       thread('9100', self.code(root), approvals=[approval()])})
-        self.assertFalse(check['applied'])
         self.assertEqual(1, len(self.runnable(root)))
         self.assertLessEqual(self.store.read()['version'] - version, 2)
         self.assertEqual(1, sum(1 for h in wf.record(self.store.read(), root)['history'] if h['to'] == 'approved'))
@@ -346,49 +343,6 @@ class RecoveryTests(WorkflowCase):
         self.submit(root)
         self.register(root, 1, message_id='91' + message_id[-2:])
         return root
-
-    def test_dropped_sse_is_recovered_by_the_periodic_check_and_applied_once(self):
-        root = self.ready()
-        self.config['work_gate_check'] = {'minutes': 1}
-        check = self.call('work_side_gate_check', {'idle': False, 'forks_running': 0})
-        due = check['approvals_due']
-        self.assertEqual([root], [row['root_id'] for row in due])
-        self.assertEqual({'server': 'walkie', 'conversation_id': CONVERSATION, 'message_id': '9101',
-                          'thread_root_id': '9001', 'reply_cursor': None, 'row_digest': None}, due[0]['request_read'])
-        pending = self.call('work_side_workflow_event', {'check': True, 'root_id': root,
-                                                         'source_message': thread('9101', self.code(root))})
-        self.assertEqual(('pending', False), (pending['decision'], pending['applied']))
-        done = self.call('work_side_workflow_event', {'check': True, 'root_id': root, 'source_message':
-                                                      thread('9101', self.code(root), approvals=[approval()])})
-        self.assertEqual(('approved', True, 'executing'), (done['decision'], done['applied'], done['state']))
-        # The late SSE of the same approval changes nothing.
-        late = self.approve(root, message_id='9101', event_id='evt-late')
-        self.assertFalse(late['applied'])
-        self.assertEqual(1, sum(1 for h in wf.record(self.store.read(), root)['history'] if h['to'] == 'approved'))
-        # The next round no longer lists it.
-        self.assertNotIn('approvals_due', {k: v for k, v in self.call('work_side_gate_check', {'idle': True}).items()
-                                           if v})
-
-    def test_sse_first_then_periodic_check_applies_once(self):
-        root = self.ready()
-        self.assertTrue(self.approve(root, message_id='9101')['applied'])
-        again = self.call('work_side_workflow_event', {'check': True, 'root_id': root, 'source_message':
-                                                       thread('9101', self.code(root), approvals=[approval()])})
-        self.assertFalse(again['applied'])
-
-    def test_gate_check_runs_while_main_is_busy_p0_first(self):
-        # KOBE 2026-11-18: the router refused a busy main with not_idle.
-        p2 = self.ready('P2', '9021')
-        p1 = self.ready('P1', '9022')
-        p0 = self.ready('P0', '9023')
-        doc, goal = self.store.transaction(lambda d: tree.add_node(d, None, 'ship fix', priority='P3'))
-        self.store.transaction(lambda d: tree.add_node(d, goal, 'deploy', waiting_on='CI green'))
-        busy = self.call('work_side_gate_check', {'idle': False, 'forks_running': 2})
-        self.assertNotEqual('not_idle', busy.get('reason'))
-        self.assertTrue(busy['queued'], busy)
-        self.assertFalse(busy['main_idle'])
-        self.assertEqual([p0, p1, p2], [row['root_id'] for row in busy['approvals_due']])
-        self.assertEqual(['P0', 'P1', 'P2'], [row['priority'] for row in busy['approvals_due']])
 
     def test_restart_in_every_state_resumes_from_the_stored_state(self):
         root = self.create()

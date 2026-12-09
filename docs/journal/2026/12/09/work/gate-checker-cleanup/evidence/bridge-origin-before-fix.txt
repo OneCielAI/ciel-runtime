@@ -1,0 +1,21 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+_ WorkModWriteGateTests.test_gate_actor_round_calls_bridged_by_the_gate_plugin_pass _
+
+self = <test_work_mod_write_gate.WorkModWriteGateTests testMethod=test_gate_actor_round_calls_bridged_by_the_gate_plugin_pass>
+
+    def test_gate_actor_round_calls_bridged_by_the_gate_plugin_pass(self):
+        # E2E 2026-12-09: the actor's page/report/finish arrive through ciel-work-gate's
+        # $.mcp.call and were refused as main's calls; no round could finish.
+        row = self.run_scenario('gate-actor-bridge-origin')
+        for operation in ('page', 'report', 'finish', 'status'):
+>           self.assertEqual('reached', row['gate:' + operation], row)
+E           AssertionError: 'reached' != 'deny'
+E           - reached
+E           + deny
+E            : {'scenario': 'gate-actor-bridge-origin', 'gate:page': 'deny', 'gate:report': 'deny', 'gate:finish': 'deny', 'gate:status': 'reached', 'gate:poll': 'deny', 'engine:page': 'deny', 'engine:report': 'deny', 'engine:finish': 'deny'}
+
+tests\test_work_mod_write_gate.py:59: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_work_mod_write_gate.py::WorkModWriteGateTests::test_gate_actor_round_calls_bridged_by_the_gate_plugin_pass
+1 failed, 210 deselected in 0.38s

@@ -52,7 +52,9 @@ EVIDENCE_GROUPS = ("confirmed", "waiting", "reservation", "uncertain", "validati
 GROUP_LABELS = {"legacy_reviewer": "Legacy reviewer (57dbfb3, read-only, draining)"}
 MODEL_LEASE_LIMIT = 24
 # Report contracts this router accepts, advertised in every parallel status.
-PARALLEL_CAPABILITIES = ("question_wait", "execute_root", "durable_recovery_attempt")
+# gate_checker: work_side_gate_check carries the one gate checker (poll,
+# instructions, rounds, report pages); the mod observes only such a router.
+PARALLEL_CAPABILITIES = ("question_wait", "execute_root", "durable_recovery_attempt", "gate_checker")
 MODEL_ENDED_LIMIT = 8
 MODEL_TEXT_LIMIT = 180
 MAX_ENDED_REVIEWS = 20

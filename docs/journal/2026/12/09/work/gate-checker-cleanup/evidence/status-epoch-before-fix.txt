@@ -1,0 +1,15 @@
+Running unit test group (1 files)
+...E...
+======================================================================
+ERROR: test_observe_request_instructions_and_finish_one_round (test_work_gate_unified_mcp.GateCheckerMcpTests.test_observe_request_instructions_and_finish_one_round)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\djlov\ciel-runtime\.local\tmp\fix-stream-timeout-and-retry\tests\test_work_gate_unified_mcp.py", line 60, in test_observe_request_instructions_and_finish_one_round
+    self.assertEqual(0, status['instruction_epoch'])
+                        ~~~~~~^^^^^^^^^^^^^^^^^^^^^
+KeyError: 'instruction_epoch'
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.147s
+
+FAILED (errors=1)

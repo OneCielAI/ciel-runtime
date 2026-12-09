@@ -14,8 +14,7 @@ level ``data.sender_id``; the approved message is ``data.message_id`` =
 with ``user_id, decision, superseded_by, withdrawn_at``.
 
 Every condition must hold for ``approved``:
-1. the event is message.approved (the periodic check has no event and reads
-   the decision from the verified thread instead);
+1. the event is message.approved;
 2. the approved message is the registered request message, in its
    conversation and thread;
 3. payload.decision is an approval and all_approved is true;
@@ -26,7 +25,6 @@ Every condition must hold for ``approved``:
 """
 from __future__ import annotations
 
-import hashlib
 import json
 from typing import Any, Mapping
 
@@ -124,7 +122,7 @@ def _live_approvals(row: Mapping[str, Any]) -> list[dict[str, str]]:
 
 
 def _request_row(request: Mapping[str, Any], read: Mapping[str, Any]) -> tuple[dict[str, Any] | None, str]:
-    """The periodic check's host read of the request message alone (2026-11-18).
+    """The host's read of the registered request message alone (2026-11-18).
 
     The first row is the request; any further rows are thread replies after the
     request's reply cursor. Lineage is taken from the row itself, never from a
@@ -181,13 +179,12 @@ def _target_row(request: Mapping[str, Any], thread: Any) -> tuple[dict[str, Any]
     return row, ""
 
 
-def verify(record: Mapping[str, Any], *, event: Mapping[str, Any] | None, thread: Any,
+def verify(record: Mapping[str, Any], *, event: Mapping[str, Any], thread: Any,
            event_id: str = "") -> dict[str, Any]:
-    """The host verdict: decision approved | rejected | pending | invalid, with the reason."""
+    """The host verdict on one SSE approval event: approved | rejected | invalid, with the reason."""
     request = record.get("approval_request") or {}
     proposal = record.get("proposal") or {}
-    via = "sse" if event is not None else "check"
-    out = {"decision": "invalid", "reason": "", "event_id": event_id, "via": via,
+    out = {"decision": "invalid", "reason": "", "event_id": event_id,
            "proposal_version": request.get("proposal_version"), "approver_id": ""}
     if record.get("state") != "awaiting_approval" or not request:
         return {**out, "reason": "no approval request is pending"}
@@ -195,7 +192,7 @@ def verify(record: Mapping[str, Any], *, event: Mapping[str, Any] | None, thread
         return {**out, "reason": "approval request is for an earlier proposal version"}
     row, problem = _target_row(request, thread)
     if row is None:
-        return {**out, "decision": "pending" if via == "check" else "invalid", "reason": problem}
+        return {**out, "reason": problem}
     # 6. the request message carries the current confirmation code.
     if proposal.get("code") not in _text_of(row):
         return {**out, "reason": "request message lacks the current proposal code " + str(proposal.get("code"))}
@@ -204,21 +201,6 @@ def verify(record: Mapping[str, Any], *, event: Mapping[str, Any] | None, thread
     if named is not None:
         allowed = [value for value in allowed if value in named]
     live = _live_approvals(row)
-    if event is None:
-        # Periodic check: the verified thread is the only input.
-        rejected = [a for a in live if a["decision"] == "rejected" and a["user_id"] in allowed]
-        if rejected:
-            pick = rejected[-1]
-            return {**out, "decision": "rejected", "reason": "rejected in the verified thread",
-                    "approver_id": pick["user_id"], "note": pick["note"],
-                    "event_id": event_id or "check:" + _fingerprint(row, pick)}
-        approved_users = {a["user_id"] for a in live if a["decision"] == "approved"}
-        if allowed and all(user in approved_users for user in allowed):
-            pick = [a for a in live if a["decision"] == "approved" and a["user_id"] in allowed][-1]
-            return {**out, "decision": "approved", "reason": "all approvers approved in the verified thread",
-                    "approver_id": pick["user_id"], "note": pick["note"],
-                    "event_id": event_id or "check:" + _fingerprint(row, pick)}
-        return {**out, "decision": "pending", "reason": "no complete approval in the verified thread"}
     # 1. event kind.
     kind = event_kind(event)
     if not kind:
@@ -253,11 +235,6 @@ def verify(record: Mapping[str, Any], *, event: Mapping[str, Any] | None, thread
     if not entries or entries[-1]["decision"] != "rejected":
         return {**out, "reason": "rejection not in the verified thread", "approver_id": approver}
     return {**out, "decision": "rejected", "reason": "verified", "approver_id": approver, "note": note}
-
-
-def _fingerprint(row: Mapping[str, Any], pick: Mapping[str, Any]) -> str:
-    material = json.dumps([_message_id(row), pick.get("user_id"), pick.get("decision"), pick.get("id")])
-    return hashlib.sha256(material.encode()).hexdigest()[:24]
 
 
 def is_workflow_event(text: Any, doc: Mapping[str, Any]) -> str | None:
