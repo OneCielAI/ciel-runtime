@@ -1,0 +1,147 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\gate-restart-e2e-9otvsxjr",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry",
+  "router_port": 61591,
+  "upstream_port": 61590,
+  "session_id": "claude:241ed0c4-2b99-4272-a341-23f5ac9e54f4",
+  "workspace_state": "C:\\Users\\djlov\\AppData\\Local\\Temp\\gate-restart-e2e-9otvsxjr\\tmp\\cfg",
+  "gate_timeline": [
+    {
+      "t": 16.2,
+      "idle_since": 1796851338.5260298,
+      "instruction_epoch": 0,
+      "instructions_requested": null,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 1
+    },
+    {
+      "t": 92.6,
+      "idle_since": null,
+      "instruction_epoch": 0,
+      "instructions_requested": null,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 2
+    },
+    {
+      "t": 93.9,
+      "idle_since": 1796851421.1953692,
+      "instruction_epoch": 0,
+      "instructions_requested": null,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 3
+    },
+    {
+      "t": 111.0,
+      "idle_since": 1796851438.2688217,
+      "instruction_epoch": 0,
+      "instructions_requested": null,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 4
+    }
+  ],
+  "before_any_turn_end": {
+    "idle_since": 1796851338.5260298,
+    "version": 1,
+    "instruction_epoch": 0,
+    "round_id": null,
+    "report_round_id": null,
+    "manual": false,
+    "total": 0,
+    "reported": 0,
+    "instruction_total": 0,
+    "instructions_requested": null
+  },
+  "error": "RuntimeError('timed out waiting for instruction request')",
+  "gate_status_at_error": {
+    "idle_since": 1796851438.2688217,
+    "version": 4,
+    "instruction_epoch": 0,
+    "round_id": null,
+    "report_round_id": null,
+    "manual": false,
+    "total": 0,
+    "reported": 0,
+    "instruction_total": 0,
+    "instructions_requested": null
+  },
+  "events": [
+    {
+      "t": 11.1,
+      "kind": "launched",
+      "session_id": "claude:241ed0c4-2b99-4272-a341-23f5ac9e54f4"
+    },
+    {
+      "t": 16.2,
+      "kind": "seeded",
+      "items": [
+        "n2 pending + waiting_on",
+        "n3 blocked"
+      ]
+    },
+    {
+      "t": 16.3,
+      "kind": "setting",
+      "key": "work_gate_check_minutes",
+      "value": "1",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 16.3,
+      "kind": "setting",
+      "key": "work_gate_check_enabled",
+      "value": "on",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 91.3,
+      "kind": "no_turn_end_status",
+      "status": {
+        "idle_since": 1796851338.5260298,
+        "version": 1,
+        "instruction_epoch": 0,
+        "round_id": null,
+        "report_round_id": null,
+        "manual": false,
+        "total": 0,
+        "reported": 0,
+        "instruction_total": 0,
+        "instructions_requested": null
+      }
+    },
+    {
+      "t": 92.6,
+      "kind": "main_person_turn"
+    },
+    {
+      "t": 93.3,
+      "kind": "reached",
+      "label": "main person turn answered"
+    },
+    {
+      "t": 243.6,
+      "kind": "timeout",
+      "label": "instruction request"
+    }
+  ],
+  "actor_calls": [],
+  "main_gate_calls": [],
+  "guard": {
+    "C:\\Users\\djlov\\.claude\\settings.json": true,
+    "C:\\Users\\djlov\\.claude.json": true
+  },
+  "guard_unchanged": true
+}

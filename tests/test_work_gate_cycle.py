@@ -112,3 +112,58 @@ class GateCycleTests(unittest.TestCase):
         self.assertEqual('instructions_required', self.poll(600)['state'])
         self.assertEqual('awaiting_instructions', self.poll(1200)['state'])
         self.assertEqual('disabled', self.poll(1800, enabled=False)['state'])
+
+    def finished_round(self):
+        result = self.ready()
+        ident = result['round_id']
+        self.cycle.report(round_id=ident, entries=[
+            {'item_id': str(n), 'finding': 'Still blocked', 'evidence': 'source unavailable'} for n in range(501)])
+        self.cycle.finish(round_id=ident)
+        return result
+
+    def test_restarted_host_epochs_read_as_activity_without_host_start(self):
+        # The defect Ganti showed on 2026-12-09: a new host process counts its
+        # epochs from zero, and read against the previous process's epochs they
+        # look like a fork run, so main's instructions are dropped and main is
+        # asked again after every restart.
+        self.finished_round()
+        self.poll(700, activity_epoch='1', fork_epoch='0')
+        asked = self.poll(1301, activity_epoch='1', fork_epoch='0')
+        self.assertEqual('instructions_required', asked['state'])
+        self.assertEqual(1, asked['instruction_epoch'])
+
+    def test_host_start_keeps_instructions_and_repeats_after_the_interval(self):
+        self.finished_round()
+        first = self.poll(700, activity_epoch='1', fork_epoch='0', host_start=True, resume=True)
+        self.assertEqual('not_idle_long_enough', first['state'])
+        self.assertEqual(601, first['due_in'])
+        self.assertEqual({'epoch': 0, 'text': 'Read latest primary sources'}, self.cycle.status()['instructions'])
+        self.assertEqual('not_idle_long_enough', self.poll(1299, activity_epoch='1', fork_epoch='0', resume=True)['state'])
+        again = self.poll(1301, activity_epoch='1', fork_epoch='0', resume=True)
+        self.assertEqual('ready', again['state'])
+        self.assertEqual(0, again['instruction_epoch'])
+        self.assertEqual('Read latest primary sources', self.cycle.page(round_id=again['round_id'])['instructions'])
+
+    def test_host_start_ends_the_previous_process_round(self):
+        result = self.ready()
+        self.poll(602, activity_epoch='1', fork_epoch='0', host_start=True)
+        with self.assertRaisesRegex(WorkPlanError, 'no longer active'):
+            self.cycle.page(round_id=result['round_id'])
+        self.assertTrue(self.cycle.report_page(round_id=result['round_id'])['cancelled'])
+        self.assertIn('instructions', self.cycle.status())
+
+    def test_host_start_still_sees_a_fork_and_activity_after_it(self):
+        self.finished_round()
+        self.poll(700, activity_epoch='1', fork_epoch='0', host_start=True)
+        self.poll(701, activity_epoch='1', fork_epoch='1', forks=[{'status': 'running'}])
+        self.assertNotIn('instructions', self.cycle.status())
+
+    def test_resume_never_asks_main_for_instructions(self):
+        self.poll(0, host_start=True, resume=True)
+        resumed = self.poll(600, resume=True)
+        self.assertEqual({'state': 'resume_without_instructions', 'instruction_epoch': 0},
+                         {key: resumed[key] for key in ('state', 'instruction_epoch')})
+        self.assertIsNone(self.cycle.status()['instructions_requested'])
+        self.assertEqual('instructions_required', self.poll(601)['state'])
+        self.assertEqual('resume_without_instructions', self.poll(602, resume=True)['state'])
+        self.assertEqual(0, self.cycle.status()['instructions_requested'])

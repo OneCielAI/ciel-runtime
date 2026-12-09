@@ -78,6 +78,35 @@ class GateCheckerMcpTests(unittest.TestCase):
             # User 2026-12-09: nothing released, no fork ran: the next round runs.
             self.assertEqual('ready', self.poll()['state'])
 
+    def test_a_restarted_host_continues_the_cycle_without_asking_main(self):
+        # Ganti 2026-12-09: after a restart the host's epochs count from zero.
+        self.seed()
+        with patch('time.time', return_value=1000):
+            self.poll()
+        with patch('time.time', return_value=1600):
+            self.poll()
+            status = self.call(operation='status')
+            self.call(operation='instructions', epoch=0, text='Read the fixture CI run.',
+                      expected_version=status['version'])
+        restarted = dict(activity_epoch='1', fork_epoch='0')
+        with patch('time.time', return_value=1700):
+            first = self.call(operation='poll', idle=True, forks=[], host_start=True, resume=True, **restarted)
+            self.assertEqual(('not_idle_long_enough', 601), (first['state'], first['due_in']))
+        with patch('time.time', return_value=2301):
+            ready = self.call(operation='poll', idle=True, forks=[], resume=True, **restarted)
+            self.assertEqual(('ready', 0, True), (ready['state'], ready['instruction_epoch'], ready['queued']))
+
+    def test_a_session_start_check_never_asks_main(self):
+        self.seed()
+        with patch('time.time', return_value=1000):
+            self.call(operation='poll', idle=True, activity_epoch='1', fork_epoch='0', forks=[],
+                      host_start=True, resume=True)
+        with patch('time.time', return_value=1601):
+            resumed = self.call(operation='poll', idle=True, activity_epoch='1', fork_epoch='0', forks=[], resume=True)
+            self.assertEqual('resume_without_instructions', resumed['state'])
+            self.assertIsNone(self.call(operation='status')['instructions_requested'])
+        self.assertEqual([], SideIntakeInbox(self.root, IDENTITY).pending())
+
     def test_no_waiting_items_means_no_round(self):
         self.seed(waiting=False)
         with patch('time.time', return_value=1000):

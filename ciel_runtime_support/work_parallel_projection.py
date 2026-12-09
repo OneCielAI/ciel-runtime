@@ -55,8 +55,12 @@ MODEL_LEASE_LIMIT = 24
 # gate_checker: work_side_gate_check carries the one gate checker (poll,
 # instructions, rounds, report pages); the mod observes only such a router.
 # restart_revival: work_parallel_event revive_orphaned / revive_end (kimbob 2026-12-08).
+# gate_resume: a gate poll takes host_start (a new host process's first poll;
+# its epochs count from zero) and resume (a session start's check that never
+# asks main for instructions). An older router would read a restarted host's
+# epochs as activity and drop main's instructions (Ganti 2026-12-09).
 PARALLEL_CAPABILITIES = ("question_wait", "execute_root", "durable_recovery_attempt", "gate_checker",
-                         "restart_revival")
+                         "restart_revival", "gate_resume")
 MODEL_ENDED_LIMIT = 8
 MODEL_TEXT_LIMIT = 180
 MAX_ENDED_REVIEWS = 20

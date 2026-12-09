@@ -36,8 +36,31 @@ class GateCycle:
 
     def poll(self, board: dict[str, Any], *, now: float, activity_epoch: str,
              fork_epoch: str, main_idle: bool, forks: list[dict[str, Any]] | None,
-             idle_minutes: int = 10, enabled: bool = True):
+             idle_minutes: int = 10, enabled: bool = True, host_start: bool = False,
+             resume: bool = False):
+        """One host observation.
+
+        ``host_start``: the first observation of a new host process. Its epochs
+        count from zero again; read against the previous process's epochs they
+        looked like activity and a fork run, so main's stored instructions were
+        dropped and main was asked again after every restart (Ganti 2026-12-09).
+        They are taken as they are, the idle window starts again, and a round the
+        previous process was running ends with it (its actor ended with it).
+
+        ``resume``: a check the host armed at session start to continue a cycle
+        whose instructions main already stored (a round repeats while nothing
+        changed, user 2026-12-09). A session start is not the checker's trigger
+        (main's turn end is), so without stored instructions it answers
+        ``resume_without_instructions``: the observation is kept, but main is not
+        asked (``instructions_requested`` is not set).
+        """
         def change(state):
+            if host_start:
+                state['activity_epoch'] = activity_epoch
+                state['fork_epoch'] = fork_epoch
+                state['idle_since'] = None
+                if state.get('active_round'):
+                    state['last_cancelled_round'] = state.pop('active_round')
             previous_epoch = int(state.get('instruction_epoch', 0))
             activity_changed = state.get('activity_epoch') not in (None, activity_epoch)
             observed = observe(state, board, now=now, activity_epoch=activity_epoch,
@@ -54,6 +77,8 @@ class GateCycle:
                     state['last_cancelled_round'] = state.pop('active_round')
             result = due(state, now=now, idle_minutes=idle_minutes, enabled=enabled,
                          main_idle=main_idle, forks=forks)
+            if resume and result['state'] in ('instructions_required', 'awaiting_instructions'):
+                return {'state': 'resume_without_instructions', 'instruction_epoch': result['instruction_epoch']}
             if result['state'] == 'instructions_required':
                 state['instructions_requested'] = result['instruction_epoch']
                 state['instruction_items'] = waiting_items(board)
