@@ -1,0 +1,14 @@
+{
+  "source": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+  "version": "0.2.51-theta.20261209-181518.78d4fd7",
+  "checks": {
+    "count_to_debug": true,
+    "no_transcript_count_row": true,
+    "agent_glob_hook": true,
+    "plain_agent_report_absent": true,
+    "owned_work_consumed": true,
+    "side_export": true,
+    "previous_release_kept": true
+  },
+  "ok": true
+}

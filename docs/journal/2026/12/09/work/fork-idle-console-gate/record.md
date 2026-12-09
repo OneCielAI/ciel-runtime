@@ -82,4 +82,13 @@ Older engine, real launch on the Claude Code 2.1.328 `claude.exe` (its folder fi
 | Version and causes from Celly's records | Done |
 | Repeated lines gone from the transcript | Done (real CLI: 1→0 and 2→0) |
 | Old engine still loads the module | Done: validate passes and a real 2.1.328 launch loads it, same as HEAD |
-| Released and installed | see Release |
+| Released and installed | Done: theta `78d4fd7` on local home, npm global, Celly, Prody; takes effect at next launch |
+
+# Release
+
+- Pushed `78d4fd7` to theta. Publish run [48368098319](https://github.com/OneCielAI/ciel-runtime/actions/runs/48368098319): every job passed, including publish ([publish-ci.json](evidence/release/publish-ci.json)).
+- npm `@one-ciel-ai/ciel-runtime@0.2.51-theta.20261209-181518.78d4fd7`, dist-tag `theta`; beta, nightly and latest are unchanged. The sha512 integrity was checked against the tarball before install ([published-theta.json](evidence/release/published-theta.json)).
+- Hash-checked copy install, no router or session restart ([installed-local.json](evidence/release/installed-local.json), [installed-prody.json](evidence/release/installed-prody.json)): local registered home, npm global, Celly (`G:`), Prody (u41). 664 files checked, 5 changed on each.
+- Installed smoke on all four ([installed-1209c-smoke.py](evidence/release/installed-1209c-smoke.py)): version matches; the mod sends the fork count to the debug log, hooks `agent.*` for `agent.report`, consumes owned Work reports, and side-intake exports `ownedSideAgent`; the previous release's compact re-arm and restart revival are still present.
+- Takes effect at each session's next launch. Live routers and loaded mods keep the previous code until then; Celly's running session still prints the two lines until it restarts.
+- Not installed: Betty (beta channel by design) and Ganti (install path access-denied).
