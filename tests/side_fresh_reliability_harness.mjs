@@ -1,7 +1,7 @@
 import {startSide,pollSide,completeSide,decisionOf} from './side-intake.js'
 
-// 1. Fresh mode concurrency: at most 1 ordinary side-fresh actor at a time even
-// when settings.max_active is 2 (KOBE 2026-11-25: fresh actors stacked 2-3 deep).
+// 1. Fresh mode concurrency: at most 1 ordinary side-fresh actor at a time
+// (KOBE 2026-11-25: fresh actors stacked 2-3 deep).
 // The reserved P0/P1 slot stays (user 2026-11-14: P1 events go first; Andy
 // 2026-11-25: a P0 waited 10 min behind a 14-min gate re-check), and nothing
 // starts beyond those two. The claim stub honours urgent_only as the router does.
@@ -25,7 +25,7 @@ import {startSide,pollSide,completeSide,decisionOf} from './side-intake.js'
         const index = args.urgent_only ? events.findIndex(e => e.source_priority === 'P0' || e.source_priority === 'P1') : (events.length ? 0 : -1)
         const claim = index >= 0 ? events.splice(index,1)[0] : null
         claims.push(args.urgent_only === true)
-        return text({claim,settings:{max_active:2,session:'fresh'},handoff_replies:[],main_wakes:[]})
+        return text({claim,settings:{session:'fresh'},handoff_replies:[],main_wakes:[]})
       }
       if (name === 'work_side_status') return text({pending_acks:[]})
       return text({})
@@ -91,7 +91,7 @@ import {startSide,pollSide,completeSide,decisionOf} from './side-intake.js'
         if (name === 'work_side_claim') {
           const claim = claimed ? null : {receipt_id:'4'.repeat(64),generation:'d'.repeat(32),text:'ev',event_key:'s:4',lease_until:Date.now()/1000+120,route:{},workload:{version:2,truncated:false,nodes:[],queue_order:[]}}
           claimed = true
-          return text({claim,settings:{max_active:1,session:'fresh'},handoff_replies:[],main_wakes:[]})
+          return text({claim,settings:{session:'fresh'},handoff_replies:[],main_wakes:[]})
         }
         if (name === 'work_side_understanding' && args.state === 'prepare') {
           if (args.decision.priority === 'P9' || args.decision.queue_position === 0 || args.decision.item_id === '153865')
@@ -137,7 +137,7 @@ import {startSide,pollSide,completeSide,decisionOf} from './side-intake.js'
       if (name === 'work_side_claim') {
         const claim = bgClaimed ? null : {receipt_id:'5'.repeat(64),generation:'e'.repeat(32),text:'gate',event_key:'gate-check:round:r1',lease_until:Date.now()/1000+120,route:{source_kind:'gate_check',round_id:'r1'},workload:{version:11809,truncated:false,nodes:[],queue_order:[]}}
         bgClaimed = true
-        return text({claim,settings:{max_active:1,session:'fresh'},handoff_replies:[],main_wakes:[]})
+        return text({claim,settings:{session:'fresh'},handoff_replies:[],main_wakes:[]})
       }
       if (name === 'work_side_understanding') return text({state:'merged_into_reply'})
       if (name === 'work_side_resolve') { bgResolves++; return text({receipt:{receipt_id:'5'.repeat(64),stage:'processed'},result:{action:'answer',duplicate:false,version:11809}}) }

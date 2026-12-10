@@ -56,7 +56,7 @@ for (const [name,scenario] of Object.entries(scenarios)) {
    if(tool==='work_side_claim'){const claim=claimed?null:{receipt_id:'e'.repeat(64),generation:'10000000000000000000000000000003',text:JSON.stringify({type:'com.ciel.walkie.message',data:{conversation:C,message_id:'41',thread_root_id:'40',text:'cut [잘림]'}}),
     event_key:name,source_truncated:true,lease_until:Date.now()/1000+120,source_read:{server:'walkie',classification:'thread',conversation_id:C,root_id:'40',target_message_id:'41'},
     source_context:'thread',route:{},workload:{version:1,truncated:false,nodes:[],queue_order:[]}};
-    claimed=true;return text(JSON.stringify({claim,settings:{max_active:2},handoff_replies:[],main_wakes:[]}))}
+    claimed=true;return text(JSON.stringify({claim,settings:{},handoff_replies:[],main_wakes:[]}))}
    return text('{}')}},
   tool:{call:async()=>({})},agent:{list:async()=>[],spawn:async a=>{spawns.push(a);return {agentId:'actor'}}},
   ui:{invalidate:()=>{},log:()=>{}},clock:{after:()=>({cancel(){}})}}

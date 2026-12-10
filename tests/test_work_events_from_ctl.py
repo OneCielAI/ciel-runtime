@@ -115,7 +115,7 @@ class EventsFromCtlAndRest(unittest.TestCase):
             return json.loads(response.read())
 
     def test_ctl_settings_write_emits_settings_changed(self):
-        self.ctl_set("work_side_intake_max_active", "7")
+        self.ctl_set("work_gate_check_minutes", "7")
         lines = frames_until(self.stream, "settings.changed")
         data = json.loads(next(line for line in lines if line.startswith("data: "))[6:])
         self.assertEqual(settings_fingerprint(self.load()), data["settings_fingerprint"])

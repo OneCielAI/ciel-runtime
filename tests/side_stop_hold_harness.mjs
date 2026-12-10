@@ -31,7 +31,7 @@ const $={
    const index=args.urgent_only ? queue.findIndex(e=>e.source_priority==='P0'||e.source_priority==='P1') : (queue.length ? 0 : -1)
    const claim=index>=0 ? {...queue[index],lease_until:Date.now()/1000+120,
      workload:{version,truncated:false,active_root:'n1',queue_order:[],nodes:[]}} : null
-   value={claim,settings:{model:'inherit',max_active:2,session:['fresh','labels'].includes(scenario) ? 'fresh' : 'fork'},handoff_replies:[]}
+   value={claim,settings:{model:'inherit',session:['fresh','labels'].includes(scenario) ? 'fresh' : 'fork'},handoff_replies:[]}
   }
   if(name==='work_side_renew') value={lease_until:Date.now()/1000+120}
   if(name==='work_side_fail'){const i=queue.findIndex(e=>e.receipt_id===args._host.receipt_id);if(i>=0) queue.splice(i,1)

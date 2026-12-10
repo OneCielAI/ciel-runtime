@@ -15,7 +15,7 @@ const $={
  prompt:{submit:async args=>({text:args.text})},
  mcp:{connect:async()=>({}),call:async(server,name,args)=>{
   calls.push({server,name,args}); let value={}
-  if(name==='work_side_claim') value={claim:events.shift()||null,settings:{max_active:2},handoff_replies:[],main_wakes:[]}
+  if(name==='work_side_claim') value={claim:events.shift()||null,settings:{},handoff_replies:[],main_wakes:[]}
   // The understanding was sent before the restart: prepare offers no send.
   if(name==='work_side_understanding') value={state:'submitted',receipt_id:args._host.receipt_id}
   if(name==='work_side_resolve') value={receipt:{receipt_id:args._host.receipt_id,stage:'processed'},result:{action:args.decision.action,priority:'P3',duplicate:false}}

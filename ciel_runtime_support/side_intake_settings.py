@@ -6,10 +6,7 @@ DEFAULT_SIDE_INSTRUCTION = TEXTS['mod_side_default_instruction']
 
 
 FIELDS = {
-    'max_active': (2, None),
-    'aging_seconds': (60, None),
     'reply_connectors': ([], None),
-    'priority_policy': ('adaptive', ('adaptive', 'explicit')),
     'instruction': ('', None),
     # How a side actor starts (user 2026-11-20): "fork" inherits main's whole
     # conversation; "fresh" is an empty conversation with main's own system
@@ -18,10 +15,13 @@ FIELDS = {
 }
 # Native forks always inherit main. Historical overrides remain harmless on disk
 # but are never projected to runtime or exposed by active settings UI.
-RETIRED = ('comparison_enabled', 'comparison_model', 'model', 'context_mode', 'context_percent')
+# max_active, aging_seconds and priority_policy (removed 2026-12-10): no code read
+# them. Side events dispatch independently of active side actors since a193117,
+# the claim never used aging_seconds, and no text or host code defined
+# priority_policy; it only reached the actor brief as an undefined label.
+RETIRED = ('comparison_enabled', 'comparison_model', 'model', 'context_mode', 'context_percent',
+           'max_active', 'aging_seconds', 'priority_policy')
 PREFIX = 'work_side_intake_'
-# Inclusive integer ranges; the menu, ctl and REST share this one definition.
-LIMITS = {'max_active': (1, 16), 'aging_seconds': (1, 3600)}
 
 
 def runtime_settings(config):
@@ -68,10 +68,6 @@ def set_value(config, key, value):
             parsed = validate(json.loads(value))
         except (ValueError, TypeError) as error:
             raise ValueError('invalid side reply connectors: ' + str(error)) from None
-    elif name in LIMITS:
-        from .work_setting_values import integer_in
-        low, high = LIMITS[name]
-        parsed = integer_in(value, low, high, name)
     elif name == 'instruction':
         # The saved text is the whole side instruction (user 2026-11-18: users
         # edit it directly). Saving the default text, or nothing, stores nothing.
@@ -97,4 +93,4 @@ def set_value(config, key, value):
     config['work_side_intake'] = side
 
 
-__all__ = ['DEFAULT_SIDE_INSTRUCTION', 'FIELDS', 'LIMITS', 'PREFIX', 'RETIRED', 'instruction_view', 'runtime_settings', 'set_value', 'values']
+__all__ = ['DEFAULT_SIDE_INSTRUCTION', 'FIELDS', 'PREFIX', 'RETIRED', 'instruction_view', 'runtime_settings', 'set_value', 'values']

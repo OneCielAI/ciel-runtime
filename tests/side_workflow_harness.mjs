@@ -27,7 +27,7 @@ const $={
   else if(name==='work_side_claim'){
    const claim=queue.length ? queue.shift() : null
    if(claim) claim.workload={version:7,truncated:false,active_root:'n1',queue_order:[],nodes:[]}
-   value={claim,settings:{max_active:2},handoff_replies:[]}
+   value={claim,settings:{},handoff_replies:[]}
   } else if(name==='work_side_workflow_event'){
    const applied=mode==='approved'
    value={root_id:'n5',applied,decision:mode==='approved'?'approved':'invalid',reason:applied?'verified':'not a designated approver',

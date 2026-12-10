@@ -29,7 +29,7 @@ class SettingsPinRestTests(unittest.TestCase):
         root = Path(temporary.name)
         self.state = root / "state"
         self.path = root / "workspace-config.json"
-        self.path.write_text(json.dumps({"work_mode": True, "work_side_intake": {"max_active": 2}}), encoding="utf-8")
+        self.path.write_text(json.dumps({"work_mode": True, "work_gate_check": {"minutes": 2}}), encoding="utf-8")
         from ciel_runtime_support import runtime_paths
         lock = patch.object(runtime_paths, "CONFIG_PATH", self.path)
         lock.start()
@@ -54,7 +54,7 @@ class SettingsPinRestTests(unittest.TestCase):
         return body["settings_fingerprint"]
 
     def update(self, value, fingerprint, key="u-1"):
-        body = {"key": "work_side_intake_max_active", "value": value}
+        body = {"key": "work_gate_check_minutes", "value": value}
         if fingerprint is not None:
             body["expected_settings_fingerprint"] = fingerprint
         return self.request(UPDATE, body, {"Idempotency-Key": key})
@@ -74,7 +74,7 @@ class SettingsPinRestTests(unittest.TestCase):
         seen = self.fingerprint()
         status, body = self.update("7", seen)
         self.assertEqual(200, status, body)
-        self.assertEqual(7, self.load()["work_side_intake"]["max_active"])
+        self.assertEqual(7, self.load()["work_gate_check"]["minutes"])
         before = self.path.read_bytes()
         status, body = self.update("9", seen, key="u-2")  # read before the first write
         self.assertEqual((409, "settings_conflict"), (status, body["error"]))
@@ -84,11 +84,11 @@ class SettingsPinRestTests(unittest.TestCase):
     def test_a_change_made_elsewhere_after_the_read_is_refused(self):
         seen = self.fingerprint()
         config = self.load()
-        config["work_side_intake"]["aging_seconds"] = 17  # another surface, another key
+        config["work_gate_check"]["enabled"] = False  # another surface, another key
         self.save(config)
         status, body = self.update("7", seen)
         self.assertEqual((409, "settings_conflict"), (status, body["error"]))
-        self.assertEqual(2, self.load()["work_side_intake"]["max_active"])
+        self.assertEqual(2, self.load()["work_gate_check"]["minutes"])
 
     def test_same_key_replays_and_a_late_replay_after_eviction_never_writes_again(self):
         seen = self.fingerprint()
@@ -103,12 +103,12 @@ class SettingsPinRestTests(unittest.TestCase):
         from ciel_runtime_support.work_operator_intents import WorkOperatorIntents
         WorkOperatorIntents.beside(board.path).transaction(lambda intents: intents.pop("u-1", None))
         config = self.load()
-        config["work_side_intake"]["max_active"] = 4  # changed again meanwhile
+        config["work_gate_check"]["minutes"] = 4  # changed again meanwhile
         self.save(config)
         saves = self.saves
         status, late = self.update("7", seen)
         self.assertEqual((409, "settings_conflict"), (status, late["error"]))
-        self.assertEqual((4, saves), (self.load()["work_side_intake"]["max_active"], self.saves))
+        self.assertEqual((4, saves), (self.load()["work_gate_check"]["minutes"], self.saves))
 
     def test_openapi_requires_the_fingerprint(self):
         from ciel_runtime_support.work_application import openapi_document

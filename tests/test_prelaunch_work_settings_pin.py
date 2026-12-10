@@ -25,7 +25,7 @@ class PrelaunchWorkSettingsPinTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.path = self.root / "config.json"
-        self.path.write_text(json.dumps({"work_side_intake": {"max_active": 2}}), encoding="utf-8")
+        self.path.write_text(json.dumps({"work_side_intake": {"session": "fork"}}), encoding="utf-8")
         ledger = mock.patch("ciel_runtime_support.work_parallel_mcp.ledger",
                             return_value=WorkParallelStore(self.root / "work-parallel.json"))
         ledger.start()
@@ -43,7 +43,7 @@ class PrelaunchWorkSettingsPinTests(unittest.TestCase):
 
     def elsewhere(self):
         current = self.load()
-        current.setdefault("work_side_intake", {})["max_active"] = 5
+        current.setdefault("work_side_intake", {})["session"] = "fresh"
         self.save(current)
 
     def run_menu(self, keys, prompts=()):
@@ -91,12 +91,12 @@ class PrelaunchWorkSettingsPinTests(unittest.TestCase):
 
     def test_a_change_made_elsewhere_refuses_the_menu_write(self):
         # Open Work settings, open work_mode, move to "off", another writer
-        # changes max_active, then Enter.
+        # changes the side actor session, then Enter.
         keys = ["enter", *self.downs("work_mode"), "enter", "down", self.elsewhere, "enter", "q", "q"]
         renders, _, _ = self.run_menu(keys)
         config = self.load()
         self.assertNotIn("work_mode", config)          # the person's stale choice is not saved
-        self.assertEqual(5, config["work_side_intake"]["max_active"])  # the other change stands
+        self.assertEqual("fresh", config["work_side_intake"]["session"])  # the other change stands
         self.assertIn([RELOADED], [messages for panel, messages, _ in renders if panel == "work-settings"])
 
     def test_a_refused_choice_is_the_default_of_the_next_try(self):
@@ -109,7 +109,7 @@ class PrelaunchWorkSettingsPinTests(unittest.TestCase):
         choice_cursors = [index for panel, _, index in renders if panel == "work-setting-choice"]
         self.assertEqual(off, choice_cursors[-1])       # the reopened choice starts on "off"
         self.assertIs(False, self.load()["work_mode"])
-        self.assertEqual(5, self.load()["work_side_intake"]["max_active"])
+        self.assertEqual("fresh", self.load()["work_side_intake"]["session"])
 
     def test_without_a_concurrent_change_the_choice_is_saved(self):
         keys = ["enter", *self.downs("work_mode"), "enter", "down", "enter", "q", "q"]
@@ -117,7 +117,7 @@ class PrelaunchWorkSettingsPinTests(unittest.TestCase):
         self.assertIs(False, self.load()["work_mode"])
 
     def test_a_refused_typed_value_is_offered_again_and_then_saved(self):
-        key = "work_side_intake_aging_seconds"
+        key = "work_gate_check_minutes"
         # The numeric choice list ends with Edit, Back; Edit is the last but one.
         from ciel_runtime_support.work_settings_menu import choices
         to_edit = ["down"] * choices(self.load(), key)[1].index("__edit__")
@@ -127,8 +127,8 @@ class PrelaunchWorkSettingsPinTests(unittest.TestCase):
                 "enter", "enter", "q", "q"]
         renders, prompted, _ = self.run_menu(keys, prompts=["17", "17"])
         self.assertEqual([(key, ""), (key, "17")], prompted)
-        self.assertEqual(17, self.load()["work_side_intake"]["aging_seconds"])
-        self.assertEqual(5, self.load()["work_side_intake"]["max_active"])
+        self.assertEqual(17, self.load()["work_gate_check"]["minutes"])
+        self.assertEqual("fresh", self.load()["work_side_intake"]["session"])
         self.assertIn([RELOADED], [messages for panel, messages, _ in renders if panel == "work-settings"])
 
 

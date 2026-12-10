@@ -65,7 +65,7 @@ class LiveRefreshTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
         self.state = root / "state"
-        self.config = {"work_mode": True, "work_side_intake": {"max_active": 2}}
+        self.config = {"work_mode": True, "work_side_intake": {"session": "fork"}}
         self.store = WorkParallelStore(root / "parallel" / "work-parallel.json")
         self.board = session_work_plan_store(self.state, SCOPE)
         doc = self.board.read()
@@ -125,7 +125,7 @@ class LiveRefreshTests(unittest.TestCase):
         stream = self.open()
         self.addCleanup(stream.close)
         frames(stream, "work.snapshot")
-        self.config["work_side_intake"] = {"max_active": 7}
+        self.config["work_side_intake"] = {"session": "fresh"}
         settings = frames(stream, "settings.changed")
         data = json.loads(next(line for line in settings if line.startswith("data: "))[6:])
         self.assertEqual({"session_id": SCOPE, "settings_fingerprint": settings_fingerprint(self.config),

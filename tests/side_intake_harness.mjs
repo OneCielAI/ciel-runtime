@@ -8,7 +8,7 @@ const replies=[
  {id:'41',conversation_id:CONVERSATION,text:'ticket-42 broken-42 '+LONG,reply_to_message_id:'40',thread_root_id:'40',sender_token:'secret-value'},
  {id:'42',conversation_id:CONVERSATION,text:'a later unrelated message',thread_root_id:'40'},
 ]
-let settings={max_active:2,priority_policy:'adaptive'}
+let settings={}
 let wakes=[]
 const submits=[],appends=[],wakeRows={}
 let events=[

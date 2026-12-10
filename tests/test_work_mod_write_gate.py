@@ -989,7 +989,8 @@ class WorkModWriteGateTests(unittest.TestCase):
 
     def test_one_tick_drains_a_burst_into_every_free_side_slot(self):
         result = self.run_scenario('side-pump-drains-burst-into-free-slots')
-        # Two ordinary slots, then the reserved P1-only slot, then no slot left.
+        # Every queued event starts in one tick, independently of active side actors
+        # (a193117); the fifth claim finds the queue empty.
         self.assertEqual([{'urgent_only': False}]*5, result['claims'])
         self.assertEqual(4, len(result['spawned']))
         self.assertEqual(0, result['left'])

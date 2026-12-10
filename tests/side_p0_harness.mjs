@@ -14,7 +14,7 @@ const $={
   if(name==='work_side_claim'){
    const claim=queue.length ? queue.shift() : null
    if(claim) claim.workload={version:7,truncated:false,active_root:'n1',queue_order:[],nodes:[]}
-   value={claim,settings:{model:'inherit',context_mode:'full',max_active:2},handoff_replies:[]}
+   value={claim,settings:{model:'inherit',context_mode:'full'},handoff_replies:[]}
   }
   if(name==='work_side_resolve'){
    const d=args.decision

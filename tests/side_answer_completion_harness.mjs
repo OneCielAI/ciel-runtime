@@ -22,7 +22,7 @@ const $={
  prompt:{submit:async args=>({text:args.text})},
  mcp:{connect:async()=>({}),call:async(server,name,args)=>{
   calls.push({server,name,args})
-  if(name==='work_side_claim') return text({claim:events.shift()||null,settings:{max_active:2},handoff_replies:[],main_wakes:[]})
+  if(name==='work_side_claim') return text({claim:events.shift()||null,settings:{},handoff_replies:[],main_wakes:[]})
   if(name==='work_side_understanding') return text({state:'submitted',receipt_id:args._host.receipt_id})
   if(name==='work_side_resolve') return text({receipt:{receipt_id:args._host.receipt_id,stage:'processed'},
    result:{action:'answer',kind:'status',duplicate:false}})

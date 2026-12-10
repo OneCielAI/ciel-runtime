@@ -410,7 +410,7 @@ console.log(JSON.stringify({warning:text(warning),warnClass:list.children[0].cla
         settings = {"applies": "Next side event.", "settings_fingerprint": "fp-1", "settings": [
             {"key": "work_side_intake_reply_connectors", "label": "External reply route / Walkie preset (JSON)",
              "value": connectors, "kind": "json", "status": "next_side_event"},
-            {"key": "work_side_intake_max_active", "label": "Max active", "value": 2, "kind": "number"}]}
+            {"key": "work_gate_check_minutes", "label": "Gate interval", "value": 2, "kind": "number"}]}
         board = {"session_id": "claude:fixture", "version": 1, "nodes": [], "phase": "executing"}
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(executable_path=os.environ["CIEL_TEST_BROWSER"], headless=True)
@@ -495,7 +495,7 @@ console.log(JSON.stringify({warning:text(warning),warnClass:list.children[0].cla
                     self.assertEqual(0, page.locator("#toasts .toast", has_text="settings changed; reread").count())
                     page.wait_for_timeout(300)
                     self.assertEqual(2, len(posted), posted)
-                    self.assertEqual("5", page.locator("#setting-work_side_intake_max_active").input_value())
+                    self.assertEqual("5", page.locator("#setting-work_gate_check_minutes").input_value())
                     box = page.locator("#setting-work_side_intake_reply_connectors")
                     self.assertEqual(again, json.loads(box.input_value()))
                     self.assertIn("Unsent edit kept after the settings refreshed.", page.locator(".settings-row.json").inner_text())
@@ -831,7 +831,7 @@ console.log(JSON.stringify({warning:text(warning),warnClass:list.children[0].cla
                                         "source": "web"}]}
         def settings():
             return {"applies": "Next side event.", "settings": [
-                {"key": "work_side_intake_max_active", "label": "Max active", "value": served["max"], "kind": "number"},
+                {"key": "work_gate_check_minutes", "label": "Gate interval", "value": served["max"], "kind": "number"},
                 {"key": "work_side_intake_reply_connectors", "label": "Reply routes", "value": connectors, "kind": "json"}]}
         # A controllable EventSource: the test fires a server event by name.
         fake_events = """
@@ -892,7 +892,7 @@ console.log(JSON.stringify({warning:text(warning),warnClass:list.children[0].cla
                     page.get_by_role("tab", name="Settings").click()
                     box = page.locator("#setting-work_side_intake_reply_connectors")
                     box.wait_for()
-                    self.assertEqual("2", page.locator("#setting-work_side_intake_max_active").input_value())
+                    self.assertEqual("2", page.locator("#setting-work_gate_check_minutes").input_value())
                     draft = json.dumps(connectors + [{"source": "slack:C9", "receiver_id": "walkie-9", "preset": "walkie",
                                                       "server": "walkie"}], indent=2)
                     box.fill(draft)
@@ -901,10 +901,10 @@ console.log(JSON.stringify({warning:text(warning),warnClass:list.children[0].cla
                     page.evaluate("window.__fire('settings.changed')")
                     # The page CSP has no 'unsafe-eval', so poll from Python instead of wait_for_function.
                     for _ in range(50):
-                        if page.locator("#setting-work_side_intake_max_active").input_value() == "5":
+                        if page.locator("#setting-work_gate_check_minutes").input_value() == "5":
                             break
                         page.wait_for_timeout(100)
-                    self.assertEqual("5", page.locator("#setting-work_side_intake_max_active").input_value())
+                    self.assertEqual("5", page.locator("#setting-work_gate_check_minutes").input_value())
                     self.assertEqual(draft, page.locator("#setting-work_side_intake_reply_connectors").input_value())
                     self.assertIn("Unsent edit kept after the settings refreshed.", page.locator("#panel-settings").inner_text())
                     evidence_dir = os.environ.get("CIEL_TEST_EVIDENCE_DIR")

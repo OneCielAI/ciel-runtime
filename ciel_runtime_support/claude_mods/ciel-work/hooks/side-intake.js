@@ -2033,7 +2033,7 @@ export async function pollSide($, identity) {
     const workload = event.workload
     if (!workload || !Number.isInteger(workload.version) || workload.truncated !== false)
       throw new Error('Complete current Work projection unavailable; original retained')
-    const profile = JSON.stringify({mode:'native-fork',priority_policy:settings.priority_policy || 'adaptive'})
+    const profile = JSON.stringify({mode:'native-fork'})
     // One event owns one actor and is terminated at turn.complete below.
     let actor = null
     const conversation = JSON.stringify([identity,event.receipt_id,profile])
@@ -2106,7 +2106,6 @@ export async function pollSide($, identity) {
       ...(ack ? {ack:{conversation_id:ack.conversation_id,message_id:ack.message_id,client_id:ack.client_id,
         rule:T('mod_side_ack_client')}} : {}),
       handoff_context:event.handoff_context || [],
-      priority_policy:settings.priority_policy || 'adaptive',
       // A gate checker round runs on its own instruction (managed prompt
       // gate_idle_event), never the SSE side instruction.
       instruction:gateCheck && typeof settings.gate_instruction === 'string' && settings.gate_instruction.trim()

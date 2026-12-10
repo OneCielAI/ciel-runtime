@@ -75,17 +75,19 @@ class WorkSettingsCliTests(unittest.TestCase):
 
     def test_new_side_flags_use_shared_menu_and_cli_store(self):
         # Legacy values written by older builds stay on disk but are inert.
-        config = {'work_side_intake': {'model': 'API KEYS - SSE', 'context_mode': 'recent', 'context_percent': 30}}
-        for key, value in [('priority_policy', 'adaptive'), ('max_active', '3')]:
-            self.invoke(config, 'set', 'work_side_intake_' + key, value)
-        self.assertEqual(3, config['work_side_intake']['max_active'])
+        config = {'work_side_intake': {'model': 'API KEYS - SSE', 'context_mode': 'recent', 'context_percent': 30,
+                                       'max_active': 2, 'aging_seconds': 60, 'priority_policy': 'adaptive'}}
+        self.invoke(config, 'set', 'work_side_intake_session', 'fresh')
+        self.assertEqual('fresh', config['work_side_intake']['session'])
         result, _ = self.invoke(config)
         rows = {r['key']:r for r in result['settings']}
         # The comparison experiment was removed on 2026-11-10; side context was
-        # retired on 2026-11-11 (every SSE event is a native fork).
-        retired_keys = ('comparison_enabled', 'comparison_model', 'context_mode', 'context_percent')
+        # retired on 2026-11-11 (every SSE event is a native fork); max_active,
+        # aging_seconds and priority_policy on 2026-12-10 (no code read them).
+        retired_keys = ('comparison_enabled', 'comparison_model', 'context_mode', 'context_percent',
+                        'max_active', 'aging_seconds', 'priority_policy')
         self.assertFalse({'work_side_intake_' + key for key in retired_keys} & set(rows))
-        for retired, value in zip(retired_keys, ('on', 'x', 'full', '30')):
+        for retired, value in zip(retired_keys, ('on', 'x', 'full', '30', '3', '17', 'adaptive')):
             with self.assertRaises(ValueError):
                 self.invoke(config, 'set', 'work_side_intake_' + retired, value)
         # The side-fork model returned on 2026-11-14 as its own per-provider
@@ -95,9 +97,9 @@ class WorkSettingsCliTests(unittest.TestCase):
                                                and k not in ('work_side_intake_type', 'work_side_intake_enabled',
                                                              'work_side_intake_model')})
         with self.assertRaises(ValueError):
-            self.invoke(config, 'set', 'work_side_intake_max_active', '0')
-        with self.assertRaises(ValueError):
-            self.invoke(config, 'set', 'work_side_intake_priority_policy', 'unrestricted')
+            self.invoke(config, 'set', 'work_side_intake_session', 'unrestricted')
+        from ciel_runtime_support.side_intake_settings import runtime_settings
+        self.assertFalse({'max_active', 'aging_seconds', 'priority_policy'} & set(runtime_settings(config)))
 
     def test_invalid_setting_does_not_save(self):
         with self.assertRaises(ValueError):

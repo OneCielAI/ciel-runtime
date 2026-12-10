@@ -1,7 +1,6 @@
 """Independent first-screen Work and side-intake selection panels."""
 from .work_live_settings import UNREADABLE, settings
 from .work_parallel_menu import RANGES as _PARALLEL_RANGES
-from .side_intake_settings import LIMITS as _SIDE_LIMITS, PREFIX as _SIDE_PREFIX
 from .recent_menu_text import menu_text
 
 
@@ -10,17 +9,13 @@ BOOLEANS = {'work_mode', 'work_plan_approval_ask', 'work_auto_continue',
             'work_discovery_enabled', 'work_discovery_test_default_override', 'work_side_intake_enabled',
             'work_workflow_enabled', 'work_workflow_main_delegates', 'work_gate_check_enabled'}
 # Numeric settings accept any integer in the shared validator range through
-# Other (Edit). A fixed list alone made valid values such as P1=6 and
-# aging_seconds=17 unreachable from the menu while ctl/REST accepted them.
-# The bounds come from the write authorities (work_parallel_menu.RANGES,
-# side_intake_settings.LIMITS) and only phrase the hint here.
-NUMBER_RANGES = {**_PARALLEL_RANGES, **{_SIDE_PREFIX + name: bounds for name, bounds in _SIDE_LIMITS.items()},
-                 'work_gate_check_minutes': (0, 1440), 'work_worktree_retention_days': (0, 365)}
+# Other (Edit). A fixed list alone made valid values such as P1=6 unreachable
+# from the menu while ctl/REST accepted them. The bounds come from the write
+# authorities (work_parallel_menu.RANGES) and only phrase the hint here.
+NUMBER_RANGES = {**_PARALLEL_RANGES, 'work_gate_check_minutes': (0, 1440), 'work_worktree_retention_days': (0, 365)}
 NUMBER_PRESETS = {
     **{f'work_parallel_p{n}_limit': (1, 2, 3, 4, 5, 8, 10, 16) for n in range(1, 6)},
     'work_parallel_launches_per_minute': (1, 2, 4, 8, 16, 30, 60),
-    'work_side_intake_max_active': (1, 2, 3, 4, 5, 8, 16),
-    'work_side_intake_aging_seconds': (10, 30, 60, 120, 300, 600),
     'work_gate_check_minutes': (0, 1, 2, 5, 10, 15, 30, 60),
     'work_worktree_retention_days': (0, 1, 3, 7, 14, 30, 90),
 }
@@ -130,10 +125,7 @@ DESCRIPTIONS = {
     'work_side_intake_enabled': ('Enable durable side intake for external SSE events.', '외부 SSE 이벤트의 내구성 사이드 접수를 켭니다.', '外部 SSE イベントの永続サイド受付を有効にします。', '为外部 SSE 事件启用持久化侧边接收。'),
     'work_side_intake_type': ('session injects into the main conversation; btw_with_mcp admits the event to the durable side inbox.', 'session은 메인 대화에 주입하고 btw_with_mcp는 이벤트를 내구성 사이드 접수함에 등록합니다.', 'session はメイン会話へ注入し、btw_with_mcp はイベントを永続サイド受信箱へ登録します。', 'session 注入主对话；btw_with_mcp 将事件登记到持久化侧边收件箱。'),
     'work_side_intake_reply_connectors': ('Host-owned source reply routes. Walkie preset: {source, receiver_id, preset:"walkie", server}; source "*" covers every conversation of that receiver; other sources use server/tool/arguments. This route carries the host result reply; the side actor may also send a requested ACK or short answer itself through its Walkie tools.', '호스트가 소유하는 원문 응답 경로입니다. Walkie 프리셋: {source, receiver_id, preset:"walkie", server}; source "*"는 그 수신기의 모든 대화에 적용됩니다; 다른 소스는 server/tool/arguments를 사용합니다. 이 경로는 호스트의 결과 회신입니다. 사이드 액터도 요청받은 ACK나 짧은 답은 Walkie 도구로 직접 보낼 수 있습니다.', 'ホスト所有の返信経路です。Walkie プリセット: {source, receiver_id, preset:"walkie", server}。source "*" はその受信機の全会話に適用。他は server/tool/arguments。この経路はホストの結果返信です。サイドアクターも依頼された ACK や短い返答は Walkie ツールで直接送信できます。', '主机所有的源回复路径。Walkie 预设：{source, receiver_id, preset:"walkie", server}；source "*" 适用于该接收器的所有会话；其他源使用 server/tool/arguments。此路径是主机的结果回复；侧边执行者也可以通过 Walkie 工具直接发送被要求的 ACK 或简短回复。'),
-    'work_side_intake_aging_seconds': ('After this wait, ordinary side mail gains pickup priority to avoid starvation; Work execution priority is unchanged.', '이 시간 대기한 일반 메시지의 접수 처리 순위를 높여 기아를 방지합니다. Work 실행 우선순위 승격은 아닙니다.', 'この時間待機した通常のサイドメールは、枯渇を避けるため受付優先度が上がります。Work の実行優先度は変わりません。', '普通侧边消息等待此时长后会提高接收优先级以避免饥饿；Work 执行优先级不变。'),
-    'work_side_intake_max_active': ('Concurrent side actors only; durable incoming requests are never capped by this value.', '동시 사이드 처리자 수만 제한합니다. 수신 요청의 내구성 등록 개수 제한이 아닙니다.', '同時サイドアクター数だけを制限します。永続化される受信要求数は制限しません。', '仅限制并发侧边处理器数量；不会限制持久化接收的请求数量。'),
     'work_side_intake_session': ("fork inherits main's whole conversation; fresh starts an empty conversation with main's system prompt and MCP tools. Applies from the next side event.", 'fork는 메인 대화 전체를 물려받고, fresh는 메인과 같은 시스템 프롬프트와 MCP 도구로 빈 대화에서 시작합니다. 다음 사이드 이벤트부터 적용됩니다.', 'fork はメインの会話全体を引き継ぎ、fresh はメインと同じシステムプロンプトと MCP ツールで空の会話から始めます。次のサイドイベントから適用されます。', 'fork 继承主会话全部内容；fresh 以与主会话相同的系统提示和 MCP 工具从空会话开始。从下一个侧边事件起生效。'),
-    'work_side_intake_priority_policy': ('adaptive considers P1–P5, urgency and workload; explicit follows stated priority.', 'adaptive는 P1~P5·긴급성·작업량을 함께 판단하며 explicit는 명시된 우선순위를 따릅니다.', 'adaptive は P1～P5、緊急度、作業量を考慮し、explicit は指定された優先度に従います。', 'adaptive 综合考虑 P1–P5、紧迫性和工作量；explicit 遵循明确指定的优先级。'),
     'work_side_intake_instruction': ('The whole instruction every native side fork receives. Empty uses the built-in default; a saved text replaces it, so edit the full text (the web editor opens with it). Each SSE fork inherits the main context, tools and permissions. Keep the JSON answer contract or side events fail; the text never grants execution approval.', '모든 네이티브 사이드 포크가 받는 지침 전문입니다. 비어 있으면 내장 기본값을 쓰고, 저장한 글은 기본값을 통째로 대체하므로 전문을 수정하십시오(웹 편집기는 전문을 띄워 줍니다). 각 SSE 포크는 메인 컨텍스트·도구·권한을 그대로 상속합니다. JSON 답변 규약은 유지해야 하며, 그렇지 않으면 사이드 이벤트가 실패합니다. 이 글은 실행 승인이 되지 않습니다.', '各ネイティブサイドフォークが受け取る指示の全文です。空の場合は内蔵の既定値を使い、保存した文は既定値全体を置き換えるため、全文を編集してください（Web エディタは全文を表示します）。各 SSE フォークはメインのコンテキスト・ツール・権限を継承します。JSON 回答規約は維持してください。維持しないとサイドイベントが失敗します。この文は実行承認にはなりません。', '每个原生侧边分叉收到的完整指令。为空时使用内置默认值；保存的文本会整体替换默认值，因此请编辑全文（网页编辑器会显示全文）。每个 SSE 分叉继承主会话的上下文、工具和权限。必须保留 JSON 回答约定，否则侧边事件会失败。此文本不构成执行批准。'),
     'work_mode': ('Plan and execute queued work in this workspace; disabling keeps existing records.', '이 작업공간의 작업 계획·실행을 관리합니다. 꺼도 기존 기록은 보존합니다.', 'このワークスペースのキュー済み作業を計画・実行します。無効にしても既存記録は保持します。', '规划并执行此工作区中的排队任务；关闭后仍保留现有记录。'),
     'sse_injection_mode': ('session injects normal conversation input. btw_with_mcp uses the durable disk inbox without interrupting the main turn; this is not execution approval.', 'session은 일반 대화 입력으로 주입합니다. btw_with_mcp는 메인 응답을 끊지 않고 내구성 디스크 접수함을 사용합니다. 실행 승인은 아닙니다.', 'session は通常の会話入力として注入します。btw_with_mcp はメインターンを中断せず永続ディスク受信箱を使います。実行承認ではありません。', 'session 作为普通对话输入注入；btw_with_mcp 使用持久化磁盘收件箱且不中断主轮次。这不是执行审批。'),
@@ -247,8 +239,6 @@ def choices(config, key):
         values = ('on', 'off')
     elif key in ('sse_injection_mode', 'work_side_intake_type'):
         values = ('session', 'btw_with_mcp')
-    elif key == 'work_side_intake_priority_policy':
-        values = ('adaptive', 'explicit')
     elif key == 'work_side_intake_session':
         values = ('fork', 'fresh')
     elif key.startswith('work_parallel_model_') or key in ('work_side_intake_model', 'work_main_model'):

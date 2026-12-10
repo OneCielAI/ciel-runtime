@@ -61,7 +61,7 @@ class SideInstructionViewTests(unittest.TestCase):
         self.assertEqual(("markdown", "Be brief.", "Be brief.", "Be brief.", False),
                          (row["editor"], row["value"], row["stored_value"], row["effective_value"], row["using_default"]))
         self.assertEqual(DEFAULT_SIDE_INSTRUCTION, row["default_value"])
-        self.assertNotIn("editor", rows["work_side_intake_max_active"])
+        self.assertNotIn("editor", rows["work_side_intake_session"])
 
     def test_web_console_has_the_editor_dialog_and_a_text_only_renderer(self):
         html = work_web_ui.render_work_web_ui()

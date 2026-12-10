@@ -112,8 +112,6 @@ ciel-runtimectl work status [--session claude:<uuid>] [--json]
 ciel-runtimectl work get work_mode
 ciel-runtimectl work set work_mode on
 ciel-runtimectl work set sse_injection_mode btw_with_mcp
-ciel-runtimectl work set work_side_intake_max_active 2
-ciel-runtimectl work set work_side_intake_priority_policy adaptive
 ciel-runtimectl work set work_side_intake_session fresh
 ciel-runtimectl work mode-health --session claude:<uuid> [--json]
 ```
@@ -339,9 +337,9 @@ SSE 이벤트 하나는 **네이티브 `fork` 하나**로 처리한다. 포크�
 설정 제어, Work 변경, Agent 호출, source로의 직접 ACK·응답·전송을 금지하고 결정 JSON
 하나만 반환하도록 요구한다. 도구 호출은 메인의 호출과 같은 경로(Work 게이트·네이티브
 권한)를 탄다. 결정은 host가 원자적으로 커밋하고 host outbox가 정확히 한 번 source
-reply를 보낸다. 중복 제거, `work_side_intake_max_active`, SSE 사이드 포크의 P1 예약
-슬롯(동시 사이드 포크가 `max_active`에 도달해도 P1 이벤트용으로 1개를 더 허용)은 그대로다.
-Work 병렬 실행 원장에는 P1 예약 슬롯이 없고 P1~P5별 동시 한도만 있다.
+reply를 보낸다. 중복 제거는 그대로다. 사이드 이벤트는 실행 중인 사이드 액터 수와 상관없이
+독립적으로 처리된다(동시 사이드 처리자 수·접수 대기 보정·우선순위 판단 설정은 2026-12-10에
+삭제: 이를 읽는 코드가 없었다). Work 병렬 실행 원장에는 P1 예약 슬롯이 없고 P1~P5별 동시 한도만 있다.
 
 Walkie 이벤트는 포크를 띄우기 전에 host가 정규 thread root를 검증해 읽는다.
 root는 `data.thread_root_id`, `message_context.thread_task.root_id`, 대상 메시지 id 순으로

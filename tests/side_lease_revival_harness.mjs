@@ -38,9 +38,9 @@ const $={
     // working actor; the router re-offers the same event to the same owner.
     stallClaim=false
     sideOwns('actor1').current.lease_until=Date.now()/1000-300
-    return text({claim:{...event,lease_until:Date.now()/1000+120},settings:{max_active:2},handoff_replies:[],main_wakes:[]})
+    return text({claim:{...event,lease_until:Date.now()/1000+120},settings:{},handoff_replies:[],main_wakes:[]})
    }
-   return text({claim:revived?null:events.shift()||null,settings:{max_active:2},handoff_replies:[],main_wakes:[]})
+   return text({claim:revived?null:events.shift()||null,settings:{},handoff_replies:[],main_wakes:[]})
   }
   if(name==='work_side_renew'){
    if(mode==='timedout' && !timedOut){timedOut=true;throw new Error('MCP error -32001: Request timed out')}

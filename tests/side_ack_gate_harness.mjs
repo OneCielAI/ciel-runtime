@@ -62,7 +62,7 @@ function run(label,{guidance=GUIDANCE,work=null,readbackFails=false,expires=fals
      lease_until:Date.now()/1000+120,source_read:{server:'walkie',classification:'thread',conversation_id:CONVERSATION,
       root_id:'40',target_message_id:'41',thread_root_id:'40'},route:{source_kind:'external_event'},
      workload:{version:3,truncated:false,nodes:[],queue_order:[]}}
-    return text({claim,settings:{max_active:2},handoff_replies:[],main_wakes:[]})}
+    return text({claim,settings:{},handoff_replies:[],main_wakes:[]})}
    if(name==='work_side_renew'){
     expired=false
     return text({receipt_id:args._host.receipt_id,generation:args._host.generation,lease_until:Date.now()/1000+120})}

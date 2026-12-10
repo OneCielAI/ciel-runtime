@@ -184,7 +184,7 @@ class Gap2TypedStatus(Isolated):
         self.assertIs(False, rows["work_parallel_paused"]["value"])
         self.assertIs(5, rows["work_parallel_p1_limit"]["value"])
         self.assertIs(4, rows["work_parallel_launches_per_minute"]["value"])
-        self.assertIs(2, rows["work_side_intake_max_active"]["value"])
+        self.assertIs(10, rows["work_gate_check_minutes"]["value"])
         mode = rows["sse_injection_mode"]
         self.assertEqual(("enum", ["session", "btw_with_mcp"]), (mode["kind"], mode["choices"]))
         self.assertTrue(mode["label"])
@@ -221,7 +221,7 @@ class SettingsCompareAndSet(Isolated):
     def setUp(self):
         super().setUp()
         self.path = self.root / "workspace-config.json"
-        self.path.write_text(json.dumps({"work_side_intake": {"max_active": 2}}), encoding="utf-8")
+        self.path.write_text(json.dumps({"work_gate_check": {"minutes": 2}}), encoding="utf-8")
         from ciel_runtime_support import runtime_paths
         lock = patch.object(runtime_paths, "CONFIG_PATH", self.path)
         lock.start()
@@ -244,7 +244,7 @@ class SettingsCompareAndSet(Isolated):
         self.assertNotIn("find open work", first)
         self.assertEqual(first, settings(self.load(), {}, None)["settings_fingerprint"])
         changed = self.load()
-        changed["work_side_intake"]["max_active"] = 3
+        changed["work_gate_check"]["minutes"] = 3
         self.assertNotEqual(first, settings_fingerprint(changed))
 
     def test_stale_fingerprint_is_refused_and_nothing_is_saved(self):
@@ -252,31 +252,31 @@ class SettingsCompareAndSet(Isolated):
         from ciel_runtime_support.work_live_settings import settings_fingerprint
         seen = settings_fingerprint(self.load())
         # Another writer changes a different setting after we read.
-        settings(self.load(), {"key": "work_side_intake_aging_seconds", "value": "17"}, self.write_file, load=self.load)
+        settings(self.load(), {"key": "work_gate_check_enabled", "value": "off"}, self.write_file, load=self.load)
         before = self.path.read_bytes()
         with self.assertRaises(SettingsConflict):
-            settings(self.load(), {"key": "work_side_intake_max_active", "value": "9", FINGERPRINT_FIELD: seen},
+            settings(self.load(), {"key": "work_gate_check_minutes", "value": "9", FINGERPRINT_FIELD: seen},
                      self.write_file, load=self.load)
         self.assertEqual(before, self.path.read_bytes())
         fresh = settings_fingerprint(self.load())
-        settings(self.load(), {"key": "work_side_intake_max_active", "value": "9", FINGERPRINT_FIELD: fresh},
+        settings(self.load(), {"key": "work_gate_check_minutes", "value": "9", FINGERPRINT_FIELD: fresh},
                  self.write_file, load=self.load)
-        self.assertEqual({"max_active": 9, "aging_seconds": 17}, self.load()["work_side_intake"])
+        self.assertEqual({"minutes": 9, "enabled": False}, self.load()["work_gate_check"])
 
     def test_ctl_set_pins_and_reports_settings_conflict(self):
         from ciel_runtime_support.work_live_settings import settings_fingerprint
         seen = settings_fingerprint(self.load())
         self.config = self.load()
-        self.write_file({"work_side_intake": {"max_active": 5}})  # changed elsewhere
+        self.write_file({"work_gate_check": {"minutes": 5}})  # changed elsewhere
         from ciel_runtime_support.work_settings_cli import command
         output = []
-        args = ns("set", "work_side_intake_max_active", "7", expected_settings_fingerprint=seen)
+        args = ns("set", "work_gate_check_minutes", "7", expected_settings_fingerprint=seen)
         with patch("ciel_runtime_support.work_ctl.state_dir", return_value=self.root):
             with self.assertRaises(SystemExit) as stop:
                 command(self.load, self.write_file, output.append)(args)
         self.assertEqual(1, stop.exception.code)
         self.assertEqual("settings_conflict", json.loads(output[-1])["error"])
-        self.assertEqual(5, self.load()["work_side_intake"]["max_active"])
+        self.assertEqual(5, self.load()["work_gate_check"]["minutes"])
 
     def test_two_concurrent_pinned_writes_exactly_one_wins(self):
         import threading
@@ -294,7 +294,7 @@ class SettingsCompareAndSet(Isolated):
             config = self.load()
             barrier.wait()
             try:
-                settings(config, {"key": "work_side_intake_max_active", "value": value,
+                settings(config, {"key": "work_gate_check_minutes", "value": value,
                                   FINGERPRINT_FIELD: seen}, self.write_file, load=self.load)
                 outcomes[value] = "saved"
             except SettingsConflict:
@@ -306,14 +306,14 @@ class SettingsCompareAndSet(Isolated):
             thread.join(30)
         self.assertEqual(["conflict", "saved"], sorted(outcomes.values()))
         winner = next(value for value, outcome in outcomes.items() if outcome == "saved")
-        self.assertEqual(int(winner), self.load()["work_side_intake"]["max_active"])
+        self.assertEqual(int(winner), self.load()["work_gate_check"]["minutes"])
 
     def test_unpinned_write_with_reader_never_overwrites_a_concurrent_other_key(self):
         from ciel_runtime_support.work_live_settings import settings
         stale = self.load()
-        settings(self.load(), {"key": "work_side_intake_aging_seconds", "value": "21"}, self.write_file, load=self.load)
-        settings(stale, {"key": "work_side_intake_max_active", "value": "4"}, self.write_file, load=self.load)
-        self.assertEqual({"max_active": 4, "aging_seconds": 21}, self.load()["work_side_intake"])
+        settings(self.load(), {"key": "work_gate_check_enabled", "value": "off"}, self.write_file, load=self.load)
+        settings(stale, {"key": "work_gate_check_minutes", "value": "4"}, self.write_file, load=self.load)
+        self.assertEqual({"minutes": 4, "enabled": False}, self.load()["work_gate_check"])
 
 
 class Gap6SharedValidator(Isolated):
@@ -389,21 +389,21 @@ class Gap5InjectionMode(Isolated):
     def test_rest_settings_update_with_a_stale_fingerprint_is_a_conflict(self):
         get_settings, update = self.rest()
         seen = get_settings()
-        self.config["work_side_intake"] = {"max_active": 5}     # another writer, after the read
+        self.config["work_side_intake"] = {"session": "fresh"}  # another writer, after the read
         current = get_settings()
         saved = len(self.saved)
         reply = update({"key": "sse_injection_mode", "value": "btw_with_mcp", "expected_settings_fingerprint": seen})
         self.assertEqual((409, "settings_conflict"), (reply["status"], reply["payload"]["error"]), reply)
         self.assertEqual(current, reply["payload"]["settings_fingerprint"])
         self.assertEqual(saved, len(self.saved))                 # nothing written
-        self.assertEqual({"max_active": 5}, self.config["work_side_intake"])
+        self.assertEqual({"session": "fresh"}, self.config["work_side_intake"])
 
     def test_session_writes_the_same_bytes_as_console_off(self):
         # /btw_with_mcp off (work_mcp_tools work_side_settings) writes enabled=False, type=btw_with_mcp.
         from ciel_runtime_support.work_settings_menu import apply
-        self.config = {"work_side_intake": {"enabled": True, "type": "btw_with_mcp", "max_active": 3}}
+        self.config = {"work_side_intake": {"enabled": True, "type": "btw_with_mcp", "session": "fresh"}}
         apply(self.config, "sse_injection_mode", "session", self.save)
-        self.assertEqual({"enabled": False, "type": "btw_with_mcp", "max_active": 3}, self.config["work_side_intake"])
+        self.assertEqual({"enabled": False, "type": "btw_with_mcp", "session": "fresh"}, self.config["work_side_intake"])
         apply(self.config, "work_side_intake_enabled", "on", self.save)
         from ciel_runtime_support.work_setting_values import injection_mode
         self.assertEqual("btw_with_mcp", injection_mode(self.config))
@@ -505,13 +505,13 @@ class Gap4PinnedOrphanRelease(Isolated):
 class Gap8NumericInput(Isolated):
     def test_numeric_settings_offer_other_and_accept_any_valid_integer(self):
         from ciel_runtime_support.work_settings_menu import apply, choices
-        for key in ("work_parallel_p1_limit", "work_side_intake_aging_seconds"):
+        for key in ("work_parallel_p1_limit", "work_gate_check_minutes"):
             self.assertIn("__edit__", choices({}, key)[1], key)
         apply(self.config, "work_parallel_p1_limit", "6", self.save)
-        apply(self.config, "work_side_intake_aging_seconds", "17", self.save)
+        apply(self.config, "work_gate_check_minutes", "17", self.save)
         self.assertEqual(6, self.store.read()["policy"]["priority_limits"]["P1"])
-        self.assertEqual(17, self.config["work_side_intake"]["aging_seconds"])
-        for key, value in (("work_parallel_p1_limit", "17"), ("work_side_intake_aging_seconds", "3601")):
+        self.assertEqual(17, self.config["work_gate_check"]["minutes"])
+        for key, value in (("work_parallel_p1_limit", "17"), ("work_gate_check_minutes", "1441")):
             with self.assertRaises(ValueError):
                 apply(self.config, key, value, self.save)
 

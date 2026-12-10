@@ -16,7 +16,7 @@ const $={
    const index=args.urgent_only ? queue.findIndex(e=>e.source_priority==='P1') : 0
    const claim=index>=0 && queue.length ? queue.splice(index,1)[0] : null
    if(claim) claim.workload={version,truncated:false,active_root:'n1',queue_order:[],nodes:[]}
-   value={claim,settings:{model:'inherit',context_mode:'full',max_active:2},handoff_replies:[]}
+   value={claim,settings:{model:'inherit',context_mode:'full'},handoff_replies:[]}
   }
   if(name==='work_side_resolve'){
    const d=args.decision

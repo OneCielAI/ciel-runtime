@@ -102,14 +102,12 @@ def _checker(row):
     return (row.get('route') or {}).get('source_kind') == 'gate_check'
 
 
-def _claim(state_dir, session_id, owner, *, now=None, lease_seconds=120, aging_seconds=60,
+def _claim(state_dir, session_id, owner, *, now=None, lease_seconds=120,
            model_fingerprint=None, urgent_only=False, workflow_events=False, eligible=None):
     if not isinstance(owner, str) or not owner or len(owner) > 200:
         raise WorkPlanError('side claim owner required')
     if type(lease_seconds) is not int or not 1 <= lease_seconds <= 3600:
         raise WorkPlanError('invalid side lease duration')
-    if type(aging_seconds) is not int or not 1 <= aging_seconds <= 3600:
-        raise WorkPlanError('invalid side aging duration')
     stamp = time.time() if now is None else now
     inbox = SideIntakeInbox(state_dir, session_id)
     cursor_path = inbox.directory / 'decision-cursor.json'

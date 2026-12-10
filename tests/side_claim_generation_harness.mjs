@@ -23,7 +23,7 @@ const $={
   clock:{after:()=>({cancel(){}})},
   mcp:{connect:async()=>({}),call:async(server,name,args)=>{
     calls.push({server,name,args})
-    if(name==='work_side_claim') return json({claim:event,settings:{max_active:2,priority_policy:'adaptive'},handoff_replies:[],main_wakes:[]})
+    if(name==='work_side_claim') return json({claim:event,settings:{},handoff_replies:[],main_wakes:[]})
     if(name==='work_side_fail') return json({receipt:{receipt_id:event.receipt_id,stage:'pending',failure:{category:args.category,reason:args.reason,recoverable:true}}})
     return json({})
   }}

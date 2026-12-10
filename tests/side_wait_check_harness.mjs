@@ -43,7 +43,7 @@ function run(label,{message='162796',root='162095'}={}){
      lease_until:Date.now()/1000+120,source_read:{server:'walkie',classification:'thread',conversation_id:CONVERSATION,
       root_id:root,target_message_id:message,thread_root_id:root},route:{source_kind:'external_event'},
      workload:{version:12552,truncated:false,nodes:structuredClone(NODES),queue_order:[]}}
-    return text({claim,settings:{max_active:2},handoff_replies:[],main_wakes:[]})}
+    return text({claim,settings:{},handoff_replies:[],main_wakes:[]})}
    if(name==='work_side_understanding'&&args.state==='prepare')
     return text({state:'submitting',attempt_id:'u1',server:'walkie',tool:'walkie_send_message',arguments:{text:args.understanding}})
    if(name==='work_side_understanding') return text({receipt:{receipt_id:'e'.repeat(64),stage:'received'}})

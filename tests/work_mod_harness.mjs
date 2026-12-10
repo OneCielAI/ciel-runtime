@@ -238,8 +238,8 @@ const scenarios = {
     return { whileInFlight, ticksWhileInFlight, afterThrottle, afterSignal: statusCalls }
   },
   async 'side-pump-drains-burst-into-free-slots'() {
-    // Three events wait. One tick must start all that fit (max_active 2 plus
-    // the P1 reserve) instead of one event per 2 s tick.
+    // Three events wait. One tick must start every event it can claim instead of
+    // one event per 2 s tick.
     const queue = ['e1', 'e2', 'e3', 'e4'].map(id => id.padEnd(64, '0'))
     const claims = []
     const spawned = []
@@ -252,7 +252,7 @@ const scenarios = {
         const id = queue.shift()
         return text(id ? { claim: { receipt_id: id, generation: ('4' + id.slice(1, 2)).repeat(16), text: 'event ' + id.slice(0, 2), route: {},
           lease_until: Date.now() / 1000 + 600, workload: { version: 5, truncated: false, nodes: [], queue_order: [] } },
-          settings: { max_active: 2 } } : { claim: null, settings: { max_active: 2 } })
+          settings: {} } : { claim: null, settings: {} })
       }
       return text({})
     })
@@ -621,10 +621,10 @@ const scenarios = {
       if (tool === 'work_side_status') return text({ enabled: true, side_inbox_receipts: [] })
       if (tool === 'work_parallel_status') { parallelReads++; return text({ version: 1, policy: { enabled: true, paused: false }, leases: {} }) }
       if (tool === 'work_side_claim') {
-        if (claimed) return text({ claim: null, settings: { max_active: 1 } })
+        if (claimed) return text({ claim: null, settings: {} })
         claimed = true
         return text({ claim: { receipt_id: id, generation: '10000000000000000000000000000007', text: 'event', route: {}, lease_until: Date.now() / 1000 + 600,
-          workload: { version: 5, truncated: false, nodes: [], queue_order: [] } }, settings: { max_active: 1 } })
+          workload: { version: 5, truncated: false, nodes: [], queue_order: [] } }, settings: {} })
       }
       return text({})
     })
@@ -667,12 +667,12 @@ const scenarios = {
       if (tool === 'work_status') return text({ ...snapshot(), side_intake_enabled:true })
       if (tool === 'work_side_status') return text({ enabled:true, side_inbox_receipts:[] })
       if (tool === 'work_side_claim') {
-        if (claimed) return text({ claim:null, settings:{ max_active:1 } })
+        if (claimed) return text({ claim:null, settings:{} })
         claimed = true
         return text({ claim:{ receipt_id:id, generation:'10000000000000000000000000000009', text:'{"type":"com.ciel.walkie.support.message"}',
           route:{ source_kind:'external_event' }, lease_until:Date.now() / 1000 + 600,
           source_read:{ server:'walkie', classification:'thread', conversation_id:'34886995-4a66-4527-a618-814e9cb0a5bf', root_id:'1', target_message_id:'1' },
-          workload:{ version:5, truncated:false, nodes:[], queue_order:[] } }, settings:{ max_active:1 } })
+          workload:{ version:5, truncated:false, nodes:[], queue_order:[] } }, settings:{} })
       }
       if (tool === 'work_side_ack' && args.state === 'prepare')
         return text({ state:'submitting', receipt_id:id, attempt_id:'ack-attempt', server:'walkie', tool:'walkie_send_message',
@@ -730,12 +730,12 @@ const scenarios = {
       let claimed = false
       const { $ } = host(async (tool, args) => {
         if (tool === 'work_side_claim') {
-          if (claimed) return text({ claim:null, settings:{ max_active:1 } })
+          if (claimed) return text({ claim:null, settings:{} })
           claimed = true
           return text({ claim:{ receipt_id:id, generation:'1000000000000000000000000000000'+(parent ? 'a' : 'b'), text:'event',
             route:role === 'gate_check' ? { source_kind:'gate_check', round_id:'fixture-round' } : {},
             lease_until:Date.now() / 1000 + 600, use_parent_model:parent,
-            workload:{ version:5, truncated:false, nodes:[], queue_order:[] } }, settings:{ max_active:1 } })
+            workload:{ version:5, truncated:false, nodes:[], queue_order:[] } }, settings:{} })
         }
         if (tool === 'work_side_ack') return text({ state:'not_applicable' })
         return text({})
@@ -759,10 +759,10 @@ const scenarios = {
         return text({version:1,policy:{enabled:policy==='on',paused:false},leases:{}})
       }
       if(tool==='work_side_claim'){
-        if(claimed) return text({claim:null,settings:{max_active:1}})
+        if(claimed) return text({claim:null,settings:{}})
         claimed=true
         return text({claim:{receipt_id:id,generation:'10000000000000000000000000000008',text:'event',route:{},lease_until:Date.now()/1000+600,
-          workload:{version:5,truncated:false,nodes:[],queue_order:[]}},settings:{max_active:1}})
+          workload:{version:5,truncated:false,nodes:[],queue_order:[]}},settings:{}})
       }
       return text({})
     })
@@ -806,10 +806,10 @@ const scenarios = {
       if(tool==='work_side_status') return text({ enabled:true, side_inbox_receipts:[] })
       if(tool==='work_parallel_status') return text({version:1,policy:{enabled:true,paused:false},leases:{}})
       if(tool==='work_side_claim'){
-        if(claimed) return text({claim:null,settings:{max_active:1}})
+        if(claimed) return text({claim:null,settings:{}})
         claimed=true
         return text({claim:{receipt_id:id,generation:'10000000000000000000000000000011',text:'event',route:{},lease_until:Date.now()/1000+600,
-          workload:{version:5,truncated:false,nodes:[],queue_order:[]}},settings:{max_active:1}})
+          workload:{version:5,truncated:false,nodes:[],queue_order:[]}},settings:{}})
       }
       if(tool==='work_side_fail') { (state.failed ||= []).push(args); return text({}) }
       return text({})

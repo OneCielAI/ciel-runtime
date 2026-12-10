@@ -283,17 +283,12 @@ def settings(config, args, save, *, load=None):
                   for k in ('work_workflow_actions', 'work_workflow_prompts')]
     from .side_intake_settings import DEFAULT_SIDE_INSTRUCTION, instruction_view, values
     instruction = instruction_view(config)
-    side_enums = {
-        'work_side_intake_priority_policy': ['adaptive', 'explicit'],
-        'work_side_intake_session': ['fork', 'fresh'],
-    }
-    side_numbers = {'work_side_intake_max_active', 'work_side_intake_aging_seconds'}
+    side_enums = {'work_side_intake_session': ['fork', 'fresh']}
     # Side events run as native forks of main (context, tools, permissions);
     # their model is work_side_intake_model above, applied by ciel-work-gate.
     projected += [{'key': k, 'label': menu_text(k, language), 'value': v,
                    'kind': 'enum' if k in side_enums
-                       else 'number' if k in side_numbers else 'json' if k == 'work_side_intake_reply_connectors'
-                       else 'text',
+                       else 'json' if k == 'work_side_intake_reply_connectors' else 'text',
                    **({'choices': side_enums[k]} if k in side_enums else {}),
                    'status': 'next_side_event',
                    **({'editor': 'markdown', 'stored_value': instruction['stored'],

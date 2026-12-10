@@ -53,7 +53,7 @@ for (const [name,scenario] of Object.entries(scenarios)) {
    if(tool==='work_side_claim'){const claim=claimed?null:{receipt_id:'e'.repeat(64),generation:'10000000000000000000000000000001',
     text:scenario.text,event_key:name,lease_until:Date.now()/1000+120,source_read:scenario.spec,source_context:scenario.source_context,
     source_truncated:scenario.source_truncated===true,route:{},workload:{version:1,truncated:false,nodes:[],queue_order:[]}};
-    claimed=true;return result({claim,settings:{max_active:2},handoff_replies:[],main_wakes:[]})}
+    claimed=true;return result({claim,settings:{},handoff_replies:[],main_wakes:[]})}
    if(tool==='work_side_fail')return result({receipt:{receipt_id:args._host.receipt_id}})
    return result({})}},tool:{call:async()=>({})},agent:{list:async()=>[],spawn:async a=>{spawns.push(a);return {agentId:'actor'}}},
   env:{get:async()=>'x'.repeat(40)},ui:{invalidate:()=>{},log:()=>{}},clock:{after:()=>({cancel(){}})}}

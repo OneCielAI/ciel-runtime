@@ -27,7 +27,7 @@ function run(label,{refuseAt=null,decisionFields=null}={}){
       root_id:'40',target_message_id:'41',thread_root_id:'40'},route:{source_kind:'external_event'},
      workload:{version:3,truncated:false,nodes:[],queue_order:[]},
      ...(decisionFields ? {decision_fields:decisionFields} : {})}
-    return text({claim,settings:{max_active:2},handoff_replies:[],main_wakes:[]})}
+    return text({claim,settings:{},handoff_replies:[],main_wakes:[]})}
    if(name==='work_side_understanding'&&args.state==='prepare'){
     // The router validates the decision before it saves anything or sends.
     if(refuseAt==='prepare'&&args.decision.kind==='status'&&args.decision.action==='create')

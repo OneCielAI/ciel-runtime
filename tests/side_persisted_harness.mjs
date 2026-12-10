@@ -67,7 +67,7 @@ function makeHost(name,scenario,rec){
      source_read:{server:'walkie',classification:'thread',conversation_id:C,root_id:'40',target_message_id:'45'},
      source_context:'thread',route:{},workload:{version:1,truncated:false,nodes:[],queue_order:[]}}
     rec.claimed=true
-    return text(JSON.stringify({claim,settings:{max_active:2},handoff_replies:[],main_wakes:[]}))}
+    return text(JSON.stringify({claim,settings:{},handoff_replies:[],main_wakes:[]}))}
    if(tool==='work_side_fail') return text(JSON.stringify({receipt:{receipt_id:'e'.repeat(64),stage:'received'}}))
    return text('{}')}},
   tool:{call:async()=>({})},
