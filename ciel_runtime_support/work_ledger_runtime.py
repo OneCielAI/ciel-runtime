@@ -1,7 +1,6 @@
 """Router lifecycle and CLI entry points for Work ledger storage."""
 import json
 import sys
-from pathlib import Path
 
 from .work_ledger_location import device_dir, ledger_path, split_from_device
 from .work_parallel import WorkParallelStore
