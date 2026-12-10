@@ -111,6 +111,7 @@ ciel-runtimectl work list --json
 ciel-runtimectl work status [--session claude:<uuid>] [--json]
 ciel-runtimectl work get work_mode
 ciel-runtimectl work set work_mode on
+ciel-runtimectl work set claude_dangerous_rm_auto_allow on   # 기본값 on; off면 Claude Code의 위험한 삭제 확인이 다시 뜬다
 ciel-runtimectl work set sse_injection_mode btw_with_mcp
 ciel-runtimectl work set work_side_intake_session fresh
 ciel-runtimectl work mode-health --session claude:<uuid> [--json]

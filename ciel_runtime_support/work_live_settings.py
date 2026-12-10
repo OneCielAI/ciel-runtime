@@ -34,7 +34,8 @@ def known_keys():
     from .work_gate_check import ENABLED_KEY as GATE_ENABLED, KEY as GATE_KEY, RUN_KEY as GATE_RUN
     from .work_worktree_retention import KEY as WORKTREE_RETENTION_KEY
     from .work_workflow import KEYS as WORKFLOW_KEYS, MENU_KEYS as WORKFLOW_MENU_KEYS
-    return (*BASIC, INJECTION_KEY, *CLAUDE_KEYS, *KEYS, *MODEL_KEYS, DISCOVERY_FILE_KEY, *SIDE_KEYS, GATE_KEY, GATE_ENABLED, GATE_RUN, IDLE_REMINDER_KEY, WORKTREE_RETENTION_KEY,
+    from .dangerous_rm_auto_allow import CONFIG_KEY as REMOVAL_KEY
+    return (*BASIC, INJECTION_KEY, *CLAUDE_KEYS, REMOVAL_KEY, *KEYS, *MODEL_KEYS, DISCOVERY_FILE_KEY, *SIDE_KEYS, GATE_KEY, GATE_ENABLED, GATE_RUN, IDLE_REMINDER_KEY, WORKTREE_RETENTION_KEY,
             *(PREFIX + name for name in FIELDS), *WORKFLOW_KEYS, *WORKFLOW_MENU_KEYS)
 
 
@@ -116,6 +117,13 @@ def _set(config, key, value, save):
             save(config)
         elif key in KEYS:
             apply(config, key, value, save)
+        elif key == 'claude_dangerous_rm_auto_allow':
+            from .dangerous_rm_auto_allow import set_value as set_removal
+            try:
+                set_removal(config, value)
+            except ValueError as error:
+                raise WorkPlanError(str(error)) from None
+            save(config)
         elif key.startswith('claude_'):
             from .claude_user_settings import set_value as set_claude_value
             set_claude_value(key, 'on' if switch(value, reset=False) else 'off')
@@ -242,6 +250,11 @@ def settings(config, args, save, *, load=None):
     projected += [{'key': key, 'label': label, 'value': claude[key], 'kind': 'boolean',
                    'status': 'unreadable' if claude[key] is None else 'next_claude_session'}
                   for key, label in zip((LEFT_ARROW, BACKGROUND), claude_labels)]
+    # Claude Code's dangerous-removal prompt (dangerous_rm_auto_allow): on by
+    # default, applied by the launcher at the next Claude launch.
+    from .dangerous_rm_auto_allow import CONFIG_KEY as REMOVAL_KEY, enabled as removal_enabled
+    projected.append({'key': REMOVAL_KEY, 'label': menu_text(REMOVAL_KEY, language), 'value': removal_enabled(config),
+                      'kind': 'boolean', 'status': 'next_claude_session'})
     projected += [{'key': k, 'label': menu_text(k, language), 'value': entry['value'],
                    'kind': PARALLEL_KINDS.get(k, 'text'),
                    **({'status': entry['status']} if entry.get('status') else {})}

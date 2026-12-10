@@ -76,8 +76,14 @@ class RemovalWaiverLaunchTests(unittest.TestCase):
         self.assertEqual("1", environment.get(option.WAIVER_ENV_NAME))
         self.assertTrue(install.call_args.kwargs.get("without_permission_request"))
 
-    def test_option_off_strips_both_switches_and_keeps_the_hook(self):
+    def test_an_unset_option_is_on(self):
+        # User 2026-12-10: on by default; unattended hosts stop on the prompt.
         install, environment = self.launch({})
+        self.assertEqual("1", environment.get(option.WAIVER_ENV_NAME))
+        self.assertTrue(install.call_args.kwargs.get("without_permission_request"))
+
+    def test_option_off_strips_both_switches_and_keeps_the_hook(self):
+        install, environment = self.launch({option.CONFIG_KEY: False})
         self.assertNotIn(option.ENV_NAME, environment)
         self.assertNotIn(option.WAIVER_ENV_NAME, environment)
         self.assertFalse(install.call_args.kwargs.get("without_permission_request"))
