@@ -2,3 +2,4 @@
 
 - [Work](work/index.md)
 - [Diagnostics](diagnostics/index.md)
+- [Router](router/index.md)

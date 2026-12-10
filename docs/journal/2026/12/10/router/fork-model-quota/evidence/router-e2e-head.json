@@ -1,0 +1,45 @@
+{
+ "router_port": 51240,
+ "gateway_port": 51239,
+ "health_status": 200,
+ "turns": [
+  {
+   "label": "1 fork model, first notice",
+   "request_model": "ciel-runtime-cielairouter-_walkie_p4-5",
+   "status": 200,
+   "client_text": "\n⚠ Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 76h11m15s.\n",
+   "gateway_saw": [
+    "_Walkie_P4-5"
+   ],
+   "seconds": 0.1
+  },
+  {
+   "label": "2 fork model, recorded",
+   "request_model": "ciel-runtime-cielairouter-_walkie_p4-5",
+   "status": 200,
+   "client_text": "\n⚠ Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 76h11m15s.\n",
+   "gateway_saw": [
+    "_Walkie_P4-5"
+   ],
+   "seconds": 0.04
+  },
+  {
+   "label": "3 configured model",
+   "request_model": "ciel-runtime-cielairouter-_walkie_p1-sama",
+   "status": 200,
+   "client_text": "Fallback answer from the configured model.",
+   "gateway_saw": [
+    "_Walkie_P1-SAMA"
+   ],
+   "seconds": 0.03
+  }
+ ],
+ "router_log": [
+  "2026-12-10T15:30:38 [DEBUG] POST /v1/messages provider=cielairouter model=ciel-runtime-cielairouter-_walkie_p4-5 tools=0 msgs=1",
+  "2026-12-10T15:30:38 [INFO] access \"POST /v1/messages HTTP/1.1\" 200 -",
+  "2026-12-10T15:30:38 [DEBUG] POST /v1/messages provider=cielairouter model=ciel-runtime-cielairouter-_walkie_p4-5 tools=0 msgs=1",
+  "2026-12-10T15:30:38 [INFO] access \"POST /v1/messages HTTP/1.1\" 200 -",
+  "2026-12-10T15:30:38 [DEBUG] POST /v1/messages provider=cielairouter model=ciel-runtime-cielairouter-_walkie_p1-sama tools=0 msgs=1",
+  "2026-12-10T15:30:38 [INFO] access \"POST /v1/messages HTTP/1.1\" 200 -"
+ ]
+}

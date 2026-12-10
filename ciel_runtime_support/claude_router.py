@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from .agent_router import COMMON_RUNTIME_ROUTER_CAPABILITIES, RouterCapability
+from . import fork_model_quota
 from .provider_failover import FailoverRequested, failover_service, maybe_fail_over
 from .oauth_routing import anthropic_request_run, open_with_oauth
 from .protocols.openai_responses import strip_openai_responses_reasoning_envelopes
@@ -404,15 +405,27 @@ def handle_claude_messages_post(
             final_config = {**config, "gateway_retries": 0} if committed else config
             scope = request_scope(final_config, provider, inherit_arrival=False) if committed else nullcontext()
             with scope:
-                upstream_response = open_provider_request_with_key_retry(
-                    url,
-                    upstream_body,
-                    attempt_headers,
-                    provider_request_timeout_seconds(final_config),
-                    provider,
-                    final_config,
-                    upstream_model,
-                    stream=bool(body.get("stream", stream_enabled)),
+                # A model whose account reports its quota used up is replaced by
+                # the configured model until the reset (fork_model_quota).
+                upstream_response = fork_model_quota.screened_open(
+                    lambda request_body, request_model: open_provider_request_with_key_retry(
+                        url,
+                        request_body,
+                        attempt_headers,
+                        provider_request_timeout_seconds(final_config),
+                        provider,
+                        final_config,
+                        request_model,
+                        stream=bool(body.get("stream", stream_enabled)),
+                    ),
+                    provider, upstream_body, upstream_model,
+                    fallback=(
+                        resolve_requested_model(provider, final_config, None)
+                        if provider == fork_model_quota.PROVIDER else ""
+                    ),
+                    stream=bool(body.get("stream", stream_enabled)), log=router_log,
+                    # Same client request (arrival time kept), new retry operation.
+                    fallback_scope=lambda: request_scope(final_config, provider),
                 )
         except Exception:
             # A disconnected client wins over upstream error classification.
