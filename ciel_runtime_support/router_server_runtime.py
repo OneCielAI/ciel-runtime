@@ -70,6 +70,9 @@ class RouterServerEffects:
     # Starts the process's fatal-fault record beside the pid file and returns
     # the previous run's fault in one line (fault_log.enable); off by default.
     enable_fault_log: Callable[[Path], str] = lambda _path: ""
+    # Writes every thread's stack to that record while the router stops
+    # answering (router_stall_watch); returns its stop. Off by default.
+    start_stall_watch: Callable[[], Callable[[], None]] = lambda: (lambda: None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,10 +122,12 @@ class RouterServerRuntime:
         pid = str(self.state.current_pid())
         self.config.pid_path.write_text(pid)
         self.effects.chmod(self.config.pid_path, 0o600)
+        stop_stall_watch = self.effects.start_stall_watch()
         try:
             self.effects.start_services()
             server.serve_forever()
         finally:
+            stop_stall_watch()
             self.effects.stop_services()
             try:
                 self.config.pid_path.unlink()

@@ -45,12 +45,15 @@ def previous_fault(path: Path) -> str:
     header_end = text.find("\n", start + 1) if start >= 0 else -1
     body = text[header_end + 1:] if header_end >= 0 else text
     header = text[start + 1:header_end] if start >= 0 and header_end >= 0 else ""
-    fault = next((line.strip() for line in body.splitlines() if line.strip().startswith(_FAULT_MARKERS)), "")
-    if not fault:
-        return ""
     lines = body.splitlines()
+    at = next((index for index, line in enumerate(lines) if line.strip().startswith(_FAULT_MARKERS)), None)
+    if at is None:
+        return ""
+    fault = lines[at].strip()
     frames: list[str] = []
-    for index, line in enumerate(lines):
+    # The fault's own stacks follow its marker; a stall dump earlier in the run
+    # (router_stall_watch) has a "Current thread" section of its own.
+    for index, line in enumerate(lines[at:], start=at):
         if line.startswith("Current thread"):
             for row in lines[index + 1:]:
                 if not row.strip().startswith("File "):
@@ -82,4 +85,10 @@ def enable(path: Path, label: str) -> str:
         return ""
 
 
-__all__ = ["FILE_NAME", "enable", "previous_fault"]
+def record_handle() -> Any:
+    """The open fault record of this process (router_stall_watch writes to it), or None."""
+
+    return _handle
+
+
+__all__ = ["FILE_NAME", "enable", "previous_fault", "record_handle"]
