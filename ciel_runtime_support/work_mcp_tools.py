@@ -117,7 +117,7 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
              "operation": {"type": "string", "enum": ["poll", "status", "instruction-page", "instructions", "page",
                                                       "report", "finish", "report-page"]},
              "idle": {"type": "boolean"}, "activity_epoch": {"type": "string"}, "fork_epoch": {"type": "string"},
-             "host_start": {"type": "boolean"}, "resume": {"type": "boolean"},
+             "host_start": {"type": "boolean"},
              "forks": {"type": ["array", "null"], "items": {"type": "object"}},
              "epoch": {"type": "integer", "minimum": 0}, "text": {"type": "string"},
              "expected_version": {"type": "integer"}, "round_id": {"type": "string"},
@@ -689,8 +689,7 @@ def dispatch_work_tool(
                                     fork_epoch=args['fork_epoch'], main_idle=args.get('idle') is True,
                                     forks=forks, idle_minutes=interval,
                                     enabled=gate_enabled(config) and interval > 0,
-                                    host_start=args.get('host_start') is True,
-                                    resume=args.get('resume') is True)
+                                    host_start=args.get('host_start') is True)
                 answer['interval_minutes'] = interval
                 if answer['state'] == 'ready':
                     answer = queue_round(state_dir, identity, cycle, answer)

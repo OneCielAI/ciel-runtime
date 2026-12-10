@@ -561,7 +561,9 @@ test('gate checker observes at a turn end and submits no prompt of its own', asy
   await clock.advance(360000)
   expect(prompts).toHaveLength(0)
 })
-test('gate checker: no turn end, no check; a turn end arms one deferred check at due_in', async ($, on) => {
+// User 2026-12-10 (Celly): a restarted CLI whose items are all waiting or blocked,
+// with main and the forks idle, gets the checker without a person turn.
+test('gate checker: a session start arms one deferred check, off the start phase', async ($, on) => {
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
   const clock = mock.clock(on)
   s.agents = []
@@ -569,54 +571,26 @@ test('gate checker: no turn end, no check; a turn end arms one deferred check at
     ? {state:'not_idle_long_enough',due_in:600,interval_minutes:10} : {state:'main_active'}
   const idlePolls = () => s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll' && e.args.idle)
   await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
-  // Session start and thirty idle minutes are no trigger (user 2026-12-09).
-  await clock.advance(30 * 60000)
-  expect(s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll').length).toBe(0)
-  await $.turn.start({turnId:'t',text:'work'})
   await clock.settle()
-  expect(s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.idle === false).length).toBe(1)
-  await $.turn.complete({...TURN_DONE,turnId:'t'})
-  await clock.settle()
+  expect(idlePolls().length).toBe(0)
+  await clock.advance(15000)
   expect(idlePolls().length).toBe(1)
   expect(idlePolls()[0].args.forks).toEqual([])
   await clock.advance(599000)
   expect(idlePolls().length).toBe(1)
   await clock.advance(2000)
   expect(idlePolls().length).toBe(2)
-})
-// Ganti 2026-12-09: after a restart the host's epochs count from zero and the
-// cycle main gave instructions for stopped until a person's turn ended.
-const GATE_RESUME_STATUS = { ...HOST_REPLIES.work_parallel_status, capabilities:['gate_checker','gate_resume'] }
-test('gate checker: a session start continues a cycle main gave instructions for', async ($, on) => {
-  const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
-  const clock = mock.clock(on)
-  const appends = []
-  on('session.append', (_,e,next) => { appends.push(e.message.content[0].text); return next(e) })
-  s.agents = []
-  s.parallelStatus = () => GATE_RESUME_STATUS
-  let idle = 0
-  s.gateReply = args => {
-    if (args.operation === 'status') return {instructions:{epoch:0,text:'Check CI'},instruction_epoch:0,version:4}
-    if (args.operation !== 'poll' || !args.idle) return {state:'main_active'}
-    return ++idle === 1 ? {state:'not_idle_long_enough',due_in:600,interval_minutes:10}
-      : {state:'ready',queued:true,round_id:'r1',receipt_id:'1'.repeat(64),total:1,instruction_epoch:0,interval_minutes:10}
-  }
-  const idlePolls = () => s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll' && e.args.idle)
-  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  // A turn end re-arms at once.
+  await $.turn.start({turnId:'t',text:'work'})
   await clock.settle()
-  expect(idlePolls().length).toBe(1)
-  // This process's first poll: its epochs count from zero again.
-  expect([idlePolls()[0].args.host_start, idlePolls()[0].args.resume]).toEqual([true, true])
-  expect([idlePolls()[0].args.activity_epoch, idlePolls()[0].args.fork_epoch]).toEqual(['1', '0'])
-  await clock.advance(599000)
-  expect(idlePolls().length).toBe(1)
-  await clock.advance(2000)
-  expect(idlePolls().length).toBe(2)
-  expect([idlePolls()[1].args.host_start, idlePolls()[1].args.resume]).toEqual([undefined, true])
-  expect(s.hostCalls.some(e => e.tool === 'work_side_claim')).toBe(true)
-  expect(appends).toEqual([])
+  expect(s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.idle === false).length).toBe(1)
+  await $.turn.complete({...TURN_DONE,turnId:'t'})
+  await clock.settle()
+  expect(idlePolls().length).toBe(3)
 })
-test('gate checker: without stored instructions a session start reads status only and never asks main', async ($, on) => {
+// Ganti 2026-12-09: after a restart the host's epochs count from zero.
+const GATE_RESUME_STATUS = { ...HOST_REPLIES.work_parallel_status, capabilities:['gate_checker','gate_resume'] }
+test('gate checker: after a restart main is asked for instructions with no person turn', async ($, on) => {
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
   const clock = mock.clock(on)
   const appends = []
@@ -624,59 +598,60 @@ test('gate checker: without stored instructions a session start reads status onl
   s.agents = []
   s.parallelStatus = () => GATE_RESUME_STATUS
   s.textReply = {texts:{gate_idle_instructions:'Read every instruction inventory page.'},fingerprint:'unified'}
-  s.gateReply = args => args.operation === 'status' ? {instruction_epoch:0,version:1}
-    : args.operation !== 'poll' || !args.idle ? {state:'main_active'}
-    : {state:'instructions_required',instruction_epoch:0,total:1,version:1,interval_minutes:10}
+  let idle = 0
+  s.gateReply = args => {
+    if (args.operation !== 'poll' || !args.idle) return {state:'main_active'}
+    return ++idle === 1 ? {state:'not_idle_long_enough',due_in:600,interval_minutes:10}
+      : {state:'instructions_required',instruction_epoch:0,total:1,version:2,interval_minutes:10}
+  }
   const polls = () => s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll')
-  const idlePolls = () => polls().filter(e => e.args.idle)
   await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
-  await clock.settle()
-  expect(s.hostCalls.some(e => e.tool === 'work_side_gate_check' && e.args.operation === 'status')).toBe(true)
-  await clock.advance(30 * 60000)
-  expect(polls().length).toBe(0)
-  expect(appends).toEqual([])
-  // Main's turn end is the trigger: it asks main; this process's first poll said host_start once.
-  await $.turn.start({turnId:'t',text:'work'})
-  await $.turn.complete({...TURN_DONE,turnId:'t'})
-  await clock.settle()
-  expect(idlePolls().length).toBe(1)
-  expect(idlePolls()[0].args.resume).toBeUndefined()
+  await clock.advance(15000)
+  expect(polls().length).toBe(1)
+  // This process's first poll: its epochs count from zero again.
+  expect([polls()[0].args.host_start, polls()[0].args.activity_epoch, polls()[0].args.fork_epoch]).toEqual([true, '1', '0'])
+  expect('resume' in polls()[0].args).toBe(false)
+  await clock.advance(601000)
+  expect(polls().length).toBe(2)
+  expect(polls()[1].args.host_start).toBeUndefined()
   expect(appends.filter(text => text.includes('Read every instruction inventory page.')).length).toBe(1)
-  expect(polls().filter(e => e.args.host_start).length).toBe(1)
-  expect(polls()[0].args.host_start).toBe(true)
 })
-test('gate checker: a resume check the router answers without instructions stops and asks nothing', async ($, on) => {
+test('gate checker: the start arm keeps a check a resumed main turn already armed', async ($, on) => {
+  // Celly 2026-12-10 04:55Z: a plugin wake turn ended before the start phase
+  // finished; the start phase's arm must not replace that check.
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
   const clock = mock.clock(on)
-  const appends = []
-  on('session.append', (_,e,next) => { appends.push(e.message.content[0].text); return next(e) })
   s.agents = []
   s.parallelStatus = () => GATE_RESUME_STATUS
-  s.gateReply = args => args.operation === 'status' ? {instructions:{epoch:0,text:'Check CI'},instruction_epoch:0,version:4}
-    : args.operation === 'poll' && args.idle ? {state:'resume_without_instructions',instruction_epoch:1,interval_minutes:10}
-    : {state:'main_active'}
+  let release = null
+  const slowTexts = new Promise(resolve => { release = resolve })
+  s.gateReply = args => args.operation === 'poll' && args.idle
+    ? {state:'not_idle_long_enough',due_in:600,interval_minutes:10} : {state:'main_active'}
   const idlePolls = () => s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll' && e.args.idle)
   await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  await $.turn.start({turnId:'wake',text:'plugin wake'})
+  await $.turn.complete({...TURN_DONE,turnId:'wake'})
   await clock.settle()
-  expect(idlePolls().length).toBe(1)
-  await clock.advance(30 * 60000)
-  expect(idlePolls().length).toBe(1)
-  expect(appends).toEqual([])
+  const armed = idlePolls().length
+  expect(armed).toBeGreaterThanOrEqual(1)
+  release()
+  await slowTexts
+  await clock.advance(15000)
+  // No extra observation from the start phase while the turn end's check is armed.
+  expect(idlePolls().length).toBe(armed)
+  await clock.advance(586000)
+  expect(idlePolls().length).toBe(armed + 1)
 })
-test('gate checker: a router without gate_resume gets no session start check, host_start or resume', async ($, on) => {
+test('gate checker: a router without gate_resume gets the start check but no host_start', async ($, on) => {
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
   const clock = mock.clock(on)
   s.agents = []
   s.gateReply = args => args.operation === 'poll' && args.idle
     ? {state:'not_idle_long_enough',due_in:600,interval_minutes:10} : {state:'main_active'}
   await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
-  await clock.advance(30 * 60000)
-  expect(s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll').length).toBe(0)
-  await $.turn.start({turnId:'t',text:'work'})
-  await $.turn.complete({...TURN_DONE,turnId:'t'})
-  await clock.settle()
+  await clock.advance(15000)
   const polls = s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll')
-  expect(polls.length).toBe(2)
+  expect(polls.length).toBe(1)
   expect(polls.some(e => 'host_start' in e.args || 'resume' in e.args)).toBe(false)
 })
 test('gate checker: a queued round starts the side pump and the next check waits one interval', async ($, on) => {
@@ -783,7 +758,9 @@ test('gate checker: an operator\'s round queued out of band is started by the pe
   manual = true
   await clock.advance(61000)
   expect(claims()).toBeGreaterThan(before)
-  expect(s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll').length).toBe(0)
+  // The only poll is the start arm's one observation (main_active here); the
+  // operator's round needs none.
+  expect(s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll').length).toBe(1)
 })
 test('gate checker: an older router without the capability gets no gate calls', async ($, on) => {
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})

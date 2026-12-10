@@ -56,8 +56,7 @@ MODEL_LEASE_LIMIT = 24
 # instructions, rounds, report pages); the mod observes only such a router.
 # restart_revival: work_parallel_event revive_orphaned / revive_end (kimbob 2026-12-08).
 # gate_resume: a gate poll takes host_start (a new host process's first poll;
-# its epochs count from zero) and resume (a session start's check that never
-# asks main for instructions). An older router would read a restarted host's
+# its epochs count from zero). An older router would read a restarted host's
 # epochs as activity and drop main's instructions (Ganti 2026-12-09).
 PARALLEL_CAPABILITIES = ("question_wait", "execute_root", "durable_recovery_attempt", "gate_checker",
                          "restart_revival", "gate_resume")

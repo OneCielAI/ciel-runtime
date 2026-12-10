@@ -134,12 +134,12 @@ class GateCycleTests(unittest.TestCase):
 
     def test_host_start_keeps_instructions_and_repeats_after_the_interval(self):
         self.finished_round()
-        first = self.poll(700, activity_epoch='1', fork_epoch='0', host_start=True, resume=True)
+        first = self.poll(700, activity_epoch='1', fork_epoch='0', host_start=True)
         self.assertEqual('not_idle_long_enough', first['state'])
         self.assertEqual(601, first['due_in'])
         self.assertEqual({'epoch': 0, 'text': 'Read latest primary sources'}, self.cycle.status()['instructions'])
-        self.assertEqual('not_idle_long_enough', self.poll(1299, activity_epoch='1', fork_epoch='0', resume=True)['state'])
-        again = self.poll(1301, activity_epoch='1', fork_epoch='0', resume=True)
+        self.assertEqual('not_idle_long_enough', self.poll(1299, activity_epoch='1', fork_epoch='0')['state'])
+        again = self.poll(1301, activity_epoch='1', fork_epoch='0')
         self.assertEqual('ready', again['state'])
         self.assertEqual(0, again['instruction_epoch'])
         self.assertEqual('Read latest primary sources', self.cycle.page(round_id=again['round_id'])['instructions'])
@@ -158,12 +158,10 @@ class GateCycleTests(unittest.TestCase):
         self.poll(701, activity_epoch='1', fork_epoch='1', forks=[{'status': 'running'}])
         self.assertNotIn('instructions', self.cycle.status())
 
-    def test_resume_never_asks_main_for_instructions(self):
-        self.poll(0, host_start=True, resume=True)
-        resumed = self.poll(600, resume=True)
-        self.assertEqual({'state': 'resume_without_instructions', 'instruction_epoch': 0},
-                         {key: resumed[key] for key in ('state', 'instruction_epoch')})
-        self.assertIsNone(self.cycle.status()['instructions_requested'])
-        self.assertEqual('instructions_required', self.poll(601)['state'])
-        self.assertEqual('resume_without_instructions', self.poll(602, resume=True)['state'])
+    def test_host_start_without_stored_instructions_asks_main_after_the_interval(self):
+        # User 2026-12-10: a restarted CLI with every item waiting or blocked gets
+        # the checker with no person turn; with nothing stored main is asked.
+        self.poll(0, activity_epoch='1', fork_epoch='0', host_start=True)
+        asked = self.poll(600, activity_epoch='1', fork_epoch='0')
+        self.assertEqual(('instructions_required', 0), (asked['state'], asked['instruction_epoch']))
         self.assertEqual(0, self.cycle.status()['instructions_requested'])

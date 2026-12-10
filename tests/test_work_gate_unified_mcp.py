@@ -90,22 +90,20 @@ class GateCheckerMcpTests(unittest.TestCase):
                       expected_version=status['version'])
         restarted = dict(activity_epoch='1', fork_epoch='0')
         with patch('time.time', return_value=1700):
-            first = self.call(operation='poll', idle=True, forks=[], host_start=True, resume=True, **restarted)
+            first = self.call(operation='poll', idle=True, forks=[], host_start=True, **restarted)
             self.assertEqual(('not_idle_long_enough', 601), (first['state'], first['due_in']))
         with patch('time.time', return_value=2301):
-            ready = self.call(operation='poll', idle=True, forks=[], resume=True, **restarted)
+            ready = self.call(operation='poll', idle=True, forks=[], **restarted)
             self.assertEqual(('ready', 0, True), (ready['state'], ready['instruction_epoch'], ready['queued']))
 
-    def test_a_session_start_check_never_asks_main(self):
+    def test_a_restarted_host_without_instructions_asks_main_once(self):
         self.seed()
         with patch('time.time', return_value=1000):
-            self.call(operation='poll', idle=True, activity_epoch='1', fork_epoch='0', forks=[],
-                      host_start=True, resume=True)
+            self.call(operation='poll', idle=True, activity_epoch='1', fork_epoch='0', forks=[], host_start=True)
         with patch('time.time', return_value=1601):
-            resumed = self.call(operation='poll', idle=True, activity_epoch='1', fork_epoch='0', forks=[], resume=True)
-            self.assertEqual('resume_without_instructions', resumed['state'])
-            self.assertIsNone(self.call(operation='status')['instructions_requested'])
-        self.assertEqual([], SideIntakeInbox(self.root, IDENTITY).pending())
+            asked = self.call(operation='poll', idle=True, activity_epoch='1', fork_epoch='0', forks=[])
+            self.assertEqual(('instructions_required', 1), (asked['state'], asked['total']))
+            self.assertEqual(0, self.call(operation='status')['instructions_requested'])
 
     def test_no_waiting_items_means_no_round(self):
         self.seed(waiting=False)

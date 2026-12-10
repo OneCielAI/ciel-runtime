@@ -318,8 +318,10 @@ function nativeWorkForks(agents) {
 // actor investigates every waiting and blocked item and main gets the report.
 // Main's turn end arms one deferred check, as do a Work fork's turn end, the end
 // of a compact run while main is idle, and a queued round (the next round after
-// another interval, while nothing changed). A session start arms a resume
-// check: it only continues a cycle main already gave instructions for.
+// another interval, while nothing changed). A session start arms the same check
+// (user 2026-12-10: a restarted CLI whose items are all waiting or blocked, with
+// main and the forks idle, must get the checker without a person turn); its first
+// observation runs GATE_START_DELAY_MS after the start phase, off the start path.
 // Person input, a main turn start, a compact and a fork start are activity:
 // they cancel the check, and the router hears of them at once (a running round
 // is cancelled). The router decides from these observations (work_gate_policy);
@@ -329,7 +331,15 @@ let gateInputEpoch = 0
 let gateForkEpoch = 0
 let gateForkStarting = 0
 const GATE_DEFAULT_MS = 10 * 60000
+// The session start's first gate observation waits as long as the session's
+// first native observation (scheduleNativeObservation): the start phase itself
+// makes no native list or gate call (KOBE 2026-11-18 start budget).
+const GATE_START_DELAY_MS = 15000
 const gateInstructionNoticed = new Map()
+// The session start's own activity mark: the start phase's arm applies only
+// while no main turn started and no person input came since then. Otherwise
+// that turn's end armed (or will arm) the check, and the start phase leaves it.
+let gateStartFence = null
 function cancelGateTimer() {
   const row = gateTimer
   gateTimer = null
@@ -346,13 +356,12 @@ function gateActivity() {
 // main's instructions after every restart, Ganti 2026-12-09). Sent only to a
 // router that advertises gate_resume.
 const gateHostStarted = new Set()
-async function gatePoll($, idle, forks, identity = null, resume = false) {
+async function gatePoll($, idle, forks, identity = null) {
   const id = identity || await sessionId($)
-  const supported = routerCapabilities.has('gate_resume')
-  const first = supported && !gateHostStarted.has(id)
+  const first = routerCapabilities.has('gate_resume') && !gateHostStarted.has(id)
   const result = await parallelCall($, 'work_side_gate_check', { operation:'poll', idle, forks,
     activity_epoch:String(gateInputEpoch), fork_epoch:String(gateForkEpoch),
-    ...(first ? { host_start:true } : {}), ...(supported && resume ? { resume:true } : {}) }, {}, id)
+    ...(first ? { host_start:true } : {}) }, {}, id)
   if (first) gateHostStarted.add(id)
   return result
 }
@@ -366,21 +375,23 @@ function gateCurrent(row) {
   return row === gateTimer && row.lifecycle === starts && row.turn === mainTurnEpoch
     && interactive && !working && enabled && !compacting(row.identity)
 }
-// resume: the check a session start arms, so a cycle whose instructions main
-// already stored goes on after a restart. A session start is not the trigger
-// (main's turn end is): the router answers resume_without_instructions instead
-// of asking main, and the check stops.
-async function armGate($, { resume = false } = {}) {
+// sessionStart: the arm after the start phase. It stands down once a main turn
+// started or a person typed since the start (Celly 2026-12-10: a resumed main
+// turn ended before the start phase finished, and the start phase's arm replaced
+// that turn end's check). Its first observation waits GATE_START_DELAY_MS.
+async function armGate($, { sessionStart = false } = {}) {
   if (!interactive || working || !enabled) return
   const turn = mainTurnEpoch, lifecycle = starts, fence = gateInputEpoch
   const identity = await sessionId($)
   if (!identity || !await routerSupports($, 'gate_checker')) return
-  if (resume && !routerCapabilities.has('gate_resume')) return
   if (turn !== mainTurnEpoch || lifecycle !== starts || fence !== gateInputEpoch || working || !enabled || !interactive) return
+  if (sessionStart && (gateStartFence?.lifecycle !== lifecycle || gateStartFence.input !== gateInputEpoch
+      || gateStartFence.turn !== turn)) return
   cancelGateTimer()
-  const row = { identity, turn, lifecycle, timer:null, interval:GATE_DEFAULT_MS, resume }
+  const row = { identity, turn, lifecycle, timer:null, interval:GATE_DEFAULT_MS }
   gateTimer = row
-  await gateCheck($, row)
+  if (sessionStart) row.timer = $.clock.after(GATE_START_DELAY_MS, () => gateCheck($, row))
+  else await gateCheck($, row)
 }
 async function gateCheck($, row) {
   row.timer = null
@@ -389,27 +400,13 @@ async function gateCheck($, row) {
   let next = null
   try {
     if (await sessionId($) !== row.identity) { if (gateTimer === row) cancelGateTimer(); return }
-    // A session start's resume check goes on only when main's instructions are
-    // stored for the current epoch. Otherwise it stops after this one status
-    // read: no native list, no reconcile and no observation at session start.
-    if (row.resume && !row.established) {
-      let state = null
-      try { state = await parallelCall($, 'work_side_gate_check', { operation:'status' }, {}, row.identity) } catch {}
-      const stored = state?.instructions
-      if (!gateCurrent(row) || !stored || stored.epoch !== state.instruction_epoch || !String(stored.text || '').trim()) {
-        if (gateTimer === row) cancelGateTimer()
-        return
-      }
-      row.established = true
-    }
     const native = await listNativeAgents($)
     // Reconcile evidence from this exact engine snapshot, independently of the
-    // gate decision. A resume check leaves that to the session's own native
-    // observation (scheduleNativeObservation).
-    if (!row.resume) void parallelObserveNative($, native).catch(() => {})
+    // gate decision.
+    void parallelObserveNative($, native).catch(() => {})
     const forks = nativeWorkForks(native)
     if (!gateCurrent(row) || forkEpoch !== gateForkEpoch || gateForkStarting) return
-    const check = await gatePoll($, true, forks && forks.map(x => ({ status:x.status })), row.identity, row.resume)
+    const check = await gatePoll($, true, forks && forks.map(x => ({ status:x.status })), row.identity)
     if (!gateCurrent(row)) return
     if (Number.isInteger(check?.interval_minutes) && check.interval_minutes > 0) row.interval = check.interval_minutes * 60000
     if (check?.state === 'ready' && check.queued) {
@@ -1504,7 +1501,7 @@ function retryStart($, ticket, attempt = 0, hostPending = false) {
       if (ticket !== starts) return
       if (!s || hostPending) { retryStart($, ticket, attempt + 1, hostPending); return }
       notice($, ticket); startIdleRefresh($, cachedSession)
-      void armGate($, { resume:true }).catch(() => {})
+      void armGate($, { sessionStart:true }).catch(() => {})
     })
   } catch {}
 }
@@ -1541,8 +1538,8 @@ async function sessionStartHost($, ticket, isInteractive, identity) {
   if (isInteractive && (!s || (hostPending && s.enabled))) retryStart($, ticket, 0, hostPending)
   else if (isInteractive && s?.enabled) {
     notice($, ticket); startIdleRefresh($, cachedSession)
-    // A gate cycle main already gave instructions for goes on after a restart.
-    void armGate($, { resume:true }).catch(() => {})
+    // The gate checker runs after a (re)start too, with no person turn first.
+    void armGate($, { sessionStart:true }).catch(() => {})
   }
 }
 async function workTurnComplete($, e, next) {
@@ -6344,6 +6341,7 @@ export function register(on) {
     gateActivity()
     resetWorkMcpRecovery()
     const ticket = ++starts
+    gateStartFence = { lifecycle:ticket, input:gateInputEpoch, turn:mainTurnEpoch }
     // A released wait resumes its parked worker from the host first (Stage 3);
     // side-intake.js calls this closure, bound to this session, with no $.
     sideParkedResume((ids, texts) => parallelResumeReleased($, ids, texts))
