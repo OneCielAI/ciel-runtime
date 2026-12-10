@@ -1,0 +1,27 @@
+[
+  {
+    "target": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "98c8b4b955e1997700ce36f2299712dc6e970907",
+    "version": "0.2.51-theta.20261210-210030.98c8b4b",
+    "integrity_verified": true,
+    "backup": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-98c8b4b-e04d19f4ad1845d4bf6bcda37333df07",
+    "checked": 667,
+    "changed": 13,
+    "changed_files": [
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/register.js",
+      "ciel_runtime_support/recent_menu_text.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_fork_start_delay.py",
+      "ciel_runtime_support/work_live_settings.py",
+      "ciel_runtime_support/work_mcp_tools.py",
+      "ciel_runtime_support/work_parallel_diagnosis.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_plan_tree.py",
+      "ciel_runtime_support/work_settings_menu.py",
+      "ciel_runtime_support/work_web_ui.py",
+      "docs/CLI-Reference.md",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]

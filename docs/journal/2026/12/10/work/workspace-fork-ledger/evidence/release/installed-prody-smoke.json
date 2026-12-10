@@ -1,0 +1,14 @@
+{
+  "source": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+  "version": "0.2.51-theta.20261210-192110.f8f9e82",
+  "checks": {
+    "removal_default_on": true,
+    "removal_rest_setting": true,
+    "stall_watch_module": true,
+    "stall_watch_wired": true,
+    "slot_scope_param": true,
+    "ledger_split_module": true,
+    "ledger_split_wired": true
+  },
+  "ok": true
+}

@@ -1,0 +1,77 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "commit": "f8f9e82cb76015f4c24fe93a6a724b30de6743dc",
+    "version": "0.2.51-theta.20261210-192110.f8f9e82",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\.local\\share\\runtime-before-f8f9e82-f6425d9efec64b84b3698e4015493fa6",
+    "checked": 666,
+    "changed": 3,
+    "changed_files": [
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_ledger_runtime.py",
+      "package.json"
+    ],
+    "restarted": false
+  },
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "f8f9e82cb76015f4c24fe93a6a724b30de6743dc",
+    "version": "0.2.51-theta.20261210-192110.f8f9e82",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\runtime-before-f8f9e82-b60c2623742e4078a369fbeba28a7add",
+    "checked": 666,
+    "changed": 18,
+    "changed_files": [
+      "ciel_runtime_support/fork_turn_watch.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_discovery.py",
+      "ciel_runtime_support/work_history_assets.py",
+      "ciel_runtime_support/work_http_runtime.py",
+      "ciel_runtime_support/work_lease_takeover.py",
+      "ciel_runtime_support/work_ledger_location.py",
+      "ciel_runtime_support/work_ledger_runtime.py",
+      "ciel_runtime_support/work_mode_health.py",
+      "ciel_runtime_support/work_parallel.py",
+      "ciel_runtime_support/work_parallel_diagnosis.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_parallel_projection.py",
+      "ciel_runtime_support/work_storage_migration.py",
+      "ciel_runtime_support/work_wait_schedule.py",
+      "ciel_runtime_support/work_web_ui.py",
+      "ciel_runtime_support/work_worktree_retention.py",
+      "package.json"
+    ],
+    "restarted": false
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "f8f9e82cb76015f4c24fe93a6a724b30de6743dc",
+    "version": "0.2.51-theta.20261210-192110.f8f9e82",
+    "integrity_verified": true,
+    "backup": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-f8f9e82-040cefedbe6945399ac3a8f391ec8998",
+    "checked": 666,
+    "changed": 18,
+    "changed_files": [
+      "ciel_runtime_support/fork_turn_watch.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_discovery.py",
+      "ciel_runtime_support/work_history_assets.py",
+      "ciel_runtime_support/work_http_runtime.py",
+      "ciel_runtime_support/work_lease_takeover.py",
+      "ciel_runtime_support/work_ledger_location.py",
+      "ciel_runtime_support/work_ledger_runtime.py",
+      "ciel_runtime_support/work_mode_health.py",
+      "ciel_runtime_support/work_parallel.py",
+      "ciel_runtime_support/work_parallel_diagnosis.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_parallel_projection.py",
+      "ciel_runtime_support/work_storage_migration.py",
+      "ciel_runtime_support/work_wait_schedule.py",
+      "ciel_runtime_support/work_web_ui.py",
+      "ciel_runtime_support/work_worktree_retention.py",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]

@@ -1,0 +1,44 @@
+[
+  {
+    "source": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "version": "0.2.51-theta.20261210-192110.f8f9e82",
+    "checks": {
+      "removal_default_on": true,
+      "removal_rest_setting": true,
+      "stall_watch_module": true,
+      "stall_watch_wired": true,
+      "slot_scope_param": true,
+      "ledger_split_module": true,
+      "ledger_split_wired": true
+    },
+    "ok": true
+  },
+  {
+    "source": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "version": "0.2.51-theta.20261210-192110.f8f9e82",
+    "checks": {
+      "removal_default_on": true,
+      "removal_rest_setting": true,
+      "stall_watch_module": true,
+      "stall_watch_wired": true,
+      "slot_scope_param": true,
+      "ledger_split_module": true,
+      "ledger_split_wired": true
+    },
+    "ok": true
+  },
+  {
+    "source": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "version": "0.2.51-theta.20261210-192110.f8f9e82",
+    "checks": {
+      "removal_default_on": true,
+      "removal_rest_setting": true,
+      "stall_watch_module": true,
+      "stall_watch_wired": true,
+      "slot_scope_param": true,
+      "ledger_split_module": true,
+      "ledger_split_wired": true
+    },
+    "ok": true
+  }
+]
