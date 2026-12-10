@@ -138,6 +138,89 @@ class WorkLedgerLocationTests(unittest.TestCase):
         self.assertEqual(path, self.kimbob / location.LEDGER_NAME)
         self.assertEqual(WorkParallelStore(path).read()["leases"], {})
 
+    def test_split_preserves_valid_p0_assignment_key_acl(self):
+        from ciel_runtime_support.work_p0_assignment_key import P0AssignmentKeyStore
+
+        self._device()
+        device_key = P0AssignmentKeyStore.beside_ledger(
+            self.config / location.LEDGER_NAME
+        ).ensure_before_first_intent()
+        self.assertEqual(location.split_from_device(self.config, self.kimbob), "split")
+        split_store = P0AssignmentKeyStore.beside_ledger(location.ledger_path(self.config, self.kimbob))
+        self.assertEqual(split_store.read(), device_key)
+
+    def test_already_split_p0_key_with_permissive_acl_is_repaired(self):
+        import os
+        import shutil
+        from ciel_runtime_support.work_p0_assignment_key import (
+            P0AssignmentKeyStore,
+            P0AssignmentKeyUnavailable,
+        )
+
+        self._device()
+        device_key = P0AssignmentKeyStore.beside_ledger(
+            self.config / location.LEDGER_NAME
+        ).ensure_before_first_intent()
+        self.assertEqual(location.split_from_device(self.config, self.kimbob), "split")
+        target = self.kimbob / location.P0_KEY_NAME
+        target.unlink()
+        shutil.copyfile(self.config / location.P0_KEY_NAME, target)
+        if os.name != "nt":
+            target.chmod(0o644)
+        with self.assertRaises(P0AssignmentKeyUnavailable) as ctx:
+            P0AssignmentKeyStore(target).read()
+        self.assertEqual(ctx.exception.reason, "acl_invalid")
+        events = []
+        self.assertEqual(
+            location.split_from_device(self.config, self.kimbob, log=lambda lvl, msg: events.append((lvl, msg))),
+            "already",
+        )
+        self.assertEqual(P0AssignmentKeyStore(target).read(), device_key)
+        self.assertTrue(any("work_ledger_split_key_acl_repaired" in msg for _, msg in events))
+
+    def test_already_split_p0_key_with_different_bytes_is_not_repaired(self):
+        import os
+        from ciel_runtime_support.work_p0_assignment_key import (
+            P0AssignmentKeyStore,
+            P0AssignmentKeyUnavailable,
+        )
+
+        self._device()
+        P0AssignmentKeyStore.beside_ledger(
+            self.config / location.LEDGER_NAME
+        ).ensure_before_first_intent()
+        self.assertEqual(location.split_from_device(self.config, self.kimbob), "split")
+        target = self.kimbob / location.P0_KEY_NAME
+        target.unlink()
+        target.write_text("a" * 64, encoding="ascii")
+        if os.name != "nt":
+            target.chmod(0o644)
+        self.assertEqual(location.split_from_device(self.config, self.kimbob), "already")
+        with self.assertRaises(P0AssignmentKeyUnavailable) as ctx:
+            P0AssignmentKeyStore(target).read()
+        self.assertEqual(ctx.exception.reason, "acl_invalid")
+
+    def test_already_split_p0_key_is_not_repaired_when_device_key_is_invalid(self):
+        import os
+        from ciel_runtime_support.work_p0_assignment_key import (
+            P0AssignmentKeyStore,
+            P0AssignmentKeyUnavailable,
+        )
+
+        self._device()
+        device_path = self.config / location.P0_KEY_NAME
+        device_path.write_text("b" * 64, encoding="ascii")
+        if os.name != "nt":
+            device_path.chmod(0o644)
+        self.assertEqual(location.split_from_device(self.config, self.kimbob), "split")
+        target = self.kimbob / location.P0_KEY_NAME
+        if os.name != "nt":
+            target.chmod(0o644)
+        self.assertEqual(location.split_from_device(self.config, self.kimbob), "already")
+        with self.assertRaises(P0AssignmentKeyUnavailable) as ctx:
+            P0AssignmentKeyStore(target).read()
+        self.assertEqual(ctx.exception.reason, "acl_invalid")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,20 @@
+[
+ {
+  "case": "copied_key_inherited_acl",
+  "before": "acl_invalid",
+  "device": "valid",
+  "health": 200,
+  "after": "valid",
+  "bytes_equal_device": true,
+  "log": []
+ },
+ {
+  "case": "different_bytes_left_alone",
+  "before": "acl_invalid",
+  "device": "valid",
+  "health": 200,
+  "after": "acl_invalid",
+  "bytes_equal_device": false,
+  "log": []
+ }
+]

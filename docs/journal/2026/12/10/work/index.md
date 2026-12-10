@@ -6,3 +6,4 @@
 - [Workspace fork ledger](workspace-fork-ledger/index.md) — each folder keeps its own Work fork ledger, split from the device ledger once at router start
 - [Fork start delay and P3 default](fork-start-delay/index.md) — unranked goals run as P3; a dispatched fork waits its priority's start delay
 - [Fork start trace](fork-start-trace/index.md) — the board records when each fork was dispatched, due after its start delay, and really started
+- [P0 key after the ledger split](p0-key-split-acl/index.md) — the split no longer leaves the P0 assignment key unreadable (acl_invalid)

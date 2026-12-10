@@ -25,6 +25,7 @@ import json
 import os
 import shutil
 import sqlite3
+import stat
 import time
 import uuid
 from contextlib import closing
@@ -34,6 +35,7 @@ from typing import Any, Callable
 LEDGER_NAME = "work-parallel.json"
 DB_NAME = "work-parallel.db"
 MARKER_NAME = "work-parallel-split.json"
+P0_KEY_NAME = "work-p0-assignment.key"
 # Files beside the ledger that its sidecar stores open with ``with_name``.
 SIDECAR_PREFIXES = ("work-parallel-", "work-p0-")
 SKIPPED_SUFFIXES = (".lock", ".tmp", "-wal", "-shm")
@@ -161,6 +163,119 @@ def _filter_json(target: Path, workspace: Path) -> dict[str, int]:
     return {"kept": len(mine), "dropped": len(leases) - len(mine)}
 
 
+def _copy_p0_key(source: Path, target: Path) -> None:
+    """Copy a validated device P0 key with private ACL/mode intact.
+
+    ``shutil.copyfile`` inherits directory ACLs on Windows and umask on POSIX,
+    which makes ``P0AssignmentKeyStore.read`` reject the split copy as
+    ``acl_invalid``. An already-invalid device key is copied as-is so the
+    fail-closed check stays intact instead of laundering a tampered key.
+    """
+    from .work_p0_assignment_key import P0AssignmentKeyStore, P0AssignmentKeyUnavailable
+
+    try:
+        key = P0AssignmentKeyStore(source).read()
+    except P0AssignmentKeyUnavailable:
+        shutil.copyfile(source, target)
+        return
+    raw = key.hex().encode("ascii")
+    temporary = target.with_name(f"{target.name}.split-{uuid.uuid4().hex[:16]}.tmp")
+    descriptor = None
+    try:
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+        descriptor = os.open(temporary, flags, 0o600)
+        with os.fdopen(descriptor, "wb") as handle:
+            descriptor = None
+            handle.write(raw)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if os.name == "nt":
+            P0AssignmentKeyStore._restrict_windows_acl(temporary)
+        else:
+            temporary.chmod(0o600)
+        target.unlink(missing_ok=True)
+        os.link(temporary, target)
+        if os.name != "nt":
+            directory = os.open(target.parent, os.O_RDONLY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
+        if P0AssignmentKeyStore(target).read() != key:
+            raise P0AssignmentKeyUnavailable(
+                "split P0 assignment derivation key verification failed; recovery required")
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+        temporary.unlink(missing_ok=True)
+
+
+def _read_regular_key_text(path: Path) -> str | None:
+    """Read an exact 64-byte regular key file without following links."""
+    if path.is_symlink():
+        return None
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = None
+    try:
+        descriptor = os.open(path, flags)
+        facts = os.fstat(descriptor)
+        if not stat.S_ISREG(facts.st_mode) or facts.st_size != 64:
+            return None
+        with os.fdopen(descriptor, "r", encoding="ascii", newline="") as handle:
+            descriptor = None
+            return handle.read(65)
+    except (OSError, UnicodeError):
+        return None
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+
+
+def _repair_split_p0_key_acl(config: Path, workspace: Path, *,
+                             log: Callable[[str, str], Any] | None = None) -> str:
+    """Repair ACL/mode on a split P0 key left permissive by an earlier ``copyfile``.
+
+    Only repairs when the workspace copy fails solely with ``acl_invalid``, the
+    device key passes full validation, and both files hold identical key bytes.
+    """
+    from .durable_file_lock import exclusive_file_lock
+    from .work_p0_assignment_key import P0AssignmentKeyStore, P0AssignmentKeyUnavailable
+
+    target, source = workspace / P0_KEY_NAME, config / P0_KEY_NAME
+    if (not is_split(workspace) or not target.exists() or target.is_symlink()
+            or not source.exists() or source.is_symlink()):
+        return "noop"
+    target_store = P0AssignmentKeyStore(target)
+    try:
+        target_store.read()
+        return "ok"
+    except P0AssignmentKeyUnavailable as error:
+        if error.reason != "acl_invalid":
+            return "skipped"
+    try:
+        device_key = P0AssignmentKeyStore(source).read()
+    except P0AssignmentKeyUnavailable:
+        return "skipped"
+    with exclusive_file_lock(target):
+        try:
+            target_store.read()
+            return "ok"
+        except P0AssignmentKeyUnavailable as error:
+            if error.reason != "acl_invalid":
+                return "skipped"
+        if _read_regular_key_text(target) != device_key.hex():
+            return "skipped"
+        if os.name == "nt":
+            P0AssignmentKeyStore._restrict_windows_acl(target)
+        else:
+            target.chmod(0o600)
+        if target_store.read() != device_key:
+            return "skipped"
+    if log is not None:
+        log("INFO", f"work_ledger_split_key_acl_repaired workspace={workspace.name}")
+    return "repaired"
+
+
 def split_from_device(config_dir: Any = None, workspace_state_dir: Any = None, *,
                       log: Callable[[str, str], Any] | None = None) -> str:
     """Give this workspace its own ledger, once. Returns the outcome."""
@@ -170,6 +285,7 @@ def split_from_device(config_dir: Any = None, workspace_state_dir: Any = None, *
     if _same(config, workspace):
         return "shared"
     if is_split(workspace):
+        _repair_split_p0_key_acl(config, workspace, log=log)
         return "already"
     workspace.mkdir(parents=True, exist_ok=True)
     device_json, device_db = config / LEDGER_NAME, config / DB_NAME
@@ -177,6 +293,7 @@ def split_from_device(config_dir: Any = None, workspace_state_dir: Any = None, *
     copied: list[str] = []
     with exclusive_file_lock(device_json):
         if is_split(workspace):
+            _repair_split_p0_key_acl(config, workspace, log=log)
             return "already"
         # Leftovers of an interrupted split were never authoritative: start over.
         for leftover in (workspace / LEDGER_NAME, workspace / DB_NAME,
@@ -195,7 +312,10 @@ def split_from_device(config_dir: Any = None, workspace_state_dir: Any = None, *
             if (not name.startswith(SIDECAR_PREFIXES) or name in SKIPPED_NAMES
                     or name.endswith(SKIPPED_SUFFIXES) or not entry.is_file()):
                 continue
-            shutil.copyfile(entry, workspace / name)
+            if name == P0_KEY_NAME:
+                _copy_p0_key(entry, workspace / name)
+            else:
+                shutil.copyfile(entry, workspace / name)
             copied.append(name)
         _write_json(workspace / MARKER_NAME, {
             "split_at": time.time(), "source": str(config), "copied": copied, **counts})
