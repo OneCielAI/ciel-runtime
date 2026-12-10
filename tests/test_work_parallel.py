@@ -479,6 +479,23 @@ class WorkParallelTests(unittest.TestCase):
         assert store.read()["leases"][admitted]["state"] == "reserved"
 
 
+    def test_each_session_has_its_own_priority_slots(self):
+        # User 2026-12-10: kimbob's P5 n56 never started while G:\ciel-walkie's
+        # P5 fork held the one device-wide P5 slot and kimbob ran no fork.
+        s = WorkParallelStore(self.tmp_path / "sessions.json")
+        call(s, "configure", dict(enabled=True, priority_limits=dict(P1=1, P2=1, P3=1, P4=1, P5=1)), capability_ready=True)
+        walkie = call(s, "reserve", [candidate("n3324", priority="P5")], scope="claude:walkie", now=100)[1]
+        kimbob = call(s, "reserve", [candidate("n56", priority="P5")], scope="claude:kimbob", now=101)[1]
+        leases = s.read()["leases"]
+        assert (leases[walkie]["scope"], leases[kimbob]["scope"]) == ("claude:walkie", "claude:kimbob")
+        assert leases[walkie]["slot"] and leases[kimbob]["slot"]
+        # The same session's limit still holds.
+        with self.assertRaises(WorkParallelError):
+            call(s, "reserve", [candidate("n57", priority="P5")], scope="claude:kimbob", now=102)
+        from ciel_runtime_support.work_parallel import active_by_priority
+        assert active_by_priority(s.read()["leases"], scope="claude:kimbob")["P5"] == 1
+        assert active_by_priority(s.read()["leases"])["P5"] == 2
+
     def test_single_slot_allows_non_p1(self):
         tmp_path = self.tmp_path
         s = WorkParallelStore(tmp_path / "single.json")

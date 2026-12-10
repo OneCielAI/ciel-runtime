@@ -565,7 +565,7 @@ def _wait_lane_order(store, board, identity, rows):
         if not holds:
             return ordered, []
         counts = active_by_priority(ledger_document["leases"],
-                                    excluded_lease_ids=_p0_active_lease_ids(store.path))
+                                    excluded_lease_ids=_p0_active_lease_ids(store.path), scope=identity)
         return held_out(ordered, holds, counts, ledger_document["policy"]["priority_limits"])
     except Exception:
         return rows, []
@@ -1752,7 +1752,7 @@ def _stranded_admission(d, identity, row):
               and lease["state"] in ACTIVE_STATES]
     if others:
         return "duplicate_assignment", "item already has an active execution; recovery waits for it"
-    counts = active_by_priority(d["leases"])
+    counts = active_by_priority(d["leases"], scope=identity)
     if counts[row["priority"]] >= p["priority_limits"][row["priority"]]:
         return "capacity", "active slot capacity reached; stranded recovery waits for admission"
     if lease_bound_reached(d["leases"]):

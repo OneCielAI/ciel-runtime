@@ -159,14 +159,15 @@ def _fork_projection(store, identity, leases, details, hidden=frozenset(), *, ho
 
 def _device_projection(d, identity):
     counts = active_by_priority(d["leases"])
-    mine = active_by_priority({k: v for k, v in d["leases"].items() if v["scope"] == identity})
+    mine = active_by_priority(d["leases"], scope=identity)
     limits = d["policy"]["priority_limits"]
-    return {"active_slots": sum(counts.values()), "capacity": sum(limits.values()),
-            "priority_limits": dict(limits), "active_by_priority": counts,
+    return {"active_slots": sum(mine.values()), "capacity": sum(limits.values()),
+            "priority_limits": dict(limits), "active_by_priority": mine,
             "this_session_by_priority": mine,
             "other_sessions_by_priority": {k: counts[k] - mine[k] for k in counts},
             "paused": d["policy"]["paused"], "enabled": d["policy"]["enabled"],
-            "note": "Device-wide lease slots across every session; a slot is not proof that a fork is running."}
+            "note": "This session's slots; each session has its own priority limits and other sessions' forks "
+                    "never take them. A slot is not proof that a fork is running."}
 
 
 # The gate's confinement read: a missing key is denied, None is unconfined.
@@ -479,7 +480,7 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
                               {"tool": "work_storage", "args": {"action": "status", "target": "all"}}]}
     view = {"version": d["version"], "policy": {k: v for k, v in d["policy"].items() if k != "max_rework"},
             "active_device": sum(r["slot"] for r in d["leases"].values()),
-            "active_by_priority": active_by_priority(d["leases"]),
+            "active_by_priority": active_by_priority(d["leases"], scope=identity),
             "leases": leases, "lease_counts": state_counts,
             "leases_truncated": len(open_rows) > lease_limit,
             "takeovers": [{"lease_id": ident, "item_id": lease["item_id"],

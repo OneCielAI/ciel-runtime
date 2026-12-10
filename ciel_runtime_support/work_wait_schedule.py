@@ -235,7 +235,7 @@ def hold_for_reworks(store, identity, rows, excluded_lease_ids, *, read_reviews,
     from .work_parallel import active_by_priority, rework_admission
     current = store.read()
     excluded = excluded_lease_ids
-    counts = active_by_priority(current["leases"], excluded_lease_ids=excluded)
+    counts = active_by_priority(current["leases"], excluded_lease_ids=excluded, scope=identity)
     holds = {}
     for review in read_reviews():
         if (review["scope"] != identity or review["decision"] != "rework"

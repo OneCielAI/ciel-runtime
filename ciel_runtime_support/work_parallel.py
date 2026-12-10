@@ -157,16 +157,21 @@ def migrate_leases(leases):
                         del lease[key]
     return leases
 
-def active_by_priority(leases, *, excluded_lease_ids=frozenset()):
+def active_by_priority(leases, *, excluded_lease_ids=frozenset(), scope=None):
     """Active slots by legacy priority, excluding sidecar-pinned P0 leases.
 
+    ``scope`` counts one conversation's slots only. Every admission passes the
+    scope of the lease it admits: the priority limits apply to each session on
+    its own, so another folder's or another session's forks never hold this
+    session's slots (user 2026-12-10, kimbob n56 waited on G:\\ciel-walkie's P5
+    fork). Without a scope the count covers every session (device view only).
     Exclusion affects only per-priority capacity. Every active lease, including a
     sidecar-pinned P0 lease, still counts toward the MAX_LEASES storage backstop.
     """
     require(type(excluded_lease_ids) in (set, frozenset), "excluded lease ids")
     counts = dict.fromkeys(PRIORITIES, 0)
     for ident, lease in leases.items():
-        if lease["slot"] and ident not in excluded_lease_ids:
+        if lease["slot"] and ident not in excluded_lease_ids and (scope is None or lease["scope"] == scope):
             counts[lease["priority"]] += 1
     return counts
 
@@ -295,7 +300,7 @@ def rework_admission(d, ident, *, now, excluded_lease_ids=frozenset(),
     p = d["policy"]
     if not p["enabled"] or p["paused"]:
         return "paused", "disabled/paused; rework waits for admission"
-    counts = active_by_priority(d["leases"], excluded_lease_ids=excluded_lease_ids)
+    counts = active_by_priority(d["leases"], excluded_lease_ids=excluded_lease_ids, scope=old["scope"])
     if counts[old["priority"]] >= p["priority_limits"][old["priority"]]:
         return "capacity", (f"active slot capacity reached for {old['priority']} "
                             f"({counts[old['priority']]}/{p['priority_limits'][old['priority']]}); "
@@ -713,7 +718,7 @@ class WorkParallelStore:
                 require(dispatch_name == bypass["dispatch_name"],
                         "P0 bypass dispatch name changed")
             excluded = _p0_active_lease_ids(self.path)
-            counts, limits = active_by_priority(d["leases"], excluded_lease_ids=excluded), p["priority_limits"]
+            counts, limits = active_by_priority(d["leases"], excluded_lease_ids=excluded, scope=scope), p["priority_limits"]
             history = [t for t in d["launches"] if stamp - t < 60]
             if bypass is None:
                 require(p["enabled"] and not p["paused"], "disabled/paused")
@@ -1080,7 +1085,7 @@ class WorkParallelStore:
                 ), "item already has an active execution lease")
             p = d["policy"]
             excluded = _p0_active_lease_ids(self.path)
-            counts = active_by_priority(d["leases"], excluded_lease_ids=excluded)
+            counts = active_by_priority(d["leases"], excluded_lease_ids=excluded, scope=old["scope"])
             if bypass is None:
                 require(p["enabled"] and not p["paused"],
                         "disabled/paused; recovery waits for admission")
@@ -1314,7 +1319,7 @@ class WorkParallelStore:
             else:
                 bypass = None
             counts = active_by_priority(
-                d["leases"], excluded_lease_ids=_p0_active_lease_ids(self.path))
+                d["leases"], excluded_lease_ids=_p0_active_lease_ids(self.path), scope=r["scope"])
             if bypass is None:
                 require(p["enabled"] and not p["paused"], "disabled/paused")
                 require(counts[r["priority"]] < p["priority_limits"][r["priority"]],
@@ -1343,7 +1348,8 @@ class WorkParallelStore:
             p = d["policy"]
             r = self._lease(d, ident)
             require(restart_revivable(d, r), "lease is not a restart-orphaned fork its conversation can resume")
-            counts = active_by_priority(d["leases"], excluded_lease_ids=_p0_active_lease_ids(self.path))
+            counts = active_by_priority(d["leases"], excluded_lease_ids=_p0_active_lease_ids(self.path),
+                                        scope=r["scope"])
             require(p["enabled"] and not p["paused"], "disabled/paused")
             require(counts[r["priority"]] < p["priority_limits"][r["priority"]],
                     f"active slot capacity reached for {r['priority']}; the fork resumes when a slot frees")

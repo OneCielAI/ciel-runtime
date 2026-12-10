@@ -275,7 +275,9 @@ class NativeEvidenceTests(unittest.TestCase):
         self.assertNotIn(OTHER, text)
         self.assertNotIn("leases", public)
         device = public["device"]
-        self.assertEqual((2, 1, 1), (device["active_by_priority"]["P2"], device["this_session_by_priority"]["P2"],
+        # Limits are counted per session (kimbob 2026-12-10): the counted slots
+        # are this session's; other sessions' slots are listed apart.
+        self.assertEqual((1, 1, 1), (device["active_by_priority"]["P2"], device["this_session_by_priority"]["P2"],
                                      device["other_sessions_by_priority"]["P2"]))
         for forbidden in ("owner", "session_pid", "report_hash", "worker_token", "workspace", "idle_proof",
                           "cleanup_proof", "artifact"):

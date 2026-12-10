@@ -213,7 +213,7 @@ console.log(JSON.stringify({warning:text(warning),warnClass:list.children[0].cla
             # Submitted results no longer validate in a reviewer fork: after
             # main's decision they are Finalizing.
             "A slot may be held without a running fork.", "Finalizing", "No accepted result is finalizing.",
-            "Device capacity · all sessions",
+            "Session capacity · own limits",
             "Pause dispatch on this device", "function confirmedFork(", "function compactFork(",
             "source.addEventListener('parallel.changed',refreshParallel)",
             "source.addEventListener('work.changed',refreshParallel)",

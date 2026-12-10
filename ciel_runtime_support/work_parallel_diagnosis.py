@@ -81,7 +81,9 @@ def diagnose(ledger: Mapping[str, Any], board: Mapping[str, Any] | None, scope: 
     leases = ledger["leases"]
     active = dict.fromkeys(PRIORITY_ROWS, 0)
     for ident, lease in leases.items():
-        if not lease.get("slot") or lease.get("state") not in FENCE_STATES:
+        # Limits apply per session (active_by_priority): another session's
+        # slots never make this session's priority full.
+        if not lease.get("slot") or lease.get("state") not in FENCE_STATES or lease.get("scope") != scope:
             continue
         active["P0" if ident in p0_active_ids else lease["priority"]] += 1
     fences: dict[str, list[str]] = {}
