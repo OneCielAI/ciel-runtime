@@ -5,3 +5,4 @@
 - [Session fork slots](session-fork-slots/index.md) — P1–P5 fork slot limits are counted per session; another folder's forks no longer hold this session's slots
 - [Workspace fork ledger](workspace-fork-ledger/index.md) — each folder keeps its own Work fork ledger, split from the device ledger once at router start
 - [Fork start delay and P3 default](fork-start-delay/index.md) — unranked goals run as P3; a dispatched fork waits its priority's start delay
+- [Fork start trace](fork-start-trace/index.md) — the board records when each fork was dispatched, due after its start delay, and really started

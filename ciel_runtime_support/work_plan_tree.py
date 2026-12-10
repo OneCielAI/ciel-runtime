@@ -278,6 +278,13 @@ def normalize_document(raw: Any) -> dict[str, Any]:
             if type(value) is not int or value < 0:
                 raise WorkPlanError("invalid expired step count")
             node["expired_done_steps"] = value
+        if "fork_starts" in item:
+            # Host facts (work_fork_start_trace): malformed rows are dropped,
+            # never a reason to refuse the board.
+            from .work_fork_start_trace import normalize as normalize_fork_starts
+            starts = normalize_fork_starts(item["fork_starts"])
+            if starts:
+                node["fork_starts"] = starts
         if node["parent_id"] is None:
             phase = item.get("phase", raw["phase"] if item.get("id") == raw.get("active_root") else PHASE_PLANNING)
             if phase not in PHASES:

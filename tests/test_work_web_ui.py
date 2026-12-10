@@ -204,6 +204,13 @@ console.log(JSON.stringify({warning:text(warning),warnClass:list.children[0].cla
         self.assertRegex(self.html, r"command\('side-wake-retry',\{event_id:row\.event_id,attempt_ref:row\.wake\.attempt_ref,"
                                     r"revision:row\.wake\.revision,confirmed:true\}")
 
+    def test_node_panel_shows_when_each_fork_was_dispatched_due_and_started(self):
+        # User requirement 2026-12-10: the board keeps each fork's real start time.
+        for marker in ("function forkStartsBox(node)", "node.fork_starts", "'Fork starts ('",
+                       "'Dispatched '", "'Start delay '", "' s after dispatch)'", "' without starting'",
+                       "const starts=forkStartsBox(node);if(starts)panel.append(starts);"):
+            self.assertIn(marker, self.html)
+
     def test_parallel_tab_uses_native_fork_evidence_not_raw_leases(self):
         for marker in (
             "Main session is the coordinator, not a parallel fork. Side actors are on the Side tab.",

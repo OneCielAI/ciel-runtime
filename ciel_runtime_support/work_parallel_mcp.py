@@ -3774,6 +3774,19 @@ def _with_start_delay(config, assignment):
                                                                     assignment)}
 
 
+def _dispatched(config, board_store, assignment, log=None):
+    """A reservation result with its start delay, recorded on the item's board node.
+
+    User requirement 2026-12-10: the board keeps when the fork was dispatched,
+    when its start delay ends and (at bind) when it really started
+    (work_fork_start_trace). The record never blocks the dispatch.
+    """
+    result = _with_start_delay(config, assignment)
+    from .work_fork_start_trace import record_dispatch
+    record_dispatch(board_store, result, log=log)
+    return result
+
+
 def run(name, args, board_store, identity, config, save_config, log=None):
     """``log(level, message)`` is the router log, when the caller has one."""
     store = ledger()
@@ -4338,12 +4351,12 @@ def run(name, args, board_store, identity, config, save_config, log=None):
         token = secrets.token_hex(32)
         d, _ = store.rotate_reserved_capability(replacement_id, hash_worker_token(token),
                                                 expected_version=version)
-        return json.dumps(_with_start_delay(config, {
+        return json.dumps(_dispatched(config, board_store, {
             "lease_id": replacement_id, "worker_token": token,
             "plan_version": replacement["plan_version"], "item_id": replacement["item_id"],
             "priority": replacement["priority"], "role": "resume",
             "generation": source["replacement_generation"],
-            "workspace": replacement.get("workspace")}), ensure_ascii=False)
+            "workspace": replacement.get("workspace")}, log), ensure_ascii=False)
     if event in ("reserve", "reserve_next", "p0_reserve", "p0_reserve_next"):
         if actor is not None or host.get("fork") is not True or not ready:
             raise WorkParallelError("verified coordinator fork capability required")
@@ -4377,15 +4390,15 @@ def run(name, args, board_store, identity, config, save_config, log=None):
             # An ordinary reserve that picked an effective-P0 root returns the
             # same P0 launch shape, so the host launches it under the exact
             # deterministic dispatch name with its P0 assignment capability.
-            return json.dumps(_with_start_delay(config, {
+            return json.dumps(_dispatched(config, board_store, {
                 "dispatch": "ready", "intent_id": intent["intent_id"],
                 "continuation": "initial", "intent_state": intent["state"],
                 "dispatch_name": intent["dispatch_name"],
                 "effective_priority": "P0", "dispatch_without_approval": True,
                 **{key: assignment.get(key) for key in (
                     "lease_id", "item_id", "priority", "role", "generation",
-                    "plan_version", "workspace")}}), ensure_ascii=False)
-        return json.dumps(_with_start_delay(config, assignment), ensure_ascii=False)
+                    "plan_version", "workspace")}}, log), ensure_ascii=False)
+        return json.dumps(_dispatched(config, board_store, assignment, log), ensure_ascii=False)
     if event == "restart_submitted_terminal":
         # Host-only. After a process restart, a submitted lease whose worker
         # already committed its completion receipt, and whose exact bound fork
@@ -4881,6 +4894,8 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                 cstate = coord.read()
                 coord.cancel_reserved(ident, outcome="native launch never started",
                                       expected_version=cstate["version"])
+            from .work_fork_start_trace import record_release
+            record_release(board_store, lease["item_id"], ident, log=log)
             return json.dumps({"lease_id": ident, "version": d["version"], "released": True,
                                "item_id": lease["item_id"], "item_kept": True}, ensure_ascii=False)
         if event == "bind" and lease["host_id"] is not None and lease["host_id"] == host.get("host_id"):
@@ -4905,6 +4920,11 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                 raise WorkParallelError("run is not bindable")
             d, _ = store.bind(ident, agent, expected_version=version,
                               agent_name=host.get("agent_name"))
+            # The ledger bind committed: the native fork's real start time. It is
+            # recorded here, once, so a bind whose later steps fail still has it
+            # and a bind replay writes nothing (work_fork_start_trace).
+            from .work_fork_start_trace import record_start
+            record_start(board_store, lease["item_id"], ident, log=log)
             _bind_coordination_run(store, ident, agent, host.get("agent_name"))
             try:
                 after = handoff_drift(lease["workspace"]["repo"], ident) if lease.get("workspace") else {

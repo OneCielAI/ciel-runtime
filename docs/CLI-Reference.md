@@ -198,7 +198,7 @@ ciel-runtimectl work side-discard-failed [CATEGORY] --session S --confirm
 ciel-runtimectl side discard-failed [CATEGORY] --session S --confirm   # 위와 같은 조작
 ciel-runtimectl work operation-reconcile OPERATION --session S --confirm
 ciel-runtimectl work operation-release OPERATION --session S --confirm [--expected-version N]
-ciel-runtimectl work item ITEM_OR_ALIAS --session S --json
+ciel-runtimectl work item ITEM_OR_ALIAS --session S --json   # node.fork_starts: 포크별 디스패치·시작 예정(start delay)·실제 시작 시각 (최근 8건)
 ciel-runtimectl work alias-add ITEM_OR_ALIAS pricing,review --session S --expected-version N
 ciel-runtimectl work alias-remove ITEM_OR_ALIAS review --session S --expected-version N
 ciel-runtimectl work storage [status|integrity|policy|backups|archives|maintenance-preview|migration-preview] [workspace|device|all|JSON] --session S --json

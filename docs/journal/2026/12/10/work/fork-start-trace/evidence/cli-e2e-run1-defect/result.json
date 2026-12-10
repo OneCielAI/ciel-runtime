@@ -1,0 +1,115 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\start-delay-e2e-xywz61t6",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry",
+  "router_port": 62492,
+  "upstream_port": 62491,
+  "session_id": "claude:3faae076-50b8-4fe8-a704-d2115fc13988",
+  "workspace_state": "C:\\Users\\djlov\\AppData\\Local\\Temp\\start-delay-e2e-xywz61t6\\tmp\\cfg",
+  "delay_settings": {
+    "work_parallel_start_delay_p0": 0,
+    "work_parallel_start_delay_p1": 60,
+    "work_parallel_start_delay_p2": 180,
+    "work_parallel_start_delay_p3": 20,
+    "work_parallel_start_delay_p4": 420,
+    "work_parallel_start_delay_p5": 540
+  },
+  "reservation": {
+    "lease_id": "c109a9153ad64d3284ed503120fb65e7",
+    "priority": "P3",
+    "state": "reserved",
+    "slot": true,
+    "host_id": null,
+    "reserved_at_s": 20.7
+  },
+  "while_waiting": {
+    "state": "reserved",
+    "host_id": null,
+    "fork_requests": 0,
+    "elapsed_since_reserve_s": 8.3
+  },
+  "fork": {
+    "first_request_s": 41.8,
+    "lease_id": "c109a9153ad64d3284ed503120fb65e7",
+    "delay_observed_s": 21.1,
+    "configured_delay_s": 20,
+    "bound_host": "a91c8a0fbede29382",
+    "lease_state": "running"
+  },
+  "error": "RuntimeError('timed out waiting for board fork_starts started_at')",
+  "events": [
+    {
+      "t": 12.2,
+      "kind": "launched",
+      "session_id": "claude:3faae076-50b8-4fe8-a704-d2115fc13988"
+    },
+    {
+      "t": 17.3,
+      "kind": "setting",
+      "key": "work_parallel_start_delay_p3",
+      "value": "20",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 17.4,
+      "kind": "seeded",
+      "goal": "n1 unranked, executing",
+      "leaf": "n3"
+    },
+    {
+      "t": 21.0,
+      "kind": "reached",
+      "label": "n3 reserved by the host pump"
+    },
+    {
+      "t": 21.0,
+      "kind": "reserved",
+      "lease_id": "c109a9153ad64d3284ed503120fb65e7",
+      "priority": "P3",
+      "state": "reserved",
+      "slot": true,
+      "host_id": null,
+      "reserved_at_s": 20.7
+    },
+    {
+      "t": 29.0,
+      "kind": "while_waiting",
+      "state": "reserved",
+      "host_id": null,
+      "fork_requests": 0,
+      "elapsed_since_reserve_s": 8.3
+    },
+    {
+      "t": 41.8,
+      "kind": "fork_first_request",
+      "lease_id": "c109a9153ad64d3284ed503120fb65e7",
+      "item_id": "n3"
+    },
+    {
+      "t": 42.0,
+      "kind": "reached",
+      "label": "the fork's first model request"
+    },
+    {
+      "t": 42.0,
+      "kind": "reached",
+      "label": "lease bound to the fork"
+    },
+    {
+      "t": 42.0,
+      "kind": "fork",
+      "first_request_s": 41.8,
+      "lease_id": "c109a9153ad64d3284ed503120fb65e7",
+      "delay_observed_s": 21.1,
+      "configured_delay_s": 20,
+      "bound_host": "a91c8a0fbede29382",
+      "lease_state": "running"
+    },
+    {
+      "t": 72.1,
+      "kind": "timeout",
+      "label": "board fork_starts started_at"
+    }
+  ],
+  "guard_unchanged": false
+}

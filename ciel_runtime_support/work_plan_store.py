@@ -230,6 +230,7 @@ class WorkPlanStore:
         expected_version: int | None = None,
         semantic: bool = True,
         audit_only: bool = False,
+        host_fact: bool = False,
         _deferred_notifications: list | None = None,
     ) -> tuple[dict[str, Any], Any]:
         """Apply ``mutate`` to a copy and persist it atomically.
@@ -241,6 +242,9 @@ class WorkPlanStore:
         only ``rest_operations`` and preserves the version and timestamp too: an
         audit receipt is not a plan change, and a version bump would invalidate
         leases whose approval is pinned to the board version.
+        ``host_fact=True`` is reserved for the Work host's fork start records
+        (work_fork_start_trace). It may change only nodes' ``fork_starts`` and
+        preserves the version and timestamp for the same reason.
         """
 
         if expected_version is not None and type(expected_version) is not int:
@@ -263,9 +267,18 @@ class WorkPlanStore:
                 )
             working = copy.deepcopy(current)
             result = mutate(working)
-            if semantic and not audit_only:
+            plan_change = semantic and not audit_only and not host_fact
+            if plan_change:
                 from .work_wait_clock import stamp_transitions
                 stamp_transitions(current, working, now=time.time())
+            if host_fact and working != current:
+                before_masked, after_masked = copy.deepcopy(current), copy.deepcopy(working)
+                for document in (before_masked, after_masked):
+                    for node in document.get("nodes", []):
+                        if isinstance(node, dict):
+                            node.pop("fork_starts", None)
+                if before_masked != after_masked:
+                    raise WorkPlanError("host fact transaction may change only fork start records")
             if audit_only and working != current:
                 before_masked, after_masked = copy.deepcopy(current), copy.deepcopy(working)
                 for document in (before_masked, after_masked):
@@ -281,7 +294,7 @@ class WorkPlanStore:
                 if before_masked != after_masked:
                     raise WorkPlanError("non-semantic transaction may change only side handoff wake state")
             if working != current:
-                if semantic and not audit_only:
+                if plan_change:
                     working["version"] = current["version"] + 1
                     working["updated_at"] = time.time()
                 else:

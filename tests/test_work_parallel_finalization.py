@@ -1073,9 +1073,9 @@ class MainReviewTests(unittest.TestCase):
         )
         for name, detail, expected in cases:
             with self.subTest(case=name):
-                board_before = self.board.read()
                 item_id = item_choices.get(name, item_three)
                 lease_id, base = self._question(item_id=item_id, detail=detail)
+                board_before = self.board.read()
                 coord_before = m.coordination(self.store).read()
                 with patch.object(m, "ledger", return_value=self.store):
                     if expected is None:

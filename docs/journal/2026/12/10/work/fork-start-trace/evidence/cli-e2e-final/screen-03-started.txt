@@ -1,0 +1,60 @@
+Ciel Runtime startup: router_start completed in 7.2s.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────Accessingworkspace:C:\Users\djlov\AppData\Local\Temp\start-delay-e2e-z2fz9_20\workspaceQuicksafetycheck:Isthisaprojectyoucreatedoroneyoutrust?(Likeyourowncode,awell-knownopensourceproject,orworkfromyourteam).Ifnot,takeamomenttoreviewwhat'sinthisfolderfirst.ClaudeCode'llbeabletoread,edit,andexecutefileshere.Security guide❯No,exitYes,Itrustthisfolderentertoconfirm·esctocancel
+ ▐▛███▛█   Claude Code v2.1.345
+▝▜██████▀  ciel-runtime-cielairouter-stub-model · API Usage Billing
+ ▝▝   ▝▝   ~\AppData\Local\Temp\start-delay-e2e-z2fz9_20\workspace
+⚠ CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set, so dangerous rm commands can run without a prompt in bypass  permissions mode once managed settings and plugin hooks have loaded. If you didn't set it, check your shell profile.
+⚠ CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set. In bypass permissions mode, once managed settings and
+  plugin hooks have loaded, Claude in Chrome actions in any Chrome connected to your account can run without auto mode's  safety check, a permission prompt, or the Chrome extension's site permissions. If you didn't set it, check your shell
+  profile.
+● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agentswork: unavailable
+ ▐▂▂█
+·▜██████·w:Workunavailable[+][-]~~ ▐▟███▟█
+▝▜███▀
+ ▝▝   ▝▝ ▛▛▂▂▛▛0/0 no goal   work: plan 0/0∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)1[ ] Fixturetask[+] work: ru1/work-modeparallel ❯ /work-mode parallel                                                                                                   ✢Hyperspacing… ❯   · esc to interrupt*
+✶
+✻
+✽
+✻…
+✶g
+∷ ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing
+  approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)
+                                                                                                                        ❯ /work-mode
+  ⎿  ciel-work: Ciel Work parallel   FORKS: 0 confirmed by native agent list · main is coordinator, never a fork · side actors are separate                DEVICE: slots 1/11 · per priority P1 0/5 · P2 0/3 · P3 1/1 · P4 0/1 · P5 0/1   Policy:enabled·ledgerv2·launches/min4DISPATCH:P31/1full
+      P3 1/1 · runnable 0 · full · all slots in use   RELEASED WAITS: none · after P0, before ordinary P1-P5 · never preempts running work, changes stored priorityor   grants approvalFORKGATE:ciel-work-gate1answeredat2026-12-10T22:39:47.678Z
+     HOSTS: live 1 · gone 0 · unknown 0 · another live or unknown host's leases are shown only                          RESERVATION(1)n3Fixturetask→work-auto-mxi53mgr-yaqm46txaa·P3worker·leasereserved·nativenotobserved·slotheldpath:Unrankedfixturegoal→Fixturephase→FixturetaskWAITINGSTARTDELAY(1)·slotreserved;thehoststartstheforkwhenthedelayendsn3Fixturetask·P3·startsat22:40:05Z(in15s)·lease9e036892d0a747a0a33919fb5b816418PendingnativeAgentdispatch:0
+    Settings: ciel-runtimemenu→LLMoptions→Work병렬실행.Policychangesdonotterminateexistingworkers.❯ approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)
+❯ /work-mode
+  ⎿  ciel-work: Ciel Work parallelFORKS:0confirmedbynativeagentlist·mainiscoordinator,neverafork·sideactorsareseparate
+     DEVICE: slots1/11·perpriorityP10/5·P20/3·P31/1·P40/1·P50/1
+     Policy: enabld· ledge v2 ·launches/min4DISPATCH: P3 1/1 full                                                                                               P3 1/1 · runnable 0 · full · all slotsin useRELEASED WAITS:non · after P0, before ordinaryP1-P5·neverpreemptsrunningwork,changesstoredpriorityorgrants approvalFORKGATE:ciel-work-gate 1 answered a 2026-12-10T22:39:47.678ZHOSTS: live 1 ·g0· unknown0 · another live or unknown host's leases are shwn onlyRESERVATION (1)  n3Fixture task → work-auto-mxi53mgr-yaqm46txaa · P3 worker · leasereserved·nativenotobserved·slotheld    path: Unranked fixture goal → Fixture phase →Fixture task                                                     WAITING START DELAY(1)·slotreserved;thehoststartstheforkwhenthedelayends·P3 · starts at 22:40:05Z (in 15s)· lease 9e036892d0a747a0a33919fb5b816418Pending native Agent dispatch: 0Settings: ciel-runtime menu → LLM options → Work 병렬 실행. Policy changeso not terminateexistingworkers.
+w:Work 0/1 [ ] Fixture task [+]                   [-]
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ↓ to manage                                            work: run 0/1
+  ● main                                                                                                                ◯ p3-[n3] - Work n3 Fixture task
+∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing
+  approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options →
+  Work mode, or the agent (work_mode_set)                                                                                                                   ❯ /work-mode
+  ⎿  ciel-work: CilWork paallelFORKS: 0 confirmed bynativeagentlist·mainiscoordinator,neverafork·sideactorsareseparateDEVICE: slots 1/11 · per priority P1 0/5· P2 0/3·P31/1·P40/1·P50/1Policy: enabled· ldger v2 · launches/min 4DISPATCH: P3 1/1full  P31/1 ·runnable 0 · full · all slos in useRELEASED WAITS:n·after P0,before ordinary P1-P5 · never preempts running wrk, changesstoredpriorityorgrants approvalFORKGATE: ciel-work-gate 1 answered at 2026-12-10T22:39:47.678ZHOSTS: live 1 · gone 0 · unknown 0 · another liveor unknown host'sleasesareshownonlyRESERVATION (1)→work-auto-mxi53mgr-yaqm46txaa ·P3worker · lease reserved · native not observed·slotheld    path: Unranked fixture goal →Fixturephase→FixturetaskWAITING START DELAY (1) · slot reserved; the host starts the fork when theelay ends
+      n3 Fixture task · P3 · startsat22:40:05Z(in15s)·lease9e036892d0a747a0a33919fb5b816418    PendingnativeAgentdispatch:0
+     Settings: ciel-runtime menu → LLM options → Work 병렬 실행. Policy changes do not terminate existing workers.      w: Work0/1[]Fixturetask[+][-]
+                                                                                                                        ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────⏵⏵ bypass permissions on (shift+tab to cycle) · /tasks to see subagentswork: run 0/1approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)
+❯ /work-mode
+  ⎿  ciel-work: Ciel Work parallelFORKS:0confirmedbynativeagentlist·mainiscoordinator,neverafork·sideactorsareseparate
+     DEVICE: slots1/11·perpriorityP10/5·P20/3·P31/1·P40/1·P50/1
+     Policy: enabld· ledge v2 ·launches/min4DISPATCH: P3 1/1 full                                                                                               P3 1/1 · runnable 0 · full · all slotsin useRELEASED WAITS:non · after P0, before ordinaryP1-P5·neverpreemptsrunningwork,changesstoredpriorityorgrants approvalFORKGATE:ciel-work-gate 1 answered a 2026-12-10T22:39:47.678ZHOSTS: live 1 ·g0· unknown0 · another live or unknown host's leases are shwn onlyRESERVATION (1)  n3Fixture task → work-auto-mxi53mgr-yaqm46txaa · P3 worker · leasereserved·nativenotobserved·slotheld    path: Unranked fixture goal → Fixture phase →Fixture task                                                     WAITING START DELAY(1)·slotreserved;thehoststartstheforkwhenthedelayends·P3 · starts at 22:40:05Z (in 15s)· lease 9e036892d0a747a0a33919fb5b816418Pending native Agent dispatch: 0Settings: ciel-runtime menu → LLM options → Work 병렬 실행. Policy changeso not terminateexistingworkers.
+w:Work 0/1 [ ] Fixture task [+]                   [-]
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ↓ to manage                                            work: run 0/1
+  ● main                                                                                                                ◯ p3-[n3] - Work n3 Fixture task
+∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing
+  approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options →
+  Work mode, or the agent (work_mode_set)                                                                                                                   ❯ /work-mode
+  ⎿  ciel-work: CilWork paallelFORKS: 0 confirmed bynativeagentlist·mainiscoordinator,neverafork·sideactorsareseparateDEVICE: slots 1/11 · per priority P1 0/5· P2 0/3·P31/1·P40/1·P50/1Policy: enabled· ldger v2 · launches/min 4DISPATCH: P3 1/1full  P31/1 ·runnable 0 · full · all slos in useRELEASED WAITS:n·after P0,before ordinary P1-P5 · never preempts running wrk, changesstoredpriorityorgrants approvalFORKGATE: ciel-work-gate 1 answered at 2026-12-10T22:39:47.678ZHOSTS: live 1 · gone 0 · unknown 0 · another liveor unknown host'sleasesareshownonlyRESERVATION (1)→work-auto-mxi53mgr-yaqm46txaa ·P3worker · lease reserved · native not observed·slotheld    path: Unranked fixture goal →Fixturephase→FixturetaskWAITING START DELAY (1) · slot reserved; the host starts the fork when theelay ends
+      n3 Fixture task · P3 · startsat22:40:05Z(in15s)·lease9e036892d0a747a0a33919fb5b816418    PendingnativeAgentdispatch:0
+     Settings: ciel-runtime menu → LLM options → Work 병렬 실행. Policy changes do not terminate existing workers.      w: Work0/1[]Fixturetask[+][-]
+                                                                                                                        ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────⏵⏵ bypass permissions on (shift+tab to cycle) · /tasks to see subagentswork: run 0/1
