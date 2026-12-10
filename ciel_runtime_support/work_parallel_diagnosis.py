@@ -103,7 +103,7 @@ def diagnose(ledger: Mapping[str, Any], board: Mapping[str, Any] | None, scope: 
             path = _path(nodes, leaf)
             root = path[-1]
             name = "P0" if root["id"] in p0_roots else (
-                root.get("priority") if root.get("priority") in tree.PRIORITIES else "P5")
+                tree.effective_priority(root.get("priority")))
             row = rows[name]
             row["unfinished"] += 1
             workflow = tree_workflow_gate(board, root["id"])

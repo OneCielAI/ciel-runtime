@@ -2925,8 +2925,21 @@ function parallelStatusText(state, scope) {
       + ' · lease ' + clipped(parallelReviewId(r), 40))
   }
   const pending = [...parallelPending.entries()].filter(([, r]) => !scope || r.scope === scope)
-  lines.push('Pending native Agent dispatch: ' + pending.length)
-  for (const [name, r] of pending) {
+  // Reservations holding their priority's start delay (user 2026-12-10).
+  const waiting = pending.filter(([name]) => delayedLaunches.has(name))
+  if (waiting.length) {
+    lines.push('WAITING START DELAY (' + waiting.length + ') · slot reserved; the host starts the fork when the delay ends')
+    for (const [name, r] of waiting) {
+      const entry = delayedLaunches.get(name)
+      lines.push('  ' + parallelItemLabel(r) + ' · ' + clipped(entry.priority || '', 8)
+        + ' · starts at ' + new Date(entry.start_at).toISOString().slice(11, 19) + 'Z'
+        + ' (in ' + Math.max(0, Math.round((entry.start_at - Date.now()) / 1000)) + ' s)'
+        + ' · lease ' + clipped(String(entry.lease_id || ''), 40))
+    }
+  }
+  const agentPending = pending.filter(([name]) => !delayedLaunches.has(name))
+  lines.push('Pending native Agent dispatch: ' + agentPending.length)
+  for (const [name, r] of agentPending) {
     lines.push('  ' + parallelItemLabel(r)
       + ' → next Agent name ' + clipped(name, 120)
       + ' · ' + clipped(r.priority || 'P1', 8) + ' ' + clipped(r.role || 'worker', 16)
@@ -3958,6 +3971,66 @@ async function parallelDirectSpawn($, key, request) {
     throw error
   }
   Object.assign(request, r)
+  // User requirement 2026-12-10: a dispatched fork waits its priority's start
+  // delay (the router names it: start_delay_seconds) with its slot reserved,
+  // and starts only then. The request stays pending meanwhile, so neither the
+  // lost-reserve sweep nor another rework pass takes its reservation.
+  const delayMs = forkStartDelayMs(r)
+  if (delayMs > 0) return scheduleDelayedLaunch($, key, request, r, scope, delayMs)
+  return parallelLaunchReserved($, key, request, r, scope)
+}
+// A started fork's priority start delay (work_fork_start_delay on the router).
+const DELAYED_START_MAX_MS = 3600000
+const delayedLaunches = new Map()
+function forkStartDelayMs(r) {
+  const seconds = Number(r?.start_delay_seconds)
+  return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, DELAYED_START_MAX_MS) : 0
+}
+function scheduleDelayedLaunch($, key, request, r, scope, delayMs) {
+  const lifecycle = starts
+  const startAt = Date.now() + delayMs
+  const priority = r.effective_priority === 'P0' ? 'P0' : String(r.priority || request.priority || '')
+  const entry = { lease_id: request.lease_id, item_id: request.item_id, priority, start_at: startAt }
+  delayedLaunches.set(key, entry)
+  $.clock.after(delayMs, async () => {
+    if (delayedLaunches.get(key) === entry) delayedLaunches.delete(key)
+    // A module that reloaded since lost this pending request; its unbound
+    // reservation is released by the lost-reserve sweep and the item re-queued.
+    if (lifecycle !== starts) return
+    try {
+      const state = await hostStatus($)
+      const lease = state?.leases?.[request.lease_id]
+      if (!lease || lease.state !== 'reserved' || lease.host_id || lease.slot !== true) {
+        // Released, taken over or bound elsewhere while it waited: nothing starts.
+        parallelPending.delete(key)
+        return
+      }
+      if (!state.policy?.enabled || state.policy?.paused) {
+        // Dispatch was paused or disabled during the delay: the reservation goes
+        // back and the item stays queued, as for any launch the policy stops.
+        if (request.role !== 'resume') {
+          await parallelEvent($, { event: 'release', lease_id: request.lease_id },
+            { proof: 'Work dispatch was paused or disabled before the ' + priority + ' start delay ended; no fork was started' })
+        }
+        parallelPending.delete(key)
+        return
+      }
+      await parallelLaunchReserved($, key, request, r, scope)
+    } catch (error) {
+      parallelPending.delete(key)
+      rememberParallelFailure('delayed-start', 'lease ' + clipped(String(request.lease_id || ''), 40) + ' ('
+        + String(request.item_id || '') + '): ' + String(error?.message || error))
+    }
+    void parallelPump($, 'delayed-start').catch(() => {})
+  })
+  const seconds = Math.round(delayMs / 1000)
+  return { result: JSON.stringify({ dispatch: 'scheduled', item_id: request.item_id, lease_id: request.lease_id,
+    priority, name: key, start_delay_seconds: seconds, start_at: new Date(startAt).toISOString(),
+    instruction: 'Work item ' + request.item_id + ' is reserved under lease ' + request.lease_id + ' and its fork '
+      + key + ' starts after its ' + priority + ' start delay of ' + seconds
+      + ' s. Do not call Agent for this item; the host starts the fork itself.' }) }
+}
+async function parallelLaunchReserved($, key, request, r, scope) {
   // reserve/reserve_next may return the P0 launch shape when its candidate is
   // effectively P0. Run the exact assignment/spawning protocol and use the
   // backend's deterministic dispatch name instead of the ordinary auto key.
@@ -5294,7 +5367,7 @@ async function parallelStartRework($, state, dispatch = true, listed = pumpAgent
     parallelPending.set(key, request)
     try {
       const result = await parallelDirectSpawn($, key, request)
-      if (result && JSON.parse(result.result || '{}').dispatch === 'started') started++
+      if (result && ['started', 'scheduled'].includes(JSON.parse(result.result || '{}').dispatch)) started++
     } catch (error) {
       parallelPending.delete(key)
       const detail = String(error?.message || error)
@@ -5439,7 +5512,7 @@ async function parallelPump($, trigger = 'host', resendTried = null, agents = nu
               rememberParallelFailure('auto-fill:' + trigger, detail)
             break
           }
-          if (!result || JSON.parse(result.result || '{}').dispatch !== 'started') break
+          if (!result || !['started', 'scheduled'].includes(JSON.parse(result.result || '{}').dispatch)) break
         }
       } while (parallelPumpAgain && lifecycle === starts)
     } finally {

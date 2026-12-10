@@ -1496,6 +1496,31 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual('/fixture-default', result['spawned']['cwd'])
         self.assertIn('"working_directory":"/fixture-default"', result['spawned']['prompt'])
 
+    def test_dispatched_fork_waits_its_priority_start_delay(self):
+        # User requirement 2026-12-10: dispatch reserves the slot, the fork starts
+        # only after its priority's start delay (P3 default 300 s).
+        result = self.run_scenario("parallel-direct-spawn-waits-its-start-delay", "start")
+        self.assertEqual("scheduled", result["run"]["dispatch"], result)
+        self.assertEqual((300, "P3", "L9"), (result["run"]["start_delay_seconds"], result["run"]["priority"],
+                                             result["run"]["lease_id"]), result)
+        self.assertEqual((0, ["reserve"]), (result["before"]["spawns"],
+                                            [c for c in result["before"]["calls"] if c != "gate_presence"]), result)
+        self.assertEqual(1, result["delayedTimers"], result)
+        self.assertEqual(1, result["spawns"], result)
+        self.assertEqual(["reserve", "bind"], [c for c in result["calls"] if c in ("reserve", "bind", "release")])
+        self.assertIn('"lease_id":"L9"', result["spawned"]["prompt"])
+
+    def test_paused_dispatch_releases_a_reservation_still_waiting_its_start_delay(self):
+        result = self.run_scenario("parallel-direct-spawn-waits-its-start-delay", "paused")
+        self.assertEqual("scheduled", result["run"]["dispatch"], result)
+        self.assertEqual(0, result["spawns"], result)
+        self.assertEqual(["reserve", "release"], [c for c in result["calls"] if c in ("reserve", "bind", "release")])
+
+    def test_a_reservation_released_during_its_start_delay_starts_nothing(self):
+        result = self.run_scenario("parallel-direct-spawn-waits-its-start-delay", "released")
+        self.assertEqual(0, result["spawns"], result)
+        self.assertEqual(["reserve"], [c for c in result["calls"] if c in ("reserve", "bind", "release")])
+
     def test_work_parallel_run_spawn_denial_releases_and_keeps_item(self):
         result = self.lifecycle(self.run_scenario("parallel-direct-spawn-denied-releases"))
         self.assertEqual(result["run"]["dispatch"], "spawn_denied")

@@ -35,7 +35,8 @@ def known_keys():
     from .work_worktree_retention import KEY as WORKTREE_RETENTION_KEY
     from .work_workflow import KEYS as WORKFLOW_KEYS, MENU_KEYS as WORKFLOW_MENU_KEYS
     from .dangerous_rm_auto_allow import CONFIG_KEY as REMOVAL_KEY
-    return (*BASIC, INJECTION_KEY, *CLAUDE_KEYS, REMOVAL_KEY, *KEYS, *MODEL_KEYS, DISCOVERY_FILE_KEY, *SIDE_KEYS, GATE_KEY, GATE_ENABLED, GATE_RUN, IDLE_REMINDER_KEY, WORKTREE_RETENTION_KEY,
+    from .work_fork_start_delay import KEYS as START_DELAY_KEYS
+    return (*BASIC, INJECTION_KEY, *CLAUDE_KEYS, REMOVAL_KEY, *KEYS, *START_DELAY_KEYS, *MODEL_KEYS, DISCOVERY_FILE_KEY, *SIDE_KEYS, GATE_KEY, GATE_ENABLED, GATE_RUN, IDLE_REMINDER_KEY, WORKTREE_RETENTION_KEY,
             *(PREFIX + name for name in FIELDS), *WORKFLOW_KEYS, *WORKFLOW_MENU_KEYS)
 
 
@@ -52,8 +53,15 @@ def _set(config, key, value, save):
     if key not in known_keys():
         raise WorkPlanError('unknown Work setting: ' + key)
     from .work_fork_models import KEYS as MODEL_KEYS, set_value as set_model
+    from .work_fork_start_delay import KEYS as START_DELAY_KEYS, set_value as set_start_delay
     try:
-        if key in MODEL_KEYS:
+        if key in START_DELAY_KEYS:
+            try:
+                set_start_delay(config, key, value)
+            except ValueError as error:
+                raise WorkPlanError(str(error)) from None
+            save(config)
+        elif key in MODEL_KEYS:
             try:
                 set_model(config, key, value)
             except ValueError as error:
@@ -259,6 +267,11 @@ def settings(config, args, save, *, load=None):
                    'kind': PARALLEL_KINDS.get(k, 'text'),
                    **({'status': entry['status']} if entry.get('status') else {})}
                   for k, entry in parallel_values(config, language).items()]
+    # Per-priority start delay of a dispatched fork in seconds (user requirement
+    # 2026-12-10), applied to the next reservation.
+    from .work_fork_start_delay import KEYS as START_DELAY_KEYS, value as start_delay_value
+    projected += [{'key': k, 'label': menu_text(k, language), 'value': start_delay_value(config, k),
+                   'kind': 'number', 'status': 'next_dispatch'} for k in START_DELAY_KEYS]
     # Per-priority Work-fork models and the side-fork model (user requirement
     # 2026-11-14): current provider's models only, inherit by default.
     from .work_fork_models import KEYS as MODEL_KEYS, model_ids, status as model_status, value as model_value

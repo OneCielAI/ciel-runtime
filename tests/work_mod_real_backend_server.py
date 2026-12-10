@@ -159,7 +159,11 @@ def fingerprint():
 
 
 def config():
-    return {"work_mode": True, "work_parallel_host": {"token": host_token(), "capability_ready": True}}
+    # The scenarios here are about what happens once a fork starts; the
+    # per-priority start delay (work_fork_start_delay) is 0 so they start at
+    # once. The delay itself: test_work_mod_write_gate and test_work_parallel_mcp.
+    return {"work_mode": True, "work_parallel_host": {"token": host_token(), "capability_ready": True},
+            "work_parallel_start_delays": {priority: 0 for priority in ("P0", "P1", "P2", "P3", "P4", "P5")}}
 
 
 def git(cwd, *args):

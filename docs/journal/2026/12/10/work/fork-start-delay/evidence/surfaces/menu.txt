@@ -1,0 +1,399 @@
+{
+  "row": "Work P5 포크 시작 대기 (초): 540",
+  "choices": [
+    "0",
+    "30",
+    "60",
+    "180",
+    "300",
+    "420",
+    "540",
+    "900",
+    "텍스트 편집…",
+    "뒤로"
+  ],
+  "applied": {
+    "settings": [
+      {
+        "key": "work_mode",
+        "label": "Work 모드",
+        "value": true,
+        "kind": "boolean"
+      },
+      {
+        "key": "sse_injection_mode",
+        "label": "SSE 주입 방식",
+        "value": "session",
+        "kind": "enum",
+        "choices": [
+          "session",
+          "btw_with_mcp"
+        ]
+      },
+      {
+        "key": "work_plan_approval_ask",
+        "label": "Work 계획 승인",
+        "value": "auto",
+        "kind": "enum",
+        "choices": [
+          "auto",
+          "ask"
+        ]
+      },
+      {
+        "key": "work_auto_continue",
+        "label": "Work 자동 계속",
+        "value": true,
+        "kind": "boolean"
+      },
+      {
+        "key": "work_completed_auto_delete",
+        "label": "Work 완료 기록 자동 삭제 (24시간)",
+        "value": true,
+        "kind": "boolean"
+      },
+      {
+        "key": "claude_left_arrow_opens_agents",
+        "label": "왼쪽 화살표로 에이전트 화면 열기",
+        "value": true,
+        "kind": "boolean",
+        "status": "next_claude_session"
+      },
+      {
+        "key": "claude_background_agents_enabled",
+        "label": "백그라운드 에이전트 / 에이전트 화면 사용",
+        "value": true,
+        "kind": "boolean",
+        "status": "next_claude_session"
+      },
+      {
+        "key": "claude_dangerous_rm_auto_allow",
+        "label": "Claude 위험한 삭제 확인 자동 허용 (무인 운영)",
+        "value": true,
+        "kind": "boolean",
+        "status": "next_claude_session"
+      },
+      {
+        "key": "work_parallel_enabled",
+        "label": "Work 병렬 실행",
+        "value": true,
+        "kind": "boolean"
+      },
+      {
+        "key": "work_parallel_paused",
+        "label": "Work 병렬 실행 일시정지",
+        "value": false,
+        "kind": "boolean"
+      },
+      {
+        "key": "work_parallel_p1_limit",
+        "label": "Work P1 동시 포크 수",
+        "value": 5,
+        "kind": "number"
+      },
+      {
+        "key": "work_parallel_p2_limit",
+        "label": "Work P2 동시 포크 수",
+        "value": 3,
+        "kind": "number"
+      },
+      {
+        "key": "work_parallel_p3_limit",
+        "label": "Work P3 동시 포크 수",
+        "value": 1,
+        "kind": "number"
+      },
+      {
+        "key": "work_parallel_p4_limit",
+        "label": "Work P4 동시 포크 수",
+        "value": 1,
+        "kind": "number"
+      },
+      {
+        "key": "work_parallel_p5_limit",
+        "label": "Work P5 동시 포크 수",
+        "value": 1,
+        "kind": "number"
+      },
+      {
+        "key": "work_discovery_enabled",
+        "label": "Work 미결 아이템 탐색",
+        "value": true,
+        "kind": "boolean"
+      },
+      {
+        "key": "work_discovery_test_default_override",
+        "label": "기본 탐색 지시 강제 사용",
+        "value": true,
+        "kind": "boolean"
+      },
+      {
+        "key": "work_discovery_instruction",
+        "label": "탐색 지시 (SSE에서도 주입)",
+        "value": "기본 지시",
+        "kind": "text"
+      },
+      {
+        "key": "work_parallel_launches_per_minute",
+        "label": "Work 분당 시작 한도",
+        "value": 4,
+        "kind": "number"
+      },
+      {
+        "key": "work_parallel_orphans",
+        "label": "정리: 소유 세션이 없는 lease",
+        "value": "none",
+        "kind": "text"
+      },
+      {
+        "key": "work_parallel_start_delay_p0",
+        "label": "Work P0 포크 시작 대기 (초)",
+        "value": 0,
+        "kind": "number",
+        "status": "next_dispatch"
+      },
+      {
+        "key": "work_parallel_start_delay_p1",
+        "label": "Work P1 포크 시작 대기 (초)",
+        "value": 30,
+        "kind": "number",
+        "status": "next_dispatch"
+      },
+      {
+        "key": "work_parallel_start_delay_p2",
+        "label": "Work P2 포크 시작 대기 (초)",
+        "value": 180,
+        "kind": "number",
+        "status": "next_dispatch"
+      },
+      {
+        "key": "work_parallel_start_delay_p3",
+        "label": "Work P3 포크 시작 대기 (초)",
+        "value": 120,
+        "kind": "number",
+        "status": "next_dispatch"
+      },
+      {
+        "key": "work_parallel_start_delay_p4",
+        "label": "Work P4 포크 시작 대기 (초)",
+        "value": 420,
+        "kind": "number",
+        "status": "next_dispatch"
+      },
+      {
+        "key": "work_parallel_start_delay_p5",
+        "label": "Work P5 포크 시작 대기 (초)",
+        "value": 600,
+        "kind": "number",
+        "status": "next_dispatch"
+      },
+      {
+        "key": "work_main_model",
+        "label": "메인 세션 모델",
+        "value": "inherit",
+        "kind": "enum",
+        "choices": [
+          "inherit",
+          "stub-model"
+        ],
+        "status": "inherit"
+      },
+      {
+        "key": "work_parallel_model_p0",
+        "label": "P0 Work 포크 모델",
+        "value": "inherit",
+        "kind": "enum",
+        "choices": [
+          "inherit",
+          "stub-model"
+        ],
+        "status": "inherit"
+      },
+      {
+        "key": "work_parallel_model_p1",
+        "label": "P1 Work 포크 모델",
+        "value": "inherit",
+        "kind": "enum",
+        "choices": [
+          "inherit",
+          "stub-model"
+        ],
+        "status": "inherit"
+      },
+      {
+        "key": "work_parallel_model_p2",
+        "label": "P2 Work 포크 모델",
+        "value": "inherit",
+        "kind": "enum",
+        "choices": [
+          "inherit",
+          "stub-model"
+        ],
+        "status": "inherit"
+      },
+      {
+        "key": "work_parallel_model_p3",
+        "label": "P3 Work 포크 모델",
+        "value": "inherit",
+        "kind": "enum",
+        "choices": [
+          "inherit",
+          "stub-model"
+        ],
+        "status": "inherit"
+      },
+      {
+        "key": "work_parallel_model_p4",
+        "label": "P4 Work 포크 모델",
+        "value": "inherit",
+        "kind": "enum",
+        "choices": [
+          "inherit",
+          "stub-model"
+        ],
+        "status": "inherit"
+      },
+      {
+        "key": "work_parallel_model_p5",
+        "label": "P5 Work 포크 모델",
+        "value": "inherit",
+        "kind": "enum",
+        "choices": [
+          "inherit",
+          "stub-model"
+        ],
+        "status": "inherit"
+      },
+      {
+        "key": "work_side_intake_model",
+        "label": "사이드 액터 모델 (SSE·게이트 체커)",
+        "value": "inherit",
+        "kind": "enum",
+        "choices": [
+          "inherit",
+          "stub-model"
+        ],
+        "status": "inherit"
+      },
+      {
+        "key": "work_discovery_file_path",
+        "label": "탐색 지시 파일 (빈 값으로 해제)",
+        "value": "",
+        "kind": "text"
+      },
+      {
+        "key": "work_side_intake_type",
+        "label": "SSE 주입 타입 (session / btw_with_mcp)",
+        "value": "btw_with_mcp",
+        "kind": "enum",
+        "choices": [
+          "session",
+          "btw_with_mcp"
+        ]
+      },
+      {
+        "key": "work_side_intake_enabled",
+        "label": "SSE 사이드 접수",
+        "value": false,
+        "kind": "boolean"
+      },
+      {
+        "key": "work_gate_check_enabled",
+        "label": "자동 게이트 체커",
+        "value": true,
+        "kind": "boolean",
+        "status": "next_idle_check"
+      },
+      {
+        "key": "work_gate_check_minutes",
+        "label": "게이트 체커 무활동 주기 (분, 기본 10, 0 = 끔)",
+        "value": 10,
+        "kind": "number",
+        "status": "next_idle_check"
+      },
+      {
+        "key": "work_gate_check_run",
+        "label": "게이트 체커 지금 실행",
+        "value": "",
+        "kind": "action",
+        "status": "live"
+      },
+      {
+        "key": "work_worktree_retention_days",
+        "label": "완료 워크트리 보관 기간 (일, 기본 7, 0 = 끔)",
+        "value": 7,
+        "kind": "number",
+        "status": "next_retention_sweep"
+      },
+      {
+        "key": "work_workflow_enabled",
+        "label": "승인 워크플로우 (제안 → 승인 → 포크 → 증거 리뷰)",
+        "value": false,
+        "kind": "boolean",
+        "status": "next_side_event"
+      },
+      {
+        "key": "work_workflow_main_delegates",
+        "label": "메인은 실행을 포크에 맡김",
+        "value": true,
+        "kind": "boolean",
+        "status": "live"
+      },
+      {
+        "key": "work_workflow_actions",
+        "label": "승인 워크플로우 현황과 조작",
+        "value": "",
+        "kind": "action",
+        "status": "live"
+      },
+      {
+        "key": "work_workflow_prompts",
+        "label": "승인 워크플로우 단계별 프롬프트",
+        "value": "",
+        "kind": "action",
+        "status": "live"
+      },
+      {
+        "key": "work_side_intake_reply_connectors",
+        "label": "외부 응답 경로 / Walkie 프리셋 (JSON)",
+        "value": [],
+        "kind": "json",
+        "status": "next_side_event"
+      },
+      {
+        "key": "work_side_intake_instruction",
+        "label": "사이드 SSE 처리 지침",
+        "value": "",
+        "kind": "text",
+        "status": "next_side_event",
+        "editor": "markdown",
+        "stored_value": "",
+        "effective_value": "사이드 액터의 일은 접수와 전달뿐입니다. Walkie에 직접 쓰지 않습니다(게이트가 거부합니다).\n1. ACK 메모: 이벤트에 ack 블록이 있으면 결정 JSON 최상위에 \"ack_memo\"(이해한 요청과 다음 단계 한 줄, 비어 있지 않게)를 넣으십시오. ACK는 호스트가 ack 블록의 대상(conversation_id, message_id)에 이 메모로 기록하고 다시 읽어 확인합니다. messages.work.update를 직접 부르지 마십시오. 승인·반려·검수·선택 결정에 의견 글이 있으면 그 의견 글이 ACK 대상이며, 호스트가 ack 블록에 이미 넣어 둡니다. 루트·카드 등 다른 글을 대상으로 적지 마십시오.\n2. 메시지·부모·스레드 ID를 Work ref/refs에 대조하십시오. 담당 포크의 실행이 확인되면 원문을 그대로 전달하십시오 (action=update, kind=request, item_id, refs, relay=true, no_reply=true). 포크가 실행 중이 아니거나 확실하지 않으면 메인에 메시지 ID와 핵심 요약을 보고하고 공개 답글은 쓰지 마십시오(action=answer, kind=info, ask_main=true, no_reply=true). 메인에게 하는 보고, Work 대기열 상태, \"큐에 등록하지 않았습니다\" 같은 말을 공개 reply에 쓰지 마십시오. 포크를 시작하거나 재개하지 마십시오. 명확한 새 작업 요청만 기존 항목이 없을 때 한 건 생성하십시오(action=create, kind=request, refs). source_priority는 P0~P5 힌트이며 신규 요청의 source_priority가 P0이면 유지하십시오. 잘린 원문은 추정하지 마십시오.\n3. 업무 상태(processing·on_hold·completed)는 사이드가 쓰지 않습니다. 완료는 순수 답변의 공개 답글이 전송된 뒤 호스트만 기록합니다. 등록·전달·인계는 완료가 아니니 \"완료했다\"고 쓰지 마십시오. 등록된 연동과 그 스키마만 사용하고, 미확인 전달·등록을 성공으로 쓰지 마십시오.\n결정은 현재 이벤트의 JSON 하나(understanding, ack_memo, decision, expected_version)로 남기십시오. decision에는 action, kind, summary, reply와 해당 항목의 필드만 넣으십시오. kind는 status·info·request·clarify 중 하나만 쓰고 (answer+status|info, clarify+clarify, create|update|prioritize+request), 이벤트 종류(message.approved 등)나 review·choice·decision을 넣지 마십시오. Work 직접 변경, 업무 실행·승인, 본답변은 하지 마십시오.\n단순히 Work 보드 큐 상태만 묻는 질문은 예외입니다: work_status로 읽기 전용 조회 후 확인한 상태만 직접 답변할 수 있습니다(action=answer, kind=status).",
+        "default_value": "사이드 액터의 일은 접수와 전달뿐입니다. Walkie에 직접 쓰지 않습니다(게이트가 거부합니다).\n1. ACK 메모: 이벤트에 ack 블록이 있으면 결정 JSON 최상위에 \"ack_memo\"(이해한 요청과 다음 단계 한 줄, 비어 있지 않게)를 넣으십시오. ACK는 호스트가 ack 블록의 대상(conversation_id, message_id)에 이 메모로 기록하고 다시 읽어 확인합니다. messages.work.update를 직접 부르지 마십시오. 승인·반려·검수·선택 결정에 의견 글이 있으면 그 의견 글이 ACK 대상이며, 호스트가 ack 블록에 이미 넣어 둡니다. 루트·카드 등 다른 글을 대상으로 적지 마십시오.\n2. 메시지·부모·스레드 ID를 Work ref/refs에 대조하십시오. 담당 포크의 실행이 확인되면 원문을 그대로 전달하십시오 (action=update, kind=request, item_id, refs, relay=true, no_reply=true). 포크가 실행 중이 아니거나 확실하지 않으면 메인에 메시지 ID와 핵심 요약을 보고하고 공개 답글은 쓰지 마십시오(action=answer, kind=info, ask_main=true, no_reply=true). 메인에게 하는 보고, Work 대기열 상태, \"큐에 등록하지 않았습니다\" 같은 말을 공개 reply에 쓰지 마십시오. 포크를 시작하거나 재개하지 마십시오. 명확한 새 작업 요청만 기존 항목이 없을 때 한 건 생성하십시오(action=create, kind=request, refs). source_priority는 P0~P5 힌트이며 신규 요청의 source_priority가 P0이면 유지하십시오. 잘린 원문은 추정하지 마십시오.\n3. 업무 상태(processing·on_hold·completed)는 사이드가 쓰지 않습니다. 완료는 순수 답변의 공개 답글이 전송된 뒤 호스트만 기록합니다. 등록·전달·인계는 완료가 아니니 \"완료했다\"고 쓰지 마십시오. 등록된 연동과 그 스키마만 사용하고, 미확인 전달·등록을 성공으로 쓰지 마십시오.\n결정은 현재 이벤트의 JSON 하나(understanding, ack_memo, decision, expected_version)로 남기십시오. decision에는 action, kind, summary, reply와 해당 항목의 필드만 넣으십시오. kind는 status·info·request·clarify 중 하나만 쓰고 (answer+status|info, clarify+clarify, create|update|prioritize+request), 이벤트 종류(message.approved 등)나 review·choice·decision을 넣지 마십시오. Work 직접 변경, 업무 실행·승인, 본답변은 하지 마십시오.\n단순히 Work 보드 큐 상태만 묻는 질문은 예외입니다: work_status로 읽기 전용 조회 후 확인한 상태만 직접 답변할 수 있습니다(action=answer, kind=status).",
+        "using_default": true
+      },
+      {
+        "key": "work_side_intake_session",
+        "label": "사이드 액터 세션",
+        "value": "fork",
+        "kind": "enum",
+        "choices": [
+          "fork",
+          "fresh"
+        ],
+        "status": "next_side_event"
+      }
+    ],
+    "settings_fingerprint": "b40333e0cf811f3f6a08299b8871c0a6a521bd0b92cdbfe27fe77cb91b548d9f",
+    "language": "ko",
+    "provider": "cielairouter",
+    "ui": {
+      "title": "Work 설정",
+      "next": "다음",
+      "back": "뒤로",
+      "cancel": "취소",
+      "input_hint": "숫자 또는 지시는 기타에 입력하세요."
+    },
+    "applies": "live; existing workers are not terminated; side settings apply to the next side event, which runs as a native fork inheriting main context, tools and permissions; Work-fork and side-fork models apply from the next model request of each fork; the main session model applies from the next main turn"
+  }
+}

@@ -1431,6 +1431,44 @@ const scenarios = {
       item_id: 'n227', priority: 'P2', role: 'worker', expected_version: 11 }, next({}))
     return { run: JSON.parse(run.result), spawned: state.spawned || null, calls }
   },
+  async 'parallel-direct-spawn-waits-its-start-delay'() {
+    // User requirement 2026-12-10: a dispatched fork waits its priority's start
+    // delay with its slot reserved; the router names it in the reservation.
+    const mode = process.argv[3] || 'start'
+    const parallel = { version: 11, active_device: 0,
+      policy: { enabled: true, paused: false, priority_limits: { P1: 1, P2: 1, P3: 1, P4: 1, P5: 1 }, launches_per_minute: 4, max_rework: 2 }, leases: {} }
+    const calls = []
+    const timers = []
+    let spawns = 0
+    const { $, state } = host(async (tool, args) => {
+      if (tool === 'work_parallel_status') return text(parallel)
+      if (tool === 'work_parallel_event') {
+        calls.push(args.event)
+        if (args.event === 'reserve') {
+          parallel.leases.L9 = { id: 'L9', item_id: 'n227', role: 'worker', state: 'reserved', host_id: null, slot: true,
+            dispatch_name: null, owner_process: 'own', workspace_path: null }
+          return text({ lease_id: 'L9', item_id: 'n227', version: 12, plan_version: 5, priority: 'P3', start_delay_seconds: 300 })
+        }
+        if (args.event === 'bind') { parallel.leases.L9.host_id = 'host-9'; parallel.leases.L9.state = 'running'; return text({ version: 13, leases: {} }) }
+        if (args.event === 'release') { delete parallel.leases.L9; return text({ lease_id: 'L9', version: 13, released: true }) }
+      }
+      return text(snapshot())
+    })
+    $.clock.after = (delay, callback) => { timers.push({ delay, callback }); return { cancel() {} } }
+    $.session.repo = async () => null
+    $.session.root = async () => '/repo'
+    $.agent.spawn = async (args) => { spawns++; state.spawned = args; return { agentId: 'host-9', model: 'fixture' } }
+    await handlers['session.start']($, { isInteractive: false }, next(undefined))
+    const run = await handlers['tool.call']($, { tool: 'mcp__ciel-runtime-router__work_parallel_run',
+      item_id: 'n227', priority: 'P3', role: 'worker', expected_version: 11 }, next({}))
+    const before = { spawns, calls: [...calls] }
+    const delayed = timers.filter(timer => timer.delay === 300000)
+    if (mode === 'paused') parallel.policy.paused = true
+    if (mode === 'released') delete parallel.leases.L9
+    for (const timer of delayed) await timer.callback()
+    return { mode, run: JSON.parse(run.result), before, delayedTimers: delayed.length, spawns, calls,
+      spawned: state.spawned || null }
+  },
   async 'parallel-direct-spawn-denied-releases'() {
     const parallel = { version: 11, active_device: 0,
       policy: { enabled: true, paused: false, priority_limits: { P1: 5, P2: 3, P3: 1, P4: 1, P5: 1 }, launches_per_minute: 4, max_rework: 2 }, leases: {} }

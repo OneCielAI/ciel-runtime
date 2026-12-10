@@ -82,11 +82,20 @@ MAX_BLOCKED_IN_CONTINUATION = 5
 READY_MIN_LEAF_DEPTH = 2
 STATUS_MARKS = {"pending": "[ ]", "in_progress": "[~]", "done": "[✓]", "blocked": "[!]"}
 PRIORITIES = ("P1", "P2", "P3", "P4", "P5")
+# A goal queued without a priority runs and ranks as P3 (user 2026-12-10). It
+# was P5: kimbob's one unranked goal ran its seven ready items one fork at a
+# time on P5's single slot.
+DEFAULT_PRIORITY = "P3"
+
+
+def effective_priority(value: Any) -> str:
+    """The priority a goal dispatches and queues at; unranked is the default."""
+    return value if value in PRIORITIES else DEFAULT_PRIORITY
 
 
 def priority_rank(value: Any) -> int:
-    """P1..P5 rank for queue ordering; unranked goals sort after ranked ones."""
-    return PRIORITIES.index(value) if value in PRIORITIES else len(PRIORITIES)
+    """P1..P5 rank for queue ordering; an unranked goal ranks as DEFAULT_PRIORITY."""
+    return PRIORITIES.index(effective_priority(value))
 
 
 class WorkPlanError(ValueError):
@@ -349,7 +358,7 @@ def _insert_root_by_priority(doc: dict[str, Any], node: dict[str, Any]) -> None:
     """Place a new goal in the node list by queue priority.
 
     Roots are kept in queue order inside doc['nodes']: active first, then
-    P1..P5, unranked last, stable within a rank. The new goal never takes
+    P1..P5, unranked at DEFAULT_PRIORITY, stable within a rank. The new goal never takes
     the active slot and never lands before a done root's history position
     relative to other done roots — only unfinished queue order is sorted.
     """
@@ -414,7 +423,8 @@ def add_node(doc: dict[str, Any], parent_id: str | None, title: Any, note: Any =
     if parent_id is None:
         node["phase"] = PHASE_PLANNING
         node["priority"] = priority
-        if queue_behind and priority:
+        # An unranked goal ranks as DEFAULT_PRIORITY, so it is placed by rank too.
+        if queue_behind:
             _insert_root_by_priority(doc, node)
         else:
             doc["nodes"].append(node)
@@ -892,7 +902,7 @@ def runnable_leaves(doc: dict[str, Any]) -> list[dict[str, Any]]:
             rows.append({
                 "item_id": leaf["id"],
                 "root_id": root["id"],
-                "priority": root.get("priority") if root.get("priority") in PRIORITIES else "P5",
+                "priority": effective_priority(root.get("priority")),
                 "created_at": leaf.get("created_at", leaf.get("updated_at", 0)),
                 "focused": leaf["id"] in focus_leaves,
                 "title": leaf.get("title", ""),

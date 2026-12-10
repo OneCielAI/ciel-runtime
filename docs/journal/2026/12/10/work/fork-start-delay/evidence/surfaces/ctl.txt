@@ -1,0 +1,8 @@
+work_parallel_start_delay_p1 = 30 [next_dispatch]
+  디스패치된 P1 포크가 시작하기 전에 기다리는 초입니다. 기다리는 동안 슬롯은 예약된 채로 유지됩니다. 기본 60, 0이면 즉시 시작합니다. 다음 디스패치부터 적용됩니다. 선택 값: 30. 기타: 0~3600 사이의 정수를 입력할 수 있습니다.
+Work P1 포크 시작 대기 (초)을(를) 30(으)로 설정했습니다.
+live; existing workers are not terminated; side settings apply to the next side event, which runs as a native fork inheriting main context, tools and permissions; Work-fork and side-fork models apply from the next model request of each fork; the main session model applies from the next main turn
+---
+work_parallel_start_delay_p1 = 30 [next_dispatch]
+  디스패치된 P1 포크가 시작하기 전에 기다리는 초입니다. 기다리는 동안 슬롯은 예약된 채로 유지됩니다. 기본 60, 0이면 즉시 시작합니다. 다음 디스패치부터 적용됩니다. 선택 값: 30. 기타: 0~3600 사이의 정수를 입력할 수 있습니다.
+live; existing workers are not terminated; side settings apply to the next side event, which runs as a native fork inheriting main context, tools and permissions; Work-fork and side-fork models apply from the next model request of each fork; the main session model applies from the next main turn

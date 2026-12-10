@@ -139,12 +139,24 @@ class WorkPlanTreeTests(unittest.TestCase):
         plain = t.add_node(self.doc, None, "plain", now=12)
         urgent = t.add_node(self.doc, None, "urgent", now=13, priority="P1")
         mid = t.add_node(self.doc, None, "mid", now=14, priority="P2")
-        self.assertEqual([n["id"] for n in t.queued_roots(self.doc)], [urgent, mid, low, plain])
+        # An unranked goal queues as the default P3 (user 2026-12-10), ahead of P4.
+        self.assertEqual([n["id"] for n in t.queued_roots(self.doc)], [urgent, mid, plain, low])
         self.assertEqual(active, self.doc["active_root"])
         node = next(n for n in self.doc["nodes"] if n["id"] == urgent)
         self.assertEqual("P1", node["priority"])
-        # Unranked additions keep the old behavior: appended behind the queue.
-        self.assertEqual(plain, t.queued_roots(self.doc)[-1]["id"])
+
+    def test_unranked_goal_dispatches_as_p3(self):
+        # kimbob 2026-12-10: one unranked goal ran its ready items one fork at a
+        # time on P5's single slot. An unranked goal now runs as P3.
+        self.assertEqual(("P3", "P3", "P1"), (t.DEFAULT_PRIORITY, t.effective_priority(""), t.effective_priority("P1")))
+        root = t.add_node(self.doc, None, "unranked goal", now=10)
+        for name in ("a", "b"):
+            phase = t.add_node(self.doc, root, "phase " + name, now=11, within_scope=True)
+            t.add_node(self.doc, phase, "task " + name, now=12, within_scope=True)
+        t.set_phase(self.doc, t.PHASE_EXECUTING, root)
+        rows = t.runnable_leaves(self.doc)
+        self.assertTrue(rows)
+        self.assertEqual({"P3"}, {row["priority"] for row in rows})
 
     def test_priority_rejects_detail_items_and_bad_values(self):
         root = self.plan()[0]

@@ -1327,7 +1327,7 @@ def _reserve_assignment(store, board_store, identity, host, version, *, item_id=
         current = nodes[item_id]
         while current["parent_id"] is not None:
             current = nodes[current["parent_id"]]
-        priority = current.get("priority") if current.get("priority") in tree.PRIORITIES else "P5"
+        priority = tree.effective_priority(current.get("priority"))
         root = current
         while root["parent_id"] is not None:
             root = nodes[root["parent_id"]]
@@ -3763,6 +3763,17 @@ def _gate_project(store, identity, board, *, host_id=None, models_only=False, fo
     return view
 
 
+def _with_start_delay(config, assignment):
+    """Name the priority's start delay in a reservation (work_fork_start_delay).
+
+    The Work host holds the reserved slot and starts the native fork once this
+    many seconds have passed (user requirement 2026-12-10).
+    """
+    from .work_fork_start_delay import assignment_delay
+    return {**assignment, "start_delay_seconds": assignment_delay(config if isinstance(config, dict) else None,
+                                                                    assignment)}
+
+
 def run(name, args, board_store, identity, config, save_config, log=None):
     """``log(level, message)`` is the router log, when the caller has one."""
     store = ledger()
@@ -4327,11 +4338,12 @@ def run(name, args, board_store, identity, config, save_config, log=None):
         token = secrets.token_hex(32)
         d, _ = store.rotate_reserved_capability(replacement_id, hash_worker_token(token),
                                                 expected_version=version)
-        return json.dumps({"lease_id": replacement_id, "worker_token": token,
-                           "plan_version": replacement["plan_version"], "item_id": replacement["item_id"],
-                           "priority": replacement["priority"], "role": "resume",
-                           "generation": source["replacement_generation"],
-                           "workspace": replacement.get("workspace")}, ensure_ascii=False)
+        return json.dumps(_with_start_delay(config, {
+            "lease_id": replacement_id, "worker_token": token,
+            "plan_version": replacement["plan_version"], "item_id": replacement["item_id"],
+            "priority": replacement["priority"], "role": "resume",
+            "generation": source["replacement_generation"],
+            "workspace": replacement.get("workspace")}), ensure_ascii=False)
     if event in ("reserve", "reserve_next", "p0_reserve", "p0_reserve_next"):
         if actor is not None or host.get("fork") is not True or not ready:
             raise WorkParallelError("verified coordinator fork capability required")
@@ -4365,14 +4377,15 @@ def run(name, args, board_store, identity, config, save_config, log=None):
             # An ordinary reserve that picked an effective-P0 root returns the
             # same P0 launch shape, so the host launches it under the exact
             # deterministic dispatch name with its P0 assignment capability.
-            return json.dumps({"dispatch": "ready", "intent_id": intent["intent_id"],
-                               "continuation": "initial", "intent_state": intent["state"],
-                               "dispatch_name": intent["dispatch_name"],
-                               "effective_priority": "P0", "dispatch_without_approval": True,
-                               **{key: assignment.get(key) for key in (
-                                   "lease_id", "item_id", "priority", "role", "generation",
-                                   "plan_version", "workspace")}}, ensure_ascii=False)
-        return json.dumps(assignment, ensure_ascii=False)
+            return json.dumps(_with_start_delay(config, {
+                "dispatch": "ready", "intent_id": intent["intent_id"],
+                "continuation": "initial", "intent_state": intent["state"],
+                "dispatch_name": intent["dispatch_name"],
+                "effective_priority": "P0", "dispatch_without_approval": True,
+                **{key: assignment.get(key) for key in (
+                    "lease_id", "item_id", "priority", "role", "generation",
+                    "plan_version", "workspace")}}), ensure_ascii=False)
+        return json.dumps(_with_start_delay(config, assignment), ensure_ascii=False)
     if event == "restart_submitted_terminal":
         # Host-only. After a process restart, a submitted lease whose worker
         # already committed its completion receipt, and whose exact bound fork

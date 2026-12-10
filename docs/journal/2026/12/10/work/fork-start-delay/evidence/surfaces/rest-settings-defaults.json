@@ -1,0 +1,8 @@
+{
+  "work_parallel_start_delay_p0": 0,
+  "work_parallel_start_delay_p1": 60,
+  "work_parallel_start_delay_p2": 180,
+  "work_parallel_start_delay_p3": 300,
+  "work_parallel_start_delay_p4": 420,
+  "work_parallel_start_delay_p5": 540
+}

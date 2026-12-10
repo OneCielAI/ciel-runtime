@@ -48,7 +48,7 @@ _NODE_SPEC = {
 _PRIORITY = {
     "type": "string",
     "enum": ["", *tree.PRIORITIES],
-    "description": "Queue priority for a goal (root item only): P1 first, then P2..P5; empty keeps the existing unranked order. Does not change the active goal or running workers.",
+    "description": "Queue priority for a goal (root item only): P1 first, then P2..P5; empty means the default P3. Does not change the active goal or running workers.",
 }
 _ROOT_PRIORITY = {
     "type": "string",

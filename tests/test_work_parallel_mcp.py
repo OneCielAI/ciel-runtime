@@ -609,6 +609,19 @@ class WorkParallelMCPTests(unittest.TestCase):
         self.assertNotIn(reserved["worker_token"], json.dumps(row))
         self.assertEqual(row["dispatch_name"], "work-n3")
 
+    def test_reservation_names_its_priority_start_delay(self):
+        # User requirement 2026-12-10: P1 waits 60 s by default; the workspace
+        # setting changes it for the next reservation.
+        store, board, config, run = self.env
+        reserved = run("event", {"fork": True, "dispatch_name": "work-n3"},
+                       event="reserve", item_id="n3", priority="P5")
+        self.assertEqual(("P1", 60), (reserved["priority"], reserved["start_delay_seconds"]))
+        run("event", {"proof": "test release"}, event="release", lease_id=reserved["lease_id"])
+        config["work_parallel_start_delays"] = {"P1": 15}
+        again = run("event", {"fork": True, "dispatch_name": "work-n3b"},
+                    event="reserve", item_id="n3", priority="P1")
+        self.assertEqual(15, again["start_delay_seconds"])
+
     def test_worker_report_token_needs_no_host_identity_and_revokes_on_result(self):
         store, board, config, run = self.env
         reserved = run("event", {"fork": True, "dispatch_name": "work-n3"},
