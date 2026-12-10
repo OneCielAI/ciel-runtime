@@ -1,0 +1,71 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "commit": "18d22a2d0b3c6717bc927f6d8590781997a8be56",
+    "version": "0.2.51-theta.20261210-173935.18d22a2",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\.local\\share\\runtime-before-18d22a2-721bd8a773a1475fbd06d1607a35b9cd",
+    "checked": 665,
+    "changed": 11,
+    "changed_files": [
+      "ciel_runtime.py",
+      "ciel_runtime_support/dangerous_rm_auto_allow.py",
+      "ciel_runtime_support/fault_log.py",
+      "ciel_runtime_support/recent_menu_text.py",
+      "ciel_runtime_support/router_server_runtime.py",
+      "ciel_runtime_support/router_stall_watch.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_live_settings.py",
+      "ciel_runtime_support/work_settings_menu.py",
+      "docs/CLI-Reference.md",
+      "package.json"
+    ],
+    "restarted": false
+  },
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "18d22a2d0b3c6717bc927f6d8590781997a8be56",
+    "version": "0.2.51-theta.20261210-173935.18d22a2",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\runtime-before-18d22a2-8b6a3b1def834f359e070d560e09801f",
+    "checked": 665,
+    "changed": 11,
+    "changed_files": [
+      "ciel_runtime.py",
+      "ciel_runtime_support/dangerous_rm_auto_allow.py",
+      "ciel_runtime_support/fault_log.py",
+      "ciel_runtime_support/recent_menu_text.py",
+      "ciel_runtime_support/router_server_runtime.py",
+      "ciel_runtime_support/router_stall_watch.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_live_settings.py",
+      "ciel_runtime_support/work_settings_menu.py",
+      "docs/CLI-Reference.md",
+      "package.json"
+    ],
+    "restarted": false
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "18d22a2d0b3c6717bc927f6d8590781997a8be56",
+    "version": "0.2.51-theta.20261210-173935.18d22a2",
+    "integrity_verified": true,
+    "backup": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-18d22a2-c6afbe335bd44d559df525a51935cce2",
+    "checked": 665,
+    "changed": 11,
+    "changed_files": [
+      "ciel_runtime.py",
+      "ciel_runtime_support/dangerous_rm_auto_allow.py",
+      "ciel_runtime_support/fault_log.py",
+      "ciel_runtime_support/recent_menu_text.py",
+      "ciel_runtime_support/router_server_runtime.py",
+      "ciel_runtime_support/router_stall_watch.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_live_settings.py",
+      "ciel_runtime_support/work_settings_menu.py",
+      "docs/CLI-Reference.md",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]

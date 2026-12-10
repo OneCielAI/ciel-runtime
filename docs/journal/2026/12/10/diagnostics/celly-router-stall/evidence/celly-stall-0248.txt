@@ -1,0 +1,34 @@
+# fork_turn_watch scans over 5 s (Celly router.log)
+2026-12-10T02:11:00 scan_ms=7851
+2026-12-10T02:27:18 scan_ms=35822
+2026-12-10T02:54:02 scan_ms=58373
+2026-12-10T03:44:30 scan_ms=6150
+2026-12-10T07:51:11 scan_ms=6075
+2026-12-10T08:57:07 scan_ms=46597
+
+# 02:48-02:54 non-access lines
+2026-12-10T02:48:15 [INFO] channel_llm_inject_deferred message_id=19294 channel=external:default reason=input_transport_tty
+2026-12-10T02:48:15 [INFO] runtime_compaction_checkpoint_scan elapsed_ms=1472 locks_held=0
+2026-12-10T02:48:15 [INFO] runtime_compaction_checkpoint_scan elapsed_ms=1705 locks_held=0
+2026-12-10T02:48:15 [INFO] transcript_delta_delivered runtime=claude session=<celly> bytes=140 filter=public_only offset=108821322->109837139
+2026-12-10T02:48:15 [INFO] upstream_direct_request provider=cielairouter model=_Walkie_P1-Celly endpoint=http://127.0.0.1:20128/v1/messages attempt=1/1 tokens=129185 bytes=477230 timeout=600.0
+2026-12-10T02:48:15 [INFO] runtime_compaction_control event=smaller_request_before_checkpoint phase=compacting runtime=claude session=<celly> epoch=b71b453515ef4aa2a20bda9a8f721cdf attempts=1
+2026-12-10T02:48:15 [INFO] runtime_compaction_control event=compact_failed_admission_released phase=failed_open runtime=claude session=<celly> epoch=b71b453515ef4aa2a20bda9a8f721cdf attempts=1
+2026-12-10T02:48:15 [INFO] work_status_decision version=2769 auto_continue=True actionable=10 next=n456 excluded_leaves=40
+2026-12-10T02:48:15 [INFO] channel_llm_inject_deferred message_id=19294 channel=external:default reason=input_transport_tty
+2026-12-10T02:48:15 [INFO] upstream_direct_request provider=cielairouter model=_Walkie_P1-Celly endpoint=http://127.0.0.1:20128/v1/messages attempt=1/1 tokens=137847 bytes=512044 timeout=600.0
+2026-12-10T02:48:16 [INFO] claude_stream_recovery_skipped reason=compact_no_observed_task checkpoint=e285fae8-06c5-43c3-a931-d26126c9adaf
+2026-12-10T02:48:18 [INFO] runtime_compaction_control event=observation_conflict admission=unchanged
+2026-12-10T02:53:02 [INFO] router_lifetime_keep_alive reason=listener_reachable_health_busy base=http://127.0.0.1:9385
+2026-12-10T02:53:03 [WARN] router_post_client_disconnected path=/ca/mcp error=ConnectionResetError: [WinError 10054] An existing connection was forcibly closed by the remote host
+2026-12-10T02:53:03 [WARN] router_post_client_disconnected path=/ca/mcp error=ConnectionResetError: [WinError 10054] An existing connection was forcibly closed by the remote host
+2026-12-10T02:53:03 [INFO] claude_session_socket_injected bytes=5593 target=<pipe>
+2026-12-10T02:53:03 [INFO] channel_stdin_proxy_injected count=1 message_ids=19294 channels=external:default enter=crlf transport=session_socket commit_cursor=False display_body=False
+2026-12-10T02:53:03 [INFO] fork_turn_watch_scan_begin pid=30172 poll=1501
+2026-12-10T02:54:01 [WARN] external_event_sse_disconnected receiver=default error=ConnectionAbortedError diagnostic={"category": "network", "class": "ConnectionAbortedError", "errno": 10053, "phase": "read", "winerror": 10053}
+2026-12-10T02:54:01 [INFO] channel_llm_inject_deferred message_id=19294 channel=external:default reason=input_transport_tty
+2026-12-10T02:54:02 [WARN] router_post_client_disconnected path=/ca/mcp error=ConnectionResetError: [WinError 10054] An existing connection was forcibly closed by the remote host
+2026-12-10T02:54:02 [INFO] upstream_direct_request provider=cielairouter model=_Walkie_P1-Celly endpoint=http://127.0.0.1:20128/v1/messages attempt=1/1 tokens=632983 bytes=2357480 timeout=600.0
+2026-12-10T02:54:02 [INFO] fork_turn_watch_scan_end pid=30172 poll=1501 outcome=ok meta_stats=223 scan_ms=58373
+2026-12-10T02:54:02 [WARN] router_post_client_disconnected path=/ca/mcp error=ConnectionResetError: [WinError 10054] An existing connection was forcibly closed by the remote host
+2026-12-10T02:54:03 [INFO] channel_windows_console_waiting_for_turn_completion message_id=19294 state=queued_unattributed
