@@ -58,8 +58,8 @@ def build_work_http(state_dir, instance_dir, load_config, current_provider, curr
         return [error] if error else []
 
     def parallel_store():
-        from .runtime_paths import CONFIG_DIR
-        return WorkParallelStore(Path(CONFIG_DIR) / "work-parallel.json")
+        from .work_ledger_location import ledger_path
+        return WorkParallelStore(ledger_path())
 
     def parallel_status(identity, board):
         # REST is an authenticated host/operator view. It includes bounded ended

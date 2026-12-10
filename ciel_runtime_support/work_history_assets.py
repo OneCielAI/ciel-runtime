@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from .work_ledger_location import device_dir
 from .work_parallel_workspace import WorkspaceError, _plain
 
 MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024
@@ -125,7 +126,7 @@ def preserve_approved_transcript(store, lease_id):
     lease = store.read()['leases'].get(lease_id)
     if lease and lease['state'] == 'done' and not lease['slot']:
         try:
-            preserve_completed(lease, store.path.parent)
+            preserve_completed(lease, device_dir(store.path))
         except (OSError, WorkspaceError):
             # Finalization retains the original files; an unavailable archive
             # must not roll back main's approval or permit destructive cleanup.
@@ -136,12 +137,12 @@ def preserve_approved_transcript(store, lease_id):
         from .work_parallel_workspace import observe, trusted_roots
 
         try:
-            record = observe(binding['repo'], lease_id, config_dir=store.path.parent)
+            record = observe(binding['repo'], lease_id, config_dir=device_dir(store.path))
             trust = trusted_roots(record['repo']) + trusted_roots(record['path'])
             if (record['status'] == 'ready' and record['idle'] and record['host_id'] == lease['host_id']
                     and record['idle_proof'] == lease['idle_proof']
                     and not _git(record['path'], 'status', '--porcelain', '--untracked-files=all', '--ignored', trust=trust)):
-                preserve_completed(lease, store.path.parent, repo=record['repo'],
+                preserve_completed(lease, device_dir(store.path), repo=record['repo'],
                                    branch=record['branch'], head=record['head'])
         except (OSError, ValueError, subprocess.SubprocessError):
             # A dirty, unavailable, or superseded workspace remains in place.

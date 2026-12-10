@@ -200,7 +200,8 @@ def sweep_completed_worktrees(
     from .work_parallel_workspace import WorkspaceError, observe, remove
 
     cfg_dir = Path(config_dir).resolve()
-    ledger_json = cfg_dir / "work-parallel.json"
+    from .work_ledger_location import ledger_path
+    ledger_json = ledger_path(cfg_dir)
     if not ledger_json.exists() and not sqlite_path_for(ledger_json).exists():
         return result
 

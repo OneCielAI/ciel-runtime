@@ -1012,11 +1012,11 @@ def start_router_watch(config_dir: Path, compaction: Any, gateway: Callable[[], 
 
     global _ROUTER_WATCH
     if _ROUTER_WATCH is None:
-        ledger = Path(config_dir) / "work-parallel.json"
+        from .work_ledger_location import ledger_path
         ports = ForkTurnWatchPorts(
             scope=lambda: bound_claude_scope(compaction),
             submit=lambda body: gateway().submit_notification(body),
-            work_leases=lambda identity: work_lease_map(WorkParallelStore(ledger).read(), identity),
+            work_leases=lambda identity: work_lease_map(WorkParallelStore(ledger_path(config_dir)).read(), identity),
             log=log)
         _ROUTER_WATCH = ForkTurnWatch(Path(config_dir), ports)
     _ROUTER_WATCH.start()

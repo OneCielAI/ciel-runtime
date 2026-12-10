@@ -3,6 +3,7 @@ import json
 import sys
 from pathlib import Path
 
+from .work_ledger_location import device_dir, ledger_path, split_from_device
 from .work_parallel import WorkParallelStore
 from .work_parallel_receipts import coordination_store
 from .work_parallel_sqlite import sqlite_path_for
@@ -14,7 +15,7 @@ def cli_migrate(config_dir, *, unisolated) -> int:
         print('ciel-runtimectl migrate-work-ledger: test isolation required', file=sys.stderr)
         return 1
     try:
-        store = WorkParallelStore(Path(config_dir) / "work-parallel.json")
+        store = WorkParallelStore(ledger_path(config_dir))
         status = store.migrate_storage()
         doc = store.read()
     except (OSError, RuntimeError, ValueError) as exc:
@@ -36,7 +37,7 @@ def archived_lease_view(store, identity, *, item_id=None, lease_id=None, limit=5
     for row in rows:
         lease = row['lease']
         try:
-            directory = asset_directory(store.path.parent, lease)
+            directory = asset_directory(device_dir(store.path), lease)
             assets = {kind: _plain(directory / filename).is_file() for kind, filename in (
                 ('worktree_bundle', 'worktree.bundle'), ('transcript_copy', 'transcript.jsonl'))}
         except (OSError, WorkspaceError):
@@ -64,7 +65,7 @@ def local_history_assets(store, identity, lease_id):
     from .work_parallel_workspace import _plain
 
     lease = _scoped_lease(store, identity, lease_id, include_archived=True)
-    directory = asset_directory(store.path.parent, lease)
+    directory = asset_directory(device_dir(store.path), lease)
     paths = {kind: _plain(directory / filename) for kind, filename in (
         ('worktree_bundle', 'worktree.bundle'), ('transcript_copy', 'transcript.jsonl'))}
     return {'lease_id': lease_id, 'item_id': lease['item_id'], 'assets': {
@@ -79,11 +80,11 @@ def worktree_refs(store, identity, lease_id, **changes):
     if not lease.get('workspace'):
         raise ValueError('no verified worktree binding for this conversation and lease')
     return {'lease_id': lease_id, **workspace_references(lease['workspace']['repo'], lease_id,
-                                                         config_dir=store.path.parent, **changes)}
+                                                         config_dir=device_dir(store.path), **changes)}
 
 
 def expire(config_dir, now: float) -> int:
-    store = WorkParallelStore(Path(config_dir) / 'work-parallel.json')
+    store = WorkParallelStore(ledger_path(config_dir))
     if not sqlite_path_for(store.path).exists():
         return 0
     receipts = coordination_store(store)
@@ -92,9 +93,13 @@ def expire(config_dir, now: float) -> int:
 
 
 def migrate_on_start(config_dir, router_log) -> None:
-    """Move this workspace's Work ledger to SQLite before the router starts."""
+    """Give this workspace its own Work ledger, in SQLite, before the router starts."""
     try:
-        status = WorkParallelStore(Path(config_dir) / "work-parallel.json").migrate_storage()
+        split_from_device(config_dir, log=router_log)
+    except Exception as exc:  # noqa: BLE001 - the router still starts on the device ledger
+        router_log("ERROR", f"work_ledger_split_failed error={type(exc).__name__}: {exc}")
+    try:
+        status = WorkParallelStore(ledger_path(config_dir)).migrate_storage()
         if status != "already":
             router_log("INFO", f"work_ledger_migrated storage=sqlite status={status}")
     except (OSError, ValueError) as exc:

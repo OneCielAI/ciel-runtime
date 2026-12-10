@@ -26,8 +26,9 @@ from .work_parallel_projection import (EVIDENCE_GROUPS as EVIDENCE_GROUPS, MODEL
                                        public_projection as public_projection)
 
 def ledger():
-    from .runtime_paths import CONFIG_DIR
-    return WorkParallelStore(Path(CONFIG_DIR) / "work-parallel.json")
+    """This workspace's ledger (work_ledger_location), the device one until split."""
+    from .work_ledger_location import ledger_path
+    return WorkParallelStore(ledger_path())
 
 def native_evidence(store=None):
     """The native fork evidence file beside the given (or device) ledger."""
@@ -4956,8 +4957,9 @@ def run(name, args, board_store, identity, config, save_config, log=None):
             # Removal needs a verified remote push of HEAD or the user's explicit approval of
             # this exact path; approval comes only from the host's own prompt, never model args.
             def cleanup_action():
+                from .work_ledger_location import device_dir
                 return _remove_workspace(args["workspace"], lease, host, args.get("remote_ref", ""),
-                                         config_dir=store.path.parent)
+                                         config_dir=device_dir(store.path))
         cleanup_proof = args.get("cleanup_proof")
         if event == "done" and cleanup_proof is None and str(lease.get("evidence") or "").startswith('{"status": "removed"'):
             cleanup_proof = lease["evidence"]

@@ -214,7 +214,7 @@ console.log(JSON.stringify({warning:text(warning),warnClass:list.children[0].cla
             # main's decision they are Finalizing.
             "A slot may be held without a running fork.", "Finalizing", "No accepted result is finalizing.",
             "Session capacity · own limits",
-            "Pause dispatch on this device", "function confirmedFork(", "function compactFork(",
+            "Pause dispatch in this folder", "function confirmedFork(", "function compactFork(",
             "source.addEventListener('parallel.changed',refreshParallel)",
             "source.addEventListener('work.changed',refreshParallel)",
         ):

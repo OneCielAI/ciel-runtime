@@ -19,7 +19,8 @@ def prepare_parked_workspace(store, coord, identity, lease_id, expected_version)
             "Exact idle fork and question receipt required; run fork_diagnose again")
     repo = assignment_repo(document["leases"], lease, None)
     require(repo, "No unique recorded repository for this item; confirm its repository before dispatch")
-    workspace = prepare(repo, lease_id, config_dir=store.path.parent)
+    from .work_ledger_location import device_dir
+    workspace = prepare(repo, lease_id, config_dir=device_dir(store.path))
     return {"state": "workspace_prepared", "lease_id": lease_id, "path": workspace["path"],
             "bound": False, "cwd_changed": False,
             "next": _workspace_takeover(lease_id)}

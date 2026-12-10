@@ -1,0 +1,43 @@
+{
+ "tree": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry",
+ "port": 61480,
+ "seed": "migrated",
+ "before_split_status_in_a": {
+  "rc": 0,
+  "stdout": "odel applies from the next main turn\", \"operational\": {\"workspace\": \"c:\\\\users\\\\djlov\\\\appdata\\\\local\\\\temp\\\\ledger-split-e2e-p5dtmpui\\\\kimbob\", \"device\": {\"status\": \"ok\", \"ledger_version\": 5, \"device_capacity\": 11, \"active_slots\": 3, \"active_by_priority\": {\"P1\": 0, \"P2\": 0, \"P3\": 2, \"P4\": 0, \"P5\": 1}, \"paused\": false, \"enabled\": true}, \"session\": null, \"fork_watch\": {\"sessions\": [], \"more\": 0}}}\n",
+  "stderr": ""
+ },
+ "health_status": 200,
+ "marker_a": {
+  "copied": [
+   "work-parallel.db"
+  ],
+  "dropped": 2,
+  "kept": 1,
+  "source": "C:\\Users\\djlov\\AppData\\Local\\Temp\\ledger-split-e2e-p5dtmpui\\cfg",
+  "split_at": 1796926085.1321495
+ },
+ "workspace_a_leases": [
+  "a1"
+ ],
+ "device_leases_after": [
+  "a1",
+  "b1",
+  "b2"
+ ],
+ "after_split_status_in_a": {
+  "rc": 0,
+  "stdout": "odel applies from the next main turn\", \"operational\": {\"workspace\": \"c:\\\\users\\\\djlov\\\\appdata\\\\local\\\\temp\\\\ledger-split-e2e-p5dtmpui\\\\kimbob\", \"device\": {\"status\": \"ok\", \"ledger_version\": 5, \"device_capacity\": 11, \"active_slots\": 1, \"active_by_priority\": {\"P1\": 0, \"P2\": 0, \"P3\": 1, \"P4\": 0, \"P5\": 0}, \"paused\": false, \"enabled\": true}, \"session\": null, \"fork_watch\": {\"sessions\": [], \"more\": 0}}}\n",
+  "stderr": ""
+ },
+ "status_in_b_not_split": {
+  "rc": 0,
+  "stdout": "odel applies from the next main turn\", \"operational\": {\"workspace\": \"c:\\\\users\\\\djlov\\\\appdata\\\\local\\\\temp\\\\ledger-split-e2e-p5dtmpui\\\\walkie\", \"device\": {\"status\": \"ok\", \"ledger_version\": 5, \"device_capacity\": 11, \"active_slots\": 3, \"active_by_priority\": {\"P1\": 0, \"P2\": 0, \"P3\": 2, \"P4\": 0, \"P5\": 1}, \"paused\": false, \"enabled\": true}, \"session\": null, \"fork_watch\": {\"sessions\": [], \"more\": 0}}}\n",
+  "stderr": ""
+ },
+ "split_log": [
+  "2026-12-10T12:08:05 [INFO] work_ledger_split workspace=cfa9b1aa0159 kept=1 dropped=2 files=1"
+ ],
+ "ledger_migration_log": [],
+ "router_output_tail": "ciel-runtime router starting on 127.0.0.1:61480 (client base http://127.0.0.1:61480, log level INFO, source=env)\r\nweb: http://127.0.0.1:61480/\r\nweb_tailscale_https_recommended: ciel-runtime --ca-web-port 61480 --ca-tailscale-https=61480\r\n"
+}

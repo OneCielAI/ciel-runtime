@@ -29,7 +29,8 @@ def _attached(identity, launcher_pid, nonce, state_dir=None):
         # while the router is hung, precisely when offline health is needed.
         root = Path(state_dir)
         config = root.parent.parent if root.parent.name == 'workspaces' else root
-        rows = WorkParallelAttachments.beside(config / 'work-parallel.json').read()['attachments']
+        from .work_ledger_location import ledger_path
+        rows = WorkParallelAttachments.beside(ledger_path(config, root)).read()['attachments']
         row = rows.get(nonce)
         # One launcher runs one CLI child at a time. A newer attachment under
         # that launcher invalidates the prior child's observation immediately.

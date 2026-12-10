@@ -102,7 +102,8 @@ def migrate_all(state_dir, config_dir, *, current_pid=None, process_identity=Non
     from .work_parallel_p0_outcomes import P0Outcomes
     from .review_delivery import ReviewDeliveryStore
     from . import work_workspace_state
-    ledger = WorkParallelStore(config_dir / 'work-parallel.json')
+    from .work_ledger_location import ledger_path
+    ledger = WorkParallelStore(ledger_path(config_dir))
     step('ledger', lambda: {'status': ledger.migrate_storage()})
     final = finalization_store(ledger)
     for name, store in (('finalization', final), ('stranded', stranded_store(ledger)),
