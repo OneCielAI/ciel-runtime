@@ -1,0 +1,288 @@
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+## betty:agent-a446182cc337ce06e.jsonl session 26697479 events 43
+  ok   2026-12-11T03:47:12.274Z status None {"instructions":{"epoch":24,"text":"epoch24의35개 항목 전부 목적/대기/release_hint 확인,next_offset=null. 사용자 최신지시:게이트체커를사
+  FAIL 2026-12-11T03:49:50.475Z report b77d8313 n=str -> entries-not-list(str) | (bare refusal or mod deny)
+  ok   2026-12-11T03:50:44.816Z report b77d8313 {"reported":3,"total":35,"coverage_complete":false,"version":100}
+  FAIL 2026-12-11T03:51:15.631Z report b77d8313 n=4 -> not-in-manifest(n2199) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:51:27.255Z report b77d8313 n=2 -> not-in-manifest(n2199) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:51:34.782Z report b77d8313 n=2 -> not-in-manifest(n2199) | (bare refusal or mod deny)
+  ok   2026-12-11T03:51:42.041Z report b77d8313 {"reported":4,"total":35,"coverage_complete":false,"version":101}
+  FAIL 2026-12-11T03:51:58.273Z None None n=3 -> no-operation keys=['entries'] | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:52:07.988Z finish b77d8313 n=NoneType -> coverage-incomplete(31 missing: ['n1373', 'n1882', 'n1883', 'n1895', 'n1933', 'n1934']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:52:18.638Z finish b77d8313 n=NoneType -> coverage-incomplete(31 missing: ['n1373', 'n1882', 'n1883', 'n1895', 'n1933', 'n1934']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:53:15.522Z finish b77d8313 n=NoneType -> coverage-incomplete(31 missing: ['n1373', 'n1882', 'n1883', 'n1895', 'n1933', 'n1934']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:53:22.558Z finish b77d8313 n=NoneType -> coverage-incomplete(31 missing: ['n1373', 'n1882', 'n1883', 'n1895', 'n1933', 'n1934']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:53:28.738Z finish b77d8313 n=NoneType -> coverage-incomplete(31 missing: ['n1373', 'n1882', 'n1883', 'n1895', 'n1933', 'n1934']) | (bare refusal or mod deny)
+  ok   2026-12-11T03:53:37.250Z status None {"instructions":{"epoch":24,"text":"epoch24의35개 항목 전부 목적/대기/release_hint 확인,next_offset=null. 사용자 최신지시:게이트체커를사
+  FAIL 2026-12-11T03:54:15.160Z report b77d8313 n=9 -> duplicate(n1950) | (bare refusal or mod deny)
+  ok   2026-12-11T03:54:25.384Z report b77d8313 {"reported":5,"total":35,"coverage_complete":false,"version":102}
+  FAIL 2026-12-11T03:54:57.180Z finish b77d8313 n=NoneType -> coverage-incomplete(30 missing: ['n1882', 'n1883', 'n1895', 'n1933', 'n1934', 'n1935']) | (bare refusal or mod deny)
+  ok   2026-12-11T03:55:03.159Z status None {"instructions":{"epoch":24,"text":"epoch24의35개 항목 전부 목적/대기/release_hint 확인,next_offset=null. 사용자 최신지시:게이트체커를사
+  FAIL 2026-12-11T03:55:34.937Z finish b77d8313 n=NoneType -> coverage-incomplete(30 missing: ['n1882', 'n1883', 'n1895', 'n1933', 'n1934', 'n1935']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:55:44.063Z finish b77d8313 n=NoneType -> coverage-incomplete(30 missing: ['n1882', 'n1883', 'n1895', 'n1933', 'n1934', 'n1935']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:55:50.099Z finish b77d8313 n=NoneType -> coverage-incomplete(30 missing: ['n1882', 'n1883', 'n1895', 'n1933', 'n1934', 'n1935']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:56:00.124Z finish b77d8313 n=NoneType -> coverage-incomplete(30 missing: ['n1882', 'n1883', 'n1895', 'n1933', 'n1934', 'n1935']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:56:08.668Z finish b77d8313 n=NoneType -> coverage-incomplete(30 missing: ['n1882', 'n1883', 'n1895', 'n1933', 'n1934', 'n1935']) | (bare refusal or mod deny)
+  ok   2026-12-11T03:56:40.357Z report b77d8313 {"reported":9,"total":35,"coverage_complete":false,"version":103}
+  FAIL 2026-12-11T03:56:54.851Z report b77d8313 n=4 -> different-content(n1373) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:57:06.273Z report b77d8313 n=2 -> not-in-manifest(n1951) | (bare refusal or mod deny)
+  ok   2026-12-11T03:57:16.517Z report b77d8313 {"reported":10,"total":35,"coverage_complete":false,"version":104}
+  FAIL 2026-12-11T03:57:36.324Z None b77d8313 n=3 -> no-operation keys=['entries', 'round_id'] | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:57:43.460Z report b77d8313 n=1 -> not-in-manifest(n2199) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:57:51.296Z finish b77d8313 n=NoneType -> coverage-incomplete(25 missing: ['n1934', 'n1935', 'n1950', 'n1955', 'n1957', 'n1984']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:58:28.339Z finish b77d8313 n=NoneType -> coverage-incomplete(25 missing: ['n1934', 'n1935', 'n1950', 'n1955', 'n1957', 'n1984']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:58:35.494Z finish b77d8313 n=NoneType -> coverage-incomplete(25 missing: ['n1934', 'n1935', 'n1950', 'n1955', 'n1957', 'n1984']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:59:31.421Z report b77d8313 n=14 -> different-content(n2207) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:59:39.789Z finish b77d8313 n=NoneType -> coverage-incomplete(25 missing: ['n1934', 'n1935', 'n1950', 'n1955', 'n1957', 'n1984']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:59:44.987Z finish b77d8313 n=NoneType -> coverage-incomplete(25 missing: ['n1934', 'n1935', 'n1950', 'n1955', 'n1957', 'n1984']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:59:52.338Z finish b77d8313 n=NoneType -> coverage-incomplete(25 missing: ['n1934', 'n1935', 'n1950', 'n1955', 'n1957', 'n1984']) | (bare refusal or mod deny)
+  ok   2026-12-11T04:00:17.550Z report b77d8313 {"reported":14,"total":35,"coverage_complete":false,"version":105}
+  FAIL 2026-12-11T04:00:46.277Z finish b77d8313 n=NoneType -> coverage-incomplete(21 missing: ['n1934', 'n1935', 'n1950', 'n1984', 'n2000', 'n2009']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T04:00:55.285Z finish b77d8313 n=NoneType -> coverage-incomplete(21 missing: ['n1934', 'n1935', 'n1950', 'n1984', 'n2000', 'n2009']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T04:01:09.735Z finish b77d8313 n=NoneType -> coverage-incomplete(21 missing: ['n1934', 'n1935', 'n1950', 'n1984', 'n2000', 'n2009']) | (bare refusal or mod deny)
+  manifest sizes {'b77d8313': 35} reported {'b77d8313': 14}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+## betty:agent-ab49db3a1c1ac7303.jsonl session 26697479 events 2
+  manifest sizes {'760abb24': 34} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+## betty:agent-af551ef47a401003e.jsonl session 26697479 events 57
+  FAIL 2026-12-11T02:06:33.671Z report 747cde85 n=str -> entries-not-list(str) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:07:13.056Z report 747cde85 n=6 -> not-in-manifest(n2231) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:07:42.665Z report 747cde85 n=9 -> duplicate(n2206) | (bare refusal or mod deny)
+  ok   2026-12-11T02:07:49.506Z report 747cde85 {"reported":1,"total":35,"coverage_complete":false,"version":74}
+  ok   2026-12-11T02:08:08.383Z report 747cde85 {"reported":6,"total":35,"coverage_complete":false,"version":75}
+  FAIL 2026-12-11T02:08:25.657Z report 747cde85 n=5 -> different-content(n1895) | (bare refusal or mod deny)
+  ok   2026-12-11T02:08:36.590Z report 747cde85 {"reported":10,"total":35,"coverage_complete":false,"version":76}
+  ok   2026-12-11T02:09:01.696Z report 747cde85 {"reported":16,"total":35,"coverage_complete":false,"version":77}
+  ok   2026-12-11T02:09:22.859Z report 747cde85 {"reported":21,"total":35,"coverage_complete":false,"version":78}
+  FAIL 2026-12-11T02:09:38.538Z report 747cde85 n=2 -> not-in-manifest(n1919) | (bare refusal or mod deny)
+  ok   2026-12-11T02:10:10.500Z report 747cde85 {"reported":23,"total":35,"coverage_complete":false,"version":79}
+  FAIL 2026-12-11T02:10:37.715Z report 747cde85 n=5 -> different-content(n1953) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:11:53.896Z report 747cde85 n=6 -> not-in-manifest(n2097) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:12:07.953Z report 747cde85 n=5 -> different-content(n2099) | (bare refusal or mod deny)
+  ok   2026-12-11T02:12:16.624Z report 747cde85 {"reported":25,"total":35,"coverage_complete":false,"version":80}
+  FAIL 2026-12-11T02:12:54.100Z report 747cde85 n=3 -> duplicate(n2210) | (bare refusal or mod deny)
+  ok   2026-12-11T02:13:04.630Z report 747cde85 {"reported":27,"total":35,"coverage_complete":false,"version":81}
+  FAIL 2026-12-11T02:13:30.874Z report 747cde85 n=2 -> not-in-manifest(n2231) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:13:42.595Z report 747cde85 n=2 -> not-in-manifest(n2231) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:14:09.713Z report 747cde85 n=1 -> different-content(n1984) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:14:33.617Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:14:45.855Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:14:58.658Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:15:03.278Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  ok   2026-12-11T02:15:09.715Z status None {"instructions":{"epoch":24,"text":"epoch24의35개 항목 전부 목적/대기/release_hint 확인,next_offset=null. 사용자 최신지시:게이트체커를사
+  FAIL 2026-12-11T02:15:30.164Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:15:44.634Z report 747cde85 n=str -> entries-not-list(str) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:15:54.903Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:16:03.879Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:16:34.901Z report 747cde85 n=5 -> not-in-manifest(n2231) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:16:52.705Z report 747cde85 n=2 -> not-in-manifest(None) | (bare refusal or mod deny)
+  ok   2026-12-11T02:17:00.129Z status None {"instructions":{"epoch":24,"text":"epoch24의35개 항목 전부 목적/대기/release_hint 확인,next_offset=null. 사용자 최신지시:게이트체커를사
+  FAIL 2026-12-11T02:17:36.369Z report 747cde85 n=4 -> duplicate(n1935) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:17:42.279Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:17:47.559Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:17:55.034Z instructions None n=NoneType -> None | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:18:04.896Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:18:48.724Z report 747cde85 n=1 -> different-content(n1933) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:18:54.958Z report-page 747cde85 n=NoneType -> None | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:19:05.206Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:19:12.629Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:19:36.724Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:20:36.446Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:20:47.163Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:21:02.450Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:21:20.574Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  ok   2026-12-11T02:21:31.848Z status None {"instructions":{"epoch":24,"text":"epoch24의35개 항목 전부 목적/대기/release_hint 확인,next_offset=null. 사용자 최신지시:게이트체커를사
+  FAIL 2026-12-11T02:21:43.271Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:22:52.948Z report 747cde85 n=str -> entries-not-list(str) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:23:01.067Z report 747cde85 n=2 -> not-in-manifest(n1956) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:23:32.923Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:23:42.361Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:23:49.829Z finish 747cde85 n=NoneType -> coverage-incomplete(8 missing: ['n1935', 'n1991', 'n2009', 'n2058', 'n2060', 'n2098']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:24:02.723Z None 747cde85 n=NoneType -> no-operation keys=['decision', 'expected_version', 'round_id', 'understanding'] | (bare refusal or mod deny)
+  manifest sizes {'747cde85': 35} reported {'747cde85': 27}
+## betty:agent-affe39b0f6d43a05c.jsonl session 26697479 events 57
+  FAIL 2026-12-11T02:47:28.022Z report 9ae9543d n=3 -> not-in-manifest(n1983) | (bare refusal or mod deny)
+  ok   2026-12-11T02:48:32.504Z report 9ae9543d {"reported":1,"total":35,"coverage_complete":false,"version":85}
+  FAIL 2026-12-11T02:50:48.852Z report 9ae9543d n=34 -> different-content(n1373) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:51:04.634Z report 9ae9543d n=5 -> different-content(n1373) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:51:15.237Z report 9ae9543d n=2 -> different-content(n1373) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:51:22.435Z report 9ae9543d n=1 -> different-content(n1373) | (bare refusal or mod deny)
+  ok   2026-12-11T02:51:35.534Z report 9ae9543d {"reported":2,"total":35,"coverage_complete":false,"version":86}
+  ok   2026-12-11T02:51:44.126Z report 9ae9543d {"reported":3,"total":35,"coverage_complete":false,"version":87}
+  ok   2026-12-11T02:52:00.827Z report 9ae9543d {"reported":8,"total":35,"coverage_complete":false,"version":88}
+  ok   2026-12-11T02:52:16.349Z report 9ae9543d {"reported":13,"total":35,"coverage_complete":false,"version":89}
+  ok   2026-12-11T02:52:30.448Z report 9ae9543d {"reported":17,"total":35,"coverage_complete":false,"version":90}
+  ok   2026-12-11T02:52:59.668Z report 9ae9543d {"reported":21,"total":35,"coverage_complete":false,"version":91}
+  ok   2026-12-11T02:53:19.760Z report 9ae9543d {"reported":28,"total":35,"coverage_complete":false,"version":92}
+  ok   2026-12-11T02:53:55.021Z report 9ae9543d {"reported":33,"total":35,"coverage_complete":false,"version":93}
+  FAIL 2026-12-11T02:54:27.283Z report 9ae9543d n=2 -> different-content(n2225) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:55:19.229Z finish 9ae9543d n=NoneType -> coverage-incomplete(2 missing: ['n1933', 'n2236']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:55:25.799Z finish 9ae9543d n=NoneType -> coverage-incomplete(2 missing: ['n1933', 'n2236']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:55:36.301Z report 9ae9543d n=1 -> not-in-manifest(n2097) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:55:41.150Z finish 9ae9543d n=NoneType -> coverage-incomplete(2 missing: ['n1933', 'n2236']) | (bare refusal or mod deny)
+  ok   2026-12-11T02:56:03.149Z report 9ae9543d {"reported":34,"total":35,"coverage_complete":false,"version":94}
+  FAIL 2026-12-11T02:56:12.254Z finish 9ae9543d n=NoneType -> coverage-incomplete(1 missing: ['n1933']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:56:45.766Z report 9ae9543d n=1 -> not-in-manifest(n2097) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:57:06.268Z finish 9ae9543d n=NoneType -> coverage-incomplete(1 missing: ['n1933']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:57:18.718Z report 9ae9543d n=1 -> not-in-manifest(n2097) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:57:40.631Z report 9ae9543d n=1 -> not-in-manifest(n2097) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:57:47.228Z report 9ae9543d n=1 -> not-in-manifest(n2163) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:58:04.975Z report 9ae9543d n=1 -> different-content(n2098) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:58:12.240Z finish 9ae9543d n=NoneType -> coverage-incomplete(1 missing: ['n1933']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:58:20.437Z report 9ae9543d n=1 -> different-content(n2098) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:58:26.024Z finish 9ae9543d n=NoneType -> coverage-incomplete(1 missing: ['n1933']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:58:39.182Z None 9ae9543d n=NoneType -> no-operation keys=['action', 'decision', 'round_id'] | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:58:49.827Z None 9ae9543d n=NoneType -> no-operation keys=['action', 'decision', 'round_id'] | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:58:56.371Z finish 9ae9543d n=NoneType -> coverage-incomplete(1 missing: ['n1933']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:59:13.565Z finish 9ae9543d n=NoneType -> coverage-incomplete(1 missing: ['n1933']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:59:22.716Z finish 9ae9543d n=NoneType -> coverage-incomplete(1 missing: ['n1933']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T02:59:44.266Z finish 9ae9543d n=NoneType -> coverage-incomplete(1 missing: ['n1933']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:00:03.852Z report 9ae9543d n=1 -> not-in-manifest(n2097) | (bare refusal or mod deny)
+  ok   2026-12-11T03:00:14.258Z status None {"instructions":{"epoch":24,"text":"epoch24의35개 항목 전부 목적/대기/release_hint 확인,next_offset=null. 사용자 최신지시:게이트체커를사
+  FAIL 2026-12-11T03:00:49.060Z report 9ae9543d n=1 -> not-in-manifest(n2097) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:00:57.394Z finish 9ae9543d n=0 -> coverage-incomplete(1 missing: ['n1933']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:01:09.092Z report 9ae9543d n=1 -> not-in-manifest(n2097) | (bare refusal or mod deny)
+  ok   2026-12-11T03:01:17.626Z status None {"instructions":{"epoch":24,"text":"epoch24의35개 항목 전부 목적/대기/release_hint 확인,next_offset=null. 사용자 최신지시:게이트체커를사
+  FAIL 2026-12-11T03:01:32.952Z report 9ae9543d n=1 -> not-in-manifest(n2097) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:02:34.912Z finish 9ae9543d n=NoneType -> coverage-incomplete(1 missing: ['n1933']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:02:42.619Z finish 9ae9543d n=NoneType -> coverage-incomplete(1 missing: ['n1933']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:02:50.363Z finish 9ae9543d n=NoneType -> coverage-incomplete(1 missing: ['n1933']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:03:04.482Z finish 9ae9543d n=NoneType -> coverage-incomplete(1 missing: ['n1933']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:03:14.834Z finish 9ae9543d n=NoneType -> coverage-incomplete(1 missing: ['n1933']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:03:29.234Z finish 9ae9543d n=NoneType -> coverage-incomplete(1 missing: ['n1933']) | (bare refusal or mod deny)
+  ok   2026-12-11T03:03:38.352Z status None {"instructions":{"epoch":24,"text":"epoch24의35개 항목 전부 목적/대기/release_hint 확인,next_offset=null. 사용자 최신지시:게이트체커를사
+  FAIL 2026-12-11T03:03:53.725Z finish 9ae9543d n=NoneType -> coverage-incomplete(1 missing: ['n1933']) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:04:11.037Z report 9ae9543d n=1 -> not-in-manifest(n2097) | (bare refusal or mod deny)
+  FAIL 2026-12-11T03:04:32.862Z report 9ae9543d n=1 -> different-content(n2238) | (bare refusal or mod deny)
+  manifest sizes {'9ae9543d': 35} reported {'9ae9543d': 34}
+  manifest sizes {} reported {}
+## prody:agent-a3d4a71de44042d83.jsonl session 89fe54f7 events 3
+  ok   2026-12-10T17:24:21.588Z report 666846b9 {"reported":16,"total":16,"coverage_complete":true,"version":710}
+  ok   2026-12-10T17:25:09.060Z finish 666846b9 {"coverage_complete":true,"reported":16,"version":711}
+  manifest sizes {'666846b9': 16} reported {'666846b9': 16}
+  manifest sizes {} reported {}
+## prody:agent-a4526694d501e440d.jsonl session 89fe54f7 events 3
+  ok   2026-12-09T16:33:54.826Z report b37645ae {"reported":13,"total":13,"coverage_complete":true,"version":565}
+  ok   2026-12-09T16:34:25.824Z finish b37645ae {"coverage_complete":true,"reported":13,"version":566}
+  manifest sizes {'b37645ae': 13} reported {'b37645ae': 13}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+## prody:agent-a657d98f55a5eb38c.jsonl session 89fe54f7 events 1
+  manifest sizes {'5dc90d19': 13} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+## prody:agent-a6f41b6bd54cd5e16.jsonl session 89fe54f7 events 9
+  ok   2026-12-10T16:30:55.956Z report 82380323 {"reported":16,"total":16,"coverage_complete":true,"version":699}
+  ok   2026-12-10T16:31:16.963Z finish 82380323 {"coverage_complete":true,"reported":16,"version":700}
+  FAIL 2026-12-10T16:32:19.833Z finish 82380323 n=NoneType -> complete? | (bare refusal or mod deny)
+  FAIL 2026-12-10T16:32:50.593Z finish 82380323 n=NoneType -> complete? | (bare refusal or mod deny)
+  FAIL 2026-12-10T16:33:09.948Z finish 82380323 n=NoneType -> complete? | (bare refusal or mod deny)
+  ok   2026-12-10T16:33:38.231Z status 82380323 {"instructions":{"epoch":412,"text":"epoch412 대기·차단16항목 전체를 offset0부터 next_offset=null까지 읽었습니다. 이전 초안의 한국어·영어 
+  FAIL 2026-12-10T16:33:58.147Z finish 82380323 n=NoneType -> complete? | (bare refusal or mod deny)
+  FAIL 2026-12-10T16:34:29.065Z finish 82380323 n=NoneType -> complete? | (bare refusal or mod deny)
+  manifest sizes {'82380323': 16} reported {'82380323': 16}
+## prody:agent-a71f87c7c4f8bad9c.jsonl session 89fe54f7 events 4
+  ok   2026-12-10T20:06:20.274Z report 57fce457 {"reported":19,"total":19,"coverage_complete":true,"version":798}
+  ok   2026-12-10T20:06:23.999Z finish 57fce457 {"coverage_complete":true,"reported":19,"version":799}
+  FAIL 2026-12-10T20:07:28.425Z read 57fce457 n=NoneType -> None | (bare refusal or mod deny)
+  manifest sizes {'57fce457': 19} reported {'57fce457': 19}
+## prody:agent-a720f1da73b86b2f3.jsonl session 89fe54f7 events 13
+  FAIL 2026-12-10T11:49:08.941Z report d6c5438f n=15 -> missing-finding-or-evidence(n1076 keys=['finding', 'item_id']) | (bare refusal or mod deny)
+  ok   2026-12-10T11:50:12.555Z report d6c5438f {"reported":15,"total":15,"coverage_complete":true,"version":653}
+  FAIL 2026-12-10T11:50:21.554Z report None n=0 -> entries-not-list(list) | (bare refusal or mod deny)
+  FAIL 2026-12-10T11:50:44.608Z report d6c5438f n=NoneType -> entries-not-list(NoneType) | (bare refusal or mod deny)
+  ok   2026-12-10T11:50:51.445Z finish d6c5438f {"coverage_complete":true,"reported":15,"version":654}
+  FAIL 2026-12-10T11:51:46.124Z finish d6c5438f n=NoneType -> complete? | (bare refusal or mod deny)
+  FAIL 2026-12-10T11:52:16.110Z finish d6c5438f n=NoneType -> complete? | (bare refusal or mod deny)
+  ok   2026-12-10T11:52:23.133Z status d6c5438f {"instructions":{"epoch":395,"text":"epoch395 전15항목을 instruction-page offset0..next_offset=null까지 읽음. 아래는 읽기 전
+  FAIL 2026-12-10T11:53:20.731Z finish d6c5438f n=NoneType -> complete? | (bare refusal or mod deny)
+  FAIL 2026-12-10T11:53:58.347Z finish d6c5438f n=NoneType -> complete? | (bare refusal or mod deny)
+  FAIL 2026-12-10T11:54:27.243Z finish d6c5438f n=NoneType -> complete? | (bare refusal or mod deny)
+  FAIL 2026-12-10T11:54:42.438Z finish d6c5438f n=NoneType -> complete? | (bare refusal or mod deny)
+  manifest sizes {'d6c5438f': 15} reported {'d6c5438f': 15}
+## prody:agent-a72413bca9f65f5b2.jsonl session 89fe54f7 events 8
+  FAIL 2026-12-09T15:35:04.748Z report 05580953 n=13 -> not-in-manifest(None) | (bare refusal or mod deny)
+  ok   2026-12-09T15:35:16.857Z status 05580953 {"instructions":{"epoch":352,"text":"게이트 체커 차단·대기 조사 지침 (instruction_epoch=352, 총 13건 전수 포괄)\n\n공통 규칙:\n- 읽기 전
+  ok   2026-12-09T15:44:15.486Z status 05580953 {"instructions":{"epoch":352,"text":"게이트 체커 차단·대기 조사 지침 (instruction_epoch=352, 총 13건 전수 포괄)\n\n공통 규칙:\n- 읽기 전
+  ok   2026-12-09T15:46:25.954Z report 05580953 {"reported":1,"total":13,"coverage_complete":false,"version":555}
+  ok   2026-12-09T15:46:57.769Z report 05580953 {"reported":7,"total":13,"coverage_complete":false,"version":556}
+  ok   2026-12-09T15:47:31.378Z report 05580953 {"reported":13,"total":13,"coverage_complete":true,"version":557}
+  ok   2026-12-09T15:47:44.165Z finish 05580953 {"coverage_complete":true,"reported":13,"version":558}
+  manifest sizes {'05580953': 13} reported {'05580953': 13}
+## prody:agent-a798a710a78617faf.jsonl session 89fe54f7 events 1
+  manifest sizes {'956b0120': 16} reported {}
+## prody:agent-a7f20e8bc4f6bbc29.jsonl session 89fe54f7 events 2
+  FAIL 2026-12-10T20:19:59.043Z None df19f7ea n=NoneType -> no-operation keys=['action', 'offset', 'round_id'] | (bare refusal or mod deny)
+  FAIL 2026-12-10T20:22:34.873Z None df19f7ea n=NoneType -> no-operation keys=['action', 'round_id'] | (bare refusal or mod deny)
+  manifest sizes {} reported {}
+## prody:agent-a8c11c759d7416167.jsonl session 89fe54f7 events 8
+  ok   2026-12-09T15:57:30.485Z status 56b32c7a {"instructions":{"epoch":352,"text":"게이트 체커 차단·대기 조사 지침 (instruction_epoch=352, 총 13건 전수 포괄)\n\n공통 규칙:\n- 읽기 전
+  FAIL 2026-12-09T16:03:29.364Z None 56b32c7a n=13 -> no-operation keys=['action', 'entries', 'offset', 'round_id'] | (bare refusal or mod deny)
+  FAIL 2026-12-09T16:05:32.813Z None 56b32c7a n=13 -> no-operation keys=['action', 'entries', 'round_id'] | (bare refusal or mod deny)
+  FAIL 2026-12-09T16:09:16.043Z None 56b32c7a n=NoneType -> no-operation keys=['action', 'decision', 'round_id'] | (bare refusal or mod deny)
+  FAIL 2026-12-09T16:11:00.865Z None 56b32c7a n=13 -> no-operation keys=['action', 'entries', 'round_id', 'session_id'] | (bare refusal or mod deny)
+  ok   2026-12-09T16:13:21.551Z report 56b32c7a {"reported":13,"total":13,"coverage_complete":true,"version":560}
+  ok   2026-12-09T16:13:47.344Z finish 56b32c7a {"coverage_complete":true,"reported":13,"version":561}
+  manifest sizes {'56b32c7a': 13} reported {'56b32c7a': 13}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+## prody:agent-a9e132e94fddfb2d0.jsonl session 89fe54f7 events 1
+  manifest sizes {'5dc90d19': 13} reported {}
+## prody:agent-aa182aff0457a5d79.jsonl session 89fe54f7 events 6
+  ok   2026-12-10T17:00:53.634Z report b942a1eb {"reported":16,"total":16,"coverage_complete":true,"version":705}
+  ok   2026-12-10T17:01:14.761Z finish b942a1eb {"coverage_complete":true,"reported":16,"version":706}
+  FAIL 2026-12-10T17:01:44.706Z page b942a1eb n=NoneType -> None | 
+  FAIL 2026-12-10T17:02:06.784Z finish b942a1eb n=NoneType -> complete? | (bare refusal or mod deny)
+  FAIL 2026-12-10T17:02:13.291Z poll None n=NoneType -> None | (bare refusal or mod deny)
+  manifest sizes {'b942a1eb': 16} reported {'b942a1eb': 16}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+## prody:agent-aaefb3c2ca39f0290.jsonl session 89fe54f7 events 3
+  FAIL 2026-12-10T14:56:33.252Z None 750934b4 n=NoneType -> no-operation keys=['action', 'offset', 'round_id'] | (bare refusal or mod deny)
+  FAIL 2026-12-10T14:57:19.412Z None 750934b4 n=NoneType -> no-operation keys=['action', 'offset', 'round_id', 'session_id'] | (bare refusal or mod deny)
+  FAIL 2026-12-10T14:58:21.809Z None 750934b4 n=NoneType -> no-operation keys=['action', 'round_id', 'session_id'] | (bare refusal or mod deny)
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+## prody:agent-acdc5e41e15166068.jsonl session 89fe54f7 events 5
+  ok   2026-12-10T11:37:07.425Z report 3113912a {"reported":15,"total":15,"coverage_complete":true,"version":650}
+  ok   2026-12-10T11:37:34.382Z finish 3113912a {"coverage_complete":true,"reported":15,"version":651}
+  FAIL 2026-12-10T11:38:50.691Z finish 3113912a n=NoneType -> complete? | (bare refusal or mod deny)
+  ok   2026-12-10T11:39:11.421Z status 3113912a {"instructions":{"epoch":395,"text":"epoch395 전15항목을 instruction-page offset0..next_offset=null까지 읽음. 아래는 읽기 전
+  manifest sizes {'3113912a': 15} reported {'3113912a': 15}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+  manifest sizes {} reported {}
+TOTALS {'entries-not-list': 6, 'not-in-manifest': 25, "no-operation keys=['entries']": 1, 'coverage-incomplete': 60, 'duplicate': 4, 'different-content': 15, "no-operation keys=['entries', 'round_id']": 1, '?': 5, "no-operation keys=['decis

@@ -1,0 +1,26 @@
+{
+  "source": "C:\\ProgramData\\aap-win\\sandboxes\\u42\\home\\betty-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+  "version": "0.2.51-theta.20261211-024111.07237f8",
+  "checks": {
+    "removal_default_on": true,
+    "removal_rest_setting": true,
+    "stall_watch_module": true,
+    "stall_watch_wired": true,
+    "slot_scope_param": true,
+    "ledger_split_module": true,
+    "ledger_split_wired": true,
+    "unranked_runs_p3": true,
+    "start_delay_defaults": true,
+    "start_delay_settings": true,
+    "start_delay_in_reservation": true,
+    "quota_notice_parsed": true,
+    "quota_screen_wired": true,
+    "trace_host_fact_store": true,
+    "trace_wired": true,
+    "trace_web_panel": true,
+    "split_key_private_copy": true,
+    "gate_recheck_prompt": true,
+    "mod_holds_start_delay": true
+  },
+  "ok": true
+}

@@ -8,3 +8,4 @@
 - [Fork start trace](fork-start-trace/index.md) — the board records when each fork was dispatched, due after its start delay, and really started
 - [P0 key after the ledger split](p0-key-split-acl/index.md) — the split no longer leaves the P0 assignment key unreadable (acl_invalid)
 - [Gate report recheck prompt](gate-recheck-prompt/index.md) — the gate report asks main to recheck itself when the checker found nothing
+- [Gate report refusal reasons](gate-report-refusal/index.md) — the gate checker actor sees which items were refused and why, not "was refused or failed"

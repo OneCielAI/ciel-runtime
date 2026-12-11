@@ -14,6 +14,46 @@ from .work_gate_check_record import GateCheckRecord
 from .work_gate_policy import LIVE_FORK_STATES, due, forks_known, observe, waiting_items
 from .work_plan_tree import WorkPlanError
 
+_LISTED = 20
+
+
+def _shape(value: Any) -> str:
+    """How a refused value arrived, in JSON terms (a model reads it)."""
+    if value is None:
+        return 'nothing'
+    if isinstance(value, str):
+        return 'a string'
+    if isinstance(value, list):
+        return 'an empty array' if not value else 'an array'
+    if isinstance(value, dict):
+        return 'an object'
+    return 'a ' + ('boolean' if isinstance(value, bool) else 'number' if isinstance(value, (int, float)) else 'value')
+
+
+def _label(ident: Any) -> str:
+    if isinstance(ident, str):
+        return ident[:60] if ident else 'an empty item_id'
+    if isinstance(ident, (int, float)) and not isinstance(ident, bool):
+        return 'item_id ' + json.dumps(ident)
+    return 'item_id ' + _shape(ident)
+
+
+def _listed(rows: list[str], separator: str) -> str:
+    shown = separator.join(rows[:_LISTED])
+    return shown + (separator + 'and %d more' % (len(rows) - _LISTED) if len(rows) > _LISTED else '')
+
+
+
+def _inactive(state: dict[str, Any], round_id: Any) -> str:
+    """Why a round id is not the active round, in words the actor can act on."""
+    cycle = state.get('round') or {}
+    if cycle.get('id') == round_id and cycle.get('finished'):
+        return 'gate round %s is already finished; nothing more to report. End with the decision JSON.' % round_id
+    if state.get('last_cancelled_round') == round_id:
+        return ('gate round no longer active: it was cancelled because main or a Work fork became active; '
+                'stop this investigation')
+    return 'gate round no longer active; stop this investigation'
+
 
 class GateCycle:
     def __init__(self, state_dir: Path | str, identity: str):
@@ -199,7 +239,7 @@ class GateCycle:
         with exclusive_file_lock(self.record.lock_path):
             state = (self.record.read() or {}).get('unified') or {}
             if state.get('active_round') != round_id:
-                raise WorkPlanError('gate round no longer active; stop this investigation')
+                raise WorkPlanError(_inactive(state, round_id))
             cycle = state['round']
             items = cycle['items']
             end = min(offset + limit, len(items))
@@ -208,25 +248,38 @@ class GateCycle:
                     'total': len(items), 'instructions': cycle['instructions']}
 
     def report(self, *, round_id: str, entries: list[dict[str, Any]]):
+        # Every refusal names its items (Betty 2026-12-11: the actor saw only
+        # "refused", resent the same rejected entries for 15 minutes and never
+        # finished). A refused report stores nothing.
         if not isinstance(entries, list) or not entries:
-            raise WorkPlanError('gate report requires nonempty entries')
+            raise WorkPlanError('gate report entries must be a nonempty JSON array of {item_id, finding, evidence} '
+                                'objects; got ' + _shape(entries) + '; nothing stored')
         def change(state):
             if state.get('active_round') != round_id:
-                raise WorkPlanError('gate round no longer active; stop this investigation')
+                raise WorkPlanError(_inactive(state, round_id))
             cycle = state['round']
             ids = {row['id'] for row in cycle['items']}
             incoming = set()
+            problems = []
             for entry in entries:
                 ident = entry.get('item_id') if isinstance(entry, dict) else None
-                if ident not in ids or ident in incoming:
-                    raise WorkPlanError('gate report item missing from manifest or duplicated')
-                if not all(isinstance(entry.get(k), str) and entry[k].strip()
-                           for k in ('finding', 'evidence')):
-                    raise WorkPlanError('each gate item needs finding and evidence or explicit lookup failure')
-                prior = cycle['reports'].get(ident)
-                if prior is not None and prior != entry:
-                    raise WorkPlanError('gate report already stored with different content')
-                incoming.add(ident)
+                if not isinstance(entry, dict):
+                    problems.append(_shape(entry) + ': not an {item_id, finding, evidence} object')
+                elif not isinstance(ident, str) or ident not in ids:
+                    problems.append(_label(ident) + ": not in this round's manifest")
+                elif ident in incoming:
+                    problems.append(_label(ident) + ': listed more than once')
+                elif not all(isinstance(entry.get(k), str) and entry[k].strip() for k in ('finding', 'evidence')):
+                    problems.append(_label(ident) + ': needs nonempty finding and evidence strings '
+                                    '(or the explicit lookup failure)')
+                elif cycle['reports'].get(ident) not in (None, entry):
+                    problems.append(_label(ident) + ': already reported in this round with different content')
+                if isinstance(ident, str):
+                    incoming.add(ident)
+            if problems:
+                raise WorkPlanError('gate report refused, nothing stored: ' + _listed(problems, '; ')
+                                    + '. Resend only items from this round\'s manifest that are not reported yet, '
+                                      'each once.')
             cycle['reports'].update({entry['item_id']: copy.deepcopy(entry) for entry in entries})
             return {'reported': len(cycle['reports']), 'total': len(ids),
                     'coverage_complete': len(cycle['reports']) == len(ids)}
@@ -234,11 +287,18 @@ class GateCycle:
 
     def finish(self, *, round_id: str):
         def change(state):
+            cycle = state.get('round') or {}
+            # A repeated finish of the finished round answers as the first one
+            # did (Prody 2026-12-10: 13 repeats, each refused as inactive).
+            if state.get('active_round') != round_id and cycle.get('id') == round_id and cycle.get('finished'):
+                return {'coverage_complete': True, 'reported': len(cycle['reports']), 'already_finished': True}
             if state.get('active_round') != round_id:
-                raise WorkPlanError('gate round no longer active; reread status')
+                raise WorkPlanError(_inactive(state, round_id))
             cycle = state['round']
             if len(cycle['reports']) != len(cycle['items']):
-                raise WorkPlanError('gate coverage incomplete; read remaining manifest pages and report every item')
+                missing = [row['id'] for row in cycle['items'] if row['id'] not in cycle['reports']]
+                raise WorkPlanError('gate coverage incomplete: %d of %d items not reported (%s); report them, then '
+                                    'finish' % (len(missing), len(cycle['items']), _listed(missing, ', ')))
             state.pop('active_round')
             cycle['finished'] = True
             return {'coverage_complete': True, 'reported': len(cycle['reports'])}

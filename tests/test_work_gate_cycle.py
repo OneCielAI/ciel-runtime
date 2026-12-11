@@ -55,6 +55,77 @@ class GateCycleTests(unittest.TestCase):
         with self.assertRaisesRegex(WorkPlanError, 'coverage incomplete'):
             self.cycle.finish(round_id=result['round_id'])
 
+    # Betty 2026-12-11: the actor saw only "refused", resent the same rejected
+    # entries and never finished. Every refusal names its items.
+    def test_refused_report_names_every_bad_item_and_stores_nothing(self):
+        ident = self.ready()['round_id']
+        self.cycle.report(round_id=ident, entries=[{'item_id': '1', 'finding': 'f', 'evidence': 'e'}])
+        before = self.cycle.status()
+        entries = [{'item_id': '2', 'finding': 'f', 'evidence': 'e'},
+                   {'item_id': 'n9999', 'finding': 'f', 'evidence': 'e'},
+                   {'item_id': '3', 'finding': 'f', 'evidence': 'e'},
+                   {'item_id': '3', 'finding': 'f', 'evidence': 'e'},
+                   {'item_id': '4', 'finding': 'f', 'evidence': ' '},
+                   {'item_id': '1', 'finding': 'reworded', 'evidence': 'e'},
+                   {'item_id': ['5'], 'finding': 'f', 'evidence': 'e'},
+                   'n5']
+        with self.assertRaises(WorkPlanError) as raised:
+            self.cycle.report(round_id=ident, entries=entries)
+        text = str(raised.exception)
+        for part in ("nothing stored", "n9999: not in this round's manifest", '3: listed more than once',
+                     '4: needs nonempty finding and evidence', '1: already reported in this round with different content',
+                     "item_id an array: not in this round's manifest", 'a string: not an {item_id, finding, evidence} object'):
+            self.assertIn(part, text)
+        self.assertNotIn('2:', text)
+        self.assertEqual((before['reported'], before['version']), (self.cycle.status()['reported'], self.cycle.status()['version']))
+        # The identical resend of a stored item still passes with the rest.
+        stored = self.cycle.report(round_id=ident, entries=[{'item_id': '1', 'finding': 'f', 'evidence': 'e'},
+                                                            {'item_id': '2', 'finding': 'f', 'evidence': 'e'}])
+        self.assertEqual(2, stored['reported'])
+
+    def test_report_entries_sent_as_a_string_are_named(self):
+        ident = self.ready()['round_id']
+        for value, shape in (('[{"item_id": "1"}]', 'a string'), ([], 'an empty array'), (None, 'nothing')):
+            with self.assertRaisesRegex(WorkPlanError, 'must be a nonempty JSON array.*got ' + shape + '; nothing stored'):
+                self.cycle.report(round_id=ident, entries=value)
+
+    def test_incomplete_finish_names_the_unreported_items(self):
+        ident = self.ready()['round_id']
+        self.cycle.report(round_id=ident, entries=[
+            {'item_id': str(n), 'finding': 'f', 'evidence': 'e'} for n in range(501) if n not in (7, 8)])
+        with self.assertRaisesRegex(WorkPlanError, r'coverage incomplete: 2 of 501 items not reported \(7, 8\)'):
+            self.cycle.finish(round_id=ident)
+        self.cycle.report(round_id=ident, entries=[{'item_id': '7', 'finding': 'f', 'evidence': 'e'}])
+        self.cycle.report(round_id=ident, entries=[{'item_id': '8', 'finding': 'f', 'evidence': 'e'}])
+        self.assertTrue(self.cycle.finish(round_id=ident)['coverage_complete'])
+
+    # Prody 2026-12-10: 13 repeated finishes of a finished round, each refused
+    # as "no longer active".
+    def test_repeated_finish_answers_like_the_first_and_later_calls_say_finished(self):
+        ident = self.finished_round()['round_id']
+        version = self.cycle.status()['version']
+        again = self.cycle.finish(round_id=ident)
+        self.assertEqual((True, 501, True), (again['coverage_complete'], again['reported'], again['already_finished']))
+        self.assertEqual(version, self.cycle.status()['version'])
+        for call in (lambda: self.cycle.page(round_id=ident),
+                     lambda: self.cycle.report(round_id=ident, entries=[{'item_id': '1', 'finding': 'f', 'evidence': 'e'}])):
+            with self.assertRaisesRegex(WorkPlanError, 'already finished; nothing more to report'):
+                call()
+
+    def test_cancelled_round_says_why(self):
+        result = self.ready()
+        self.poll(602, activity_epoch='next-turn')
+        with self.assertRaisesRegex(WorkPlanError, 'no longer active: it was cancelled because main or a Work fork'):
+            self.cycle.finish(round_id=result['round_id'])
+        with self.assertRaisesRegex(WorkPlanError, r'no longer active; stop this investigation'):
+            self.cycle.page(round_id='unknown-round')
+
+    def test_long_refusal_lists_are_bounded(self):
+        ident = self.ready()['round_id']
+        with self.assertRaisesRegex(WorkPlanError, r'coverage incomplete: 501 of 501 items not reported '
+                                                    r'\(0, 1, .*, 19, and 481 more\)'):
+            self.cycle.finish(round_id=ident)
+
     def test_resumed_fork_cancels_old_round_and_instructions(self):
         result = self.ready()
         self.poll(602, fork_epoch='f2', forks=[{'status': 'resuming'}])

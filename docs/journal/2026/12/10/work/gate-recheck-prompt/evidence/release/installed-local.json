@@ -1,0 +1,50 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "commit": "07237f89bc586eb3d68806b499ece0c6b8dca1dd",
+    "version": "0.2.51-theta.20261211-024111.07237f8",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\.local\\share\\runtime-before-07237f8-1884a80ca0fc4a44bc5cffda3ed6acd4",
+    "checked": 669,
+    "changed": 4,
+    "changed_files": [
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/side_intake_mcp.py",
+      "ciel_runtime_support/work_workflow_prompts.py",
+      "package.json"
+    ],
+    "restarted": false
+  },
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "07237f89bc586eb3d68806b499ece0c6b8dca1dd",
+    "version": "0.2.51-theta.20261211-024111.07237f8",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\runtime-before-07237f8-34a86f1653534eb6af872667175da94a",
+    "checked": 669,
+    "changed": 4,
+    "changed_files": [
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/side_intake_mcp.py",
+      "ciel_runtime_support/work_workflow_prompts.py",
+      "package.json"
+    ],
+    "restarted": false
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "07237f89bc586eb3d68806b499ece0c6b8dca1dd",
+    "version": "0.2.51-theta.20261211-024111.07237f8",
+    "integrity_verified": true,
+    "backup": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-07237f8-d3060678f2244ba78f9a4f8c87832326",
+    "checked": 669,
+    "changed": 4,
+    "changed_files": [
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/side_intake_mcp.py",
+      "ciel_runtime_support/work_workflow_prompts.py",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]

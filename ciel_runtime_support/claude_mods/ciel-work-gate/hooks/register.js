@@ -98,6 +98,8 @@ function spawnShape(e) {
 // empty conversation with main's system prompt (side-intake.js FRESH_SIDE_TYPE).
 const FRESH_SIDE_TYPE = 'ciel-work:side-fresh'
 const FRESH_CHECKER_TYPE = 'ciel-work:gate-checker-fresh'
+// The gate checker actor's own work_side_gate_check operations.
+const ACTOR_GATE_OPERATIONS = ['status', 'page', 'report', 'finish']
 function sideShape(shape) {
   return shape.name === null && (shape.subagentType === 'fork' || shape.subagentType === FRESH_SIDE_TYPE
       || shape.subagentType === FRESH_CHECKER_TYPE)
@@ -141,8 +143,16 @@ function fault(text) { return Object.assign(new Error(text), { gateFault: true }
 function textOf(result) {
   return (result?.content || []).filter(block => block?.type === 'text').map(block => block.text).join('\n')
 }
+// A refusal carries the router's reason (its first line; the rest is the
+// router's generic recovery advice for main). Betty 2026-12-11: the gate
+// checker got only "was refused or failed", could not tell which entries were
+// wrong and resent them until its turn ended.
+function refusal(tool, result) {
+  const reason = result ? textOf(result).split('\n').find(line => line.trim()) : ''
+  return fault(tool + (reason ? ' refused: ' + reason.trim().slice(0, 2000) : ' was refused or failed'))
+}
 function parsed(tool, result) {
-  if (!result || result.isError) throw fault(tool + ' was refused or failed')
+  if (!result || result.isError) throw refusal(tool, result)
   try { return JSON.parse(textOf(result)) } catch { throw fault(tool + ' did not return JSON') }
 }
 const TRANSIENT_MCP_ERROR = /timed?\s*out|timeout|not connected|disconnected|connection closed|no connected MCP|ECONNREFUSED|ECONNRESET|EPIPE|ETIMEDOUT|socket hang up|fetch failed|unable to connect/i
@@ -491,9 +501,18 @@ export function register(on) {
     // model-supplied identity or host field. A list read shows every goal.
     // The gate checker actor reads its round and stores its findings the same
     // way (work_side_gate_check status, page, report, finish).
-    if (e.tool === PREFIX + 'work_side_gate_check' && ['status','page','report','finish'].includes(e.operation)) {
+    if (e.tool === PREFIX + 'work_side_gate_check') {
       const fork = await classify($, e.agentId)
       if (fork.kind === 'side') {
+        // Any other operation (or none) is main's or the host's; the actor is
+        // told which ones it has instead of "not available to a side actor".
+        if (!ACTOR_GATE_OPERATIONS.includes(e.operation)) {
+          note($, 'decision agent=' + shortId(e.agentId) + ' tool=' + e.tool + ' verdict=deny rule=side-gate-operation'
+            + (e.tool_use_id ? ' call=' + shortId(e.tool_use_id) : ''))
+          return {deny: SIDE_DENY + 'work_side_gate_check operation ' + (typeof e.operation === 'string' && e.operation
+            ? JSON.stringify(e.operation.slice(0, 40)) : '(missing)') + ' is not the gate checker\'s; it uses operation '
+            + ACTOR_GATE_OPERATIONS.join(', ') + '.'}
+        }
         const {tool,tool_use_id,agentId,session_id,_host,...args} = e
         try { return {result:JSON.stringify(await routerJson($, 'work_side_gate_check', args))} }
         catch (error) { return {deny:String(error?.message || error)} }

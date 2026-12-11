@@ -1,0 +1,426 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\gate-checker-e2e-oy8xtf0p",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry",
+  "router_port": 50538,
+  "upstream_port": 50536,
+  "session_id": "claude:14472bf0-e811-494b-8a4a-edcdb9b45b35",
+  "workspace_state": "C:\\Users\\djlov\\AppData\\Local\\Temp\\gate-checker-e2e-oy8xtf0p\\tmp\\cfg",
+  "gate_timeline": [
+    {
+      "t": 17.2,
+      "idle_since": null,
+      "instruction_epoch": 0,
+      "instructions_requested": null,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 0
+    },
+    {
+      "t": 18.7,
+      "idle_since": null,
+      "instruction_epoch": 0,
+      "instructions_requested": null,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 1
+    },
+    {
+      "t": 19.9,
+      "idle_since": 1796969148.6235905,
+      "instruction_epoch": 0,
+      "instructions_requested": null,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 2
+    },
+    {
+      "t": 80.8,
+      "idle_since": 1796969148.6235905,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 3
+    },
+    {
+      "t": 82.0,
+      "idle_since": null,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 4
+    },
+    {
+      "t": 83.1,
+      "idle_since": null,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 5
+    },
+    {
+      "t": 84.6,
+      "idle_since": 1796969213.2917058,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": null,
+      "manual": false,
+      "report_round_id": null,
+      "round_id": null,
+      "version": 6
+    },
+    {
+      "t": 145.5,
+      "idle_since": 1796969213.2917058,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796969274.3250318,
+      "manual": false,
+      "report_round_id": "731aeb7548b94ea0b07920e0362af3a0",
+      "round_id": "731aeb7548b94ea0b07920e0362af3a0",
+      "version": 7
+    },
+    {
+      "t": 146.5,
+      "idle_since": 1796969213.2917058,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796969274.3250318,
+      "manual": false,
+      "report_round_id": "731aeb7548b94ea0b07920e0362af3a0",
+      "round_id": "731aeb7548b94ea0b07920e0362af3a0",
+      "version": 8
+    },
+    {
+      "t": 146.7,
+      "idle_since": 1796969213.2917058,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796969274.3250318,
+      "manual": false,
+      "report_round_id": "731aeb7548b94ea0b07920e0362af3a0",
+      "round_id": null,
+      "version": 9
+    },
+    {
+      "t": 147.0,
+      "idle_since": null,
+      "instruction_epoch": 0,
+      "instructions_requested": 0,
+      "last_trigger_at": 1796969274.3250318,
+      "manual": false,
+      "report_round_id": "731aeb7548b94ea0b07920e0362af3a0",
+      "round_id": null,
+      "version": 10
+    }
+  ],
+  "instruction_request_status": {
+    "idle_since": 1796969148.6235905,
+    "version": 3,
+    "instruction_epoch": 0,
+    "round_id": null,
+    "report_round_id": null,
+    "manual": false,
+    "total": 0,
+    "reported": 0,
+    "instruction_total": 2,
+    "instructions_requested": 0
+  },
+  "round1_report": {
+    "round_id": "731aeb7548b94ea0b07920e0362af3a0",
+    "entries": [
+      {
+        "item_id": "n2",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\""
+      },
+      {
+        "item_id": "n3",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\""
+      }
+    ],
+    "next_offset": null,
+    "total": 2,
+    "cancelled": false,
+    "finished": true
+  },
+  "actor_saw": {
+    "fx_bad_finish": "<tool_use_error>work_side_gate_check refused: gate coverage incomplete: 2 of 2 items not reported (n2, n3); report them, then finish</tool_use_error>",
+    "fx_bad_noop": "<tool_use_error>Ciel Work side gate: work_side_gate_check operation (missing) is not the gate checker's; it uses operation status, page, report, finish.</tool_use_error>",
+    "fx_bad_manifest": "<tool_use_error>work_side_gate_check refused: gate report refused, nothing stored: n9999: not in this round's manifest. Resend only items from this round's manifest that are not reported yet, each once.</tool_use_error>",
+    "fx_bad_string": "{\"reported\":2,\"total\":2,\"coverage_complete\":true,\"version\":8}"
+  },
+  "string_entries_outcome": "stored",
+  "checks": {
+    "fx_bad_finish": {
+      "coverage incomplete: 2 of 2 items not reported (n2, n3)": true
+    },
+    "fx_bad_noop": {
+      "operation (missing)": true,
+      "status, page, report, finish": true
+    },
+    "fx_bad_manifest": {
+      "n9999: not in this round's manifest": true,
+      "nothing stored": true
+    },
+    "no_bare_refusal": {
+      "fx_bad_finish": true,
+      "fx_bad_noop": true,
+      "fx_bad_manifest": true,
+      "fx_bad_string": true
+    },
+    "string_entries_stored_or_named": true,
+    "round_finished": true,
+    "every_item_reported": true,
+    "manifest_refusal_stored_nothing": true
+  },
+  "ok": true,
+  "events": [
+    {
+      "t": 12.1,
+      "kind": "launched",
+      "session_id": "claude:14472bf0-e811-494b-8a4a-edcdb9b45b35"
+    },
+    {
+      "t": 17.2,
+      "kind": "seeded",
+      "items": [
+        "n2 pending + waiting_on",
+        "n3 blocked"
+      ]
+    },
+    {
+      "t": 17.2,
+      "kind": "setting",
+      "key": "work_gate_check_minutes",
+      "value": "1",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 17.3,
+      "kind": "setting",
+      "key": "work_gate_check_enabled",
+      "value": "on",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "t": 19.6,
+      "kind": "main_person_turn"
+    },
+    {
+      "t": 20.3,
+      "kind": "reached",
+      "label": "main person turn answered"
+    },
+    {
+      "t": 81.4,
+      "kind": "reached",
+      "label": "instruction request"
+    },
+    {
+      "t": 82.9,
+      "kind": "main_instruction_request",
+      "has_gate_tool": true,
+      "excerpt": "text\n<system-reminder>\nNote from the ciel-work plugin, not from the user:\n게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). work_side_gate_check(operation=i"
+    },
+    {
+      "t": 83.0,
+      "kind": "main_status_read",
+      "status": {
+        "version": 4,
+        "instruction_epoch": 0,
+        "instructions_requested": 0
+      }
+    },
+    {
+      "t": 83.1,
+      "kind": "main_instructions_stored",
+      "result": {
+        "stored": true,
+        "instruction_epoch": 0,
+        "version": 5
+      }
+    },
+    {
+      "t": 83.4,
+      "kind": "reached",
+      "label": "instructions stored"
+    },
+    {
+      "t": 145.5,
+      "kind": "reached",
+      "label": "round 1 queued"
+    },
+    {
+      "t": 145.5,
+      "kind": "round",
+      "n": 1,
+      "round_id": "731aeb7548b94ea0b07920e0362af3a0",
+      "status": {
+        "instructions": {
+          "epoch": 0,
+          "text": "Fixture: for each item read fixture.txt and its release_hint lookup; report met/unmet with the line."
+        },
+        "idle_since": 1796969213.2917058,
+        "last_trigger_at": 1796969274.3250318,
+        "version": 7,
+        "instruction_epoch": 0,
+        "round_id": "731aeb7548b94ea0b07920e0362af3a0",
+        "report_round_id": "731aeb7548b94ea0b07920e0362af3a0",
+        "manual": false,
+        "total": 2,
+        "reported": 0,
+        "instruction_total": 2,
+        "instructions_requested": 0
+      }
+    },
+    {
+      "t": 145.8,
+      "kind": "actor_page",
+      "round_id": "731aeb7548b94ea0b07920e0362af3a0",
+      "tool": "mcp__ciel-runtime-router__work_side_gate_check"
+    },
+    {
+      "t": 146.0,
+      "kind": "actor_saw",
+      "call": "fx_bad_finish",
+      "text": "<tool_use_error>work_side_gate_check refused: gate coverage incomplete: 2 of 2 items not reported (n2, n3); report them, then finish</tool_use_error>"
+    },
+    {
+      "t": 146.1,
+      "kind": "actor_saw",
+      "call": "fx_bad_noop",
+      "text": "<tool_use_error>Ciel Work side gate: work_side_gate_check operation (missing) is not the gate checker's; it uses operation status, page, report, finish.</tool_use_error>"
+    },
+    {
+      "t": 146.2,
+      "kind": "actor_saw",
+      "call": "fx_bad_manifest",
+      "text": "<tool_use_error>work_side_gate_check refused: gate report refused, nothing stored: n9999: not in this round's manifest. Resend only items from this round's manifest that are not reported yet, each once.</tool_use_error>"
+    },
+    {
+      "t": 146.3,
+      "kind": "actor_saw",
+      "call": "fx_bad_string",
+      "text": "{\"reported\":2,\"total\":2,\"coverage_complete\":true,\"version\":8}"
+    },
+    {
+      "t": 146.3,
+      "kind": "actor_report",
+      "round_id": "731aeb7548b94ea0b07920e0362af3a0",
+      "items": [
+        "n2",
+        "n3"
+      ],
+      "page_total": 2,
+      "goal_refs": {
+        "n2": [
+          "thread-77"
+        ],
+        "n3": [
+          "thread-77"
+        ]
+      }
+    },
+    {
+      "t": 146.5,
+      "kind": "actor_finish",
+      "round_id": "731aeb7548b94ea0b07920e0362af3a0",
+      "report_result": {
+        "reported": 2,
+        "total": 2,
+        "coverage_complete": true,
+        "version": 8
+      }
+    },
+    {
+      "t": 146.6,
+      "kind": "actor_decision",
+      "round_id": "731aeb7548b94ea0b07920e0362af3a0",
+      "finish_result": {
+        "coverage_complete": true,
+        "reported": 2,
+        "version": 9
+      }
+    },
+    {
+      "t": 147.1,
+      "kind": "main_report_notice",
+      "round_id": "731aeb7548b94ea0b07920e0362af3a0",
+      "excerpt": "text\n<system-reminder>\nprompt.submit hook additional context: Ciel Work 모드는 아이템 단위로 계획하고 실행하는 방식이며, 네이티브 Plan Mode가 아닙니다.\n\n메인의 역할 (필수 규칙).\n메인은 계획자이자 검수자입니다. 실행은 Work 포크가 합니다. 메인은 승인된 아이템의 코드를 직접 고치지 않습니다. 메인의 컨텍스트는 요청 이해, 분석, 설계, 검수에 씁니다.\n-"
+    },
+    {
+      "t": 147.5,
+      "kind": "reached",
+      "label": "round 1 report to main"
+    }
+  ],
+  "actor_calls": [
+    {
+      "operation": "page",
+      "round_id": "731aeb7548b94ea0b07920e0362af3a0"
+    },
+    {
+      "operation": "finish",
+      "call": "fx_bad_finish",
+      "round_id": "731aeb7548b94ea0b07920e0362af3a0"
+    },
+    {
+      "operation": null,
+      "call": "fx_bad_noop",
+      "round_id": "731aeb7548b94ea0b07920e0362af3a0"
+    },
+    {
+      "operation": "report",
+      "call": "fx_bad_manifest",
+      "round_id": "731aeb7548b94ea0b07920e0362af3a0"
+    },
+    {
+      "operation": "report",
+      "call": "fx_bad_string",
+      "round_id": "731aeb7548b94ea0b07920e0362af3a0"
+    },
+    {
+      "operation": "report",
+      "round_id": "731aeb7548b94ea0b07920e0362af3a0",
+      "items": [
+        "n2",
+        "n3"
+      ]
+    },
+    {
+      "operation": "finish",
+      "round_id": "731aeb7548b94ea0b07920e0362af3a0"
+    }
+  ],
+  "main_gate_calls": [
+    "status",
+    "instructions"
+  ],
+  "guard": {
+    "C:\\Users\\djlov\\.claude\\settings.json": true,
+    "C:\\Users\\djlov\\.claude.json": false
+  },
+  "guard_unchanged": false,
+  "live_files_mention_scratch": {
+    "C:\\Users\\djlov\\.claude\\settings.json": false,
+    "C:\\Users\\djlov\\.claude.json": false
+  }
+}

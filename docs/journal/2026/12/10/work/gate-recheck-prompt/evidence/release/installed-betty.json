@@ -1,0 +1,18 @@
+[
+  {
+    "target": "C:\\ProgramData\\aap-win\\sandboxes\\u42\\home\\betty-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "07237f89bc586eb3d68806b499ece0c6b8dca1dd",
+    "version": "0.2.51-theta.20261211-024111.07237f8",
+    "integrity_verified": true,
+    "backup": "C:\\ProgramData\\aap-win\\sandboxes\\u42\\home\\betty-ai\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-07237f8-c111816e79ff46fa9eccc58d52914892",
+    "checked": 669,
+    "changed": 4,
+    "changed_files": [
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/side_intake_mcp.py",
+      "ciel_runtime_support/work_workflow_prompts.py",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]

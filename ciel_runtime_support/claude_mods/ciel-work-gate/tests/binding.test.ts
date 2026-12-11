@@ -85,3 +85,45 @@ test('the gate checker actor reads and reports its round through the host bridge
   expect(call.args.session_id).toBe('claude:checker-test')
   expect(call.args._host.token).not.toBe('forged')
 })
+
+function checker(on, routed) {
+  on('session.id', () => ({ value: 'checker-test' }))
+  on('env.get', () => ({ value: 'isolated-test-token' }))
+  on('agent.list', () => ({ value: [{ id: 'checker-1', type: 'ciel-work:gate-checker-fresh', status: 'running',
+    spawnedBy: 'ciel-work', description: 'Side gate-check 0123456789ab' }] }))
+  on('tool.call', () => ({ result: 'engine call must not run' }))
+  on('mcp.call', (_, e) => {
+    routed.push(e)
+    return { value: { isError: true, content: [{ type: 'text', text:
+      "gate report refused, nothing stored: n2199: not in this round's manifest; n1373: already reported in this "
+      + 'round with different content. Resend only items from this round\'s manifest that are not reported yet, each once.'
+      + '\nrouter recovery advice for main\nRecovery tool: work_status {}' }] } }
+  })
+}
+
+test('the gate checker sees the router\'s refusal reason, not a bare "refused"', async ($, on) => {
+  const routed = []
+  checker(on, routed)
+  const report = await $.tool.call({ tool: 'mcp__ciel-runtime-router__work_side_gate_check', agentId: 'checker-1',
+    tool_use_id: 'r1', operation: 'report', round_id: 'r1',
+    entries: [{ item_id: 'n2199', finding: 'f', evidence: 'e' }] })
+  expect(report.result).toBeUndefined()
+  expect(report.deny).toContain("n2199: not in this round's manifest")
+  expect(report.deny).toContain('n1373: already reported in this round with different content')
+  expect(report.deny).not.toContain('was refused or failed')
+  expect(report.deny).not.toContain('recovery advice for main')
+  expect(routed.filter(e => e.tool === 'work_side_gate_check').length).toBe(1)
+})
+
+test('the gate checker is told its operations when it sends another or none', async ($, on) => {
+  const routed = []
+  checker(on, routed)
+  const missing = await $.tool.call({ tool: 'mcp__ciel-runtime-router__work_side_gate_check', agentId: 'checker-1',
+    tool_use_id: 'm1', round_id: 'r1', entries: [] })
+  expect(missing.deny).toContain('operation (missing)')
+  expect(missing.deny).toContain('status, page, report, finish')
+  const other = await $.tool.call({ tool: 'mcp__ciel-runtime-router__work_side_gate_check', agentId: 'checker-1',
+    tool_use_id: 'm2', operation: 'report-page', round_id: 'r1' })
+  expect(other.deny).toContain('operation "report-page"')
+  expect(routed.length).toBe(0)
+})

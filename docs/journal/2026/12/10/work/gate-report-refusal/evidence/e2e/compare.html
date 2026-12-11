@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Gate actor tool results</title>
+<style>
+body{margin:0;padding:20px;background:#fff;color:#1a1a1a;font:14px/1.45 system-ui,Segoe UI,sans-serif}
+h1{font-size:18px;margin:0 0 4px}p{margin:0 0 14px;color:#555}
+table{border-collapse:collapse;width:100%;table-layout:fixed}
+th,td{border:1px solid #ccc;padding:8px;vertical-align:top;text-align:left}
+th{background:#f2f2f2}td.call{width:16%;font-weight:600}
+code{font:12.5px/1.4 Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.bad code{color:#a11}.good code{color:#075a2a}
+</style></head><body>
+<h1>What the gate checker actor read back (real CLI + router + ciel-work mods, stub model)</h1>
+<p id="meta"></p>
+<table><thead><tr><th>Actor call</th><th>07237f8 (installed build)</th><th>Fix</th></tr></thead><tbody id="rows"></tbody></table>
+<script>
+const base = {"ok": false, "saw": {"fx_bad_finish": "<tool_use_error>work_side_gate_check was refused or failed</tool_use_error>", "fx_bad_noop": "<tool_use_error>Ciel Work side gate: work_side_gate_check is not available to a side actor. Put your response in the decision JSON; the host handles it.</tool_use_error>", "fx_bad_manifest": "<tool_use_error>work_side_gate_check was refused or failed</tool_use_error>", "fx_bad_string": "{\"reported\":2,\"total\":2,\"coverage_complete\":true,\"version\":8}", "fx_finish_again": "<tool_use_error>work_side_gate_check was refused or failed</tool_use_error>"}}, fix = {"ok": true, "saw": {"fx_bad_finish": "<tool_use_error>work_side_gate_check refused: gate coverage incomplete: 2 of 2 items not reported (n2, n3); report them, then finish</tool_use_error>", "fx_bad_noop": "<tool_use_error>Ciel Work side gate: work_side_gate_check operation (missing) is not the gate checker's; it uses operation status, page, report, finish.</tool_use_error>", "fx_bad_manifest": "<tool_use_error>work_side_gate_check refused: gate report refused, nothing stored: n9999: not in this round's manifest. Resend only items from this round's manifest that are not reported yet, each once.</tool_use_error>", "fx_bad_string": "{\"reported\":2,\"total\":2,\"coverage_complete\":true,\"version\":8}", "fx_finish_again": "{\"coverage_complete\":true,\"reported\":2,\"already_finished\":true,\"version\":9}"}}
+const labels = {fx_bad_finish:'finish before reporting', fx_bad_noop:'no operation', fx_bad_manifest:'report with n9999 (not in manifest)', fx_bad_string:'entries as a JSON string', fx_finish_again:'finish again after finishing'}
+document.getElementById('meta').textContent = 'base ok=' + base.ok + ' · fix ok=' + fix.ok
+for (const key of Object.keys(labels)) {
+  const tr = document.createElement('tr')
+  const td = (text, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; const code = document.createElement('code'); code.textContent = text; c.appendChild(code); return c }
+  const head = document.createElement('td'); head.className = 'call'; head.textContent = labels[key]; tr.appendChild(head)
+  const b = base.saw[key] || '', f = fix.saw[key] || ''
+  tr.appendChild(td(b, /refused or failed|not available/.test(b) ? 'bad' : ''))
+  tr.appendChild(td(f, 'good'))
+  document.getElementById('rows').appendChild(tr)
+}
+</script></body></html>
