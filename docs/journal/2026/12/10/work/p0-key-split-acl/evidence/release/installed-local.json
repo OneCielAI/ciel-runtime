@@ -1,0 +1,74 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "commit": "93bad61b29ad238123a6aed2106ff1d15806fbc3",
+    "version": "0.2.51-theta.20261210-235550.93bad61",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\.local\\share\\runtime-before-93bad61-8488b68b7f4549a3945389db25ef81d8",
+    "checked": 669,
+    "changed": 12,
+    "changed_files": [
+      "ciel_runtime_support/claude_router.py",
+      "ciel_runtime_support/fork_model_quota.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_fork_start_trace.py",
+      "ciel_runtime_support/work_ledger_location.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_plan_store.py",
+      "ciel_runtime_support/work_plan_tree.py",
+      "ciel_runtime_support/work_session_lineage.py",
+      "ciel_runtime_support/work_web_ui.py",
+      "docs/CLI-Reference.md",
+      "package.json"
+    ],
+    "restarted": false
+  },
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "93bad61b29ad238123a6aed2106ff1d15806fbc3",
+    "version": "0.2.51-theta.20261210-235550.93bad61",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\runtime-before-93bad61-9931e540865146209fecd3ae517ac46a",
+    "checked": 669,
+    "changed": 12,
+    "changed_files": [
+      "ciel_runtime_support/claude_router.py",
+      "ciel_runtime_support/fork_model_quota.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_fork_start_trace.py",
+      "ciel_runtime_support/work_ledger_location.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_plan_store.py",
+      "ciel_runtime_support/work_plan_tree.py",
+      "ciel_runtime_support/work_session_lineage.py",
+      "ciel_runtime_support/work_web_ui.py",
+      "docs/CLI-Reference.md",
+      "package.json"
+    ],
+    "restarted": false
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "93bad61b29ad238123a6aed2106ff1d15806fbc3",
+    "version": "0.2.51-theta.20261210-235550.93bad61",
+    "integrity_verified": true,
+    "backup": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-93bad61-5cb0b76d0aba45eeaa106b70c281e123",
+    "checked": 669,
+    "changed": 12,
+    "changed_files": [
+      "ciel_runtime_support/claude_router.py",
+      "ciel_runtime_support/fork_model_quota.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_fork_start_trace.py",
+      "ciel_runtime_support/work_ledger_location.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_plan_store.py",
+      "ciel_runtime_support/work_plan_tree.py",
+      "ciel_runtime_support/work_session_lineage.py",
+      "ciel_runtime_support/work_web_ui.py",
+      "docs/CLI-Reference.md",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]

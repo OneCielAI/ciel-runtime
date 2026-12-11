@@ -1,0 +1,17 @@
+[
+  {
+    "target": "C:\\ProgramData\\aap-win\\sandboxes\\u42\\home\\betty-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "93bad61b29ad238123a6aed2106ff1d15806fbc3",
+    "version": "0.2.51-theta.20261210-235550.93bad61",
+    "integrity_verified": true,
+    "backup": "C:\\ProgramData\\aap-win\\sandboxes\\u42\\home\\betty-ai\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-93bad61-e5c57f7d8b3c4bc48368359c0031a34f",
+    "checked": 669,
+    "changed": 3,
+    "changed_files": [
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_ledger_location.py",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]
