@@ -36,7 +36,8 @@ def known_keys():
     from .work_workflow import KEYS as WORKFLOW_KEYS, MENU_KEYS as WORKFLOW_MENU_KEYS
     from .dangerous_rm_auto_allow import CONFIG_KEY as REMOVAL_KEY
     from .work_fork_start_delay import KEYS as START_DELAY_KEYS
-    return (*BASIC, INJECTION_KEY, *CLAUDE_KEYS, REMOVAL_KEY, *KEYS, *START_DELAY_KEYS, *MODEL_KEYS, DISCOVERY_FILE_KEY, *SIDE_KEYS, GATE_KEY, GATE_ENABLED, GATE_RUN, IDLE_REMINDER_KEY, WORKTREE_RETENTION_KEY,
+    from .work_parallel_total import KEY as TOTAL_KEY
+    return (*BASIC, INJECTION_KEY, *CLAUDE_KEYS, REMOVAL_KEY, *KEYS, TOTAL_KEY, *START_DELAY_KEYS, *MODEL_KEYS, DISCOVERY_FILE_KEY, *SIDE_KEYS, GATE_KEY, GATE_ENABLED, GATE_RUN, IDLE_REMINDER_KEY, WORKTREE_RETENTION_KEY,
             *(PREFIX + name for name in FIELDS), *WORKFLOW_KEYS, *WORKFLOW_MENU_KEYS)
 
 
@@ -54,8 +55,15 @@ def _set(config, key, value, save):
         raise WorkPlanError('unknown Work setting: ' + key)
     from .work_fork_models import KEYS as MODEL_KEYS, set_value as set_model
     from .work_fork_start_delay import KEYS as START_DELAY_KEYS, set_value as set_start_delay
+    from .work_parallel_total import KEY as TOTAL_KEY, set_value as set_total
     try:
-        if key in START_DELAY_KEYS:
+        if key == TOTAL_KEY:
+            try:
+                set_total(config, key, value)
+            except ValueError as error:
+                raise WorkPlanError(str(error)) from None
+            save(config)
+        elif key in START_DELAY_KEYS:
             try:
                 set_start_delay(config, key, value)
             except ValueError as error:
@@ -267,6 +275,11 @@ def settings(config, args, save, *, load=None):
                    'kind': PARALLEL_KINDS.get(k, 'text'),
                    **({'status': entry['status']} if entry.get('status') else {})}
                   for k, entry in parallel_values(config, language).items()]
+    # P1–P5 forks of one session together (user requirement 2026-12-11), applied
+    # to the next admission; P0 is never limited.
+    from .work_parallel_total import KEY as TOTAL_KEY, value as total_value
+    projected.append({'key': TOTAL_KEY, 'label': menu_text(TOTAL_KEY, language), 'value': total_value(config),
+                      'kind': 'number', 'status': 'next_dispatch'})
     # Per-priority start delay of a dispatched fork in seconds (user requirement
     # 2026-12-10), applied to the next reservation.
     from .work_fork_start_delay import KEYS as START_DELAY_KEYS, value as start_delay_value

@@ -1,0 +1,15 @@
+Ciel Runtime startup: router_start completed in 7.3s.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────Accessingworkspace:C:\Users\djlov\AppData\Local\Temp\work-schema-e2e-dvakqmq2\workspaceQuicksafetycheck:Isthisaprojectyoucreatedoroneyoutrust?(Likeyourowncode,awell-knownopensourceproject,orworkfromyourteam).Ifnot,takeamomenttoreviewwhat'sinthisfolderfirst.ClaudeCode'llbeabletoread,edit,andexecutefileshere.Security guide❯No,exitYes,Itrustthisfolderentertoconfirm·esctocancel
+ ▐▛███▛█   Claude Code v2.1.345
+▝▜██████▀  ciel-runtime-cielairouter-stub-model · API Usage Billing
+ ▝▝   ▝▝   ~\AppData\Local\Temp\work-schema-e2e-dvakqmq2\workspace
+⚠ CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set, so dangerous rm commands can run without a prompt in bypass  permissions mode once managed settings and plugin hooks have loaded. If you didn't set it, check your shell profile.
+⚠ CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set. In bypass permissions mode, once managed settings and
+  plugin hooks have loaded, Claude in Chrome actions in any Chrome connected to your account can run without auto mode's  safety check, a permission prompt, or the Chrome extension's site permissions. If you didn't set it, check your shell
+  profile.
+● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agentswork: unavailable▟▟w:Workunavailable[+][-]█▟█▟▟█▟█
+▗▟▛▛▄
+ ▘ ▐
+▝▀0/0 no goal   work: plan 0/0∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)

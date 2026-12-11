@@ -66,11 +66,14 @@ def diagnose(ledger: Mapping[str, Any], board: Mapping[str, Any] | None, scope: 
              p0_roots: Iterable[str] = (), p0_runnable: Iterable[str] = (),
              p0_active_ids: Iterable[str] = (), stranded_items: Iterable[str] = (),
              holds: Mapping[str, int] | None = None, now: float, max_leases: int,
-             bounded_open: int, p0_goals: Iterable[Mapping[str, Any]] = ()) -> dict[str, Any]:
+             bounded_open: int, p0_goals: Iterable[Mapping[str, Any]] = (),
+             total_limit: int | None = None) -> dict[str, Any]:
     """The per-priority rows, a one-line summary and the attention digest.
 
     ``p0_goals`` are the public per-goal rows of work_parallel_p0_outcomes: the P0
     row lists them, and a goal with no fork and a known reason draws attention.
+    ``total_limit`` caps P1–P5 together (work_parallel_total); a priority with
+    its own slot free is full while the total is in use.
     """
     policy = ledger["policy"]
     limits = policy["priority_limits"]
@@ -129,8 +132,17 @@ def diagnose(ledger: Mapping[str, Any], board: Mapping[str, Any] | None, scope: 
     stopped = not policy["enabled"] or policy["paused"]
     rate = len([stamp for stamp in ledger.get("launches", []) if now - stamp < 60]) >= policy["launches_per_minute"]
     bound = bounded_open >= max_leases
+    total = None
+    if total_limit is not None:
+        used = sum(active[name] for name in PRIORITY_ROWS if name != "P0")
+        held = sum(rows[name]["held_for_parked"] for name in PRIORITY_ROWS if name != "P0")
+        total = {"limit": total_limit, "active": used, "held_for_parked": held,
+                 "free": max(0, total_limit - used - held)}
     for name, row in rows.items():
         free = None if name == "P0" else max(0, row["limit"] - row["active"] - row["held_for_parked"])
+        row["total_full"] = bool(name != "P0" and total is not None and free and not total["free"])
+        if row["total_full"]:
+            free = 0
         row["free"] = free
         if row["unfinished"] == 0:
             state = "no_work"
@@ -161,10 +173,14 @@ def diagnose(ledger: Mapping[str, Any], board: Mapping[str, Any] | None, scope: 
                  for name, row in rows.items() if row["state"] in ATTENTION_STATES
                  or (row["state"] in PLANNING_ATTENTION_STATES and row["blocked"].get("planning", 0) > 0)]
     digest = hashlib.sha256(json.dumps(attention, separators=(",", ":")).encode()).hexdigest()[:16]
-    return {"rows": [rows[name] for name in PRIORITY_ROWS], "summary": summary_line(rows.values()),
+    summary = summary_line(rows.values())
+    if total is not None:
+        summary = f"P1-P5 total {total['active']}/{total['limit']} · " + summary
+    return {"rows": [rows[name] for name in PRIORITY_ROWS], "summary": summary,
             "attention": [item[0] for item in attention], "attention_digest": digest,
             "policy": {"enabled": policy["enabled"], "paused": policy["paused"]},
-            "launch_rate_reached": rate, "lease_bound": {"open": bounded_open, "max": max_leases}}
+            "launch_rate_reached": rate, "lease_bound": {"open": bounded_open, "max": max_leases},
+            "total": total}
 
 
 def _reason(row: Mapping[str, Any]) -> str:
@@ -182,7 +198,8 @@ def _reason(row: Mapping[str, Any]) -> str:
         return "parallel dispatch disabled or paused"
     if state == "full":
         held = row["held_for_parked"]
-        reason = "all slots in use" + (f" ({held} kept for a released parked worker)" if held else "")
+        reason = ("P1-P5 total in use" if row.get("total_full") else "all slots in use") + (
+            f" ({held} kept for a released parked worker)" if held else "")
         planning = row["blocked"].get("planning", 0)
         if planning:
             reason += f"; goal in planning {planning} (restore execution approval to resume)"

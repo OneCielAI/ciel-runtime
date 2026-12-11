@@ -217,8 +217,16 @@ class WaitLane:
 
 
 def held_out(rows: list[dict[str, Any]], holds: Mapping[str, int], counts: Mapping[str, int],
-             limits: Mapping[str, int]) -> tuple[list[dict[str, Any]], list[str]]:
-    """Drop candidates whose priority has no free slot beyond parked holds."""
+             limits: Mapping[str, int], total_limit: int | None = None) -> tuple[list[dict[str, Any]], list[str]]:
+    """Drop candidates whose priority has no free slot beyond parked holds.
+
+    Under the session's P1–P5 total (work_parallel_total) a hold also keeps
+    one of the total's slots: once the active forks and the holds fill the
+    total, no other candidate takes the slot the held one waits for.
+    """
+    total_held = sum(count for count in holds.values() if count)
+    if total_limit is not None and total_held and sum(counts.values()) + total_held >= total_limit:
+        return [], sorted({priority for priority, count in holds.items() if count})
     kept, held = [], []
     for row in rows:
         priority = row["priority"]
@@ -247,7 +255,8 @@ def hold_for_reworks(store, identity, rows, excluded_lease_ids, *, read_reviews,
         if old is None or approval_error(old):
             continue
         code, _ = rework_admission(current, old["id"], now=time.time(),
-                                   excluded_lease_ids=excluded)
+                                   excluded_lease_ids=excluded, total_limit=getattr(store, "total_limit", None))
         if not code:
             holds[old["priority"]] = holds.get(old["priority"], 0) + 1
-    return held_out(rows, holds, counts, current["policy"]["priority_limits"])
+    return held_out(rows, holds, counts, current["policy"]["priority_limits"],
+                    getattr(store, "total_limit", None))

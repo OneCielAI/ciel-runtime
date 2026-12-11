@@ -16,6 +16,7 @@ import uuid
 from pathlib import Path
 from .channel_message_repository import exclusive_file_lock
 from .work_parallel_defaults import DEFAULT_INSTRUCTION
+from .work_parallel_total import refusal as total_refusal
 from .work_parallel_primitives import (  # noqa: F401 - re-exported
     WorkParallelConflict, WorkParallelError, WorkParallelStateUnavailable,
     integer, number, require, text, unique_object)
@@ -272,11 +273,12 @@ REWORK_HARD_REFUSALS = ("unknown", "not_reworkable")
 
 
 def rework_admission(d, ident, *, now, excluded_lease_ids=frozenset(),
-                     allow_retired_rereserve=False, replacement_ident=None):
+                     allow_retired_rereserve=False, replacement_ident=None, total_limit=None):
     """(code, message) for a submitted result's next resume generation.
 
     ``code`` is "" when admissible. unknown/not_reworkable can never
     clear by waiting; paused/capacity/launch_rate/lease_bound clear as Work drains.
+    ``total_limit`` caps the session's P1–P5 forks together (work_parallel_total).
     """
     old = d["leases"].get(ident)
     if old is None:
@@ -305,6 +307,9 @@ def rework_admission(d, ident, *, now, excluded_lease_ids=frozenset(),
         return "capacity", (f"active slot capacity reached for {old['priority']} "
                             f"({counts[old['priority']]}/{p['priority_limits'][old['priority']]}); "
                             "rework waits for admission")
+    total = total_refusal(counts, total_limit)
+    if total:
+        return "capacity", total + "; rework waits for admission"
     if len([value for value in d["launches"] if now - value < 60]) >= p["launches_per_minute"]:
         return "launch_rate", "launch rate reached; rework waits for admission"
     if lease_bound_reached(d["leases"]):
@@ -312,10 +317,10 @@ def rework_admission(d, ident, *, now, excluded_lease_ids=frozenset(),
     return "", ""
 
 
-def rework_refusal(d, ident, *, now, excluded_lease_ids=frozenset()):
+def rework_refusal(d, ident, *, now, excluded_lease_ids=frozenset(), total_limit=None):
     """Why a submitted result cannot get a fresh resume generation now, or ''."""
     return rework_admission(d, ident, now=now,
-                            excluded_lease_ids=excluded_lease_ids)[1]
+                            excluded_lease_ids=excluded_lease_ids, total_limit=total_limit)[1]
 
 
 MISSING_FILE = object()
@@ -476,10 +481,13 @@ class WorkParallelStore:
     """Corruption stays in place and blocks writes. No-op observations preserve
     version. Terminal history is retained; admission fails closed at the bound.
     """
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, *, total_limit: int | None = None):
         path = Path(path)
         self.path = path.parent.resolve() / path.name
         self._lock = threading.RLock()
+        # The session's P1–P5 forks together (work_parallel_total); the router
+        # passes its Work setting. None applies no total (ledger tools, tests).
+        self.total_limit = total_limit
 
     def _read(self):
         try:
@@ -727,6 +735,8 @@ class WorkParallelStore:
                 require(len(full) < len({r["priority"] for r in candidates}),
                         "active slot capacity reached for " + ", ".join(
                             f"{k} ({counts[k]}/{limits[k]})" for k in full))
+                total = total_refusal(counts, self.total_limit)
+                require(not total, total)
                 require(len(history) < p["launches_per_minute"], "launch rate reached")
             require(not lease_bound_reached(d["leases"]),
                     "lease bound reached (100); P0 waits for a slot" if bypass is not None else "lease bound")
@@ -1091,6 +1101,8 @@ class WorkParallelStore:
                         "disabled/paused; recovery waits for admission")
                 require(counts[old["priority"]] < p["priority_limits"][old["priority"]],
                         "active slot capacity reached; recovery waits for admission")
+                total = total_refusal(counts, self.total_limit)
+                require(not total, total + "; recovery waits for admission")
             require(not lease_bound_reached(d["leases"]),
                     "lease bound reached (100); P0 waits for a slot" if bypass is not None
                     else "lease bound reached; recovery waits for admission")
@@ -1157,7 +1169,7 @@ class WorkParallelStore:
             code, refusal = rework_admission(
                 d, ident, now=stamp, excluded_lease_ids=_p0_active_lease_ids(self.path),
                 allow_retired_rereserve=allow_retired_rereserve,
-                replacement_ident=replacement_ident)
+                replacement_ident=replacement_ident, total_limit=self.total_limit)
             if bypass is not None and code in ("paused", "capacity", "launch_rate"):
                 code, refusal = "", ""
             require(not refusal, refusal)
@@ -1324,6 +1336,8 @@ class WorkParallelStore:
                 require(p["enabled"] and not p["paused"], "disabled/paused")
                 require(counts[r["priority"]] < p["priority_limits"][r["priority"]],
                         f"active slot capacity reached for {r['priority']}; item remains waiting")
+                total = total_refusal(counts, self.total_limit)
+                require(not total, total + "; item remains waiting")
             require(not lease_bound_reached(d["leases"]),
                     "lease bound reached (100); P0 waits for a slot" if bypass is not None else "lease bound")
             require(recovery_attempt_id is None or (bypass is None and digest(recovery_attempt_id)),
@@ -1353,6 +1367,8 @@ class WorkParallelStore:
             require(p["enabled"] and not p["paused"], "disabled/paused")
             require(counts[r["priority"]] < p["priority_limits"][r["priority"]],
                     f"active slot capacity reached for {r['priority']}; the fork resumes when a slot frees")
+            total = total_refusal(counts, self.total_limit)
+            require(not total, total + "; the fork resumes when a slot frees")
             require(not lease_bound_reached(d["leases"]), "lease bound")
             r.update(state="running", slot=True, usage=0, idle_proof=None, evidence=None, terminal=None,
                      report_hash=report_hash, owner=copy.deepcopy(owner))

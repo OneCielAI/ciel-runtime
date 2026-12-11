@@ -895,7 +895,7 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
             from .work_parallel_mcp import ledger, project
             # This conversation's projection (Andy_Main 2026-11-27: an empty
             # identity reported runtime=codex and no unfinished work).
-            state["parallel"] = project(ledger(), identity or "")
+            state["parallel"] = project(ledger(config or {}), identity or "")
             state["parallel"].pop("leases", None)
             state["takeovers"] = state["parallel"].get("takeovers") or []
             state["active_forks"] = _active_forks_for(doc, identity)

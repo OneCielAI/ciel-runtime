@@ -112,6 +112,7 @@ ciel-runtimectl work status [--session claude:<uuid>] [--json]
 ciel-runtimectl work get work_mode
 ciel-runtimectl work set work_mode on
 ciel-runtimectl work set claude_dangerous_rm_auto_allow on   # 기본값 on; off면 Claude Code의 위험한 삭제 확인이 다시 뜬다
+ciel-runtimectl work set work_parallel_total_limit 3  # 이 세션의 P1~P5 포크를 합쳐 동시에 실행할 최대 수 (기본 2, 1~80; P0은 제한 없음; 자리가 모자라면 높은 우선순위부터)
 ciel-runtimectl work set work_parallel_start_delay_p3 300  # 디스패치된 P3 포크가 시작 전 기다리는 초 (기본 P0 0, P1 60, P2 180, P3 300, P4 420, P5 540; default면 기본값)
 ciel-runtimectl work set sse_injection_mode btw_with_mcp
 ciel-runtimectl work set work_side_intake_session fresh

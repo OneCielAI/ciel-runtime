@@ -143,8 +143,8 @@ class WorkCtl:
 
         return WorkHttpController(WorkHttpServices(
             self.root, self.load_config, lambda: session, runtime_status, _write_json, SOURCE,
-            lambda _identity: [], lambda identity, board: project(ledger(), identity, board),
-            self.save_config, ledger, operator_origin=operator_origin()))
+            lambda _identity: [], lambda identity, board: project(ledger(self.load_config()), identity, board),
+            self.save_config, lambda: ledger(self.load_config()), operator_origin=operator_origin()))
 
     def require_session(self, session: str | None, *, observation_only: bool = False) -> str:
         if not session:
@@ -319,10 +319,13 @@ class WorkCtl:
         try:
             from .work_parallel import active_by_priority
             from .work_parallel_mcp import ledger
+            from .work_parallel_total import limit as total_limit
             d = ledger().read()
             limits = d["policy"]["priority_limits"]
             active = active_by_priority(d["leases"])
+            total = total_limit(self.load_config())
             device = {"status": "ok", "ledger_version": d["version"], "device_capacity": sum(limits.values()),
+                      "session_total_limit": total,
                       "active_slots": sum(active.values()), "active_by_priority": active,
                       "paused": d["policy"]["paused"], "enabled": d["policy"]["enabled"]}
         except (OSError, ValueError):

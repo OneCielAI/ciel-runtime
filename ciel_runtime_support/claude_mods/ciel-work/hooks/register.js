@@ -1311,7 +1311,7 @@ function graphicProps(identity, view, state) {
     nodes, view: workView(state, nodes), receipts: graphicReceipts(identity),
     actors: sideActors(identity).map(actor => ({ id: actor.id, receipt: actor.receipt_id,
       runtime: 'native fork (main context)', reserved: actor.reserved, lease_until: actor.lease_until })),
-    parallel: { active: observatoryParallel?.active_device || 0, max: parallelCapacity(policy),
+    parallel: { active: parallelUse(observatoryParallel).active, max: parallelUse(observatoryParallel).max,
       // Only a fresh native observation counts as a running fork.
       forks: observatoryParallel?.forks?.confirmed_count || 0,
       uncertain: (observatoryParallel?.forks?.uncertain || []).length,
@@ -2042,6 +2042,22 @@ let pendingParallelReviews = []
 let pendingParallelQuestions = []
 const presentedParallelQuestions = new Set()
 let pendingParallelReviewVersion = null
+// Main's committed review decisions (Betty 2026-12-11): lease -> Map(review pin ->
+// finalization version of the decision). A status read that failed or was taken
+// before the decision can no longer bring the decided row back into the Stop
+// gate, a reminder or a wake. An entry is dropped once a router projection at
+// that version or later is accepted: the router's own state then shows it.
+const settledParallelReviews = new Map()
+function settledReview(leaseId, pin) {
+  return typeof pin === 'string' && !!settledParallelReviews.get(leaseId)?.has(pin)
+}
+function pruneSettledReviews(version) {
+  if (!Number.isInteger(version)) return
+  for (const [lease, pins] of settledParallelReviews) {
+    for (const [pin, at] of pins) if (at <= version) pins.delete(pin)
+    if (!pins.size) settledParallelReviews.delete(lease)
+  }
+}
 // Display-only: every projected review row (awaiting, rework, finalizing).
 let observatoryReviews = []
 // SendMessage returns before Claude's deferred agent.spawn on restart recovery.
@@ -2235,13 +2251,23 @@ function parallelDeny(e, next, scope, state) {
     + '. For approved Work, call work_parallel_run: the packaged host starts the fork itself. Do not call Agent unless the result explicitly says native_agent_required; only that fallback needs its exact returned name. /work-mode parallel shows the last failure.'
 }
 const PRIORITY_ORDER = ['P1', 'P2', 'P3', 'P4', 'P5']
-// Per-priority fork limits; the device maximum is their sum.
-function parallelCapacity(policy) {
-  return PRIORITY_ORDER.reduce((sum, key) => sum + (Number(policy?.priority_limits?.[key]) || 0), 0)
+// Per-priority fork limits; the session's maximum is their sum, capped by the
+// P1–P5 total the router names (work_parallel_total, user 2026-12-11).
+function parallelCapacity(policy, total = null) {
+  const sum = PRIORITY_ORDER.reduce((value, key) => value + (Number(policy?.priority_limits?.[key]) || 0), 0)
+  return Number.isInteger(total) && total > 0 ? Math.min(sum, total) : sum
+}
+// Slots in use against their cap: P1–P5 against the session's total when the
+// router names one (P0 is unlimited and not counted), else every slot.
+function parallelUse(state) {
+  const total = state?.priority_diagnosis?.total
+  if (Number.isInteger(total?.limit)) return { label:'P1-P5', active:Number(total.active) || 0, max:total.limit }
+  return { label:'Device', active:state?.active_device || 0, max:parallelCapacity(state?.policy, state?.total_limit) }
 }
 function parallelPriorityUse(state) {
   const limits = state?.policy?.priority_limits || {}
   return PRIORITY_ORDER.map(key => key + ' ' + String(state?.active_by_priority?.[key] ?? 0) + '/' + String(limits[key] ?? '?')).join(' · ')
+    + (Number.isInteger(state?.total_limit) ? ' · P1-P5 total ' + String(state.total_limit) : '')
 }
 // The router's per-priority diagnosis (work_parallel_diagnosis) as text lines:
 // one summary line, then each priority that has work or a running fork.
@@ -2458,6 +2484,7 @@ function parallelReviewKey(identity, row) {
 // store remains schema 5 unchanged: its existing wake attempt is the payload
 // fence, while sidePromptSubmit bounds the wake within this host lifecycle.
 async function deliverParallelReview($, text, key, meta, sink = null) {
+  if (meta?.review && !reviewWakeCurrent(meta.review.lease_id, meta.review.expected_review_pin, meta.review.expected_finalization_version)) return 'failed'
   let appended
   try { appended = await $.session.append({ message:{ type:'user', content:[{ type:'text', text }] } }) }
   catch { return 'uncertain' }
@@ -2468,12 +2495,14 @@ async function deliverParallelReview($, text, key, meta, sink = null) {
   if (sink && typeof appended.uuid === 'string') sink.receipt = appended.uuid
   if (!working) {
     const lease = key.slice('parallel:'.length, 'parallel:'.length + 12)
-    void sidePromptSubmit($, key, 'Ciel Work review wake '+lease+': a host message beginning "Ciel Work result is awaiting main review" was added to this conversation. Read that durable review row and decide with work_parallel_item_review. This wake holds no review data and grants no approval.', meta)
+    // The trailing marker names the exact review (lease, pin, version), so a wake
+    // still queued when main decides is dropped at prompt.submit (staleParallelWake).
+    void sidePromptSubmit($, key, 'Ciel Work review wake '+lease+': a host message beginning "Ciel Work result is awaiting main review" was added to this conversation. Read that durable review row and decide with work_parallel_item_review. This wake holds no review data and grants no approval.' + (meta?.review ? ' [ciel-review:'+meta.review.lease_id+':'+meta.review.expected_review_pin+':'+meta.review.expected_finalization_version+']' : ''), { ...meta, beforeSubmit:() => !meta?.review || reviewWakeCurrent(meta.review.lease_id, meta.review.expected_review_pin, meta.review.expected_finalization_version) })
   }
   return 'appended'
 }
 const parallelWakeFlights = new Set()
-async function finishParallelWake($, leaseId, attemptId, text, mode) {
+async function finishParallelWake($, leaseId, attemptId, text, mode, review) {
   let outcome = 'uncertain'
   try {
     // A classic.Stop block itself queues the review continuation; do not also
@@ -2482,7 +2511,7 @@ async function finishParallelWake($, leaseId, attemptId, text, mode) {
     // while a duplicate of this attempt returns its terminal outcome.
     const sink = {}, identity = await sessionId($)
     outcome = mode === 'stop' ? 'queued' : await deliverParallelReview($, text, 'parallel:' + leaseId,
-      { kind:'parallel', ref:await sidePromptRef(attemptId) }, sink)
+      { kind:'parallel', ref:await sidePromptRef(attemptId), review }, sink)
     await parallelEvent($, { event:'review_wake', operation:'record', lease_id:leaseId,
       attempt_id:attemptId, state:outcome }, { internal:true })
     // Where it was appended (review_delivery sidecar), so a later conversation
@@ -2510,7 +2539,7 @@ async function scheduleParallelWake($, source, review, mode) {
     const key = parallelReviewKey(identity, source)
     if (noticedParallelReviews.has(key)) return
     noticedParallelReviews.add(key)
-    if (mode !== 'stop') void deliverParallelReview($, parallelReviewText(review), 'parallel:' + leaseId)
+    if (mode !== 'stop') void deliverParallelReview($, parallelReviewText(review), 'parallel:' + leaseId, { review })
     return
   }
   parallelWakeFlights.add(leaseId)
@@ -2519,7 +2548,7 @@ async function scheduleParallelWake($, source, review, mode) {
     if (prepared?.state !== 'submitting' || typeof prepared.attempt_id !== 'string') {
       parallelWakeFlights.delete(leaseId); return
     }
-    void finishParallelWake($, leaseId, prepared.attempt_id, parallelReviewText(review), mode)
+    void finishParallelWake($, leaseId, prepared.attempt_id, parallelReviewText(review), mode, review)
   } catch { parallelWakeFlights.delete(leaseId) /* Already submitted is terminal for wake scheduling. */ }
 }
 function parallelReviewText(review) {
@@ -2540,11 +2569,15 @@ function parallelReviewText(review) {
 async function projectParallelReviews($, state, wakeMode = 'event') {
   projectParallelQuestions(state)
   const queue = parallelReviewQueue(state)
-  const rows = queue.rows.filter(parallelReviewPending)
+  if (Number.isInteger(pendingParallelReviewVersion)
+      && (!Number.isInteger(queue.version) || queue.version < pendingParallelReviewVersion)) return []
+  const acceptedRows = queue.rows.filter(row => !settledReview(parallelReviewId(row), row.expected_review_pin || reviewPinOf(row)))
+  pruneSettledReviews(queue.version)
+  const rows = acceptedRows.filter(parallelReviewPending)
   pendingParallelReviews = rows.map(row => parallelReviewView(row, queue.version))
   noteReviewsSeen(rows.map(parallelReviewId))
   pendingParallelReviewVersion = queue.version
-  observatoryReviews = parallelPresentedReviews(queue.rows).slice(0, 24).map(row => ({ ...parallelReviewView(row, queue.version), label:parallelReviewLabel(row) }))
+  observatoryReviews = parallelPresentedReviews(acceptedRows).slice(0, 24).map(row => ({ ...parallelReviewView(row, queue.version), label:parallelReviewLabel(row) }))
   syncObservatoryParallel(state)
   for (const source of rows) {
     const review = parallelReviewView(source, queue.version)
@@ -2734,6 +2767,38 @@ function publicReviewDecision(result) {
     ...(result?.decision === 'rework' && STRANDED_KINDS.has(result?.dispatch?.recovery)
       ? { recovery:result.dispatch.recovery, fresh_workspace:true } : {}) }
 }
+function reviewWakeCurrent(leaseId, pin, version) {
+  if (!leaseId || !pin || !Number.isInteger(version)) return true
+  if (settledReview(leaseId, pin)) return false
+  const current = pendingParallelReviews.find(row => parallelReviewId(row) === leaseId
+    && row.expected_review_pin === pin)
+  if (current) return true // Refresh failure must not discard genuine undecided work.
+  return !Number.isInteger(pendingParallelReviewVersion) || version >= pendingParallelReviewVersion
+}
+function staleParallelWake(e) {
+  if (e.origin?.kind !== 'plugin') return false // Never swallow a person's input.
+  const text = typeof e.prompt === 'string' ? e.prompt : typeof e.text === 'string' ? e.text : ''
+  const marker = text.match(/\[ciel-review:([a-zA-Z0-9_-]+):(rp1:[a-f0-9]+):(\d+)\]/)
+  return !!marker && !reviewWakeCurrent(marker[1], marker[2], Number(marker[3]))
+}
+// Every state but pending holds the stored decision (work_parallel_finalization
+// STATES); deciding and awaiting_capacity are its stages waiting for a slot.
+const DECIDED_REVIEW_STATES = ['deciding', 'awaiting_capacity', 'rework_ready', 'finalized']
+function acceptCommittedReview(request, result) {
+  if (!result || result.decision !== request.decision
+      || !DECIDED_REVIEW_STATES.includes(result.state)
+      || !Number.isInteger(result.finalization_version)
+      || result.lease_id !== request.lease_id) return
+  const pin = request.expected_review_pin
+  if (typeof pin !== 'string' || !REVIEW_PIN.test(pin)) return
+  let pins = settledParallelReviews.get(request.lease_id)
+  if (!pins) settledParallelReviews.set(request.lease_id, pins = new Map())
+  pins.set(pin, Math.max(pins.get(pin) ?? 0, result.finalization_version))
+  const keep = row => parallelReviewId(row) !== request.lease_id || row.expected_review_pin !== pin
+  pendingParallelReviews = pendingParallelReviews.filter(keep)
+  observatoryReviews = observatoryReviews.filter(keep)
+  pendingParallelReviewVersion = Math.max(pendingParallelReviewVersion ?? 0, result.finalization_version)
+}
 async function mainParallelReview($, args) {
   const request = { ...args }
   if (typeof request.lease_id !== 'string' && typeof request.review_id === 'string') request.lease_id = request.review_id
@@ -2757,6 +2822,7 @@ async function mainParallelReview($, args) {
   }
   delete request.expected_version
   const result = await parallelCall($, 'work_parallel_item_review', request, await hostProcess($))
+  acceptCommittedReview(request, result)
   // Preserve a committed review even if the serialized dispatch takes longer
   // than this call can wait. A pump already in flight coalesces another pass.
   const refill = parallelPump($, 'main-review').catch(error =>
@@ -2838,7 +2904,9 @@ function parallelStatusText(state, scope) {
   const lines = ['Ciel Work parallel',
     'FORKS: ' + (forks ? String(confirmed.length) + ' confirmed by native agent list' : 'evidence unavailable')
       + ' · main is coordinator, never a fork · side actors are separate',
-    'DEVICE: slots ' + String(state?.active_device ?? active.length) + '/' + String(parallelCapacity(p) || '?')
+    (parallelUse(state).label === 'P1-P5' ? 'P1-P5 slots ' + String(parallelUse(state).active) + '/' + String(parallelUse(state).max)
+      + ' (P0 unlimited, not counted)' : 'DEVICE: slots ' + String(state?.active_device ?? active.length) + '/'
+      + String(parallelCapacity(p, state?.total_limit) || '?'))
       + ' · per priority ' + parallelPriorityUse(state),
     'Policy: ' + (p.enabled ? 'enabled' : 'disabled') + (p.paused ? ' · paused' : '')
       + ' · ledger v' + String(state?.version ?? '?')
@@ -4791,7 +4859,7 @@ function resetParallelHostState() {
   for (const id of retiredParallelAgents) ownParallelAgent(id)
   parallelExitAttempts.clear(); retiredParallelAgents.clear(); parallelAbsentSince.clear()
   parallelQuestionFlight = null; failedParallelQuestionPushes.clear()
-  noticedParallelReviews.clear(); parallelWakeFlights.clear(); pendingParallelReviews = []; pendingParallelQuestions = []; presentedParallelQuestions.clear(); pendingParallelReviewVersion = null; observatoryReviews = []; observatoryParallel = null
+  noticedParallelReviews.clear(); parallelWakeFlights.clear(); pendingParallelReviews = []; pendingParallelQuestions = []; presentedParallelQuestions.clear(); pendingParallelReviewVersion = null; settledParallelReviews.clear(); observatoryReviews = []; observatoryParallel = null
   parallelFailures.length = 0; parallelPumpRunning = false; parallelPumpAgain = false; parallelPumpResendTried = null
   nativeObserving = null; lastNativeConfirmed = null
 }
@@ -6573,6 +6641,7 @@ export function register(on) {
     return next(e)
   })
   on('prompt.submit', async ($, e, next) => {
+    if (staleParallelWake(e)) return {drop:'Already decided or superseded Work review wake'}
     if (e.agentId === undefined && !e.isMeta && e.origin?.kind !== 'plugin') gateActivity()
     // A person's own input ends Claude Code's Stop hold on plugin spawns.
     sidePersonInput(e)
@@ -7039,7 +7108,8 @@ export function register(on) {
           { color: cached.phase === 'planning' ? 'planMode' : 'suggestion', weight: 'bold' }),
         text('Queue ' + queueOf(cached).length + ' · Side ' + sidePanelReceipts.length
           + (observatoryParallel ? ' · Forks ' + (observatoryParallel.forks ? observatoryParallel.forks.confirmed_count : '?')
-            + ' · Device ' + observatoryParallel.active_device + '/' + parallelCapacity(observatoryParallel.policy) : ''), { dimColor: true }),
+            + ' · ' + parallelUse(observatoryParallel).label + ' ' + parallelUse(observatoryParallel).active + '/'
+            + parallelUse(observatoryParallel).max : ''), { dimColor: true }),
         ...(observatoryParallel ? [(() => {
           const lanes = parallelLanes(observatoryParallel)
           const laneLine = lanes.map(l => {

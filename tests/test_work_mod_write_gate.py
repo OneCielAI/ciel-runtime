@@ -2029,6 +2029,29 @@ class WorkModWriteGateTests(unittest.TestCase):
         # A decided row is the backend's finalization saga; Stop no longer holds main.
         self.assertNotIn("block", result["after"])
 
+    # Betty 2026-12-11: after main approved a result, the following Stops still
+    # demanded the same review because the status reads failed or predated the
+    # decision. Adapted from Betty's own patch (review-cache-generation2).
+    def test_a_decided_review_is_not_demanded_again_by_a_failed_or_older_read(self):
+        result = self.run_scenario("parallel-review-decided-stays-decided")
+        pin_a, pin_b, pin_c = ("rp1:" + ch * 64 for ch in "abc")
+        self.assertIn(pin_a, result["before"]["block"])
+        self.assertNotIn("block", result["failedRead"], result["failedRead"])
+        self.assertNotIn("block", result["delayedRead"], result["delayedRead"])
+        # A new result of the same lease still waits for main.
+        self.assertIn(pin_b, result["newResult"]["block"])
+        self.assertNotIn("block", result["afterB"], result["afterB"])
+        self.assertNotIn("block", result["confirmed"], result["confirmed"])
+        # Nothing stays hidden: the router's state at the decision's version or
+        # later is the authority again.
+        self.assertIn(pin_a, result["routerShows"]["block"])
+        self.assertIn(pin_c, result["reworkBefore"]["block"])
+        self.assertNotIn("block", result["reworkAfter"], result["reworkAfter"])
+        self.assertIn("drop", result["staleWake"])
+        self.assertEqual({"entered": True}, result["liveWake"])
+        self.assertEqual({"entered": True}, result["personText"])
+        self.assertEqual([pin_a, pin_b, pin_c], result["decisions"])
+
     def test_stop_presents_exact_fork_question_once_per_parking_episode(self):
         result = self.run_scenario("parallel-question-stop-gate")
         self.assertNotIn("block", result["mismatch"], result)

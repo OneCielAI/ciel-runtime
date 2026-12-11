@@ -54,6 +54,7 @@ TEXT = {
     "work_parallel_start_delay_p3": ("Work P3 fork start delay (seconds)", "Work P3 포크 시작 대기 (초)", "Work P3 フォーク開始待機（秒）", "Work P3 分支启动等待（秒）"),
     "work_parallel_start_delay_p4": ("Work P4 fork start delay (seconds)", "Work P4 포크 시작 대기 (초)", "Work P4 フォーク開始待機（秒）", "Work P4 分支启动等待（秒）"),
     "work_parallel_start_delay_p5": ("Work P5 fork start delay (seconds)", "Work P5 포크 시작 대기 (초)", "Work P5 フォーク開始待機（秒）", "Work P5 分支启动等待（秒）"),
+    "work_parallel_total_limit": ("Work P1-P5 concurrent forks in total", "Work P1~P5 동시 포크 합계", "Work P1〜P5 同時フォーク合計", "Work P1–P5 同时分支合计"),
     "work_parallel_p1_limit": ("Work P1 concurrent forks", "Work P1 동시 포크 수", "Work P1 同時フォーク数", "Work P1 同时分支数"),
     "work_parallel_p2_limit": ("Work P2 concurrent forks", "Work P2 동시 포크 수", "Work P2 同時フォーク数", "Work P2 同时分支数"),
     "work_parallel_p3_limit": ("Work P3 concurrent forks", "Work P3 동시 포크 수", "Work P3 同時フォーク数", "Work P3 同时分支数"),

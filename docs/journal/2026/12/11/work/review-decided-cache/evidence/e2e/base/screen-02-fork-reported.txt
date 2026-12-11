@@ -1,0 +1,34 @@
+Ciel Runtime startup: router_start completed in 7.7s.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────Accessingworkspace:C:\Users\djlov\AppData\Local\Temp\work-schema-e2e-2zyvi37z\workspaceQuicksafetycheck:Isthisaprojectyoucreatedoroneyoutrust?(Likeyourowncode,awell-knownopensourceproject,orworkfromyourteam).Ifnot,takeamomenttoreviewwhat'sinthisfolderfirst.ClaudeCode'llbeabletoread,edit,andexecutefileshere.Security guide❯No,exitYes,Itrustthisfolderentertoconfirm·esctocancel
+Claude Code v2.1.345
+ciel-runtime-cielairouter-stub-model · API Usage Billing
+~\AppData\Local\Temp\work-schema-e2e-2zyvi37z\workspace
+⚠ CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set, so dangerous rm commands can run without a prompt in bypass  permissions mode once managed settings and plugin hooks have loaded. If you didn't set it, check your shell profile.
+⚠ CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set. In bypass permissions mode, once managed settings and
+  plugin hooks have loaded, Claude in Chrome actions in any Chrome connected to your account can run without auto mode's  safety check, a permission prompt, or the Chrome extension's site permissions. If you didn't set it, check your shell
+  profile.
+● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents ▐▛███▛█w:Workunavailable[+][-]work: unavailable█▟█▟0/0 no goal   work: plan 0/0▟█▟█▛▛ ▐▛███▛█
+▝▜███▀∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)▗▟▛███▛█▄▜███▘
+ ▝▝   ▝▝  ▐
+▝▀▂▂▛▛schemafixturego ❯ schema fixture go                                                                                                     ·Whirring… ❯   · esc to interrupt · ← for agents Callingciel-runtime-router…Whirring…Whirring…(0s · ↓7 tokens)1[ ] Read fixture.txtandreport[+]Whirring…11 tokens)1Whirring… 2times…Whirring… work: ru✢Whirring…22Whirring… Called ciel-runtime-router 2 times●FIXTURE-MAIN-IDLEWhirring…
+*Whirring…46✻Baked for 0s · done 1:59 AM
+❯ ← for agents▝▜██████▀ciel-runtime-cielairouter-stub-model · API Usage Billing▝▝   ▝▝ ~\AppData\Local\Temp\work-schema-e2e-2zyvi37z\workspace
+⚠ CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set, so dangerous rm commands can run without a prompt in bypasspermissions mode once managed settings and plugin hooks have loaded. If you didn't set it, check your shell profile..Inbypass permissions mode, oncemanagedsettingsad      lugn hoks have loaded, Claud in Chromeactios in any Chrome connected to youraccountan run without aut mode's safety check, a permission prompt, or the Chrome extenion's site permissons. If you didn't set it, check your shellrofle.
+∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options →
+ Work mde,or the agent (work_mode_set)
+❯ schema fixture go                                                                                                       Called ciel-runtime-router 2 times                                                                                    ●FIXTURE-MAIN-IDLE✻Baked for 0s · done 1:59 AM
+w:Work0/1[]Readfixture.txtandreport[+][-]
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ↓ to manage                                            work: run 0/1
+  ● main                                                                                                                ◯ p3-[n3] - Work n3 Readfixture.txt and report▐▛███▛█ Claude Code v2.1.345
+▝▜██████▀ciel-runtime-cielairouter-stub-model · API Usage Billing
+ ▝▝   ▝▝   ~\AppData\Local\Temp\work-schema-e2e-2zyvi37z\workspace                                                      ,sodangerous rm commands can runwithouta prompti bypassermssins mode once managed sttings andplugi hooks have loaded. If you didn'tset it,heck your shell prfile.  ⚠CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is et. In bypass permssions mode, once managed settings and      lugn hooks have loaded, Claude in Chrome actions in any Chrome connected to your account can run without auto mode'ssafety check, a permission prompt, or the Chrome extension's site permissions. If you didn't set it, check your shell
+ profile.
+∷ciel-wrk:Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options →
+  Work mode, or the agent (work_mode_set)                                                                               ❯ schema fixture go                                                                                                      Called ciel-runtime-router 2 times ●FIXTURE-MAIN-IDLE
+✻Baked for 0s · done 1:59 AM
+                                                                                                                        w: Work0/1[]Readfixture.txtandreport[+][-]
+                                                                                                                        ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────⏵⏵ bypass permissions on(shift+tab to cycle) · /tasks to see subagentswork: run 0/1

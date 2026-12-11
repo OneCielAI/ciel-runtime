@@ -375,7 +375,7 @@ class WorkHttpTests(unittest.TestCase):
         from ciel_runtime_support.work_parallel import WorkParallelStore
         parallel = WorkParallelStore(Path(self.temp.name) / "mcp-parallel.json")
         token = "t" * 40
-        with mock.patch.object(work_parallel_mcp, "ledger", lambda: parallel):
+        with mock.patch.object(work_parallel_mcp, "ledger", lambda *_config: parallel):
             answer = work_mcp_tools.dispatch_work_tool(
                 1, "work_priority_command", {
                     "session_id": "claude:p0", "command": "work_plan_set",

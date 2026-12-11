@@ -982,7 +982,7 @@ class WorkModRealBackendTests(unittest.TestCase):
         source = (w.CLAUDE_MOD_DIR / "hooks" / "register.js").read_text(encoding="utf-8")
         for marker in ("function parallelPresentedReviews(rows) {",
                        "reviews: parallelPresentedReviews(parallelReviews(observatoryParallel)).slice(0, 8)",
-                       "observatoryReviews = parallelPresentedReviews(queue.rows).slice(0, 24)",
+                       "observatoryReviews = parallelPresentedReviews(acceptedRows).slice(0, 24)",
                        "const reviews = parallelPresentedReviews(parallelReviews(state))"):
             self.assertIn(marker, source)
         self.assertEqual(0, source.count("queue.rows.slice("), "an unfiltered review list remains")

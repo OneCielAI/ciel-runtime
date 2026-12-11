@@ -57,14 +57,19 @@ def build_work_http(state_dir, instance_dir, load_config, current_provider, curr
         error = runtime_status(identity).get("last_error")
         return [error] if error else []
 
-    def parallel_store():
+    def parallel_store(config=None):
+        # The router's Work setting caps the session's P1–P5 forks together;
+        # an operator's review decision in the web console admits by it too.
         from .work_ledger_location import ledger_path
-        return WorkParallelStore(ledger_path())
+        from .work_parallel_total import limit as total_limit
+        return WorkParallelStore(ledger_path(),
+                                 total_limit=total_limit(load_config() if config is None else config))
 
     def parallel_status(identity, board):
         # REST is an authenticated host/operator view. It includes bounded ended
         # audit rows that a model's own work_parallel_status never receives.
-        return project_parallel(parallel_store(), identity, board, host_view=True, config=load_config())
+        config = load_config()
+        return project_parallel(parallel_store(config), identity, board, host_view=True, config=config)
 
     restart_status = restart_queue = None
     if restart_service is not None:

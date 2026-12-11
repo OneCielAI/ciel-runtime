@@ -1,0 +1,254 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\total-limit-e2e-8eq6imjt",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry",
+  "router_port": 64480,
+  "upstream_port": 64479,
+  "session_id": "claude:9817d91b-b249-4ec9-9a8f-18c639a13d0a",
+  "workspace_state": "C:\\Users\\djlov\\AppData\\Local\\Temp\\total-limit-e2e-8eq6imjt\\tmp\\cfg",
+  "setting_before": {
+    "key": "work_parallel_total_limit",
+    "label": "Work P1-P5 concurrent forks in total",
+    "value": 2,
+    "kind": "number",
+    "status": "next_dispatch"
+  },
+  "ctl_priority_p0": {
+    "rc": 0,
+    "stdout": "{\"ok\": true, \"schema_version\": 1, \"operation\": \"node_update\", \"operation_id\": \"ce04645c4c55452282ceb4b37fcf6433\", \"priority_operation_id\": \"ce04645c4c55452282ceb4b37fcf6433\", \"priority_operation_ref\": \"79bb69b89ca1b725\", \"version\": 1, \"changed\": true, \"replayed\": false, \"result\": {\"root_id\": \"n7\", \"canonical_priority\": \"P1\", \"effective_priority\": \"P0\", \"priority_operation_ref\": \"79bb69b89ca1b725\"}, \"session_id\": \"claude:9817d91b-b249-4ec9-9a8f-18c639a13d0a\", \"request\": {\"command\": \"node-update\", \"id\": \"n7\", \"priority\": \"P0\", \"expected_version\": 1, \"operation_id\": \"ce04645c4c55452282ceb4b37fcf6433\"}}\n",
+    "stderr": ""
+  },
+  "p0_reserved_beside": [
+    "n4",
+    "n6",
+    "n8"
+  ],
+  "under_total_2": {
+    "n6": {
+      "id": "3543d8c24f264fc7ad4a24de86a979f1",
+      "priority": "P1",
+      "state": "running",
+      "slot": true,
+      "host_id": "a593ae2907a8b25e5"
+    },
+    "n4": {
+      "id": "6c037f3d1b49447a8c7becc71c2e2ee8",
+      "priority": "P3",
+      "state": "running",
+      "slot": true,
+      "host_id": "ae7e1ddd307181a3e"
+    }
+  },
+  "diagnosis": {
+    "status": 200,
+    "summary": "P1-P5 total 2/2 · P0 0 can fill · P1 1/5 full · P3 1/1 full · P5 0/1 full",
+    "total": {
+      "limit": 2,
+      "active": 2,
+      "held_for_parked": 0,
+      "free": 0
+    },
+    "device": {
+      "active_slots": 2,
+      "p0_active": 0,
+      "capacity": 2,
+      "priority_limits": {
+        "P1": 5,
+        "P2": 3,
+        "P3": 1,
+        "P4": 1,
+        "P5": 1
+      },
+      "total_limit": 2,
+      "active_by_priority": {
+        "P1": 1,
+        "P2": 0,
+        "P3": 1,
+        "P4": 0,
+        "P5": 0
+      },
+      "this_session_by_priority": {
+        "P1": 1,
+        "P2": 0,
+        "P3": 1,
+        "P4": 0,
+        "P5": 0
+      },
+      "other_sessions_by_priority": {
+        "P1": 0,
+        "P2": 0,
+        "P3": 0,
+        "P4": 0,
+        "P5": 0
+      },
+      "paused": false,
+      "enabled": true,
+      "note": "This session's slots; each session has its own priority limits and other sessions' forks never take them. A slot is not proof that a fork is running."
+    },
+    "total_limit": null
+  },
+  "ctl_set": {
+    "rc": 0,
+    "stdout": "e\": 3, \"kind\": \"number\", \"status\": \"next_dispatch\", \"description\": \"Maximum P1-P5 Work forks this session runs at once, all priorities together. P0 is never limited. Where fewer slots are free than items wait, higher priority runs first. Default 2. Applies to the next dispatch. Selected value: 3. Other: any integer from 1 to 80.\"}], \"settings_fingerprint\": \"5e4622bf87c09f00b91a26d6a7d2d51ace1b2b0a55ccd7d016f1b9833cc93230\", \"applies\": \"live; existing workers are not terminated; side settings apply to the next side event, which runs as a native fork inheriting main context, tools and permissions; Work-fork and side-fork models apply from the next model request of each fork; the main session model applies from the next main turn\", \"feedback\": \"Work P1-P5 concurrent forks in total set to 3.\"}\n",
+    "stderr": ""
+  },
+  "setting_after": {
+    "key": "work_parallel_total_limit",
+    "label": "Work P1-P5 concurrent forks in total",
+    "value": 3,
+    "kind": "number",
+    "status": "next_dispatch"
+  },
+  "under_total_3": {
+    "n6": {
+      "id": "3543d8c24f264fc7ad4a24de86a979f1",
+      "priority": "P1",
+      "state": "running",
+      "slot": true,
+      "host_id": "a593ae2907a8b25e5"
+    },
+    "n4": {
+      "id": "6c037f3d1b49447a8c7becc71c2e2ee8",
+      "priority": "P3",
+      "state": "running",
+      "slot": true,
+      "host_id": "ae7e1ddd307181a3e"
+    },
+    "n8": {
+      "id": "6d519e4ce98a4c89b4f13db41f71a09c",
+      "priority": "P1",
+      "state": "running",
+      "slot": true,
+      "host_id": "aee5a087f84de1ce5"
+    },
+    "n2": {
+      "id": "1ea1be2def5041e5a2a9fb5d5d25534c",
+      "priority": "P5",
+      "state": "running",
+      "slot": true,
+      "host_id": "acc9c7816ca2a1577"
+    }
+  },
+  "checks": {
+    "setting_default_2": true,
+    "higher_first_p1_p3_not_p5": true,
+    "p0_runs_beside_the_total": true,
+    "diagnosis_names_total_2_of_2": true,
+    "ctl_priority_p0_ok": true,
+    "ctl_set_ok": true,
+    "setting_now_3": true,
+    "p5_started_after_raise": true
+  },
+  "ok": true,
+  "events": [
+    {
+      "t": 10.6,
+      "kind": "launched",
+      "session_id": "claude:9817d91b-b249-4ec9-9a8f-18c639a13d0a"
+    },
+    {
+      "t": 15.7,
+      "kind": "seeded",
+      "queue": "n1 P5, n3 P3, n5 P1, n7 (P0 after ctl priority; its leaf waits)"
+    },
+    {
+      "t": 16.9,
+      "kind": "ctl_priority_p0",
+      "rc": 0,
+      "out": "{\"ok\": true, \"schema_version\": 1, \"operation\": \"node_update\", \"operation_id\": \"ce04645c4c55452282ceb4b37fcf6433\", \"priority_operation_id\": \"ce04645c4c55452282ceb4b37fcf6433\", \"priority_operation_ref\":"
+    },
+    {
+      "t": 19.5,
+      "kind": "fork_first_request",
+      "lease_id": "3543d8c24f264fc7ad4a24de86a979f1",
+      "item_id": "n6"
+    },
+    {
+      "t": 20.0,
+      "kind": "reached",
+      "label": "P1 and P3 items reserved"
+    },
+    {
+      "t": 20.0,
+      "kind": "reserved_first",
+      "items": [
+        "n4",
+        "n6"
+      ]
+    },
+    {
+      "t": 20.0,
+      "kind": "p0_released"
+    },
+    {
+      "t": 20.3,
+      "kind": "fork_first_request",
+      "lease_id": "6c037f3d1b49447a8c7becc71c2e2ee8",
+      "item_id": "n4"
+    },
+    {
+      "t": 21.0,
+      "kind": "reached",
+      "label": "P0 item reserved beside a full total"
+    },
+    {
+      "t": 21.0,
+      "kind": "p0_reserved",
+      "items": [
+        "n4",
+        "n6",
+        "n8"
+      ]
+    },
+    {
+      "t": 96.0,
+      "kind": "under_total_2",
+      "items": [
+        "n4",
+        "n6"
+      ]
+    },
+    {
+      "t": 96.1,
+      "kind": "diagnosis",
+      "summary": "P1-P5 total 2/2 · P0 0 can fill · P1 1/5 full · P3 1/1 full · P5 0/1 full",
+      "total": {
+        "limit": 2,
+        "active": 2,
+        "held_for_parked": 0,
+        "free": 0
+      }
+    },
+    {
+      "t": 102.3,
+      "kind": "ctl_set",
+      "rc": 0
+    },
+    {
+      "t": 127.1,
+      "kind": "reached",
+      "label": "the P5 item reserved after the total became 3"
+    },
+    {
+      "t": 127.1,
+      "kind": "under_total_3",
+      "items": [
+        "n2",
+        "n4",
+        "n6",
+        "n8"
+      ]
+    },
+    {
+      "t": 127.1,
+      "kind": "fork_first_request",
+      "lease_id": "1ea1be2def5041e5a2a9fb5d5d25534c",
+      "item_id": "n2"
+    },
+    {
+      "t": 130.1,
+      "kind": "holding",
+      "router_port": 64480
+    }
+  ],
+  "guard_unchanged": true
+}

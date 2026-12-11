@@ -117,7 +117,7 @@ class SlotStallTests(unittest.TestCase):
         config = {"work_mode": True, "work_parallel_host": {"token": "x" * 40}}
         seen = []
         with patch.object(sweep_module, "sweep_while_running", lambda log: seen.append("swept")), \
-                patch("ciel_runtime_support.work_parallel_mcp.ledger", lambda: self.store):
+                patch("ciel_runtime_support.work_parallel_mcp.ledger", lambda *_config: self.store):
             for host in ({"token": "x" * 40}, None):
                 args = {"session_id": "claude:a", **({"_host": host} if host else {})}
                 result = dispatch_work_tool(1, "work_parallel_status", args, load_config=lambda: config,

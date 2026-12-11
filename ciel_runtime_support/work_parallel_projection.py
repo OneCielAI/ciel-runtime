@@ -157,12 +157,22 @@ def _fork_projection(store, identity, leases, details, hidden=frozenset(), *, ho
             "confirmed_count": counts["confirmed"], "counts": counts, **groups}
 
 
-def _device_projection(d, identity):
-    counts = active_by_priority(d["leases"])
-    mine = active_by_priority(d["leases"], scope=identity)
+def _p0_ids(store):
+    from .work_parallel import _p0_active_lease_ids
+    return frozenset(_p0_active_lease_ids(store.path))
+
+
+def _device_projection(d, identity, total_limit=None, p0_lease_ids=frozenset()):
+    # P0 forks are unlimited and never take a P1–P5 slot: they are counted apart
+    # (a P0 lease is stored with priority P1; the P0 sidecar names it).
+    counts = active_by_priority(d["leases"], excluded_lease_ids=p0_lease_ids)
+    mine = active_by_priority(d["leases"], excluded_lease_ids=p0_lease_ids, scope=identity)
+    p0_mine = sum(1 for ident, lease in d["leases"].items()
+                  if ident in p0_lease_ids and lease["slot"] and lease["scope"] == identity)
     limits = d["policy"]["priority_limits"]
-    return {"active_slots": sum(mine.values()), "capacity": sum(limits.values()),
-            "priority_limits": dict(limits), "active_by_priority": mine,
+    capacity = sum(limits.values()) if total_limit is None else min(sum(limits.values()), total_limit)
+    return {"active_slots": sum(mine.values()) + p0_mine, "p0_active": p0_mine, "capacity": capacity,
+            "priority_limits": dict(limits), "total_limit": total_limit, "active_by_priority": mine,
             "this_session_by_priority": mine,
             "other_sessions_by_priority": {k: counts[k] - mine[k] for k in counts},
             "paused": d["policy"]["paused"], "enabled": d["policy"]["enabled"],
@@ -481,6 +491,8 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
     view = {"version": d["version"], "policy": {k: v for k, v in d["policy"].items() if k != "max_rework"},
             "active_device": sum(r["slot"] for r in d["leases"].values()),
             "active_by_priority": active_by_priority(d["leases"], scope=identity),
+            # P1–P5 forks this session runs at once, together (work_parallel_total).
+            "total_limit": getattr(store, "total_limit", None),
             "leases": leases, "lease_counts": state_counts,
             "leases_truncated": len(open_rows) > lease_limit,
             "takeovers": [{"lease_id": ident, "item_id": lease["item_id"],
@@ -491,7 +503,7 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
                           and (lease.get("terminal") or {}).get("reason") == "main_takeover"][:8],
             "forks": forks, "coordination": coordination_summary, "review": review_summary,
             "legacy_reviews": _legacy_reviews(d, identity, details),
-            "device": _device_projection(d, identity),
+            "device": _device_projection(d, identity, getattr(store, "total_limit", None), _p0_ids(store)),
             "runtime": "claude" if identity.startswith("claude:") else "codex",
             "codex_adapter": "unsupported",
             "limitations": ["dispatch is limited by concurrent fork slots and the launch rate, not by provider usage observations",

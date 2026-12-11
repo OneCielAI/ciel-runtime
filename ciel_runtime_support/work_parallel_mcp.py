@@ -25,10 +25,17 @@ from .work_parallel_projection import (EVIDENCE_GROUPS as EVIDENCE_GROUPS, MODEL
                                        project as _project,
                                        public_projection as public_projection)
 
-def ledger():
-    """This workspace's ledger (work_ledger_location), the device one until split."""
+def ledger(config=None):
+    """This workspace's ledger (work_ledger_location), the device one until split.
+
+    With the router's config, admissions on it apply the Work setting that caps
+    the session's P1–P5 forks together (work_parallel_total, default 2).
+    """
     from .work_ledger_location import ledger_path
-    return WorkParallelStore(ledger_path())
+    if config is None:
+        return WorkParallelStore(ledger_path())
+    from .work_parallel_total import limit
+    return WorkParallelStore(ledger_path(), total_limit=limit(config if isinstance(config, dict) else None))
 
 def native_evidence(store=None):
     """The native fork evidence file beside the given (or device) ledger."""
@@ -567,7 +574,7 @@ def _wait_lane_order(store, board, identity, rows):
             return ordered, []
         counts = active_by_priority(ledger_document["leases"],
                                     excluded_lease_ids=_p0_active_lease_ids(store.path), scope=identity)
-        return held_out(ordered, holds, counts, ledger_document["policy"]["priority_limits"])
+        return held_out(ordered, holds, counts, ledger_document["policy"]["priority_limits"], store.total_limit)
     except Exception:
         return rows, []
 
@@ -636,7 +643,8 @@ def priority_diagnosis(store, identity, board, *, ledger_document=None, now=None
     return diagnose(d, board, identity, p0_roots=p0_roots, p0_runnable=p0_runnable,
                     p0_active_ids=_p0_active_lease_ids(store.path), stranded_items=stranded_items,
                     holds=holds, now=time.time() if now is None else now, max_leases=MAX_LEASES,
-                    bounded_open=bounded_open_leases(d["leases"]), p0_goals=[public_row(row) for row in goals])
+                    bounded_open=bounded_open_leases(d["leases"]), p0_goals=[public_row(row) for row in goals],
+                    total_limit=store.total_limit)
 
 
 def _p0_key_required(state):
@@ -1741,9 +1749,10 @@ def _revalidate_stranded(store, board_store, row):
     _rework_needs_approved_goal(store, board_store, lease)
 
 
-def _stranded_admission(d, identity, row):
+def _stranded_admission(d, identity, row, total_limit=None, excluded_lease_ids=frozenset()):
     """(code, message) for fresh-workspace recovery; never rework_limit."""
     from .work_parallel import ACTIVE_STATES, lease_bound_reached
+    from .work_parallel_total import refusal as total_refusal
     p = d["policy"]
     if not p["enabled"] or p["paused"]:
         return "paused", "disabled/paused; stranded recovery waits for admission"
@@ -1756,6 +1765,11 @@ def _stranded_admission(d, identity, row):
     counts = active_by_priority(d["leases"], scope=identity)
     if counts[row["priority"]] >= p["priority_limits"][row["priority"]]:
         return "capacity", "active slot capacity reached; stranded recovery waits for admission"
+    # P0 forks never count toward the P1–P5 total.
+    total = total_refusal(active_by_priority(d["leases"], excluded_lease_ids=excluded_lease_ids, scope=identity),
+                          total_limit)
+    if total:
+        return "capacity", total + "; stranded recovery waits for admission"
     if lease_bound_reached(d["leases"]):
         return "lease_bound", "lease bound reached; stranded recovery waits for admission"
     return "", ""
@@ -2369,7 +2383,7 @@ def _main_review(store, board_store, identity, host, args):
                 # Fresh cross-row capacity/admission; rework has no count limit.
                 from .work_parallel import REWORK_HARD_REFUSALS, rework_admission
                 current = store.read()
-                code, refusal = rework_admission(current, lease_id, now=time.time())
+                code, refusal = rework_admission(current, lease_id, now=time.time(), total_limit=store.total_limit)
                 if code in REWORK_HARD_REFUSALS:
                     raise WorkParallelError(refusal)
 
@@ -2633,7 +2647,8 @@ def _roll_forward_stages(store, board_store, identity, host, lease_id):
             code, refusal = rework_admission(
                 current, lease_id, now=time.time(),
                 excluded_lease_ids=p0_state(store).active_lease_ids(),
-                allow_retired_rereserve=restoring and released, replacement_ident=replacement_id)
+                allow_retired_rereserve=restoring and released, replacement_ident=replacement_id,
+                total_limit=store.total_limit)
             if p0_intent is not None and code in ("paused", "capacity", "launch_rate"):
                 code, refusal = "", ""
             if not code:
@@ -2889,7 +2904,8 @@ def _stranded_roll_forward_stages(store, board_store, identity, host, lease_id):
             "stranded_recovery", lease_id)
         existing = current["leases"].get(replacement_id)
         if existing is None:
-            code, refusal = _stranded_admission(current, identity, row)
+            code, refusal = _stranded_admission(current, identity, row, store.total_limit,
+                                                p0_state(store).active_lease_ids())
             if p0_intent is not None and code in ("paused", "capacity", "launch_rate"):
                 code, refusal = "", ""
             owner = None
@@ -3789,7 +3805,7 @@ def _dispatched(config, board_store, assignment, log=None):
 
 def run(name, args, board_store, identity, config, save_config, log=None):
     """``log(level, message)`` is the router log, when the caller has one."""
-    store = ledger()
+    store = ledger(config if isinstance(config, dict) else {})
     if name == "work_parallel_status":
         # A model tool call carries no host token. Only the authenticated mod's
         # own read, with no worker identity, gets the host lease fields.

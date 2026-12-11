@@ -153,7 +153,7 @@ class OrphanSweepTests(unittest.TestCase):
         self.assertEqual([("WARN", "work_orphan_sweep_failed error=RuntimeError")], lines)
         lines.clear()
         dead = self.reserve("dead", "claude:a", owner={"session_pid": 11, "identity": "birth-11"})
-        with patch("ciel_runtime_support.work_parallel_mcp.ledger", lambda: self.store), \
+        with patch("ciel_runtime_support.work_parallel_mcp.ledger", lambda *_config: self.store), \
                 patch("ciel_runtime_support.work_parallel_mcp.process_identity", {11: ""}.get), \
                 patch("ciel_runtime_support.runtime_paths.CONFIG_DIR", self.root):
             outcome = sweep_module.sweep_at_launch(lambda level, message: lines.append((level, message)))

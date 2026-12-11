@@ -1675,6 +1675,77 @@ const scenarios = {
     const after = await stop()
     return {first, second, third, after, decided, decision:state.decision, logs:state.logs}
   },
+  // Betty 2026-12-11: main approved a review; the next Stops still listed the
+  // decided row ("last known review queue") because the status reads after the
+  // decision failed or returned a snapshot taken before it. A new review of the
+  // same lease (another pin) and a person's text are never dropped.
+  async 'parallel-review-decided-stays-decided'() {
+    const PIN_A = 'rp1:' + 'a'.repeat(64), PIN_B = 'rp1:' + 'b'.repeat(64), PIN_C = 'rp1:' + 'c'.repeat(64)
+    const row = pin => ({ lease_id:'L3', item_id:'n4', state:'pending', decision:null, item_title:'Ship it',
+      summary:'built', verification:'tests ok', review_pin:pin })
+    let queue = { version:5, pending:[row(PIN_A)] }
+    let statusFails = false
+    const submitted = []
+    const { $, state } = host(async (tool, args) => {
+      if (tool === 'work_status') return text({ ...snapshot(), auto_continue:false })
+      if (tool === 'work_parallel_status') {
+        if (statusFails) return { isError:true, ...text('Work parallel state busy; retry') }
+        return text({ version:9, active_device:0,
+          policy:{ enabled:true, paused:false, priority_limits:{ P1:1, P2:0, P3:0, P4:0, P5:0 } }, leases:{}, review:queue })
+      }
+      if (tool === 'work_parallel_event' && args.event === 'reserve_next') return { isError:true, ...text('no eligible candidate') }
+      if (tool === 'work_parallel_item_review') {
+        state.decisions = [...(state.decisions || []), args]
+        // A rework whose replacement waits for a slot is stored as awaiting_capacity.
+        return text({ decision:args.decision, lease_id:'L3', item_id:'n4',
+          state:args.decision === 'rework' ? 'awaiting_capacity' : 'finalized', version:10,
+          finalization_version:{ [PIN_A]:6, [PIN_B]:8, [PIN_C]:12 }[args.expected_review_pin] })
+      }
+      return text({})
+    })
+    $.session.repo = async () => null; $.session.root = async () => '/repo'
+    $.prompt = { submit: async ({ text: body }) => { submitted.push(body); return {} } }
+    $.session.append = async () => ({})
+    // Each step starts after the refill pump a decision starts has settled.
+    const stop = async () => { await startSettled($); return handlers['classic.Stop']($, { session_id:'S1' }, next({})) }
+    const decide = async (pin, id, decision = 'approve') => { const result = await handlers['tool.call']($, {
+      tool:'mcp__ciel-runtime-router__work_parallel_item_review', tool_use_id:id, lease_id:'L3', decision,
+      evidence:'tests ok', expected_review_pin:pin }, next({ ran:true })); await startSettled($); return result }
+    const before = await stop()
+    await decide(PIN_A, 'd1')
+    // 1. Every status read after the decision fails: Stop decides on its cache.
+    statusFails = true
+    const failedRead = await stop()
+    // 2. A read taken before the decision arrives after it (version 5 < 6).
+    statusFails = false
+    const delayedRead = await stop()
+    // 3. The router's newer state: a new result of the same lease (pin B) waits.
+    queue = { version:7, pending:[row(PIN_B)] }
+    const newResult = await stop()
+    // 4. Wakes: the decided pin's queued wake is dropped; B's and a person's are not.
+    const promptSubmit = handlers['prompt.submit']
+    const wake = (pin, version, kind = 'plugin') => promptSubmit($, { text:'Ciel Work review wake L3: decide it. [ciel-review:L3:'
+      + pin + ':' + version + ']', origin:{ kind }, wait:false }, next({ entered:true }))
+    const staleWake = await wake(PIN_A, 5)
+    const liveWake = await wake(PIN_B, 7)
+    const personText = await wake(PIN_A, 5, 'composer')
+    await decide(PIN_B, 'd2')
+    const afterB = await stop()
+    // 5. The router's own state at the decisions' versions or later is the
+    // authority again (nothing is hidden for the rest of the session).
+    queue = { version:9, pending:[] }
+    const confirmed = await stop()
+    queue = { version:10, pending:[row(PIN_A)] }
+    const routerShows = await stop()
+    // 6. A rework stored while its replacement waits for a slot is decided too.
+    queue = { version:11, pending:[row(PIN_C)] }
+    const reworkBefore = await stop()
+    await decide(PIN_C, 'd3', 'rework')
+    statusFails = true
+    const reworkAfter = await stop()
+    return { before, failedRead, delayedRead, newResult, afterB, confirmed, routerShows, reworkBefore, reworkAfter,
+      staleWake, liveWake, personText, decisions:(state.decisions || []).map(d => d.expected_review_pin) }
+  },
   async 'parallel-question-stop-gate'() {
     const digest = 'a'.repeat(64), nextDigest = 'b'.repeat(64)
     const lease = { id:'LQ', item_id:'n294', item_title:'Question item', priority:'P3', role:'worker',

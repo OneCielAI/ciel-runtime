@@ -173,7 +173,7 @@ print(ingest_external_search_results(WorkPlanStore(Path(sys.argv[2])), source='t
         token = "tok-" + "a" * 32
         cfg = {"work_parallel_host": {"token": token}, "work_discovery": {"enabled": True, "auto_pickup": True}}
         orig_ledger = mcp.ledger
-        mcp.ledger = lambda: wp_store
+        mcp.ledger = lambda *_config: wp_store
         try:
             with self.assertRaises(WorkParallelError) as ctx:
                 mcp.run(
