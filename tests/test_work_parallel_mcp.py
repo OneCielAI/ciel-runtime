@@ -902,6 +902,37 @@ class WorkParallelMCPTests(unittest.TestCase):
         self.assertEqual(reserved["priority"], "P1")
         self.assertEqual(reserved["item_note"], "Do second")
 
+    def test_reserve_next_takes_a_delayed_lower_priority_slot_the_host_offers(self):
+        # User 2026-12-11: with the P1-P5 total full, a later higher-priority item
+        # takes the slot of a lower-priority reservation still in its start delay.
+        store, board, config, run = self.env
+        board["nodes"][:] = [
+            {"id": "g5", "parent_id": None, "title": "P5 goal", "phase": "executing", "status": "pending",
+             "updated_at": 1, "created_at": 1.0, "priority": "P5", "note": ""},
+            {"id": "a5", "parent_id": "g5", "title": "p5 step", "status": "pending", "updated_at": 2, "created_at": 2.0},
+            {"id": "g1", "parent_id": None, "title": "P1 goal", "phase": "executing", "status": "pending",
+             "updated_at": 3, "created_at": 3.0, "priority": "P1", "note": ""},
+            {"id": "a1", "parent_id": "g1", "title": "p1 step", "status": "pending", "updated_at": 4, "created_at": 4.0}]
+        board.update(active_root="g5", queue=["g5", "g1"])
+        store.total_limit = 1
+        host = {"fork": True, "session_pid": 4242, "session_process_identity": None}
+        board["nodes"][2]["status"] = "blocked"
+        board["nodes"][3]["waiting_on"] = "later"
+        first = run("event", {**host, "dispatch_name": "auto-p5"}, event="reserve_next")
+        self.assertEqual(("a5", "P5"), (first["item_id"], first["priority"]))
+        board["nodes"][2]["status"] = "pending"
+        board["nodes"][3].pop("waiting_on")
+        # Not offered (its fork started or is starting): the total holds.
+        with self.assertRaisesRegex(m.WorkParallelError, "total P1-P5"):
+            run("event", {**host, "dispatch_name": "auto-p1"}, event="reserve_next")
+        taken = run("event", {**host, "dispatch_name": "auto-p1", "preemptible": [first["lease_id"]]},
+                    event="reserve_next")
+        self.assertEqual(("a1", "P1"), (taken["item_id"], taken["priority"]))
+        self.assertEqual([{"lease_id": first["lease_id"], "item_id": "a5", "priority": "P5"}], taken["preempted"])
+        self.assertNotIn(first["lease_id"], store.read()["leases"])
+        self.assertNotIn(first["lease_id"], m.coordination(store).read()["runs"])
+        self.assertIn("a5", [row["item_id"] for row in m.tree.runnable_leaves(board)])
+
     def test_reserve_raises_work_parallel_error_if_lease_disappears_before_return(self):
         # KOBE 2026-11-24 (08:05:38/49): concurrent orphan sweep deleted a reserved
         # lease right as _reserve_assignment returned, causing an uncaught KeyError

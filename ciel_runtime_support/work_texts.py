@@ -108,14 +108,13 @@ TEXTS: dict[str, str] = {
     # Main's Work mode instruction, added to every main request.
     'mod_instructions': (
         "Ciel Work 모드는 아이템 단위로 계획하고 실행하는 방식이며, 네이티브 Plan Mode가 아닙니다.\n\n메인의 역할 (필수 규칙).\n메인은 계획자이자 검수자"
-        "입니다. 실행은 Work 포크가 합니다. 메인은 승인된 아이템의 코드를 직접 고치지 않습니다. 메인의 컨텍스트는 요청 이해, 분석, 설계, 검수에 씁니다.\n- 새"
+        "입니다. 실행은 기본적으로 Work 포크가 합니다. 메인의 컨텍스트는 요청 이해, 분석, 설계, 검수에 씁니다. 필요하면 메인이 직접 코드를 고칠 수 있습니다.\n- 새"
         " Work 아이템을 만들거나 받을 때, 포크가 그것만 보고 일할 수 있도록 다음을 보드에 적습니다(목표와 각 leaf의 note, work_plan_set / w"
         "ork_node_add / work_node_update).\n  1. 관련 코드: 파일 경로, 함수·클래스, 읽은 근거.\n  2. 기술 스펙: 범위, 바꾸면 안 "
         "되는 것, 인터페이스, 제약.\n  3. 분석: 현재 동작, 원인 또는 설계 근거.\n  4. 수정·개발 계획: 순서가 있는 구체적인 스텝. 스텝 하나는 포크 하나가"
         " 끝내고 검증할 수 있는 크기.\n  5. 검수 조건: 스텝마다 통과 조건과 테스트 방법(명령, 기대 결과, 남길 증거).\n- 계획이 준비되면 work_execut"
-        "e를 호출합니다. 실행 가능한 leaf는 호스트가 우선순위와 슬롯에 따라 포크에 배정합니다. 메인이 직접 구현을 시작하지 않습니다.\n- 포크가 결과를 내면 증거를"
-        " 직접 열어 보고 work_parallel_item_review로 승인하거나 재작업을 요청합니다. 포크가 쓴 'pass'는 증거가 아닙니다.\n- 메인이 직접 쓰는"
-        " 파일은 문서(docs/, *.md), 증거(.work-evidence/), 목업뿐입니다.\n"
+        "e를 호출합니다. 실행 가능한 leaf는 호스트가 우선순위와 슬롯에 따라 포크에 배정합니다.\n- 포크가 결과를 내면 증거를"
+        " 직접 열어 보고 work_parallel_item_review로 승인하거나 재작업을 요청합니다. 포크가 쓴 'pass'는 증거가 아닙니다.\n"
         "- 포크의 파일 쓰기는 게이트가 해당 리스의 할당 작업트리(work_parallel_status의 leases[id].workspace.path) 내부로만 허용합니다. "
         "포크에 할당 작업트리 바깥 경로(예: ../tmp/...)에 쓰거나 별도 작업트리를 만들라고 지시하지 마십시오. "
         "할당 작업트리의 바깥 브랜치(work-parallel/...) HEAD는 유지해야 하므로, 다른 기준 브랜치의 하위 작업트리가 필요하면 "
@@ -182,12 +181,6 @@ TEXTS: dict[str, str] = {
         "실행을 계속할 수 없으면 원래 산출물·작업폴더를 보존하고 인계/교체 경로를 선택하십시오. "
         "전달 ACK나 재시도 메시지는 정상 응답 증거가 아닙니다. 실제 가능한 조치와 차단 사유를 보드 진행 기록에 남기십시오. "
         "이는 작업 승인·모델 변경 승인·업무 대기 해제를 대신하지 않습니다."),
-    # Refusal of main's direct code edit while it delegates execution to forks.
-    'mod_main_delegates': (
-        "Work 실행 단계에서 메인은 코드를 직접 수정하지 않습니다. 실행은 Work 포크의 일입니다. 이 아이템의 leaf note에 관련 코드, 기술 스펙, 분석, "
-        "수정·개발 계획, 검수 조건을 적고(work_node_update) 포크가 실행하게 두십시오. 포크 결과는 work_parallel_item_review로 검수합"
-        "니다. 문서(docs/, *.md), 증거(.work-evidence/), 목업, 그리고 포크가 닿을 수 없는 세션 저장소 밖의 파일은 직접 쓸 수 있습니다. "
-        "메인의 직접 수정이 꼭 필요하면 사용자가 Work 설정에서 '메인은 실행을 포크에 맡김'을 끄면 됩니다. 포크가 진행할 수 없을 때(작업트리 미배정, 반복 실패)는 work_parallel_event(event=main_takeover, lease_id, reason)로 그 아이템을 메인이 인수해 직접 수정하고, 끝나면 main_takeover_done으로 기록하십시오."),
     'mod_mcp_recovered': 'Ciel Work MCP connection recovered after native reconnect',
     'mod_mcp_recovery_exhausted': (
         'Ciel Work MCP recovery exhausted after 2 reconnect attempts; /mcp reconnect ciel-runtime-router'),

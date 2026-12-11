@@ -64,7 +64,8 @@ class DisplayProjectionTests(unittest.TestCase):
                  patch('ciel_runtime_support.work_discovery.discovery_hint', return_value={'enabled': True, 'source': 'fixture'}):
                 result = json.loads(_run('work_status', {'format': 'json', 'projection': 'display'},
                                          store, False, config=config, identity='claude:fixture'))
-            self.assertTrue(result['main_delegates'])
+            # The removed main_delegates setting (2026-12-11) no longer reaches the display.
+            self.assertNotIn('main_delegates', result)
             self.assertTrue(result['side_intake_enabled'])
             self.assertEqual([], result['side_handoffs'])
             self.assertEqual([], result['side_reviews'])

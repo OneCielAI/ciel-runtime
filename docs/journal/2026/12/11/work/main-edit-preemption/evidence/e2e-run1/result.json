@@ -1,0 +1,104 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\total-limit-e2e-1l2t_10i",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry",
+  "router_port": 49425,
+  "upstream_port": 49424,
+  "session_id": "claude:51bb688a-2f9a-4419-917b-cb0b2adeb4ac",
+  "workspace_state": "C:\\Users\\djlov\\AppData\\Local\\Temp\\total-limit-e2e-1l2t_10i\\tmp\\cfg",
+  "setting_before": {
+    "key": "work_parallel_total_limit",
+    "label": "Work P1-P5 concurrent forks in total",
+    "value": 1,
+    "kind": "number",
+    "status": "next_dispatch"
+  },
+  "low_reserved": {
+    "n2": {
+      "id": "f886d9338ba049258a92f4f144837374",
+      "priority": "P5",
+      "state": "reserved",
+      "slot": true,
+      "host_id": null
+    }
+  },
+  "after_preemption": {
+    "n4": {
+      "id": "d2f265ebea5b4ef38928f2998652d014",
+      "priority": "P1",
+      "state": "reserved",
+      "slot": true,
+      "host_id": null
+    }
+  },
+  "checks": {
+    "low_reserved_unbound": true,
+    "higher_took_slot": true,
+    "p1_actually_requested": true,
+    "p5_never_started": true,
+    "setting_removed": true
+  },
+  "fork_requests": [
+    {
+      "t": 23.7,
+      "wall": 1797003176.0142336,
+      "lease_id": "d2f265ebea5b4ef38928f2998652d014",
+      "item_id": "n4"
+    }
+  ],
+  "ok": true,
+  "events": [
+    {
+      "t": 11.6,
+      "kind": "launched",
+      "session_id": "claude:51bb688a-2f9a-4419-917b-cb0b2adeb4ac"
+    },
+    {
+      "t": 16.7,
+      "kind": "seeded"
+    },
+    {
+      "t": 18.7,
+      "kind": "reached",
+      "label": "P5 reserved in start delay"
+    },
+    {
+      "t": 18.7,
+      "kind": "low_reserved",
+      "lease_id": "f886d9338ba049258a92f4f144837374",
+      "host_id": null
+    },
+    {
+      "t": 18.7,
+      "kind": "higher_priority_arrived"
+    },
+    {
+      "t": 19.2,
+      "kind": "reached",
+      "label": "P1 took the total slot"
+    },
+    {
+      "t": 19.2,
+      "kind": "preempted",
+      "items": [
+        "n4"
+      ]
+    },
+    {
+      "t": 23.7,
+      "kind": "fork_first_request",
+      "lease_id": "d2f265ebea5b4ef38928f2998652d014",
+      "item_id": "n4"
+    },
+    {
+      "t": 23.7,
+      "kind": "reached",
+      "label": "P1 actual fork request"
+    },
+    {
+      "t": 203.8,
+      "kind": "holding",
+      "router_port": 49425
+    }
+  ],
+  "guard_unchanged": false
+}

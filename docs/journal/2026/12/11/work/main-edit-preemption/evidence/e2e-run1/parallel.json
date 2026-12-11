@@ -1,0 +1,357 @@
+{
+  "ok": true,
+  "schema_version": 2,
+  "session_id": "claude:51bb688a-2f9a-4419-917b-cb0b2adeb4ac",
+  "version": 5,
+  "forks": {
+    "schema": "native-fork-evidence/1",
+    "rule": "A fork counts as processing only when the native agent list showed it pending or running within the last 30 seconds. A reserved slot, a running lease state or a bound host id alone is not evidence. The main session is the coordinator and is never a fork; side actors are counted separately.",
+    "available": true,
+    "group_labels": {
+      "legacy_reviewer": "Legacy reviewer (57dbfb3, read-only, draining)"
+    },
+    "evidence_version": 12,
+    "fresh_seconds": 30,
+    "observed_at": 1797003348.0536933,
+    "confirmed_count": 1,
+    "counts": {
+      "confirmed": 1,
+      "waiting": 0,
+      "reservation": 0,
+      "uncertain": 0,
+      "validating": 0,
+      "ended": 0,
+      "legacy_reviewer": 0
+    },
+    "confirmed": [
+      {
+        "lease_id": "d2f265ebea5b4ef38928f2998652d014",
+        "item_id": "n4",
+        "item_title": "P1 task",
+        "item_ref": "",
+        "goal_id": "n3",
+        "goal_title": "P1 arrives later",
+        "item_path": [
+          "P1 arrives later",
+          "P1 task"
+        ],
+        "priority": "P1",
+        "role": "worker",
+        "state": "running",
+        "effective_priority": "P1",
+        "slot": true,
+        "agent_name": "work-auto-mxj5agzd-jr9ajhp7rb",
+        "agent_id": "a07af3fe3a15217ea",
+        "rework": 0,
+        "reserved_at": 4.0,
+        "bound_at": null,
+        "state_changed_at": null,
+        "native": {
+          "status": "running",
+          "first_seen_at": 1797003178.4434576,
+          "last_seen_at": 1797003348.0536933,
+          "status_changed_at": 1797003178.4434576,
+          "missing_since": null,
+          "terminal_at": null
+        },
+        "evidence": "confirmed"
+      }
+    ],
+    "waiting": [],
+    "reservation": [],
+    "uncertain": [],
+    "validating": [],
+    "ended": [],
+    "legacy_reviewer": []
+  },
+  "device": {
+    "active_slots": 1,
+    "p0_active": 0,
+    "capacity": 1,
+    "priority_limits": {
+      "P1": 5,
+      "P2": 3,
+      "P3": 1,
+      "P4": 1,
+      "P5": 1
+    },
+    "total_limit": 1,
+    "active_by_priority": {
+      "P1": 1,
+      "P2": 0,
+      "P3": 0,
+      "P4": 0,
+      "P5": 0
+    },
+    "this_session_by_priority": {
+      "P1": 1,
+      "P2": 0,
+      "P3": 0,
+      "P4": 0,
+      "P5": 0
+    },
+    "other_sessions_by_priority": {
+      "P1": 0,
+      "P2": 0,
+      "P3": 0,
+      "P4": 0,
+      "P5": 0
+    },
+    "paused": false,
+    "enabled": true,
+    "note": "This session's slots; each session has its own priority limits and other sessions' forks never take them. A slot is not proof that a fork is running."
+  },
+  "policy": {
+    "enabled": true,
+    "paused": false,
+    "priority_limits": {
+      "P1": 5,
+      "P2": 3,
+      "P3": 1,
+      "P4": 1,
+      "P5": 1
+    },
+    "launches_per_minute": 4
+  },
+  "runtime": "claude",
+  "limitations": [
+    "dispatch is limited by concurrent fork slots and the launch rate, not by provider usage observations",
+    "external discovery requires a configured authenticated source connector"
+  ],
+  "wait_boost": {
+    "eligible": false,
+    "ordinary_allowed": false,
+    "behavior": null,
+    "reason": "none",
+    "item_id": null,
+    "title": null,
+    "root_id": null,
+    "priority": null,
+    "mixed_version_best_effort": false,
+    "mixed_version_warning": null
+  },
+  "fork_models": {
+    "provider": "cielairouter",
+    "models": {
+      "P0": null,
+      "P1": null,
+      "P2": null,
+      "P3": null,
+      "P4": null,
+      "P5": null,
+      "side": null
+    },
+    "upstream": {
+      "P0": null,
+      "P1": null,
+      "P2": null,
+      "P3": null,
+      "P4": null,
+      "P5": null,
+      "side": null
+    },
+    "ids": {
+      "P0": null,
+      "P1": null,
+      "P2": null,
+      "P3": null,
+      "P4": null,
+      "P5": null,
+      "side": null
+    },
+    "forced_model": false,
+    "main": {
+      "model": null,
+      "upstream": null,
+      "id": null
+    },
+    "status": {
+      "work_main_model": "inherit",
+      "work_parallel_model_p0": "inherit",
+      "work_parallel_model_p1": "inherit",
+      "work_parallel_model_p2": "inherit",
+      "work_parallel_model_p3": "inherit",
+      "work_parallel_model_p4": "inherit",
+      "work_parallel_model_p5": "inherit",
+      "work_side_intake_model": "inherit"
+    }
+  },
+  "root_priorities": [
+    {
+      "root_id": "n1",
+      "title": "P5 reserved first",
+      "canonical_priority": "P5",
+      "effective_priority": "P5"
+    },
+    {
+      "root_id": "n3",
+      "title": "P1 arrives later",
+      "canonical_priority": "P1",
+      "effective_priority": "P1"
+    }
+  ],
+  "priority_diagnosis": {
+    "rows": [
+      {
+        "priority": "P0",
+        "limit": null,
+        "active": 0,
+        "held_for_parked": 0,
+        "unfinished": 0,
+        "candidates": 0,
+        "blocked": {
+          "waiting": 0,
+          "planning": 0,
+          "not_ready": 0,
+          "fenced": 0,
+          "stranded": 0
+        },
+        "fenced_states": {},
+        "total_full": false,
+        "free": null,
+        "goals": [],
+        "state": "no_work",
+        "reason": "no unfinished item"
+      },
+      {
+        "priority": "P1",
+        "limit": 5,
+        "active": 1,
+        "held_for_parked": 0,
+        "unfinished": 1,
+        "candidates": 0,
+        "blocked": {
+          "waiting": 0,
+          "planning": 0,
+          "not_ready": 0,
+          "fenced": 1,
+          "stranded": 0
+        },
+        "fenced_states": {
+          "running": 1
+        },
+        "total_full": true,
+        "free": 0,
+        "state": "full",
+        "reason": "P1-P5 total in use"
+      },
+      {
+        "priority": "P2",
+        "limit": 3,
+        "active": 0,
+        "held_for_parked": 0,
+        "unfinished": 0,
+        "candidates": 0,
+        "blocked": {
+          "waiting": 0,
+          "planning": 0,
+          "not_ready": 0,
+          "fenced": 0,
+          "stranded": 0
+        },
+        "fenced_states": {},
+        "total_full": true,
+        "free": 0,
+        "state": "no_work",
+        "reason": "no unfinished item"
+      },
+      {
+        "priority": "P3",
+        "limit": 1,
+        "active": 0,
+        "held_for_parked": 0,
+        "unfinished": 0,
+        "candidates": 0,
+        "blocked": {
+          "waiting": 0,
+          "planning": 0,
+          "not_ready": 0,
+          "fenced": 0,
+          "stranded": 0
+        },
+        "fenced_states": {},
+        "total_full": true,
+        "free": 0,
+        "state": "no_work",
+        "reason": "no unfinished item"
+      },
+      {
+        "priority": "P4",
+        "limit": 1,
+        "active": 0,
+        "held_for_parked": 0,
+        "unfinished": 0,
+        "candidates": 0,
+        "blocked": {
+          "waiting": 0,
+          "planning": 0,
+          "not_ready": 0,
+          "fenced": 0,
+          "stranded": 0
+        },
+        "fenced_states": {},
+        "total_full": true,
+        "free": 0,
+        "state": "no_work",
+        "reason": "no unfinished item"
+      },
+      {
+        "priority": "P5",
+        "limit": 1,
+        "active": 0,
+        "held_for_parked": 0,
+        "unfinished": 1,
+        "candidates": 1,
+        "blocked": {
+          "waiting": 0,
+          "planning": 0,
+          "not_ready": 0,
+          "fenced": 0,
+          "stranded": 0
+        },
+        "fenced_states": {},
+        "total_full": true,
+        "free": 0,
+        "state": "full",
+        "reason": "P1-P5 total in use"
+      }
+    ],
+    "summary": "P1-P5 total 1/1 · P1 1/5 full · P5 0/1 full",
+    "attention": [],
+    "attention_digest": "4f53cda18c2baa0c",
+    "policy": {
+      "enabled": true,
+      "paused": false
+    },
+    "launch_rate_reached": false,
+    "lease_bound": {
+      "open": 1,
+      "max": 100
+    },
+    "total": {
+      "limit": 1,
+      "active": 1,
+      "held_for_parked": 0,
+      "free": 0
+    }
+  },
+  "fork_api_errors": {},
+  "parallel_reviews": [],
+  "review_version": 0,
+  "stranded_version": 0,
+  "reviews_truncated": false,
+  "parallel_reviews_ended": [],
+  "parallel_legacy_reviews": [],
+  "parallel_failures": [],
+  "failures_version": 0,
+  "failures_truncated": false,
+  "fork_gate": {
+    "state": "loaded",
+    "reason": null,
+    "gate_version": "1",
+    "observed_at": 1797003163.0975413,
+    "reported_at": 1797003163.0975413,
+    "message": null
+  },
+  "gate_presence_version": 1
+}

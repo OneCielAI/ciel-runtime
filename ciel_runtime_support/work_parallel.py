@@ -201,6 +201,16 @@ def _p0_active_lease_ids(ledger_path):
     except WorkParallelStateUnavailable:
         return set()
 
+def _preemption_victim(d, offered, priority, scope, excluded, owner):
+    """Only the host's still-delayed first-run reservations can yield a slot."""
+    rows = [row for ident in offered if (row := d["leases"].get(ident)) is not None
+            and owner is not None and row.get("owner") == owner
+            and ident not in excluded and row["scope"] == scope
+            and row["state"] == "reserved" and row["host_id"] is None and row["slot"] is True
+            and row["role"] == "worker" and row["priority"] > priority]
+    return max(rows, key=lambda row: (row["priority"], row["created_at"], row["id"]), default=None)
+
+
 def validate_policy(p):
     require(type(p) is dict and set(p) == set(default_policy()), "policy fields")
     require(all(type(p[k]) is bool for k in ("enabled", "paused", "test_override")), "policy flags")
@@ -686,14 +696,26 @@ class WorkParallelStore:
         return self._change(apply, expected_version)
 
     def reserve(self, candidates, *, scope, expected_version, now=None, dispatch_name=None,
-                report_hash=None, owner=None, admission_bypass=None, p0_intent=None):
+                report_hash=None, owner=None, admission_bypass=None, p0_intent=None,
+                preemptible=None, preempted=None):
         """Candidates require exact fields validated below. Caller order is the
         authoritative tree projection (including focus ordering); ineligible rows
         and rows whose priority is full are skipped without re-sorting. Admission
         is limited by open leases, concurrent per-priority slots, and launch rate.
         Registering/queueing Work items is never an admission decision.
         Discovery/test_override configuration NEVER bypasses admission gates.
+
+        ``preemptible`` (user 2026-12-11): lease ids the calling host offers
+        because their forks still wait out their start delay and the host has
+        not begun starting them. When the P1-P5 total is full, the first
+        admissible candidate takes the slot of the lowest-priority offered
+        reservation of a strictly lower priority in this scope; that reservation
+        is removed in the same transaction and its item stays queued. Each
+        removed lease is appended to ``preempted`` (a caller list).
         """
+        require(preemptible is None or (type(preemptible) is list and len(preemptible) <= MAX_LEASES
+                                        and all(text(value, 200) for value in preemptible)), "preemptible leases")
+        require(preempted is None or type(preempted) is list, "preempted output")
         require(text(scope, 200) and type(candidates) is list and 0 < len(candidates) <= MAX_LEASES, "candidates/scope")
         require(dispatch_name is None or text(dispatch_name, 200), "dispatch name")
         require(report_hash is None or digest(report_hash), "report hash")
@@ -728,22 +750,11 @@ class WorkParallelStore:
             excluded = _p0_active_lease_ids(self.path)
             counts, limits = active_by_priority(d["leases"], excluded_lease_ids=excluded, scope=scope), p["priority_limits"]
             history = [t for t in d["launches"] if stamp - t < 60]
-            if bypass is None:
-                require(p["enabled"] and not p["paused"], "disabled/paused")
-                full = sorted({r["priority"] for r in candidates
-                               if counts[r["priority"]] >= limits[r["priority"]]})
-                require(len(full) < len({r["priority"] for r in candidates}),
-                        "active slot capacity reached for " + ", ".join(
-                            f"{k} ({counts[k]}/{limits[k]})" for k in full))
-                total = total_refusal(counts, self.total_limit)
-                require(not total, total)
-                require(len(history) < p["launches_per_minute"], "launch rate reached")
-            require(not lease_bound_reached(d["leases"]),
-                    "lease bound reached (100); P0 waits for a slot" if bypass is not None else "lease bound")
-            for r in candidates:
+
+            def admissible(r):
                 # Focus only orders Work; it never blocks another approved item.
                 if not r["dependencies_done"] or (not r["approved"] and bypass is None):
-                    continue
+                    return False
                 if any(a["scope"] == scope and a["item_id"] == r["item_id"]
                        and ((a["role"] in ("worker", "resume") and r["role"] in ("worker", "resume"))
                             or a["role"] == r["role"])
@@ -755,11 +766,41 @@ class WorkParallelStore:
                     # predecessor stays the duplicate fence until rework commits.
                     # A fork its conversation's host can still revive is one too:
                     # the host resumes it (revive_orphaned) or ends that revival.
-                    continue
+                    return False
                 if r["priority"] == "P1" and r["mode"] != "fork":
-                    continue
+                    return False
                 # Each priority runs to its own cap; exact P0 intent bypasses it.
-                if bypass is None and counts[r["priority"]] >= limits[r["priority"]]:
+                return bypass is not None or counts[r["priority"]] < limits[r["priority"]]
+
+            chosen = None
+            if bypass is None:
+                require(p["enabled"] and not p["paused"], "disabled/paused")
+                full = sorted({r["priority"] for r in candidates
+                               if counts[r["priority"]] >= limits[r["priority"]]})
+                require(len(full) < len({r["priority"] for r in candidates}),
+                        "active slot capacity reached for " + ", ".join(
+                            f"{k} ({counts[k]}/{limits[k]})" for k in full))
+                total = total_refusal(counts, self.total_limit)
+                if total:
+                    # The P1-P5 total is full. A higher-priority candidate takes
+                    # the slot of a lower-priority reservation whose fork still
+                    # waits out its start delay (user 2026-12-11), never a fork
+                    # that started or is starting.
+                    chosen = next((r for r in candidates if admissible(r)), None)
+                    victim = None if chosen is None else _preemption_victim(
+                        d, preemptible or [], chosen["priority"], scope, excluded, owner)
+                    require(victim is not None, total)
+                    require(len(history) < p["launches_per_minute"], "launch rate reached")
+                    del d["leases"][victim["id"]]
+                    counts = active_by_priority(d["leases"], excluded_lease_ids=excluded, scope=scope)
+                    require(not total_refusal(counts, self.total_limit), total)
+                    if preempted is not None:
+                        preempted.append({key: victim[key] for key in ("id", "item_id", "priority", "scope")})
+                require(len(history) < p["launches_per_minute"], "launch rate reached")
+            require(not lease_bound_reached(d["leases"]),
+                    "lease bound reached (100); P0 waits for a slot" if bypass is not None else "lease bound")
+            for r in ([chosen] if chosen is not None else candidates):
+                if not admissible(r):
                     continue
                 ident = uuid.uuid4().hex
                 d["leases"][ident] = dict(id=ident, scope=scope, item_id=r["item_id"], priority=r["priority"],

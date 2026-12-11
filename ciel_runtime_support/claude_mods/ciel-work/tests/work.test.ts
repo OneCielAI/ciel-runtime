@@ -2099,17 +2099,21 @@ test('compact display follows runnable selector and makes ancestor holds visible
   await band.unmount()
 })
 
-test('main delegates execution: its direct code edit is refused in the executing phase, documents stay writable', async ($, on) => {
+test('main edits code directly in the executing phase; an old main_delegates value refuses nothing', async ($, on) => {
+  // User 2026-12-11: the main code-edit refusal (work_workflow_main_delegates) was removed.
   const s = setup(on)
   s.snapshot = { ...s.snapshot, phase: 'executing', main_delegates: true }
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
   const code = await $.tool.call({ tool: 'Edit', file_path: '/repo/src/app.js', old_string: 'a', new_string: 'b' })
-  expect(String(code.deny || '')).toContain('메인은 코드를 직접 수정하지 않습니다')
+  expect(code.deny).toBeUndefined()
   const doc = await $.tool.call({ tool: 'Write', file_path: '/repo/docs/plan.md', content: 'x' })
   expect(doc.deny).toBeUndefined()
-  s.snapshot = { ...s.snapshot, main_delegates: false }
-  const allowed = await $.tool.call({ tool: 'Edit', file_path: '/repo/src/app.js', old_string: 'a', new_string: 'b' })
-  expect(allowed.deny).toBeUndefined()
+  const outside = await $.tool.call({ tool: 'Edit', file_path: '../.local/guards/x.py', old_string: 'a', new_string: 'b' })
+  expect(outside.deny).toBeUndefined()
+  // Planning still waits for approval.
+  s.snapshot = { ...s.snapshot, phase: 'planning' }
+  const planning = await $.tool.call({ tool: 'Edit', file_path: '/repo/src/app.js', old_string: 'a', new_string: 'b' })
+  expect(planning.deny).toBeTruthy()
 })
 
 test('a host call refused after a router restart re-attaches this CLI once and retries', async ($, on) => {
@@ -2181,45 +2185,6 @@ test('ledger takeover forwards the exact main reservation and reason', async ($,
   expect(call?.args.lease_id).toBe('lease-1')
   expect(call?.args.reason).toBe('recover stranded reservation')
   expect(call?.args._host.internal).toBe(true)
-})
-
-test('main takeover: a taken-over item lets main edit code directly until main records it finished', async ($, on) => {
-  const s = setup(on)
-  s.snapshot = { ...s.snapshot, phase: 'executing', main_delegates: true,
-    takeovers: [{ lease_id: 'lease-1', item_id: 'n3', workspace: '/repo/.claude/worktrees/w' }] }
-  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
-  const taken = await $.tool.call({ tool: 'Edit', file_path: '/repo/src/app.js', old_string: 'a', new_string: 'b' })
-  expect(taken.deny).toBeUndefined()
-  s.snapshot = { ...s.snapshot, takeovers: [] }
-  const back = await $.tool.call({ tool: 'Edit', file_path: '/repo/src/app.js', old_string: 'a', new_string: 'b' })
-  expect(String(back.deny || '')).toContain('메인은 코드를 직접 수정하지 않습니다')
-})
-
-test('main delegates execution: a file outside the session repository, which no fork can reach, stays writable by main', async ($, on) => {
-  // Prody 2026-12-02: main's Edit of a guard file in the home folder (outside the repository whose
-  // worktrees the forks get) was refused with "delegate to a fork", and no fork lease could write it.
-  const s = setup(on)
-  let repoRoot: string | null = '/home/prody/work/sgswms'
-  on('session.repo', () => ({ value: repoRoot === null ? null : { root: repoRoot, remote: null } }))
-  s.snapshot = { ...s.snapshot, phase: 'executing', main_delegates: true }
-  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/home/prody/work/sgswms' })
-  const inside = await $.tool.call({ tool: 'Edit', file_path: '/home/prody/work/sgswms/src/app.py', old_string: 'a', new_string: 'b' })
-  expect(String(inside.deny || '')).toContain('메인은 코드를 직접 수정하지 않습니다')
-  const prefix = await $.tool.call({ tool: 'Edit', file_path: '/home/prody/work/sgswms-old/app.py', old_string: 'a', new_string: 'b' })
-  expect(prefix.deny).toBeUndefined()
-  const guard = await $.tool.call({ tool: 'Edit', file_path: '/home/prody/.local/guards/unanswered_mentions.py', old_string: 'a', new_string: 'b' })
-  expect(guard.deny).toBeUndefined()
-  const relative = await $.tool.call({ tool: 'Edit', file_path: '../.local/guards/unanswered_mentions.py', old_string: 'a', new_string: 'b' })
-  expect(String(relative.deny || '')).toContain('메인은 코드를 직접 수정하지 않습니다')
-  // No repository: forks run without a worktree and can write anywhere, so main still delegates.
-  repoRoot = null
-  const unconfined = await $.tool.call({ tool: 'Edit', file_path: '/home/prody/.local/guards/unanswered_mentions.py', old_string: 'a', new_string: 'b' })
-  expect(String(unconfined.deny || '')).toContain('메인은 코드를 직접 수정하지 않습니다')
-  // Planning still waits for approval everywhere.
-  repoRoot = '/home/prody/work/sgswms'
-  s.snapshot = { ...s.snapshot, phase: 'planning' }
-  const planning = await $.tool.call({ tool: 'Edit', file_path: '/home/prody/.local/guards/unanswered_mentions.py', old_string: 'a', new_string: 'b' })
-  expect(planning.deny).toBeTruthy()
 })
 
 test('pane preserves same-session items and auto-recovers after transient router drop; foreign session stays isolated', async ($, on) => {

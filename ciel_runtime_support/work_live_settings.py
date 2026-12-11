@@ -315,9 +315,6 @@ def settings(config, args, save, *, load=None):
     projected.append({'key': 'work_workflow_enabled', 'label': menu_text('work_workflow_enabled', language),
                       'value': workflow_value(config, 'work_workflow_enabled'), 'kind': 'boolean',
                       'status': 'next_side_event'})
-    projected.append({'key': 'work_workflow_main_delegates', 'label': menu_text('work_workflow_main_delegates', language),
-                      'value': workflow_value(config, 'work_workflow_main_delegates'), 'kind': 'boolean',
-                      'status': 'live'})
     projected += [{'key': k, 'label': menu_text(k, language), 'value': '', 'kind': 'action', 'status': 'live'}
                   for k in ('work_workflow_actions', 'work_workflow_prompts')]
     from .side_intake_settings import DEFAULT_SIDE_INSTRUCTION, instruction_view, values

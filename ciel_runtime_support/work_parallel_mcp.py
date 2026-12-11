@@ -1396,6 +1396,7 @@ def _reserve_assignment(store, board_store, identity, host, version, *, item_id=
             p0_intent = adopted
             ident = adopted["lease_id"]
             d = store.read()
+    displaced = []
     if ident is None:
         d, ident = store.reserve(
             candidates, scope=identity, expected_version=version,
@@ -1403,7 +1404,17 @@ def _reserve_assignment(store, board_store, identity, host, version, *, item_id=
             owner=_caller_attachment_owner(store, host, identity) or _owner_from_host(host, identity),
             admission_bypass="p0" if p0_intent is not None else None,
             p0_intent=p0_intent,
+            preemptible=(host.get("preemptible") if p0_intent is None and role == "worker" else None),
+            preempted=displaced,
         )
+        for row in displaced:
+            coord = coordination(store)
+            if row["id"] in coord.read().get("runs", {}):
+                cstate = coord.read()
+                coord.cancel_reserved(row["id"], outcome="higher-priority Work item took the delayed slot before launch",
+                                      expected_version=cstate["version"])
+            from .work_fork_start_trace import record_release
+            record_release(board_store, row["item_id"], row["id"], log=log)
         if p0_intent is not None:
             try:
                 _, p0_intent = p0.adopt_reserved(
@@ -1511,6 +1522,9 @@ def _reserve_assignment(store, board_store, identity, host, version, *, item_id=
               "item_id": lease["item_id"], **item}
     if token is not None:
         result["worker_token"] = token
+    if displaced:
+        result["preempted"] = [{"lease_id": row["id"], "item_id": row["item_id"], "priority": row["priority"]}
+                               for row in displaced]
     return result
 
 

@@ -680,27 +680,6 @@ async function nativePlanWrite($, tool, input, agentId) {
   const plan = planPathKey(nativePlanPaths.get(planKey(await sessionId($), agentId)))
   return plan !== null && planPathKey(input?.file_path) === plan
 }
-// What main may still write itself while it delegates execution: documents,
-// evidence and mockups. Everything else is a Work fork's edit.
-function mainMayWrite(path) {
-  const value = String(path || '').replace(/\\/g, '/').toLowerCase()
-  return /(^|\/)(docs|\.work-evidence|mockups?)\//.test(value) || /\.(md|okf|txt|png|svg)$/.test(value)
-}
-// A file no Work fork of this session can write: an absolute path outside the
-// session repository whose worktrees the forks get (forks write only inside
-// their lease worktree). Delegating it would stall the work, so main may write
-// it (Prody 2026-12-02: a guard file in the home folder outside the repository;
-// main was told to delegate it and no fork lease could reach it). A relative
-// or unnormalizable path, an unknown repository, or no repository at all
-// (forks then run without a worktree and can write anywhere) is not outside.
-async function outsideForkRepository($, e) {
-  const target = planPathKey(e.file_path ?? e.input?.file_path ?? e.notebook_path ?? e.input?.notebook_path)
-  if (target === null) return false
-  let root = null
-  try { root = planPathKey((await $.session.repo())?.root) } catch { return false }
-  if (root === null) return false
-  return target !== root && !target.startsWith(root.endsWith('/') ? root : root + '/')
-}
 async function blockedWrite($, read, e) {
   let scoped = read
   // Recovered Work forks also reach this module. An active planning goal must
@@ -723,33 +702,18 @@ async function blockedWrite($, read, e) {
   }
   if (read.identity && await sessionId($).catch(() => null) !== read.identity)
     return unavailable({ stage: 'identity-changed' })
-  let reason = blocked(scoped, e)
-  // Display intentionally carries no ledger. Read takeover authority only when
-  // main's implementation write would otherwise be refused for delegation.
-  if (reason === T('mod_main_delegates') && !Array.isArray(scoped.s.takeovers)) {
-    try {
-      const state = await hostStatus($)
-      if (Array.isArray(state?.takeovers) && state.takeovers.length) reason = ''
-    } catch { /* Missing takeover evidence never authorizes a main write. */ }
-  }
-  if (reason === T('mod_main_delegates') && await outsideForkRepository($, e)) reason = ''
+  const reason = blocked(scoped)
   if (read.identity && await sessionId($).catch(() => null) !== read.identity)
     return unavailable({ stage: 'identity-changed' })
   return reason
 }
-function blocked(read, e = null) {
+// Main may edit code itself in the executing phase (user 2026-12-11: the
+// main code-edit refusal was removed; only the planning hold remains).
+function blocked(read) {
   const s = read.s
   if (s?.enabled === false || (!s && !enabled)) return ''
   if (!s) return unavailable(read)
   if (s.phase === 'planning') return T('mod_planning')
-  // Main plans and reviews; Work forks execute (user 2026-11-19). Only main's
-  // own call is refused, and only while the router says forks can run.
-  // Main took an item over (blocked fork, unusable workspace): its edits are
-  // the work now, so delegation is suspended while any takeover is active.
-  if (e && e.agentId === undefined && s.phase === 'executing' && s.main_delegates === true
-      && !(Array.isArray(s.takeovers) && s.takeovers.length)
-      && !mainMayWrite(e.file_path ?? e.input?.file_path ?? e.notebook_path ?? e.input?.notebook_path))
-    return T('mod_main_delegates')
   return ''
 }
 // One toast per conversation and plan version: the deny text itself goes to the model.
@@ -4033,7 +3997,21 @@ async function parallelDirectSpawn($, key, request) {
   // R2 B2: a reservation's exact owner is this process's attachment.
   const reserveHost = event === 'rework_dispatch' ? observed : await hostProcess($, observed)
   let r
-  try { r = await parallelEvent($, { ...args, event }, reserveHost) }
+  try {
+    r = await withDelayedLaunchLock(async () => {
+      const offered = event === 'reserve_next' || event === 'reserve'
+        ? [...delayedLaunches.values()].filter(row => row.preemptible).map(row => row.lease_id) : []
+      const result = await parallelEvent($, { ...args, event },
+        offered.length ? { ...reserveHost, preemptible:offered } : reserveHost)
+      for (const row of result?.preempted || []) {
+        for (const [name, entry] of delayedLaunches) if (entry.lease_id === row.lease_id) {
+          delayedLaunches.delete(name)
+          parallelPending.delete(name)
+        }
+      }
+      return result
+    })
+  }
   catch (error) {
     if (event !== 'rework_dispatch') noteLostReserve(key, error)
     throw error
@@ -4050,6 +4028,17 @@ async function parallelDirectSpawn($, key, request) {
 // A started fork's priority start delay (work_fork_start_delay on the router).
 const DELAYED_START_MAX_MS = 3600000
 const delayedLaunches = new Map()
+// A reserve offering delayed slots and a timer claiming one to start share
+// this queue. The timer removes its entry before its first router read; a
+// concurrent higher-priority reserve can never offer a fork already starting.
+let delayedLaunchTail = Promise.resolve()
+async function withDelayedLaunchLock(action) {
+  const previous = delayedLaunchTail
+  let release
+  delayedLaunchTail = new Promise(resolve => { release = resolve })
+  await previous
+  try { return await action() } finally { release() }
+}
 function forkStartDelayMs(r) {
   const seconds = Number(r?.start_delay_seconds)
   return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, DELAYED_START_MAX_MS) : 0
@@ -4058,10 +4047,19 @@ function scheduleDelayedLaunch($, key, request, r, scope, delayMs) {
   const lifecycle = starts
   const startAt = Date.now() + delayMs
   const priority = r.effective_priority === 'P0' ? 'P0' : String(r.priority || request.priority || '')
-  const entry = { lease_id: request.lease_id, item_id: request.item_id, priority, start_at: startAt }
+  const entry = { lease_id: request.lease_id, item_id: request.item_id, priority, start_at: startAt,
+    preemptible: request.role !== 'resume' && priority !== 'P0' }
   delayedLaunches.set(key, entry)
   $.clock.after(delayMs, async () => {
-    if (delayedLaunches.get(key) === entry) delayedLaunches.delete(key)
+    const claimed = await withDelayedLaunchLock(async () => {
+      if (delayedLaunches.get(key) !== entry) return false
+      delayedLaunches.delete(key)
+      return true
+    })
+    if (!claimed) {
+      parallelPending.delete(key)
+      return
+    }
     // A module that reloaded since lost this pending request; its unbound
     // reservation is released by the lost-reserve sweep and the item re-queued.
     if (lifecycle !== starts) return

@@ -82,12 +82,12 @@ class WorkModWriteGateTests(unittest.TestCase):
             self.assertTrue(row['check'].startswith('deny:'), row)
             self.assertTrue(row['call'].startswith('deny:'), row)
 
-    def test_display_delegation_policy_keeps_exact_host_takeover_exception(self):
-        row = self.run_scenario('main-delegation-display-policy')
-        self.assertTrue(row['check'].startswith('deny:'), row)
-        self.assertTrue(row['call'].startswith('deny:'), row)
-        row = self.run_scenario('main-delegation-display-policy', 'takeover')
-        self.assertEqual(('allow', 'allow'), (row['check'], row['call']), row)
+    def test_main_code_edit_is_not_refused_with_or_without_a_takeover(self):
+        # User 2026-12-11: the main code-edit refusal was removed; an old
+        # main_delegates value in the display snapshot refuses nothing.
+        for mode in ('', 'takeover'):
+            row = self.run_scenario('main-delegation-display-policy', *([mode] if mode else []))
+            self.assertEqual(('allow', 'allow'), (row['check'], row['call']), row)
 
     def test_stop_does_not_repeat_work_already_assigned_to_a_lease(self):
         self.assertEqual('', self.run_scenario('stop-assigned-candidates')['block'])
@@ -1520,6 +1520,15 @@ class WorkModWriteGateTests(unittest.TestCase):
         result = self.run_scenario("parallel-direct-spawn-waits-its-start-delay", "released")
         self.assertEqual(0, result["spawns"], result)
         self.assertEqual(["reserve"], [c for c in result["calls"] if c in ("reserve", "bind", "release")])
+
+    def test_preempted_delayed_fork_never_starts_even_if_its_timer_fires_during_reserve(self):
+        for mode in ('plain', 'race'):
+            result = self.run_scenario('parallel-delayed-slot-preempted', mode)
+            self.assertEqual([None, ['L9']], result['offered'], result)
+            self.assertEqual([], result['afterLow'], result)
+            self.assertEqual(1, len(result['spawned']), result)
+            self.assertIn(60000, result['delays'], result)
+            self.assertIn(300000, result['delays'], result)
 
     def test_work_parallel_run_spawn_denial_releases_and_keeps_item(self):
         result = self.lifecycle(self.run_scenario("parallel-direct-spawn-denied-releases"))

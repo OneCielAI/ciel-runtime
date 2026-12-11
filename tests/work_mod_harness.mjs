@@ -1469,6 +1469,69 @@ const scenarios = {
     return { mode, run: JSON.parse(run.result), before, delayedTimers: delayed.length, spawns, calls,
       spawned: state.spawned || null }
   },
+  async 'parallel-delayed-slot-preempted'() {
+    // User 2026-12-11: a later higher priority takes the slot of a lower-priority
+    // reservation still waiting out its start delay. The host offers only its own
+    // delayed reservations; a preempted one never starts, even when its timer
+    // fires while the taking reserve is still in flight ('race').
+    const mode = process.argv[3] || 'plain'
+    const parallel = { version: 11, active_device: 0,
+      policy: { enabled: true, paused: false, priority_limits: { P1: 1, P2: 1, P3: 1, P4: 1, P5: 1 }, launches_per_minute: 4, max_rework: 2 }, leases: {} }
+    const offered = []
+    const timers = []
+    const spawned = []
+    let releaseGate = () => {}
+    const gate = new Promise(resolve => { releaseGate = resolve })
+    const { $, state } = host(async (tool, args) => {
+      if (tool === 'work_parallel_status') return text(parallel)
+      if (tool === 'work_parallel_event') {
+        if (args.event === 'reserve' && args.item_id === 'n227') {
+          offered.push(args._host?.preemptible || null)
+          parallel.leases.L9 = { id: 'L9', item_id: 'n227', role: 'worker', state: 'reserved', host_id: null, slot: true }
+          return text({ lease_id: 'L9', item_id: 'n227', version: 12, plan_version: 5, priority: 'P5', start_delay_seconds: 300 })
+        }
+        if (args.event === 'reserve' && args.item_id === 'n1') {
+          offered.push(args._host?.preemptible || null)
+          if (mode === 'race') await gate
+          delete parallel.leases.L9
+          parallel.leases.L1 = { id: 'L1', item_id: 'n1', role: 'worker', state: 'reserved', host_id: null, slot: true }
+          return text({ lease_id: 'L1', item_id: 'n1', version: 13, plan_version: 5, priority: 'P1', start_delay_seconds: 60,
+            preempted: [{ lease_id: 'L9', item_id: 'n227', priority: 'P5' }] })
+        }
+        if (args.event === 'bind') {
+          const lease = parallel.leases[args.lease_id]
+          if (!lease) throw new Error('unknown lease')
+          lease.host_id = 'host-' + args.lease_id; lease.state = 'running'
+          return text({ version: 14, leases: {} })
+        }
+      }
+      return text(snapshot())
+    })
+    $.clock.after = (delay, callback) => { timers.push({ delay, callback }); return { cancel() {} } }
+    $.session.repo = async () => null
+    $.session.root = async () => '/repo'
+    $.agent.spawn = async (args) => { spawned.push(args.name); return { agentId: 'host-' + spawned.length, model: 'fixture' } }
+    await handlers['session.start']($, { isInteractive: false }, next(undefined))
+    const runTool = (item, priority) => handlers['tool.call']($, { tool: 'mcp__ciel-runtime-router__work_parallel_run',
+      item_id: item, priority, role: 'worker', expected_version: 11 }, next({}))
+    await runTool('n227', 'P5')
+    const low = timers.find(timer => timer.delay === 300000)
+    let lowFired
+    const taking = runTool('n1', 'P1')
+    if (mode === 'race') {
+      await sleep(5)
+      lowFired = low.callback()
+      await sleep(5)
+      releaseGate()
+    }
+    await taking
+    if (mode !== 'race') lowFired = low.callback()
+    await lowFired
+    const afterLow = [...spawned]
+    const high = timers.find(timer => timer.delay === 60000)
+    if (high) await high.callback()
+    return { mode, offered, afterLow, spawned, delays: timers.map(timer => timer.delay).filter(d => d >= 60000) }
+  },
   async 'parallel-direct-spawn-denied-releases'() {
     const parallel = { version: 11, active_device: 0,
       policy: { enabled: true, paused: false, priority_limits: { P1: 5, P2: 3, P3: 1, P4: 1, P5: 1 }, launches_per_minute: 4, max_rework: 2 }, leases: {} }

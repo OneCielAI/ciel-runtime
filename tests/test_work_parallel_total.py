@@ -136,5 +136,65 @@ class TotalAdmissionTests(unittest.TestCase):
         self.assertTrue(p1["total_full"])
 
 
+
+
+class DelayedSlotPreemptionTests(unittest.TestCase):
+    """User 2026-12-11: a higher priority that comes later takes the slot of a
+    lower-priority reservation whose fork still waits out its start delay."""
+
+    OWNER = {"session_pid": 41, "identity": "claude:A"}
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.path = Path(temporary.name) / "parallel.json"
+        seed = WorkParallelStore(self.path)
+        seed.configure(dict(launches_per_minute=60, priority_limits={k: 5 for k in ("P1", "P2", "P3", "P4", "P5")}),
+                       capability_ready=True, expected_version=0)
+        self.store = WorkParallelStore(self.path, total_limit=2)
+
+    def reserve(self, rows, *, offered=None, owner=OWNER, out=None, scope="claude:A"):
+        return self.store.reserve(rows, scope=scope, now=100, owner=owner, preemptible=offered,
+                                  preempted=out, expected_version=self.store.read()["version"])
+
+    def test_a_later_p1_takes_the_delayed_p5_slot_and_the_p5_item_stays_queued(self):
+        _, p3 = self.reserve([candidate("p3", "P3")])
+        _, p5 = self.reserve([candidate("p5", "P5")])
+        out = []
+        d, p1 = self.reserve([candidate("p1", "P1")], offered=[p5], out=out)
+        self.assertEqual([{"id": p5, "item_id": "p5", "priority": "P5", "scope": "claude:A"}], out)
+        self.assertNotIn(p5, d["leases"])
+        self.assertEqual({p3, p1}, set(d["leases"]))
+        self.assertEqual("P1", d["leases"][p1]["priority"])
+
+    def test_without_an_offer_or_a_lower_priority_nothing_is_taken(self):
+        _, p3 = self.reserve([candidate("p3", "P3")])
+        _, p5 = self.reserve([candidate("p5", "P5")])
+        # The host did not offer it (started or starting): the total holds.
+        with self.assertRaisesRegex(WorkParallelError, r"total P1-P5 fork capacity reached \(2/2\)"):
+            self.reserve([candidate("p1", "P1")], offered=[])
+        # Equal priority never takes a slot.
+        with self.assertRaisesRegex(WorkParallelError, r"total P1-P5 fork capacity reached \(2/2\)"):
+            self.reserve([candidate("p5b", "P5")], offered=[p5])
+        # Another process's reservation is not this host's to give.
+        with self.assertRaisesRegex(WorkParallelError, r"total P1-P5 fork capacity reached \(2/2\)"):
+            self.reserve([candidate("p1", "P1")], offered=[p5], owner={"session_pid": 77, "identity": "claude:A"})
+        # A started fork (bound) is never taken.
+        self.store.bind(p5, "agent-5", expected_version=self.store.read()["version"])
+        with self.assertRaisesRegex(WorkParallelError, r"total P1-P5 fork capacity reached \(2/2\)"):
+            self.reserve([candidate("p1", "P1")], offered=[p5])
+        self.assertEqual({p3, p5}, set(self.store.read()["leases"]))
+
+    def test_the_lowest_offered_priority_yields_and_other_sessions_are_untouched(self):
+        _, p3 = self.reserve([candidate("p3", "P3")])
+        _, p4 = self.reserve([candidate("p4", "P4")])
+        _, other = self.reserve([candidate("x5", "P5")], scope="claude:B",
+                                owner={"session_pid": 41, "identity": "claude:B"})
+        out = []
+        d, p2 = self.reserve([candidate("p2", "P2")], offered=[p3, p4, other], out=out)
+        self.assertEqual([p4], [row["id"] for row in out])
+        self.assertEqual({p3, p2, other}, set(d["leases"]))
+
+
 if __name__ == "__main__":
     unittest.main()

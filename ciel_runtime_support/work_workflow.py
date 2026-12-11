@@ -65,12 +65,12 @@ MAX_HISTORY = 60
 MAX_EVENTS = 64
 MAX_TEXT = 20000
 CONFIG = "work_workflow"
-KEYS = ("work_workflow_enabled", "work_workflow_main_delegates")
+KEYS = ("work_workflow_enabled",)
 # The settings menu's two workflow rows (work_workflow_menu); their values are observations.
 MENU_KEYS = ("work_workflow_actions", "work_workflow_prompts")
-# main_delegates (user 2026-11-19): main plans and reviews, Work forks execute; main's direct code edits
-# are refused in the executing phase while forks can run.
-DEFAULTS = {"enabled": False, "main_delegates": True}
+# The former main_delegates setting (main's code edits refused while forks run) was removed
+# on 2026-12-11 by the user's order; a value an older version stored is ignored.
+DEFAULTS = {"enabled": False}
 
 
 class WorkflowError(ValueError):
@@ -84,8 +84,6 @@ def settings(config: Mapping[str, Any]) -> dict[str, Any]:
     out = dict(DEFAULTS)
     if stored.get("enabled") is True:
         out["enabled"] = True
-    if stored.get("main_delegates") is False:
-        out["main_delegates"] = False
     return out
 
 
@@ -97,32 +95,19 @@ def set_value(config: dict[str, Any], key: str, raw: Any) -> None:
     if key not in KEYS:
         raise WorkflowError("unknown workflow setting: " + str(key))
     stored = dict(config.get(CONFIG) or {})
+    # A value of the removed main_delegates setting goes with the next write.
+    stored.pop("main_delegates", None)
     token = str(raw if raw is not None else "").strip().lower()
-    field = key[len("work_workflow_"):]
-    if field == "enabled":
-        if token in ("", "default", "reset", "off", "false", "0", "no"):
-            stored.pop("enabled", None)
-        elif token in ("on", "true", "1", "yes"):
-            stored["enabled"] = True
-        else:
-            raise WorkflowError("work_workflow_enabled must be on or off")
+    if token in ("", "default", "reset", "off", "false", "0", "no"):
+        stored.pop("enabled", None)
+    elif token in ("on", "true", "1", "yes"):
+        stored["enabled"] = True
     else:
-        if token in ("", "default", "reset", "on", "true", "1", "yes"):
-            stored.pop("main_delegates", None)
-        elif token in ("off", "false", "0", "no"):
-            stored["main_delegates"] = False
-        else:
-            raise WorkflowError("work_workflow_main_delegates must be on or off")
+        raise WorkflowError("work_workflow_enabled must be on or off")
     if stored:
         config[CONFIG] = stored
     else:
         config.pop(CONFIG, None)
-
-
-def main_delegates(config: Mapping[str, Any]) -> bool:
-    """Whether main's direct code edits are refused now: the setting is on and forks can run."""
-    parallel = config.get("work_parallel") if isinstance(config.get("work_parallel"), dict) else {}
-    return settings(config)["main_delegates"] and parallel.get("enabled") is True and parallel.get("paused") is not True
 
 
 def setting_value(config: Mapping[str, Any], key: str) -> Any:
