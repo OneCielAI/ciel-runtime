@@ -78,3 +78,14 @@ Changed from Betty's patch:
   asked for the review again; 05c6477 ok true without the marker (the normal
   flow does not hit the defect; the harness reproduces it). No scratch path in
   the live `~/.claude.json`.
+
+# Release
+
+- `3bbe3c2` (with the decided-review change) pushed to theta; publish run
+  48757719044 succeeded (every test job and publish).
+- `0.2.51-theta.20261211-100720.3bbe3c2` installed hash-verified to local
+  home, npm global, Celly, Prody and Betty: 670 files checked, 17 changed
+  each, smoke 22/22 each (`total_limit_setting`, `review_decided_cache`
+  included), no restart (`../fork-total-limit/evidence/release/`). Betty's own patched
+  `register.js` was replaced by this release, which carries the same fix.
+- Running sessions load it on their next restart.

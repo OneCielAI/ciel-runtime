@@ -71,3 +71,14 @@ then "가능하면 높은 우선순위가 큐에서 먼저 실행이되어야함
     `web-02-settings-row.png` (the setting row), `web-03-priority-lanes.png`
     ("P1–P5 3/3 slots · P0 unlimited").
   - The live `~/.claude.json` holds no scratch path of these runs.
+
+# Release
+
+- `3bbe3c2` (with the decided-review change) pushed to theta; publish run
+  48757719044 succeeded (every test job and publish).
+- `0.2.51-theta.20261211-100720.3bbe3c2` installed hash-verified to local
+  home, npm global, Celly, Prody and Betty: 670 files checked, 17 changed
+  each, smoke 22/22 each (`total_limit_setting`, `review_decided_cache`
+  included), no restart (`evidence/release/`). Betty's own patched
+  `register.js` was replaced by this release, which carries the same fix.
+- Running sessions load it on their next restart.

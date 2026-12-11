@@ -1,0 +1,31 @@
+[
+  {
+    "target": "C:\\ProgramData\\aap-win\\sandboxes\\u42\\home\\betty-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "3bbe3c274bb1db35597943cab97c14a31a45f2fa",
+    "version": "0.2.51-theta.20261211-100720.3bbe3c2",
+    "integrity_verified": true,
+    "backup": "C:\\ProgramData\\aap-win\\sandboxes\\u42\\home\\betty-ai\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-3bbe3c2-ece83dce93e647dbb7c6f7002cf57a23",
+    "checked": 670,
+    "changed": 17,
+    "changed_files": [
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/register.js",
+      "ciel_runtime_support/recent_menu_text.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_ctl.py",
+      "ciel_runtime_support/work_http_runtime.py",
+      "ciel_runtime_support/work_live_settings.py",
+      "ciel_runtime_support/work_mcp_tools.py",
+      "ciel_runtime_support/work_parallel.py",
+      "ciel_runtime_support/work_parallel_diagnosis.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_parallel_projection.py",
+      "ciel_runtime_support/work_parallel_total.py",
+      "ciel_runtime_support/work_settings_menu.py",
+      "ciel_runtime_support/work_wait_schedule.py",
+      "ciel_runtime_support/work_web_ui.py",
+      "docs/CLI-Reference.md",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]
