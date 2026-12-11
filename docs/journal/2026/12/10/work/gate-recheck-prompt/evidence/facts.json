@@ -1,0 +1,18 @@
+{
+ "instances": [
+  "51329-07705ae1c275"
+ ],
+ "rest_before": {
+  "using_default": true,
+  "starts": "게이트 체커가 실행·해제할 것을 찾지 못했다고 보고했으면, 그 결론을 그"
+ },
+ "rest_after_apply": {
+  "using_default": false,
+  "value": "E2E EDITED: 체커가 없다고 하면 메인이 두 번 확인"
+ },
+ "rest_after_reset": {
+  "using_default": true,
+  "equals_default": true
+ },
+ "ok": true
+}

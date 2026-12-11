@@ -781,7 +781,10 @@ def run(name, args, config, state_dir, identity, store):
             if page['cancelled'] or not page['finished']:
                 raise WorkPlanError('gate report is cancelled or incomplete; reread gate status and finish every manifest item before resolving')
             # "Ciel side asks main" is the notice lead the host's idle wake names.
+            # gate_idle_recheck (user 2026-12-10): when the checker found
+            # nothing, main checks once more itself before compacting.
             report_notice = ('Ciel side asks main — gate checker report\n' + effective(state_dir, 'gate_idle_report') + '\n'
+                             + effective(state_dir, 'gate_idle_recheck') + '\n'
                              + json.dumps({'round_id': route['round_id'], 'total': page['total']})
                              + '\n' + reply.strip()[:2000])
             result = {'action': 'answer', 'kind': 'info', 'ask_main': True,

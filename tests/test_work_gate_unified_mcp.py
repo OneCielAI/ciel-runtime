@@ -78,6 +78,57 @@ class GateCheckerMcpTests(unittest.TestCase):
             # User 2026-12-09: nothing released, no fork ran: the next round runs.
             self.assertEqual('ready', self.poll()['state'])
 
+    def finished_round(self):
+        """One gate round investigated to the end, claimed as the side actor."""
+        self.seed()
+        with patch('time.time', return_value=1000):
+            self.poll()
+        with patch('time.time', return_value=1600):
+            self.poll()
+            status = self.call(operation='status')
+            self.call(operation='instructions', epoch=status['instruction_epoch'],
+                      text='Read the fixture CI run.', expected_version=status['version'])
+            ready = self.poll()
+            item = self.call(operation='page', round_id=ready['round_id'])['items'][0]
+            self.call(operation='report', round_id=ready['round_id'],
+                      entries=[{'item_id': item['id'], 'finding': '미조회', 'evidence': 'lookup not attempted'}])
+            self.call(operation='finish', round_id=ready['round_id'])
+        claimed = json.loads(self.dispatch('work_side_claim', {'owner': 'actor'})['text'])['claim']
+        self.assertEqual(ready['receipt_id'], claimed['receipt_id'])
+        return claimed
+
+    def resolve(self, claimed):
+        host = {**HOST, 'receipt_id': claimed['receipt_id'], 'generation': claimed['generation']}
+        response = self.dispatch('work_side_resolve', {'decision': {
+            'action': 'answer', 'kind': 'info', 'ask_main': True, 'summary': 'nothing found',
+            'reply': 'round finished: nothing to act on'}}, host=host)
+        self.assertFalse(response['error'], response)
+        return json.loads(response['text'])['result']['reply']
+
+    def test_the_report_asks_main_to_recheck_when_the_checker_found_nothing(self):
+        # User 2026-12-10 (Betty): the checker often ends with "nothing" because
+        # its investigation fell short; main checks once more before compacting.
+        from ciel_runtime_support.work_workflow_prompts import DEFAULTS
+        notice = self.resolve(self.finished_round())
+        self.assertIn(DEFAULTS['gate_idle_report'], notice)
+        self.assertIn(DEFAULTS['gate_idle_recheck'], notice)
+        self.assertLess(notice.index(DEFAULTS['gate_idle_report']), notice.index(DEFAULTS['gate_idle_recheck']))
+        for phrase in ('메인이 직접 한 번 더 확인', '최신 원본', '다시 확인해도 할 일이 없을 때만', 'compact'):
+            self.assertIn(phrase, DEFAULTS['gate_idle_recheck'])
+
+    def test_an_edited_recheck_prompt_applies_to_the_next_report_without_a_restart(self):
+        from ciel_runtime_support.work_http_controller import WorkHttpController, WorkHttpServices
+        from ciel_runtime_support.work_workflow_prompts import DEFAULTS, fingerprint
+        controller = WorkHttpController(WorkHttpServices(self.root, lambda: self.config, lambda: IDENTITY,
+                                                         lambda _identity: {}, lambda *a, **k: None, 'test'))
+        listing = controller._operator_effect(IDENTITY, 'workflow_prompt_set', {
+            'name': 'gate_idle_recheck', 'value': 'EDITED RECHECK RULE',
+            'expected_fingerprint': fingerprint(DEFAULTS['gate_idle_recheck'])})
+        self.assertFalse(listing.get('using_default'), listing)
+        notice = self.resolve(self.finished_round())
+        self.assertIn('EDITED RECHECK RULE', notice)
+        self.assertNotIn(DEFAULTS['gate_idle_recheck'], notice)
+
     def test_a_restarted_host_continues_the_cycle_without_asking_main(self):
         # Ganti 2026-12-09: after a restart the host's epochs count from zero.
         self.seed()

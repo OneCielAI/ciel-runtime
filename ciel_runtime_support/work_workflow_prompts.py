@@ -168,6 +168,17 @@ DEFAULTS: dict[str, str] = {
         '새 입력·실행 가능한 작업·활성 또는 시작/재개 대기 포크가 없는지 다시 확인한 뒤 '
         'mcp__ciel-runtime-router__compact_session(reason="Work idle after blocker inventory")을 한 번 요청하십시오. '
         'queued 응답은 compact 완료 증거가 아닙니다. 체커 스스로 메인 대신 compact하지 마십시오.'),
+    # User 2026-12-10 (Betty): the checker often reports nothing because its
+    # investigation fell short. When a round found nothing to act on, main
+    # checks once more itself before treating the board as idle. Appended to
+    # the report notice after gate_idle_report; editable like every prompt.
+    'gate_idle_recheck': (
+        '게이트 체커가 실행·해제할 것을 찾지 못했다고 보고했으면, 그 결론을 그대로 받아들이지 말고 '
+        '메인이 직접 한 번 더 확인하십시오. 체커는 조사를 충분히 하지 못하고 "없음"으로 끝내는 경우가 '
+        '많습니다. report-page의 항목 중 "미조회", "확인 불가", "접근 실패", 근거가 빈약한 결과부터 '
+        '메인이 가진 도구와 맥락으로 각 항목의 최신 원본을 다시 조회하십시오. 충족된 대기는 정해진 '
+        '절차로 해제하고 실행 가능한 일은 진행하십시오. 다시 확인해도 할 일이 없을 때만 대기·차단 '
+        '현황을 보고하고 compact를 요청하십시오. 이 재확인은 실행 승인을 새로 주지 않습니다.'),
     # work_node_update reply when a title or note edit returned an executing
     # goal to planning (Andy_Main 2026-11-27, n2976: no fork, no word of why).
     "scope_planning": (
