@@ -1,0 +1,19 @@
+[
+  {
+    "target": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "00403d78fc5408b241e518976283539dd17a86ad",
+    "version": "0.2.51-theta.20261211-065414.00403d7",
+    "integrity_verified": true,
+    "backup": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-00403d7-e6109817933d437a993d3a74c6a5eaa2",
+    "checked": 669,
+    "changed": 5,
+    "changed_files": [
+      "ciel_runtime_support/claude_mods/ciel-work-gate/hooks/register.js",
+      "ciel_runtime_support/claude_mods/ciel-work-gate/tests/binding.test.ts",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_gate_cycle.py",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]

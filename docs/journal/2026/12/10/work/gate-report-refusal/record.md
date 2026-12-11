@@ -62,4 +62,31 @@ call replayed offline against the manifest the actor had paged
 
 # QA
 
-See [log](log.md) and `evidence/`.
+- Field replay: `evidence/field/` (probe run read-only on the .12 host; host
+  accounts passed as arguments). 143 refusals classified; summary in
+  `classified.txt`.
+- Unit: `tests/test_work_gate_cycle.py` (refusal names each bad item and stores
+  nothing; string/empty/None entries named; incomplete finish lists missing
+  items; repeated finish answers `already_finished`; cancelled round says why;
+  long lists bounded). The four new cases fail on 07237f8 and pass on the fix.
+- Mod: `claude plugin test` ciel-work-gate 7/7 (2 new cases fail on the
+  07237f8 register.js), ciel-work 131/131.
+- Windows: gate and mod files 370 OK (one real-backend case failed once in a
+  capped run, passed alone twice and in the full rerun).
+- Linux container: unit 5937, router 1757, channel 649, runtime 460, all OK.
+- Real launcher E2E (`evidence/e2e/gate-refusal-cli-e2e.py`, isolated config,
+  stub upstream): the actor's wrong calls read back the reason on the fix
+  (`fix/`, ok true) and "was refused or failed" on 07237f8 (`base/`).
+  `compare.png` shows both. Run 1 found that the engine turns JSON-string
+  entries into an array before any hook, so that case is recorded, not
+  asserted. Run 3 (`fix/`) left both live `~/.claude` files unchanged.
+
+# Release
+
+- `00403d7` pushed to theta; publish run 48729656434 succeeded (every test
+  job and publish).
+- `0.2.51-theta.20261211-065414.00403d7` installed hash-verified to local
+  home, npm global, Celly, Prody and Betty: 669 files checked, 5 changed each,
+  smoke 20/20 each (`gate_refusal_reasons` included), no restart
+  (`evidence/release/`).
+- Running sessions load the change on their next restart.

@@ -1,0 +1,53 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "commit": "00403d78fc5408b241e518976283539dd17a86ad",
+    "version": "0.2.51-theta.20261211-065414.00403d7",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\.local\\share\\runtime-before-00403d7-b157b5fa1d9d4e8497f6ee0eff372a5f",
+    "checked": 669,
+    "changed": 5,
+    "changed_files": [
+      "ciel_runtime_support/claude_mods/ciel-work-gate/hooks/register.js",
+      "ciel_runtime_support/claude_mods/ciel-work-gate/tests/binding.test.ts",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_gate_cycle.py",
+      "package.json"
+    ],
+    "restarted": false
+  },
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "00403d78fc5408b241e518976283539dd17a86ad",
+    "version": "0.2.51-theta.20261211-065414.00403d7",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\runtime-before-00403d7-84a4dce918464db2864654427b4863ca",
+    "checked": 669,
+    "changed": 5,
+    "changed_files": [
+      "ciel_runtime_support/claude_mods/ciel-work-gate/hooks/register.js",
+      "ciel_runtime_support/claude_mods/ciel-work-gate/tests/binding.test.ts",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_gate_cycle.py",
+      "package.json"
+    ],
+    "restarted": false
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "00403d78fc5408b241e518976283539dd17a86ad",
+    "version": "0.2.51-theta.20261211-065414.00403d7",
+    "integrity_verified": true,
+    "backup": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-00403d7-56dfea6189f646f8bf6a79076bd6c8d6",
+    "checked": 669,
+    "changed": 5,
+    "changed_files": [
+      "ciel_runtime_support/claude_mods/ciel-work-gate/hooks/register.js",
+      "ciel_runtime_support/claude_mods/ciel-work-gate/tests/binding.test.ts",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_gate_cycle.py",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]
