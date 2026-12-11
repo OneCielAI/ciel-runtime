@@ -1,0 +1,83 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "commit": "9c04b95886ce74450ba5b7fcc868870a97d07126",
+    "version": "0.2.51-theta.20261211-162435.9c04b95",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\.local\\share\\runtime-before-9c04b95-061c27e9269047ee91ab19c84e970f4e",
+    "checked": 670,
+    "changed": 15,
+    "changed_files": [
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/register.js",
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/texts.generated.js",
+      "ciel_runtime_support/claude_mods/ciel-work/tests/work.test.ts",
+      "ciel_runtime_support/claude_mods/ciel-work-gate/hooks/texts.generated.js",
+      "ciel_runtime_support/recent_menu_text.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_live_settings.py",
+      "ciel_runtime_support/work_mcp_tools.py",
+      "ciel_runtime_support/work_parallel.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_settings_menu.py",
+      "ciel_runtime_support/work_texts.py",
+      "ciel_runtime_support/work_workflow.py",
+      "docs/CLI-Reference.md",
+      "package.json"
+    ],
+    "restarted": false
+  },
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "9c04b95886ce74450ba5b7fcc868870a97d07126",
+    "version": "0.2.51-theta.20261211-162435.9c04b95",
+    "integrity_verified": true,
+    "backup": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\runtime-before-9c04b95-f6c1367e79a24662b2ea8c9914b9ce28",
+    "checked": 670,
+    "changed": 15,
+    "changed_files": [
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/register.js",
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/texts.generated.js",
+      "ciel_runtime_support/claude_mods/ciel-work/tests/work.test.ts",
+      "ciel_runtime_support/claude_mods/ciel-work-gate/hooks/texts.generated.js",
+      "ciel_runtime_support/recent_menu_text.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_live_settings.py",
+      "ciel_runtime_support/work_mcp_tools.py",
+      "ciel_runtime_support/work_parallel.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_settings_menu.py",
+      "ciel_runtime_support/work_texts.py",
+      "ciel_runtime_support/work_workflow.py",
+      "docs/CLI-Reference.md",
+      "package.json"
+    ],
+    "restarted": false
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "9c04b95886ce74450ba5b7fcc868870a97d07126",
+    "version": "0.2.51-theta.20261211-162435.9c04b95",
+    "integrity_verified": true,
+    "backup": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-9c04b95-c37f55a6cccf4790a461354b724a3834",
+    "checked": 670,
+    "changed": 15,
+    "changed_files": [
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/register.js",
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/texts.generated.js",
+      "ciel_runtime_support/claude_mods/ciel-work/tests/work.test.ts",
+      "ciel_runtime_support/claude_mods/ciel-work-gate/hooks/texts.generated.js",
+      "ciel_runtime_support/recent_menu_text.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_live_settings.py",
+      "ciel_runtime_support/work_mcp_tools.py",
+      "ciel_runtime_support/work_parallel.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_settings_menu.py",
+      "ciel_runtime_support/work_texts.py",
+      "ciel_runtime_support/work_workflow.py",
+      "docs/CLI-Reference.md",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]

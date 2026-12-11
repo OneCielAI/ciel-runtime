@@ -1,0 +1,29 @@
+[
+  {
+    "target": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "9c04b95886ce74450ba5b7fcc868870a97d07126",
+    "version": "0.2.51-theta.20261211-162435.9c04b95",
+    "integrity_verified": true,
+    "backup": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-9c04b95-b232521de099470da592b181175bc01d",
+    "checked": 670,
+    "changed": 15,
+    "changed_files": [
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/register.js",
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/texts.generated.js",
+      "ciel_runtime_support/claude_mods/ciel-work/tests/work.test.ts",
+      "ciel_runtime_support/claude_mods/ciel-work-gate/hooks/texts.generated.js",
+      "ciel_runtime_support/recent_menu_text.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_live_settings.py",
+      "ciel_runtime_support/work_mcp_tools.py",
+      "ciel_runtime_support/work_parallel.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_settings_menu.py",
+      "ciel_runtime_support/work_texts.py",
+      "ciel_runtime_support/work_workflow.py",
+      "docs/CLI-Reference.md",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]
