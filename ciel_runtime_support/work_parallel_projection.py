@@ -228,7 +228,7 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
             _launch_handoff_drift, _legacy_reviews, _observe_supersessions, _owner_classes,
             _p0_native_binding_matches, _parked_wait_marks, _resume_approval_error,
             _root_for, _supersede_digest, _superseding_lease, parked_wait_cleared,
-            priority_diagnosis):
+            priority_diagnosis, _parked_chain_wait=lambda board, item_id: None):
     from .work_parallel import MAX_LEASES
     d = store.read()
     all_mine = {k: v for k, v in d["leases"].items() if v["scope"] == identity}
@@ -301,6 +301,14 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
                         p0_authorized=row.get("effective_priority") == "P0")
                 except Exception:
                     row["wait_clear_now"] = False
+                # What the parked worker waits for (the first recorded wait or
+                # block on its chain), so the pane names it (Ganti 2026-12-11).
+                try:
+                    wait = _parked_chain_wait(board, source["item_id"])
+                except Exception:
+                    wait = None
+                if wait is not None:
+                    row["parked_wait"] = {"node": wait["node"], "waiting_on": _clip(wait["waiting_on"], 200)}
         if ident in hidden:
             row.pop("dispatch_name", None)
             row.pop("agent_name", None)

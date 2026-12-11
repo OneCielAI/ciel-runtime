@@ -1530,6 +1530,21 @@ class WorkModWriteGateTests(unittest.TestCase):
             self.assertIn(60000, result['delays'], result)
             self.assertIn(300000, result['delays'], result)
 
+    def test_a_parked_fork_that_ends_or_leaves_the_list_is_reported_to_main_once(self):
+        for mode in ('absent', 'completed'):
+            result = self.run_scenario('parked-fork-ended-notice', mode)
+            self.assertEqual(1, result['count'], result)
+            notice = result['notices'][0]
+            self.assertIn('n283', notice)
+            self.assertIn('main decides the diagnostic target', notice)
+            self.assertIn('목록 부재만으로 영구 종료를 단정하지 말고', notice)
+            self.assertIn('fork_diagnose', notice)
+        self.assertEqual(0, self.run_scenario('parked-fork-ended-notice', 'running')['count'])
+
+    def test_a_rework_that_already_ran_shows_its_wait(self):
+        view = self.run_scenario('rework-review-label-parked')['view']
+        self.assertIn('Rework ran; waiting: Main decides alternative TEST target', view)
+
     def test_work_parallel_run_spawn_denial_releases_and_keeps_item(self):
         result = self.lifecycle(self.run_scenario("parallel-direct-spawn-denied-releases"))
         self.assertEqual(result["run"]["dispatch"], "spawn_denied")

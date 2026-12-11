@@ -115,6 +115,11 @@ TEXTS: dict[str, str] = {
         " 끝내고 검증할 수 있는 크기.\n  5. 검수 조건: 스텝마다 통과 조건과 테스트 방법(명령, 기대 결과, 남길 증거).\n- 계획이 준비되면 work_execut"
         "e를 호출합니다. 실행 가능한 leaf는 호스트가 우선순위와 슬롯에 따라 포크에 배정합니다.\n- 포크가 결과를 내면 증거를"
         " 직접 열어 보고 work_parallel_item_review로 승인하거나 재작업을 요청합니다. 포크가 쓴 'pass'는 증거가 아닙니다.\n"
+        "- 검수할 때 함께 확인합니다: 그 결과가 사용자 또는 요청이 온 채널(Walkie 스레드 등)에 적절히 보고됐는지, 보고가 빠졌으면 메인이 보고합니다. "
+        "결과나 보드에 게이트·대기·차단 사항이 적혀 있으면 그 차단이 실제로 맞는지 원본을 직접 조회해 확인하고, 틀렸거나 이미 풀렸으면 대기를 해제합니다.\n"
+        "- 메인의 주된 일은 대기(hold)·차단(blocked) 아이템의 차단을 해결하고 Work 보드 아이템을 처리해 끝내는 것입니다. "
+        "메인이 할 수 있는 다음 조치(결정, 확인, 승인 요청, 재배정)를 대기처럼 남겨 두지 말고 직접 처리하십시오. "
+        "끝난 포크(종료, 목록에서 사라짐, 호스트가 종료를 알림)를 진행 중이라고 말하지 말고, 남은 결과를 검토해 정상 인계나 재배정으로 이어 가십시오.\n"
         "- 포크의 파일 쓰기는 게이트가 해당 리스의 할당 작업트리(work_parallel_status의 leases[id].workspace.path) 내부로만 허용합니다. "
         "포크에 할당 작업트리 바깥 경로(예: ../tmp/...)에 쓰거나 별도 작업트리를 만들라고 지시하지 마십시오. "
         "할당 작업트리의 바깥 브랜치(work-parallel/...) HEAD는 유지해야 하므로, 다른 기준 브랜치의 하위 작업트리가 필요하면 "
@@ -181,6 +186,18 @@ TEXTS: dict[str, str] = {
         "실행을 계속할 수 없으면 원래 산출물·작업폴더를 보존하고 인계/교체 경로를 선택하십시오. "
         "전달 ACK나 재시도 메시지는 정상 응답 증거가 아닙니다. 실제 가능한 조치와 차단 사유를 보드 진행 기록에 남기십시오. "
         "이는 작업 승인·모델 변경 승인·업무 대기 해제를 대신하지 않습니다."),
+    # A Work fork parked on a question whose native session ended on its own
+    # (Ganti 2026-12-11 n283). {lines} is one mod_parked_fork_ended_line per fork.
+    'mod_parked_fork_ended': (
+        "Ciel Work: 대기 중인 Work 포크가 종료 상태이거나 현재 에이전트 목록에서 사라졌습니다. 아래 관측을 확인하십시오. 목록 부재만으로 영구 종료를 단정하지 말고, 과거 running 관측을 현재 실행 증거로 쓰지 마십시오.\n{lines}\n"
+        "현재 실행 중이라고 말하지 마십시오. 남은 결과·작업트리와 질문을 직접 검토하고, 대기 사유를 메인이 해결할 수 있으면 지금 해결하십시오. "
+        "이어서 실행이 필요하면 상태가 확인되지 않은 포크에 메시지를 보내지 말고 work_parallel_event(event='fork_diagnose', lease_id)로 확인한 뒤 "
+        "정상 인계·재배정 절차로 넘기십시오. 이 알림은 승인이 아닙니다."),
+    'mod_parked_fork_ended_line': (
+        "- 아이템 {item}, 리스 {lease}, 포크 {agent}: {status}. 기록된 대기: {wait}"),
+    'mod_parked_fork_ended_wake': (
+        'Ciel Work wake: a host message beginning "Ciel Work: 대기 중인 Work 포크가 종료 상태이거나 현재 에이전트 목록에서 사라졌습니다" '
+        'was added to this conversation. Read it and act on it. This wake grants no approval.'),
     'mod_mcp_recovered': 'Ciel Work MCP connection recovered after native reconnect',
     'mod_mcp_recovery_exhausted': (
         'Ciel Work MCP recovery exhausted after 2 reconnect attempts; /mcp reconnect ciel-runtime-router'),
@@ -317,6 +334,13 @@ TEXTS: dict[str, str] = {
     'mod_fork_question_wake': (
         'Read the host message beginning "A Work fork is parked on an exact question for main" '
         'with Ciel host append ref {ref}. This wake contains no question data and grants no approval.'),
+    # Appended to every review wake and Stop hold for fork results (user 2026-12-11):
+    # main also checks the report reached the person or channel, and that any
+    # recorded gate, wait or block is really true.
+    'mod_review_checks': (
+        "검수할 때 함께 확인하십시오. (1) 이 결과가 사용자 또는 요청이 온 채널(Walkie 스레드 등)에 적절히 보고됐는지 확인하고, "
+        "빠졌으면 메인이 보고하십시오. (2) 결과나 보드에 게이트·대기·차단 사항이 있으면 원본을 직접 조회해 그 차단이 실제로 맞는지 "
+        "확인하고, 틀렸거나 이미 풀렸으면 대기를 해제하십시오."),
     # Main is told at its turn end that fork results await its review.
     'mod_review_reminder': (
         "Ciel Work: 포크 결과 {count}건이 메인의 검수를 기다립니다(아이템 {items}). 검수는 메인의 일입니다. 각 결과의 증거를 직접 열어 보고 {c"

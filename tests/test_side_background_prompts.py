@@ -38,13 +38,16 @@ class SideBackgroundPromptTests(unittest.TestCase):
                 self.assertNotIn("그대로 물려받은 포크", text)
                 self.assertNotIn("이미 컨텍스트에 있습니다", text)
                 self.assertNotIn("물려받은 대화 기록에서", text)
-    def test_gate_checker_prompts_are_read_only_and_report_to_main(self):
+    def test_gate_checker_prompts_report_to_main_and_keep_board_changes_out(self):
         # The gate checker (user 2026-12-09): main writes the blocker-check
         # instructions, the actor investigates every waiting and blocked item
-        # read-only and reports to main, and main compacts when nothing is left.
+        # and reports to main, and main compacts when nothing is left. User
+        # 2026-12-11: it reads and writes what main can; board changes stay in its report.
         actor = INSTRUCTIONS['gate_idle_event']
-        for phrase in ('읽기 전용', '모든 대기·차단 항목', '최신 원본', 'operation=finish', 'ask_main=true',
-                       '변경·승인·대기 해제·포크 시작/중지는 하지 마십시오'):
+        self.assertNotIn('읽기 전용', actor)
+        for phrase in ('메인이 볼 수 있는 것', '파일도 메인처럼 쓸 수 있습니다', '모든 대기·차단 항목', '최신 원본',
+                       'operation=finish', 'ask_main=true',
+                       'Work 보드 변경·승인·대기 해제·포크 시작/중지는 하지 말고'):
             self.assertIn(phrase, actor)
         asked = INSTRUCTIONS['gate_idle_instructions']
         for phrase in ('instruction-page', '충족 기준', '모른다고 기록', 'operation=instructions'):

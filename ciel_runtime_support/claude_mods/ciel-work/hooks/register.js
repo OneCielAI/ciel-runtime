@@ -1285,7 +1285,7 @@ function graphicProps(identity, view, state) {
         item: r.item_id, goal: r.goal_id || '', title: r.item_title, priority: r.effective_priority || r.priority, agent: r.agent_name || r.agent_id,
         status: r.native?.status, seen: r.native?.last_seen_at })),
       reviews: parallelPresentedReviews(parallelReviews(observatoryParallel)).slice(0, 8).map(r => ({ item:r.item_id, title:r.item_title || r.title || '',
-        status:parallelReviewLabel(r) })),
+        status:parallelReviewLabel(r, observatoryParallel) })),
       failure: parallelPaneFailure(observatoryParallel),
       dispatch: paneDispatch(observatoryParallel),
       side: sideActors(identity).length } }
@@ -2298,7 +2298,18 @@ function parallelReviewPending(row) {
   return parallelReviewState(row) === 'pending' && (row?.decision === null || row?.decision === undefined)
     && !parallelSuperseded(row)
 }
-function parallelReviewLabel(row) {
+// A rework whose replacement fork already ran and is parked on a recorded wait
+// is not a launch waiting for the queue (Ganti 2026-12-11 n258: "Rework" read as
+// "never queued" while the fork waited for main's decision).
+function parkedRework(row, host) {
+  const id = row?.replacement_lease_id
+  const lease = typeof id === 'string' && id ? host?.leases?.[id] : null
+  return lease && lease.state === 'waiting_input' && lease.slot !== true ? lease : null
+}
+function parallelReviewLabel(row, host = observatoryParallel) {
+  const parked = parallelReviewState(row) === 'rework_ready' ? parkedRework(row, host) : null
+  if (parked) return 'Rework ran; waiting' + (parked.parked_wait?.waiting_on
+    ? ': ' + clipped(parked.parked_wait.waiting_on, 120) : ' for main\'s answer')
   const state = parallelReviewState(row)
   if (state === 'pending') return 'Awaiting main review'
   // A decided saga whose stage failed names why, instead of "Finalizing" forever.
@@ -2525,7 +2536,7 @@ function parallelReviewText(review) {
     + ' ' + changedBeforeBindReview(changedBeforeBind(review?.changed_before_bind))
     + ' Inspect the bounded receipt and the artifact in its recorded workspace. Decide explicitly with ' + T('mod_review_call') + ': '
     + 'decision="approve" only after coverage and verification pass, otherwise decision="rework" with the required change as evidence. '
-    + 'No reviewer fork is started. This grants no new scope or approval.'
+    + T('mod_review_checks') + ' No reviewer fork is started. This grants no new scope or approval.'
 }
 // Event-driven: called with a status the host already read (worker report,
 // ledger event, main decision, turn end, session start, Stop, or a native
@@ -2541,7 +2552,7 @@ async function projectParallelReviews($, state, wakeMode = 'event') {
   pendingParallelReviews = rows.map(row => parallelReviewView(row, queue.version))
   noteReviewsSeen(rows.map(parallelReviewId))
   pendingParallelReviewVersion = queue.version
-  observatoryReviews = parallelPresentedReviews(acceptedRows).slice(0, 24).map(row => ({ ...parallelReviewView(row, queue.version), label:parallelReviewLabel(row) }))
+  observatoryReviews = parallelPresentedReviews(acceptedRows).slice(0, 24).map(row => ({ ...parallelReviewView(row, queue.version), label:parallelReviewLabel(row, state) }))
   syncObservatoryParallel(state)
   for (const source of rows) {
     const review = parallelReviewView(source, queue.version)
@@ -2696,7 +2707,7 @@ function remindPendingReviews($) {
   reviewReminder = { key, at: now }
   const items = [...new Set(rows.map(row => row.item_id || String(row.lease_id).slice(0, 8)))]
   void sidePromptSubmit($, 'review-reminder:' + reviewReminder.at, T('mod_review_reminder', { count: rows.length,
-    items: items.slice(0, 12).join(', ') + (items.length > 12 ? ' …' : ''), call: T('mod_review_call') }))
+    items: items.slice(0, 12).join(', ') + (items.length > 12 ? ' …' : ''), call: T('mod_review_call') }) + ' ' + T('mod_review_checks'))
 }
 function parallelReviewGate(identity, fresh) {
   // A review whose prompt was issued and has not resolved (this module's, or
@@ -2716,6 +2727,7 @@ function parallelReviewGate(identity, fresh) {
   // for every undecided row until work_parallel_item_review commits.
   return { block: 'Work results are awaiting explicit main review' + (fresh ? '' : ' (last known review queue)') + '. '
     + 'Inspect each bounded receipt, then call ' + T('mod_review_call') + ' with decision "approve" or "rework" (rework evidence names the required change). '
+    + T('mod_review_checks') + ' '
     + 'No reviewer fork is started and no other approval is granted. Review data: '
     + clipped(JSON.stringify(rows), 8000) }
 }
@@ -2911,7 +2923,7 @@ function parallelStatusText(state, scope) {
   if (reviews.length) {
     lines.push('MAIN REVIEW (' + reviews.length + ') · no reviewer fork; main decides with work_parallel_item_review')
     for (const r of reviews) {
-      lines.push('  ' + parallelReviewLabel(r) + ' · ' + parallelItemLabel(r) + ' · ' + clipped(r.priority || '', 8)
+      lines.push('  ' + parallelReviewLabel(r, state) + ' · ' + parallelItemLabel(r) + ' · ' + clipped(r.priority || '', 8)
         + ' · lease ' + clipped(parallelReviewId(r), 40)
         + (r.completion_receipt ? ' · receipt ' + clipped(r.completion_receipt, 16) : '')
         + (r.blocked?.code ? ' · blocked ' + clipped(r.blocked.code, 40) + (r.blocked.message ? ': ' + clipped(r.blocked.message, 160) : '') : ''))
@@ -4504,6 +4516,8 @@ async function parallelObserveNative($, observedAgents = null) {
     // Main can stay idle while a fork ends unreported and is dropped: the
     // periodic observation applies the same graced exit contract.
     try { await parallelSettleEndedForks($, state, agents, identity) } catch { /* Retried at the next observation. */ }
+    // A fork parked on a question that ended on its own is not still working.
+    if (complete) try { await parallelNoticeEndedParked($, state, agents, identity) } catch { /* Retried at the next observation. */ }
     // A listed idle row of a submitted fork published its review (Andy n2505):
     // wake main now, not at its next turn end.
     if (absentObserved || (Array.isArray(result?.reviews_published) && result.reviews_published.length)) {
@@ -4972,6 +4986,38 @@ async function parallelSettleEndedForks($, state, agents, scope) {
     if (!row && !(absentForkSettleable(lease) && absentForkDue(lease))) continue
     await parallelEnsureExitContract($, state, lease, row || null, row ? 'native ' + row.status : 'native agent absent')
   }
+}
+// A fork parked on a question (waiting_input, slot given back) whose native
+// session ended or left the agent list keeps its lease, but nothing works on the
+// item any more. Main is told once per lease and process (Ganti 2026-12-11 n283:
+// main kept saying the ended P0 fork "continues its local investigation").
+// Only a fork this process spawned, after the same absence grace.
+const endedParkedNoticed = new Set()
+// A parked fork is normally idle; only these, or absence, mean its session ended.
+const PARKED_ENDED_STATUSES = new Set(['completed', 'failed', 'killed'])
+async function parallelNoticeEndedParked($, state, agents, scope) {
+  const lines = [], claimed = []
+  for (const lease of Object.values(state?.leases || {})) {
+    if (!lease || lease.state !== 'waiting_input' || lease.slot === true || !lease.host_id) continue
+    if (!ownLeaseProcess(lease) || lease.owner_process === 'gone' || endedParkedNoticed.has(lease.id)) continue
+    if (parallelResuming.has(lease.id) || parkedResumeInFlight.has(lease.id)) continue
+    const row = agents.find(agent => agent?.id === lease.host_id)
+    if (row) parallelAbsentSince.delete(lease.id)
+    if (row && !PARKED_ENDED_STATUSES.has(row.status)) continue
+    if (!row && !absentForkDue(lease)) continue
+    endedParkedNoticed.add(lease.id)
+    claimed.push(lease.id)
+    if (endedParkedNoticed.size > 400) endedParkedNoticed.delete(endedParkedNoticed.values().next().value)
+    lines.push(T('mod_parked_fork_ended_line', { item:String(lease.item_id || ''), lease:String(lease.id),
+      agent:String(lease.agent_name || lease.host_id), status:row ? String(row.status) : 'absent from the agent list',
+      wait:lease.parked_wait?.waiting_on ? clipped(lease.parked_wait.waiting_on, 200) : '(none recorded)' }))
+  }
+  if (!lines.length) return 0
+  const text = T('mod_parked_fork_ended', { lines:lines.join('\n') })
+  const delivered = await hostNoticeToMain($, text, 'parked-ended:' + Math.floor(Date.now() / 60000),
+    working ? '' : T('mod_parked_fork_ended_wake'))
+  if (!delivered) for (const id of claimed) endedParkedNoticed.delete(id)
+  return delivered ? lines.length : 0
 }
 // Bind an already-started rework fork to its lease. A lost bind response is
 // accepted when a reread shows the same host id already bound.

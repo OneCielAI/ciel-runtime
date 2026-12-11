@@ -1125,6 +1125,61 @@ const scenarios = {
     const view = await shown()
     return { observations, appended, logs: state.logs, debugLogs: state.debugLogs || [], view }
   },
+  async 'parked-fork-ended-notice'() {
+    const mode = process.argv[3] || 'absent'
+    const leases = {
+      L1: { id:'L1', item_id:'n283', priority:'P1', role:'worker', state:'waiting_input', slot:false,
+        host_id:'fork-p0', agent_name:'work-p0-fixture', owner_process:'own',
+        parked_wait:{ node:'n283', waiting_on:'main decides the diagnostic target' } },
+    }
+    const parallel = { version:20, active_device:0,
+      policy:{ enabled:true, paused:false, priority_limits:{ P1:5, P2:3, P3:1, P4:1, P5:1 }, launches_per_minute:4 }, leases,
+      forks:{ schema:'native-fork-evidence/1', available:true, evidence_version:7, confirmed_count:0,
+        confirmed:[], waiting:[], reservation:[], uncertain:[], validating:[], ended:[] } }
+    const appended = []
+    const { $, state } = host(async (tool, args) => {
+      if (tool === 'work_parallel_status') return text(parallel)
+      if (tool === 'work_parallel_event' && args.event === 'native_observation')
+        return text({ evidence_version:8, changed:[], skipped:[] })
+      return text(snapshot())
+    })
+    $.session.append = async row => { appended.push(row); return { uuid:'append-fixture' } }
+    state.agents = mode === 'running'
+      ? [{ id:'fork-p0', name:'work-p0-fixture', type:'fork', status:'running', spawnedBy:'ciel-work', description:'Work n283' }]
+      : mode === 'completed'
+        ? [{ id:'fork-p0', name:'work-p0-fixture', type:'fork', status:'completed', spawnedBy:'ciel-work', description:'Work n283' }]
+        : []
+    await handlers['session.start']($, { isInteractive:false }, next(undefined))
+    const show = async () => (await handlers['command.run']($, { args:'parallel' })).text || ''
+    await show()
+    later(31000)
+    await show()
+    later(31000)
+    await show()
+    const notices = appended.map(row => row?.message?.content?.[0]?.text || '').filter(text => text.includes('n283'))
+    return { mode, notices, count:notices.length }
+  },
+  async 'rework-review-label-parked'() {
+    const parallel = { version:21, active_device:0,
+      policy:{ enabled:true, paused:false, priority_limits:{ P1:5, P2:3, P3:1, P4:1, P5:1 }, launches_per_minute:4 },
+      leases:{ R1:{ id:'R1', item_id:'n258', priority:'P1', role:'resume', state:'waiting_input', slot:false,
+        host_id:'fork-r', agent_name:'work-rework-R1-a1', owner_process:'own',
+        parked_wait:{ node:'n258', waiting_on:'Main decides alternative TEST target' } } },
+      review:{ version:4, pending:[{ lease_id:'L0', item_id:'n258', priority:'P1', state:'rework_ready', decision:'rework',
+        replacement_lease_id:'R1', replacement_generation:2, item_title:'B1 TEST' }] },
+      forks:{ schema:'native-fork-evidence/1', available:true, evidence_version:7, confirmed_count:0,
+        confirmed:[], waiting:[], reservation:[], uncertain:[], validating:[], ended:[] } }
+    const { $, state } = host(async (tool, args) => {
+      if (tool === 'work_parallel_status') return text(parallel)
+      if (tool === 'work_parallel_event' && args.event === 'native_observation')
+        return text({ evidence_version:8, changed:[], skipped:[] })
+      return text(snapshot())
+    })
+    state.agents = [{ id:'fork-r', name:'work-rework-R1-a1', type:'fork', status:'idle', spawnedBy:'ciel-work', description:'Work n258' }]
+    await handlers['session.start']($, { isInteractive:false }, next(undefined))
+    const view = (await handlers['command.run']($, { args:'parallel' })).text || ''
+    return { view }
+  },
   // Andy n2505 (2026-11-20): the 15 s native observation listed a submitted
   // fork idle while no main turn ended. The router publishes its review from
   // that row; the mod wakes main for it at once instead of at the next turn end.

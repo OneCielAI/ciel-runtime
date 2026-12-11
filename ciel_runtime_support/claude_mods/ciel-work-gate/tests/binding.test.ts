@@ -127,3 +127,45 @@ test('the gate checker is told its operations when it sends another or none', as
   expect(other.deny).toContain('operation "report-page"')
   expect(routed.length).toBe(0)
 })
+
+test('the gate checker reads and writes what main can; only Work board changes stay in its decision', async ($, on) => {
+  // User 2026-12-11: the gate checker sees and writes what main can see.
+  let ran = 0
+  on('session.id', () => ({ value: 'checker-tools' }))
+  on('env.get', () => ({ value: 'isolated-test-token' }))
+  on('agent.list', () => ({ value: [{ id: 'checker-1', type: 'ciel-work:gate-checker-fresh', status: 'running',
+    spawnedBy: 'ciel-work', description: 'Side gate-check 0123456789ab' }] }))
+  let phase = 'executing'
+  on('mcp.call', () => ({ value: { content: [{ type: 'text', text: JSON.stringify({ enabled: true, phase }) }] } }))
+  on('tool.call', () => { ran++; return { result: 'ok' } })
+  for (const call of [
+    { tool: 'Write', file_path: 'C:/tmp/render.py', content: 'x' },
+    { tool: 'Edit', file_path: 'C:/tmp/render.py', old_string: 'a', new_string: 'b' },
+    { tool: 'mcp__walkie__walkie_list_conversations' },
+    { tool: 'mcp__walkie__walkie_call_tool', operation_id: 'messages.create' },
+  ]) {
+    const result = await $.tool.call({ ...call, agentId: 'checker-1', tool_use_id: 'c-' + call.tool })
+    expect(result.deny).toBeUndefined()
+  }
+  const board = await $.tool.call({ tool: 'mcp__ciel-runtime-router__work_node_update', agentId: 'checker-1',
+    tool_use_id: 'b1', node_id: 'n1', status: 'done' })
+  expect(board.deny).toContain('Ciel Work side gate')
+  phase = 'planning'
+  const held = await $.tool.call({ tool: 'Write', file_path: 'C:/tmp/render.py', content: 'y', agentId: 'checker-1', tool_use_id: 'planning-write' })
+  expect(held.deny).toContain('Work mode is planning')
+  expect(ran).toBe(4)
+})
+
+test('an SSE side actor still may not write files or post to Walkie', async ($, on) => {
+  let ran = 0
+  on('session.id', () => ({ value: 'side-tools' }))
+  on('env.get', () => ({ value: 'isolated-test-token' }))
+  on('agent.list', () => ({ value: [{ id: 'side-1', type: 'ciel-work:side-fresh', status: 'running',
+    spawnedBy: 'ciel-work', description: 'Side SSE 0123456789ab' }] }))
+  on('tool.call', () => { ran++; return { result: 'ok' } })
+  const write = await $.tool.call({ tool: 'Write', agentId: 'side-1', tool_use_id: 's1', file_path: 'C:/tmp/x.py', content: 'x' })
+  expect(write.deny).toContain('Ciel Work side gate')
+  const post = await $.tool.call({ tool: 'mcp__walkie__walkie_list_conversations', agentId: 'side-1', tool_use_id: 's2' })
+  expect(post.deny).toContain('Ciel Work side gate')
+  expect(ran).toBe(0)
+})

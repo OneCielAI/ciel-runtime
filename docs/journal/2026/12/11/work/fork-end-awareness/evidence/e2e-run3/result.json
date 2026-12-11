@@ -1,0 +1,56 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\total-limit-e2e-xbw7hvux",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\fix-stream-timeout-and-retry",
+  "router_port": 59431,
+  "upstream_port": 59430,
+  "session_id": "claude:9aa12be4-d506-47b8-ac88-ca4019590682",
+  "workspace_state": "C:\\Users\\djlov\\AppData\\Local\\Temp\\total-limit-e2e-xbw7hvux\\tmp\\cfg",
+  "setting_before": {
+    "key": "work_parallel_total_limit",
+    "label": "Work P1-P5 concurrent forks in total",
+    "value": 1,
+    "kind": "number",
+    "status": "next_dispatch"
+  },
+  "checks": {
+    "question_reported": true,
+    "main_received_ended_notice": true
+  },
+  "ok": true,
+  "events": [
+    {
+      "t": 12.7,
+      "kind": "launched",
+      "session_id": "claude:9aa12be4-d506-47b8-ac88-ca4019590682"
+    },
+    {
+      "t": 17.8,
+      "kind": "seeded"
+    },
+    {
+      "t": 22.4,
+      "kind": "fork_question",
+      "lease_id": "5a6eed045f1d4e528efb8ebc1c0e3cea"
+    },
+    {
+      "t": 22.6,
+      "kind": "fork_question_result",
+      "result": "['text\\n{\"lease_id\": \"5a6eed045f1d4e528efb8ebc1c0e3cea\", \"version\": 4, \"item_id\": \"n2\", \"state\": \"waiting_input\", \"slot_released\": true, \"receipt_digest\": \"6ea9d9e20c61fa70be980466ac65bc74e5e713912de8f485d6a53ddf09ed16df\"}']"
+    },
+    {
+      "t": 22.8,
+      "kind": "reached",
+      "label": "parked question committed"
+    },
+    {
+      "t": 94.3,
+      "kind": "main_received_ended_notice"
+    },
+    {
+      "t": 94.4,
+      "kind": "reached",
+      "label": "main received the ended/absent fork notice"
+    }
+  ],
+  "guard_unchanged": false
+}

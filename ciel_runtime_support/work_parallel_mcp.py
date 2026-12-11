@@ -557,7 +557,8 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
                     _legacy_reviews=_legacy_reviews, _observe_supersessions=_observe_supersessions, _owner_classes=_owner_classes,
                     _p0_native_binding_matches=_p0_native_binding_matches, _parked_wait_marks=_parked_wait_marks, _resume_approval_error=_resume_approval_error,
                     _root_for=_root_for, _supersede_digest=_supersede_digest,
-                    _superseding_lease=_superseding_lease, parked_wait_cleared=parked_wait_cleared, priority_diagnosis=priority_diagnosis)
+                    _superseding_lease=_superseding_lease, parked_wait_cleared=parked_wait_cleared, priority_diagnosis=priority_diagnosis,
+                    _parked_chain_wait=_parked_chain_wait)
 
 
 def _wait_lane_order(store, board, identity, rows):

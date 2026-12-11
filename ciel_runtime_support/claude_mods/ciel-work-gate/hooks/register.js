@@ -125,7 +125,8 @@ async function classify($, agentId) {
   if (!owned) return { kind: 'other' }
   const shape = spawn || { name: typeof row.name === 'string' && row.name ? row.name : null,
     subagentType: row.type, description: typeof row.description === 'string' ? row.description : '', cwd: null }
-  if (sideShape(shape)) return { kind: 'side', mainModel: shape.description.endsWith(' main-model') }
+  if (sideShape(shape)) return { kind: 'side', mainModel: shape.description.endsWith(' main-model'),
+    checker: shape.description.startsWith('Side gate-check ') }
   workForks.add(agentId)
   while (workForks.size > 400) workForks.delete(workForks.values().next().value)
   const recognized = shape.name !== null
@@ -342,6 +343,22 @@ async function judge($, tool, input, agentId, callId) {
     if (SHELLS.has(tool) || SIDE_ROUTER_READS.has(tool) || READ_TOOLS.has(tool) || SIDE_WALKIE_READS.has(tool)
         || (tool === 'mcp__walkie__walkie_call_tool' && SIDE_WALKIE_READ_OPERATIONS.has(input?.operation_id))) return null
     const work = tool.startsWith(WORK_TOOL_PREFIX)
+    // The gate checker sees and writes what main can (user 2026-12-11): every
+    // tool main has, Walkie included, under main's own write gates (ciel-work's
+    // planning hold applies to its file writes as it does to main's). Only Work
+    // board changes stay in its decision JSON, like every side actor's.
+    if (fork.checker && !work && FILE_WRITES.has(tool)) {
+      // ciel-work's hooks never run in its own forks, so the gate applies
+      // main's planning hold to the checker's file writes itself.
+      let board
+      try { board = await routerJson($, 'work_status', { projection: 'phase' }) } catch (error) {
+        return deny('board-unreadable', 'the Work board is unreadable (' + (error?.gateFault ? error.message : 'router read failed')
+          + '); ' + tool + ' is refused.')
+      }
+      if (board?.enabled === true && board.phase === 'planning') return deny('planning', T('mod_planning'))
+      return null
+    }
+    if (fork.checker && !work) return null
     const rule = work ? 'side-work-write' : 'side-read-only'
     note($, 'decision agent=' + shortId(agentId) + ' tool=' + tool + ' verdict=deny rule=' + rule
       + (callId ? ' call=' + shortId(callId) : ''))
