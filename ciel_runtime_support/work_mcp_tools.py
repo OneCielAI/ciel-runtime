@@ -20,7 +20,7 @@ from ciel_runtime_support.work_mode_launch import (WORK_MODE_KEY, WORK_MODE_SWIT
 from ciel_runtime_support.work_plan_store import WorkPlanStore, session_work_plan_store
 from ciel_runtime_support.work_retention import retention_status
 
-from ciel_runtime_support.work_wait_checks import release_hint_schema
+from ciel_runtime_support.work_wait_check_contract import release_hint_schema
 
 _RELEASE_HINT = release_hint_schema()
 
@@ -649,7 +649,8 @@ def dispatch_work_tool(
         if name == "work_side_gate_check":
             from .work_parallel_mcp import host_context
             from .work_gate_check import enabled as gate_enabled, minutes
-            from .work_gate_cycle import GateCycle, queue_round
+            from .work_gate_cycle import GateCycle
+            from .work_gate_report_delivery import queue_round
             import time
             host, _ = host_context(args, config)
             if host.get("agent_id") is not None or not _host_verified(args, config):

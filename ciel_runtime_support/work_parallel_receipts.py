@@ -194,11 +194,10 @@ def _validate_detail(kind, body):
                     raise WorkParallelError(hint_shape)
                 _require_text(hint[field], "question release_hint", field, limit)
             if "check" in hint:
-                from .work_plan_tree import WorkPlanError
-                from .work_wait_checks import normalize_check
+                from .work_wait_check_contract import CheckError, normalize_check
                 try:
                     normalize_check(hint['check'])
-                except WorkPlanError as error:
+                except CheckError as error:
                     raise WorkParallelError(str(error)) from None
     elif kind == "review":
         _require_fields(body, "review", ("receipt_id", "pass", "coverage", "findings", "verification"))

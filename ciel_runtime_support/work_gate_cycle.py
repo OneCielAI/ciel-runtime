@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any
 
 from .channel_message_repository import exclusive_file_lock
-from .work_gate_check import EVENT_PREFIX
 from .work_gate_check_record import GateCheckRecord
 from .work_gate_policy import LIVE_FORK_STATES, due, forks_known, observe, waiting_items
 from .work_plan_tree import WorkPlanError
@@ -477,24 +476,3 @@ class GateCycle:
                 cycle.pop('report_pending', None)
             return {'staged': bool(cycle)}
         return self._change(change)
-
-
-def queue_round(state_dir: Path | str, identity: str, cycle: GateCycle, answer: dict[str, Any]) -> dict[str, Any]:
-    """Admit a started round as one side receipt; a failed admission releases the round."""
-    from .side_intake_service import receive
-    from .work_workflow_prompts import effective
-    packet = {key: answer[key] for key in ('round_id', 'total', 'instruction_epoch', 'trigger')}
-    try:
-        receipt = receive(state_dir, identity, effective(Path(state_dir), 'gate_idle_event') + '\n' + json.dumps(packet),
-                          EVENT_PREFIX + 'round:' + answer['round_id'], admit=False,
-                          route={'source_kind': 'gate_check', 'round_id': answer['round_id']})
-        if not receipt.get('receipt_id'):
-            raise WorkPlanError('gate inbox admission failed; retry after inspecting side status')
-    except Exception:
-        cycle.cancel(round_id=answer['round_id'])
-        raise
-    # A concurrent observation may have cancelled the round before its receipt
-    # existed; that report is staged now that the receipt is there.
-    from .work_gate_report_delivery import stage
-    stage(state_dir, identity, answer['round_id'])
-    return {**answer, 'queued': True, 'receipt_id': receipt['receipt_id']}

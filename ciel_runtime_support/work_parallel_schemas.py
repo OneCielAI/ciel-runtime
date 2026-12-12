@@ -137,7 +137,7 @@ def schemas():
         schema = {"type": "object", "properties": {
             field: copy.deepcopy(TOOL_OVERRIDES.get(name, {}).get(field, FIELDS[field])) for field in TOOL_FIELDS[name]}}
         if name == "work_parallel_report":
-            from .work_wait_checks import release_hint_schema
+            from .work_wait_check_contract import release_hint_schema
             schema["properties"]["detail"]["properties"] = {
                 "waiting_on": {"type": "string", "minLength": 1, "maxLength": 120},
                 "release_hint": release_hint_schema()}

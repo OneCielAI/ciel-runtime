@@ -531,8 +531,11 @@ def normalize_release_hint(value: Any) -> dict[str, Any]:
         if text.strip():
             result[field] = _line(text, limit)
     if 'check' in value:
-        from .work_wait_checks import normalize_check
-        result['check'] = normalize_check(value['check'])
+        from .work_wait_check_contract import CheckError, normalize_check
+        try:
+            result['check'] = normalize_check(value['check'])
+        except CheckError as error:
+            raise WorkPlanError(str(error)) from None
     return result
 
 

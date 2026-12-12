@@ -768,7 +768,8 @@ class WorkHttpController:
             # An operator's gate checker run (user 2026-12-04): regardless of
             # the gate check setting, with the optional prompt.
             import time
-            from .work_gate_cycle import GateCycle, queue_round
+            from .work_gate_cycle import GateCycle
+            from .work_gate_report_delivery import queue_round
             if set(body) - {"session_id", "operation_id", "prompt"}:
                 raise tree.WorkPlanError("unsupported gate check fields")
             if self.services.load_config().get("work_mode", True) is not True:
