@@ -41,7 +41,7 @@ report — [diagnosis](poseidon-dispatch-race.md).
 
 # Open
 
-- Kept gate rounds have no retention bound (an unrequested 20-round cap was
-  removed); whether to bound them is the user's decision.
+- Kept gate rounds have no retention bound. The user decided on 2026-12-11:
+  keep them all, no limit ("제한 없이 그대로 두고 배포해").
 - Provenance fields are claims; they cannot prove a lookup happened.
 - Poseidon's 504/transport errors: upstream cause not established.

@@ -1,0 +1,38 @@
+[
+  {
+    "target": "E:\\aap\\u22\\home\\ganti-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "9de902e7cde555716855d7ca8ba0308840ade219",
+    "version": "0.2.51-theta.20261212-033711.9de902e",
+    "integrity_verified": true,
+    "backup": "E:\\aap\\u22\\home\\ganti-ai\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-9de902e-d1374d65722345e79fc8020f61f3b56b",
+    "checked": 673,
+    "changed": 24,
+    "changed_files": [
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/register.js",
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/side-intake.js",
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/texts.generated.js",
+      "ciel_runtime_support/claude_mods/ciel-work/skills/work-operations/SKILL.md",
+      "ciel_runtime_support/claude_mods/ciel-work/tests/work.test.ts",
+      "ciel_runtime_support/claude_mods/ciel-work-gate/hooks/register.js",
+      "ciel_runtime_support/claude_mods/ciel-work-gate/hooks/texts.generated.js",
+      "ciel_runtime_support/claude_mods/ciel-work-gate/tests/binding.test.ts",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/side_intake_mcp.py",
+      "ciel_runtime_support/work_gate_cycle.py",
+      "ciel_runtime_support/work_gate_report_delivery.py",
+      "ciel_runtime_support/work_http_controller.py",
+      "ciel_runtime_support/work_mcp_tools.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_parallel_projection.py",
+      "ciel_runtime_support/work_parallel_receipts.py",
+      "ciel_runtime_support/work_parallel_schemas.py",
+      "ciel_runtime_support/work_plan_tree.py",
+      "ciel_runtime_support/work_texts.py",
+      "ciel_runtime_support/work_wait_check_contract.py",
+      "ciel_runtime_support/work_wait_checks.py",
+      "ciel_runtime_support/work_workflow_prompts.py",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]
