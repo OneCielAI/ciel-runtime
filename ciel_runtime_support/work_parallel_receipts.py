@@ -184,7 +184,7 @@ def _validate_detail(kind, body):
             hint_shape = ("question release_hint needs condition and lookup "
                           "(1..600 chars each; optional prompt 1..400)")
             if type(hint) is not dict or not {"condition", "lookup"} <= set(hint) <= {
-                    "condition", "lookup", "prompt"}:
+                    "condition", "lookup", "prompt", "check"}:
                 raise WorkParallelError(hint_shape)
             for field, limit in (("condition", 600), ("lookup", 600), ("prompt", 400)):
                 if field not in hint:
@@ -193,6 +193,13 @@ def _validate_detail(kind, body):
                         or hint[field] != " ".join(hint[field].split())):
                     raise WorkParallelError(hint_shape)
                 _require_text(hint[field], "question release_hint", field, limit)
+            if "check" in hint:
+                from .work_plan_tree import WorkPlanError
+                from .work_wait_checks import normalize_check
+                try:
+                    normalize_check(hint['check'])
+                except WorkPlanError as error:
+                    raise WorkParallelError(str(error)) from None
     elif kind == "review":
         _require_fields(body, "review", ("receipt_id", "pass", "coverage", "findings", "verification"))
         require(text(body["receipt_id"], 200) and type(body["pass"]) is bool, "review values")

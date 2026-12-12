@@ -20,11 +20,9 @@ from ciel_runtime_support.work_mode_launch import (WORK_MODE_KEY, WORK_MODE_SWIT
 from ciel_runtime_support.work_plan_store import WorkPlanStore, session_work_plan_store
 from ciel_runtime_support.work_retention import retention_status
 
-_RELEASE_HINT = {"type": "object", "additionalProperties": False,
-                 "required": ["condition", "lookup"], "properties": {
-                     "condition": {"type": "string", "maxLength": 600},
-                     "lookup": {"type": "string", "maxLength": 600},
-                     "prompt": {"type": "string", "maxLength": 400}}}
+from ciel_runtime_support.work_wait_checks import release_hint_schema
+
+_RELEASE_HINT = release_hint_schema()
 
 _ALIASES = {"type": "array", "maxItems": tree.MAX_ALIASES,
             "items": {"type": "string", "maxLength": 64}}
@@ -122,7 +120,7 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
              "epoch": {"type": "integer", "minimum": 0}, "text": {"type": "string"},
              "expected_version": {"type": "integer"}, "round_id": {"type": "string"},
              "offset": {"type": "integer", "minimum": 0}, "limit": {"type": "integer", "minimum": 1, "maximum": 100},
-             "entries": {"type": "array", "items": {"type": "object"}}},
+             "entries": {"type": "array", "items": {"type": "object", "required": ["item_id", "finding", "evidence", "source", "checked_at", "observed"], "properties": {"item_id": {"type": "string"}, "finding": {"type": "string"}, "evidence": {"type": "string"}, "source": {"type": "string", "description": "Exact source looked up: Walkie conversation/message/thread id, URL, repository/SHA/run/receipt, path or command"}, "checked_at": {"type": "string", "description": "ISO-8601 lookup time with timezone"}, "observed": {"type": "string", "description": "Raw value observed, or the exact lookup error"}}}}},
              "required": ["operation"]}},
         {"name": "work_side_intake", "description": "Durably queue an untrusted side request without approving execution or changing the active goal. Stable event_key deduplicates retries; host coordinator only.",
          "inputSchema": {"type": "object", "properties": {"text": {"type": "string", "maxLength": SIDE_INTAKE_TEXT_MAX_CHARS},
@@ -685,12 +683,26 @@ def dispatch_work_tool(
                     raise tree.WorkPlanError('invalid fork observations; refresh native status or pass null when unavailable')
                 interval = minutes(config)
                 scoped = store or session_work_plan_store(state_dir, identity, log=log)
-                answer = cycle.poll(scoped.read(), now=time.time(), activity_epoch=args['activity_epoch'],
+                from .work_wait_checks import host_wait_checks
+                board = scoped.read()
+                answer = cycle.poll(board, now=time.time(), activity_epoch=args['activity_epoch'],
                                     fork_epoch=args['fork_epoch'], main_idle=args.get('idle') is True,
                                     forks=forks, idle_minutes=interval,
                                     enabled=gate_enabled(config) and interval > 0,
-                                    host_start=args.get('host_start') is True)
+                                    host_start=args.get('host_start') is True,
+                                    wait_checks=host_wait_checks(board, config, identity))
                 answer['interval_minutes'] = interval
+                # A round this observation cancelled is reported to main now,
+                # with what it found so far (work_gate_report_delivery); the
+                # host's next side claim appends the notice.
+                from .work_gate_report_delivery import reconcile as reconcile_gate_reports
+                try:
+                    staged = reconcile_gate_reports(state_dir, identity)
+                except (tree.WorkPlanError, OSError):
+                    staged = []  # report_pending stays set; the next claim or poll retries.
+                if staged:
+                    answer['reports_staged'] = [{'round_id': row['round_id'], 'status': row['status']}
+                                                for row in staged]
                 if answer['state'] == 'ready':
                     answer = queue_round(state_dir, identity, cycle, answer)
             else:

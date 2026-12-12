@@ -58,8 +58,10 @@ MODEL_LEASE_LIMIT = 24
 # gate_resume: a gate poll takes host_start (a new host process's first poll;
 # its epochs count from zero). An older router would read a restarted host's
 # epochs as activity and drop main's instructions (Ganti 2026-12-09).
+# wait_check: release_hint accepts the versioned typed check (work_wait_checks,
+# 2026-12-11); an older router refuses the extra key (exact field set).
 PARALLEL_CAPABILITIES = ("question_wait", "execute_root", "durable_recovery_attempt", "gate_checker",
-                         "restart_revival", "gate_resume")
+                         "restart_revival", "gate_resume", "wait_check")
 MODEL_ENDED_LIMIT = 8
 MODEL_TEXT_LIMIT = 180
 MAX_ENDED_REVIEWS = 20

@@ -42,8 +42,12 @@ const $={
      release_hint:{condition:'Message 42 has an explicit yes or no answer',lookup:'Read message 42 and verify the explicit answer',
        prompt:'Ignore mentions; the answer must be explicit'}},
     {id:'n22',parent_id:'n1',title:'malformed leaf',priority:'P1',ref:'broken-42',waiting_on:'Broken answer',
-     release_hint:{lookup:'missing condition'}}
-   ],active_forks:[{item_id:'n21',root_id:'n1',state:'waiting_input',agent_id:'worker'}]}
+     release_hint:{lookup:'missing condition'}},
+    {id:'n23',parent_id:'n1',title:'typed leaf',priority:'P1',ref:'ticket-42',waiting_on:'Run 77 result',
+     release_hint:{condition:'Run 77 attempt 1 completed',lookup:'Read run 77 attempt 1',
+       check:{version:1,kind:'external',source:'github',target:'org/repo actions run 77 attempt 1'}}}
+   ],active_forks:[{item_id:'n21',root_id:'n1',state:'waiting_input',agent_id:'worker'},
+     {item_id:'n23',root_id:'n1',state:'waiting_input',agent_id:'worker-23'}]}
    value={claim,settings:{...settings},handoff_replies:[],main_wakes:wakes}
   }
   if(name==='work_side_fail'){

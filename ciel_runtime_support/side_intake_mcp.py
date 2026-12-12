@@ -351,26 +351,45 @@ def run(name, args, config, state_dir, identity, store):
         raise WorkPlanError('side coordinator bridge required')
     from .work_gate_check import is_gate_receipt
 
-    def background_receipt(row):
-        # The gate checker's current round stays runnable while external SSE
-        # side intake is off: an automatic round while the setting is on, an
-        # operator's run regardless of it (user 2026-12-04). A cancelled round,
-        # or a receipt that names no recorded round, never runs.
+    def gate_round(row):
+        """The recorded round this gate receipt names and may still work on, or None.
+
+        The gate checker's round stays runnable while external SSE side intake
+        is off: an automatic round while the setting is on, an operator's run
+        regardless of it (user 2026-12-04). A cancelled or incomplete round, or
+        a receipt that names no recorded round, never runs; its report reaches
+        main without an actor (work_gate_report_delivery).
+        """
         if not is_gate_receipt(row):
-            return False
+            return None
         round_id = ((row or {}).get('route') or {}).get('round_id')
         if not isinstance(round_id, str) or not round_id:
-            return False
+            return None
         from .work_gate_cycle import GateCycle
         from .work_gate_check import enabled as gate_enabled, minutes
         try:
-            cycle = GateCycle(state_dir, identity)
-            page = cycle.report_page(round_id=round_id, limit=1)
+            page = GateCycle(state_dir, identity).report_page(round_id=round_id, limit=1)
         except WorkPlanError:
-            return False
-        if page['cancelled']:
-            return False
-        return cycle.manual(round_id) or (gate_enabled(config) and minutes(config) > 0)
+            return None
+        if page['status'] in ('cancelled', 'incomplete'):
+            return None
+        return page if page['trigger'] == 'manual' or (gate_enabled(config) and minutes(config) > 0) else None
+
+    def background_receipt(row):
+        return gate_round(row) is not None
+
+    def claimable(row):
+        # A claim starts an actor: only for a round still running. A finished
+        # round's actor keeps its claim (renew, resolve); when that claim lapses
+        # its report is staged without a new actor (work_gate_report_delivery).
+        page = gate_round(row)
+        return page is not None and page['status'] == 'running'
+
+    def gate_report_receipt(row):
+        # A gate receipt that holds its round's report for main. Its notice is
+        # delivered whatever the round's state or the gate setting now (user
+        # 2026-12-11: every gate report reaches main).
+        return is_gate_receipt(row) and (row or {}).get('stage') == 'processed'
     gate_only = config.get('work_side_intake', {}).get('enabled') is not True
     if gate_only and name != 'work_side_claim':
         if name in ('work_side_understanding', 'work_side_resolve', 'work_side_renew', 'work_side_fail'):
@@ -380,8 +399,11 @@ def run(name, args, config, state_dir, identity, store):
             receipt = args.get('event_id')
         else:
             raise WorkPlanError('side processing is disabled')
-        if config.get('work_mode', True) is not True or not background_receipt(
-                SideIntakeInbox(state_dir, identity)._load(receipt)):
+        loaded = SideIntakeInbox(state_dir, identity)._load(receipt)
+        # A settled gate receipt: its notice still reaches main, and a late
+        # actor's failure record is answered as stale (its claim is gone).
+        settled = gate_report_receipt(loaded) and (name == 'work_side_fail' or name == 'work_side_wake')
+        if config.get('work_mode', True) is not True or not (background_receipt(loaded) or settled):
             raise WorkPlanError('side processing is disabled')
     if gate_only and config.get('work_mode', True) is not True:
         raise WorkPlanError('side processing is disabled')
@@ -408,8 +430,10 @@ def run(name, args, config, state_dir, identity, store):
                                  attempt_ref=args.get('attempt_ref'), revision=args.get('revision'))}
     if name == 'work_side_renew':
         renewing = SideIntakeInbox(state_dir, identity)._load(host.get('receipt_id'))
+        # A receipt whose report was already staged (its round cancelled) is
+        # refused below as a stale claim, which the host stops at once.
         if (((renewing or {}).get('route') or {}).get('source_kind') == 'gate_check'
-                and not background_receipt(renewing)):
+                and (renewing or {}).get('stage') == 'received' and not background_receipt(renewing)):
             raise WorkPlanError('gate round cancelled or finished; stop the actor and reread gate status')
         from .side_intake_processing import renew
         return renew(state_dir, identity, host.get('receipt_id'), host.get('generation'),
@@ -427,6 +451,17 @@ def run(name, args, config, state_dir, identity, store):
             'side_model': _side_model_configured(config),
             'distinct_parent_model': lambda outcome: _distinct_billing_parent(config, outcome)})
         response = {'receipt': receipt, 'main_fallback_eligible': bool((receipt.get('side_failure') or {}).get('main_fallback_eligible'))}
+        failed_row = SideIntakeInbox(state_dir, identity)._load(receipt_id)
+        if is_gate_receipt(failed_row) and failed_row.get('stage') != 'processed':
+            # A terminal failure ends its running round as incomplete (with the
+            # error); a round that already ended gets no further actor. Either
+            # way its saved findings reach main as the receipt's notice.
+            from .work_gate_report_delivery import actor_failed
+            staged = actor_failed(state_dir, identity, failed_row)
+            if staged and staged.get('receipt'):
+                response['receipt'] = staged['receipt']
+                response['gate_report'] = {'round_id': staged['round_id'], 'status': staged['status']}
+            return response
         if (receipt.get('side_failure') or {}).get('quarantined'):
             # Immediate host delivery; claim/status also offer it for crash recovery.
             from .side_forward import text as forward_text
@@ -594,12 +629,19 @@ def run(name, args, config, state_dir, identity, store):
         # use it to restrict external SSE admission. Both native-fork and
         # fresh-session actors share the same side model slot, so either
         # fingerprint preserves a recorded use_parent_model retry (Andy 2026-11-26).
+        # Ended gate rounds whose report is still owed are settled first, so a
+        # cancelled round's receipt never waits for (or starts) an actor.
+        from .work_gate_report_delivery import reconcile as reconcile_gate_reports
+        try:
+            reconcile_gate_reports(state_dir, identity)
+        except (WorkPlanError, OSError):
+            pass  # Durable: report_pending stays set and the next claim retries.
         active = claim(
             state_dir, identity, args.get('owner'),
             model_fingerprint=NATIVE_SIDE_FINGERPRINTS,
             workflow_events=not gate_only and _workflow_on(config),
-            eligible=background_receipt if gate_only else lambda row: (
-                background_receipt(row) if ((row or {}).get('route') or {}).get('source_kind') == 'gate_check'
+            eligible=claimable if gate_only else lambda row: (
+                claimable(row) if ((row or {}).get('route') or {}).get('source_kind') == 'gate_check'
                 else True))
         recovered = None
         if active:
@@ -698,7 +740,7 @@ def run(name, args, config, state_dir, identity, store):
         from .side_ack_outbox import pending as acks_owed
         return {'claim': active, 'waiting_reason': None, 'recovered_receipt': recovered,
                 'settings': settings, 'handoff_replies': replies, 'main_wakes': [] if gate_only else main_wakes,
-                'main_notices': side_notice.offered(inbox, eligible=background_receipt if gate_only else None),
+                'main_notices': side_notice.offered(inbox, eligible=gate_report_receipt if gate_only else None),
                 'main_forwards': [] if gate_only else forwards_offered(inbox),
                 # Receipt ACKs still owed, including events that wait for a
                 # slot; the host sends them before and apart from any claim.
@@ -776,19 +818,15 @@ def run(name, args, config, state_dir, identity, store):
             if not isinstance(reply, str) or not reply.strip():
                 reply = summary
             from .work_gate_cycle import GateCycle
-            from .work_workflow_prompts import effective
-            page = GateCycle(state_dir, identity).report_page(round_id=route.get('round_id'), limit=1)
-            if page['cancelled'] or not page['finished']:
-                raise WorkPlanError('gate report is cancelled or incomplete; reread gate status and finish every manifest item before resolving')
-            # "Ciel side asks main" is the notice lead the host's idle wake names.
-            # gate_idle_recheck (user 2026-12-10): when the checker found
-            # nothing, main checks once more itself before compacting.
-            report_notice = ('Ciel side asks main — gate checker report\n' + effective(state_dir, 'gate_idle_report') + '\n'
-                             + effective(state_dir, 'gate_idle_recheck') + '\n'
-                             + json.dumps({'round_id': route['round_id'], 'total': page['total']})
-                             + '\n' + reply.strip()[:2000])
-            result = {'action': 'answer', 'kind': 'info', 'ask_main': True,
-                      'summary': summary.strip()[:2000], 'reply': report_notice}
+            from .work_gate_report_delivery import notice_text, result_for
+            cycle = GateCycle(state_dir, identity)
+            # The actor ended: a final decision without finish is incomplete,
+            # not a full report and not a dropped invalid_answer. A round
+            # already cancelled or finished keeps that exact status.
+            cycle.terminate(round_id=route.get('round_id'), reason='actor_ended_before_finish')
+            page = cycle.report_page(round_id=route.get('round_id'), limit=1)
+            report_notice = notice_text(state_dir, page, reply)
+            result = result_for(page, summary.strip(), report_notice)
             changed = None
         else:
             # A saved proposal passed the refs check when it was saved; one saved by
@@ -843,6 +881,8 @@ def run(name, args, config, state_dir, identity, store):
                     result.update(acked)
     if report_notice is not None:
         receipt = finish(state_dir, identity, key, generation, result, main_notice=report_notice, config=config)
+        # Clear only after the processed receipt owns the durable notice.
+        cycle.report_staged(round_id=route.get('round_id'))
         return {'receipt': receipt, 'result': result, 'main_notice': report_notice}
     if changed is not None:
         # Decided "new" against goals main has since changed: decide again once.

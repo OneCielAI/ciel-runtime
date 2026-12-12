@@ -65,7 +65,7 @@ Use `work_parallel_report(event="question")`; question_wait detail is exactly:
 
 ```text
 detail={question, blocking_todos:[<assigned leaf item_id>], decision_needed,
-        waiting_on, release_hint:{condition, lookup, prompt?}}
+        waiting_on, release_hint:{condition, lookup, prompt?, check?}}
 ```
 
 - `blocking_todos` contains exactly one item: the assigned leaf `ITEM_ID`.
@@ -74,6 +74,16 @@ detail={question, blocking_todos:[<assigned leaf item_id>], decision_needed,
 - `release_hint.lookup` is the read-only source/state/evidence to inspect,
   1..600 characters.
 - `release_hint.prompt` is optional and 1..400 characters.
+- `release_hint.check` is optional and versioned. For a new external wait, add
+  `{version:1, kind:"external", source, target}` where `target` is the exact
+  URL, message ID, run ID or file path to read. A hint without `check` stays
+  valid; its text is read, never machine-interpreted.
+- Internal checks are `item_done {item_id}`, `capacity_available {priority}`,
+  `urgent_released {root_id}`, and `all {checks:[...]}` of those (and external).
+  Use an internal check only when it is the whole release condition. A met
+  check is a proposal for main to confirm against the current board, never an
+  automatic release, approval, or execution authorization; any external or
+  unknown part keeps the wait unverified.
 - Put both `waiting_on` and `release_hint` only in `detail`, last, in the order
   shown above. Top-level waiting fields are not recorded.
 - Never pass `item_id`, `answer`, `approved`, or an approval/execution field.

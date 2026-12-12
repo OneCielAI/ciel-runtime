@@ -3098,6 +3098,7 @@ async function routerSupports($, capability) {
 let routerQuestionWait = false
 function forkRules() {
   return T('mod_fork_rules') + (routerQuestionWait ? '\n\n' + T('mod_fork_question_wait') : '')
+    + (routerQuestionWait && routerCapabilities.has('wait_check') ? '\n\n' + T('mod_fork_wait_check') : '')
 }
 // The ledger version alone, for an event's expected_version: one small reply
 // instead of the whole paged host status (router: projection "version"). A
@@ -4025,6 +4026,21 @@ async function parallelDirectSpawn($, key, request) {
     })
   }
   catch (error) {
+    // The idle pump can reserve this exact item between main's initial read
+    // and its explicit reserve (Poseidon n301, 2026-12-11). A capacity refusal
+    // is not evidence that dispatch failed: return the current assignment,
+    // including its native observation, instead of prompting a bogus wait.
+    if (event === 'reserve' && /capacity reached|no eligible candidate/.test(String(error?.message || error))) {
+      const fresh = await hostStatus($).catch(() => null)
+      const assigned = Object.values(fresh?.leases || {}).find(lease => lease.item_id === request.item_id
+        && lease.slot === true && ['reserved', 'running'].includes(lease.state))
+      if (assigned) {
+        parallelPending.delete(key)
+        return { result: JSON.stringify({ dispatch:'already_assigned', item_id:request.item_id,
+          lease_id:assigned.id, agent_id:assigned.host_id || null, state:assigned.state, slot:assigned.slot,
+          native:assigned.native || null, version:fresh.version, instruction:T('mod_dispatch_existing') }) }
+      }
+    }
     if (event !== 'rework_dispatch') noteLostReserve(key, error)
     throw error
   }
@@ -4946,7 +4962,13 @@ async function parallelEnsureExitContract($, state, lease, row, reason = 'native
     const current = { attempts: prior.attempts + 1, failures: prior.failures + 1, at: now }
     parallelExitAttempts.set(key, current)
     if (retry) retry.exitAttempted = true
-    try {
+    // A fork that failed on a non-retryable API error cannot answer a nudge;
+    // sending one only revives a session that fails again (Prody n1749
+    // 2026-12-11, its own fix adopted). It goes to salvage after the grace.
+    const apiError = state?.fork_api_errors?.[lease.id]
+    const nonretryableFailure = row?.status === 'failed' && apiError?.agent_id === lease.host_id
+      && apiError.retryable === false
+    if (!nonretryableFailure) try {
       await $.session.send({ to: { agentId: lease.host_id },
         text: 'Your native turn ended without a durable Work exit receipt. Report completion through work_parallel_report with the exact lease_id and worker_token, or report a structured handoff with done, remaining, blockers, workspace and next_step. Lease: ' + lease.id + '; item: ' + lease.item_id + '.' })
     } catch { /* The missing durable receipt, not transport ACK, bounds attempts. */ }
@@ -4976,7 +4998,17 @@ async function parallelEnsureExitContract($, state, lease, row, reason = 'native
 // longer listed. Every attempt here waits the grace after the previous one, so
 // a turn-end attempt in the same boundary is never doubled.
 async function parallelSettleEndedForks($, state, agents, scope) {
-  for (const [id, binding] of [...parallelBound]) {
+  // A running lease of this process whose fork this process owns and the list
+  // shows ended is settled even when its in-memory binding is missing (Prody
+  // n1749 2026-12-11, its own fix adopted: the fork failed and kept its slot).
+  const candidates = new Map(parallelBound)
+  for (const lease of Object.values(state?.leases || {})) {
+    if (lease?.state !== 'running' || !lease.host_id || lease.owner_process !== 'own'
+        || !ownedParallelAgents.has(lease.host_id) || candidates.has(lease.host_id)) continue
+    const row = agents.find(a => a.id === lease.host_id)
+    if (row && parallelTerminal.has(row.status)) candidates.set(lease.host_id, { lease_id:lease.id, scope, role:lease.role })
+  }
+  for (const [id, binding] of candidates) {
     if (binding.scope !== scope) continue
     const lease = state?.leases?.[binding.lease_id]
     if (!lease || lease.state !== 'running' || lease.host_id !== id || !ownLeaseProcess(lease)) continue

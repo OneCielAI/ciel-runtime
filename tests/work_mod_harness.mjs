@@ -2333,7 +2333,7 @@ const scenarios = {
       if(tool==='work_status') return text(snapshot())
       if(tool==='work_parallel_status') return text({version:9,active_device:0,
         policy:{enabled:true,paused:false,priority_limits:{P1:1,P2:0,P3:0,P4:0,P5:0}},leases:{},
-        ...(mode==='new' ? {capabilities:['question_wait']} : {})})
+        ...(mode==='new' ? {capabilities:['question_wait']} : mode==='typed' ? {capabilities:['question_wait','wait_check']} : {})})
       if(tool==='work_parallel_event'){
         if(args.event==='reserve_next'){
           if(++reserve>1) return {isError:true,...text('no eligible candidate')}
@@ -2349,7 +2349,8 @@ const scenarios = {
     await sleep(20)
     const prompt=spawned[0]?.prompt||''
     return {spawned:spawned.length,hasContract:prompt.includes('question_wait detail is exactly'),
-      hasOkf:prompt.includes('OKF'),namesWaitFields:/waiting_on|release_hint/.test(prompt)}
+      hasOkf:prompt.includes('OKF'),namesWaitFields:/waiting_on|release_hint/.test(prompt),
+      hasTypedCheck:prompt.includes("kind:'external'")}
   },
   async 'parallel-lost-reserve-reply'() {
     let reservation = null, attempts = 0, bound = false

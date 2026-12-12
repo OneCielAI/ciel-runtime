@@ -965,6 +965,7 @@ class MainReviewTests(unittest.TestCase):
         # The mod sends a fork the waiting_on/release_hint contract only when
         # the router lists it; this router accepts that detail shape.
         self.assertIn("question_wait", self.call("status", {})["capabilities"])
+        self.assertIn("wait_check", self.call("status", {})["capabilities"])
 
     def test_parallel_status_advertises_queued_goal_approval(self):
         # The mod sends work_execute root_id only to a router that lists it; an
@@ -1046,6 +1047,42 @@ class MainReviewTests(unittest.TestCase):
         plan_version = self.store.read()["leases"][lease_id]["plan_version"]
         self.call("event", {}, event="resume", lease_id=lease_id,
                   plan_version=plan_version, evidence="Ticket 227 answered yes")
+        self.assertEqual("running", self.store.read()["leases"][lease_id]["state"])
+
+    def test_question_wait_roundtrips_exact_typed_external_target(self):
+        from ciel_runtime_support.work_wait_checks import evaluate_waits
+        typed = {"version": 1, "kind": "external", "source": "messages",
+                 "target": "channel-42/thread-227/message-228"}
+        detail = {"question": "Which option?", "blocking_todos": [self.board.item],
+                  "decision_needed": "Read the exact reply", "waiting_on": "Ticket 227 reply",
+                  "release_hint": {"condition": "An explicit reply exists", "lookup": "Read message 228",
+                                   "check": typed}}
+        lease_id, base = self._question(detail=detail)
+        with patch.object(m, "ledger", return_value=self.store):
+            reported = json.loads(m.report(base, self.board, self.config))
+        self.assertEqual("waiting_input", reported["state"])
+        coord = m.coordination(self.store)
+        receipt = next(row for row in coord.read()["receipts"].values() if row["lease_id"] == lease_id)
+        self.assertEqual(typed, coord.detail(receipt["digest"])["release_hint"]["check"])
+        self.assertEqual(typed, self.node()["release_hint"]["check"])
+        row = next(row for row in evaluate_waits(self.board.read()) if row["item_id"] == self.board.item)
+        self.assertIsNone(row["met"])
+        self.assertEqual(typed["target"], row["evidence"]["target"])
+        self.assertFalse(self.store.read()["leases"][lease_id]["slot"])
+
+    def test_question_wait_refuses_invalid_explicit_check_before_any_write(self):
+        detail = {"question": "Which option?", "blocking_todos": [self.board.item],
+                  "decision_needed": "Read the exact reply", "waiting_on": "Ticket 227 reply",
+                  "release_hint": {"condition": "An explicit reply exists", "lookup": "Read message 228",
+                                   "check": {"version": 1, "kind": "external", "source": "messages"}}}
+        lease_id, base = self._question(detail=detail)
+        board_before = self.board.read()
+        coord_before = m.coordination(self.store).read()
+        with patch.object(m, "ledger", return_value=self.store), \
+                self.assertRaisesRegex(WorkParallelError, "release_hint.check"):
+            m.report(base, self.board, self.config)
+        self.assertEqual(board_before, self.board.read())
+        self.assertEqual(coord_before["receipts"], m.coordination(self.store).read()["receipts"])
         self.assertEqual("running", self.store.read()["leases"][lease_id]["state"])
 
     def test_question_wait_is_not_faked_from_missing_or_malformed_detail(self):

@@ -9,6 +9,12 @@ from unittest.mock import patch
 from ciel_runtime_support.side_intake_inbox import SideIntakeInbox
 from ciel_runtime_support.work_mcp_tools import dispatch_work_tool
 
+
+def _entry(ident, finding='f', evidence='e', **extra):
+    """A gate report entry with the required provenance (source, checked_at, observed)."""
+    return {'item_id': ident, 'finding': finding, 'evidence': evidence, 'source': 'fixture lookup',
+            'checked_at': '2099-01-01T00:00:00Z', 'observed': 'fixture value', **extra}
+
 HOST = {'token': 'x' * 40, 'agent_id': None}
 IDENTITY = 'claude:gate-test'
 
@@ -68,7 +74,7 @@ class GateCheckerMcpTests(unittest.TestCase):
             self.assertEqual('in_flight', self.poll()['state'])
             item = self.call(operation='page', round_id=ready['round_id'])['items'][0]
             self.call(operation='report', round_id=ready['round_id'],
-                      entries=[{'item_id': item['id'], 'finding': 'still red', 'evidence': 'run 7 failed'}])
+                      entries=[_entry(item['id'], 'still red', 'run 7 failed')])
             self.assertTrue(self.call(operation='finish', round_id=ready['round_id'])['coverage_complete'])
             report = self.call(operation='report-page', round_id=ready['round_id'])
             self.assertEqual(['still red'], [row['finding'] for row in report['entries']])
@@ -89,12 +95,12 @@ class GateCheckerMcpTests(unittest.TestCase):
             self.call(operation='instructions', epoch=status['instruction_epoch'],
                       text='Read the fixture CI run.', expected_version=status['version'])
             ready = self.poll()
-            item = self.call(operation='page', round_id=ready['round_id'])['items'][0]
-            self.call(operation='report', round_id=ready['round_id'],
-                      entries=[{'item_id': item['id'], 'finding': '미조회', 'evidence': 'lookup not attempted'}])
-            self.call(operation='finish', round_id=ready['round_id'])
         claimed = json.loads(self.dispatch('work_side_claim', {'owner': 'actor'})['text'])['claim']
         self.assertEqual(ready['receipt_id'], claimed['receipt_id'])
+        item = self.call(operation='page', round_id=ready['round_id'])['items'][0]
+        self.call(operation='report', round_id=ready['round_id'],
+                  entries=[_entry(item['id'], '미조회', 'lookup not attempted')])
+        self.call(operation='finish', round_id=ready['round_id'])
         return claimed
 
     def resolve(self, claimed):

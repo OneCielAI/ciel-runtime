@@ -279,6 +279,10 @@ class SideModTests(unittest.TestCase):
             referenced['n21']['release_hint'])
         self.assertEqual('Message 42 yes/no answer',referenced['n21']['waiting_on'])
         self.assertNotIn('release_hint',referenced.get('n22',{}))
+        # 2026-12-11: a typed check keeps its exact external target for the reader.
+        self.assertEqual({'version':1,'kind':'external','source':'github',
+                          'target':'org/repo actions run 77 attempt 1'},
+                         referenced['n23']['release_hint']['check'])
         self.assertEqual('question',prompt['original'])
         self.assertNotIn('side_context_key',prompt)
         self.assertNotIn('parent_context',prompt)

@@ -519,10 +519,10 @@ def set_plan(doc: dict[str, Any], spec: Any, root_id: str | None = None, *, now:
     return root_id
 
 
-def normalize_release_hint(value: Any) -> dict[str, str]:
+def normalize_release_hint(value: Any) -> dict[str, Any]:
     fields = {'condition': 600, 'lookup': 600, 'prompt': 400}
-    if not isinstance(value, dict) or value.keys() - fields.keys():
-        raise WorkPlanError('release_hint requires condition, lookup and optional prompt')
+    if not isinstance(value, dict) or value.keys() - (fields.keys() | {'check'}):
+        raise WorkPlanError('release_hint requires condition, lookup and optional prompt/check')
     result = {}
     for field, limit in fields.items():
         text = value.get(field, '')
@@ -530,6 +530,9 @@ def normalize_release_hint(value: Any) -> dict[str, str]:
             raise WorkPlanError(f'invalid release_hint.{field} (limit {limit})')
         if text.strip():
             result[field] = _line(text, limit)
+    if 'check' in value:
+        from .work_wait_checks import normalize_check
+        result['check'] = normalize_check(value['check'])
     return result
 
 

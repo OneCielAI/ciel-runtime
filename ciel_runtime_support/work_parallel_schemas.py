@@ -137,6 +137,10 @@ def schemas():
         schema = {"type": "object", "properties": {
             field: copy.deepcopy(TOOL_OVERRIDES.get(name, {}).get(field, FIELDS[field])) for field in TOOL_FIELDS[name]}}
         if name == "work_parallel_report":
+            from .work_wait_checks import release_hint_schema
+            schema["properties"]["detail"]["properties"] = {
+                "waiting_on": {"type": "string", "minLength": 1, "maxLength": 120},
+                "release_hint": release_hint_schema()}
             schema["required"] = ["lease_id", "worker_token", "event"]
         elif name == "work_parallel_item_review":
             # decision_id is derived when absent (review_decision_id); requiring

@@ -41,7 +41,7 @@ function setup(on, extra = {}) {
         : e.tool === 'work_parallel_status' && s.parallelStatus ? s.parallelStatus(e.args)
         : e.tool === 'work_parallel_event' && s.parallelEvent ? s.parallelEvent(e.args)
         : HOST_REPLIES[e.tool]
-      return { value: { isError: false, content: [{ type: 'text', text: JSON.stringify(reply) }] } }
+      return { value: reply?.isError === true ? reply : { isError: false, content: [{ type: 'text', text: JSON.stringify(reply) }] } }
     }
     s.calls.push(e)
     if (e.tool === "work_node_update" && s.updateNode) return s.updateNode(e.args)
@@ -63,7 +63,7 @@ function setup(on, extra = {}) {
   on('turn.complete', (_, e) => ({ text: e.answer }))
   on('prompt.attachment', (_, e) => ({ text: e.text }))
   on('prompt.submit', ($, e) => { s.prompts = (s.prompts || 0) + 1; (s.promptTexts ||= []).push(e.text); return { text: e.text, context: e.context } })
-  on('tool.check', (_, e) => { s.nativeChecks.push(e); return s.nativeVerdict })
+  on('tool.check', (_, e) => { s.nativeChecks.push(e); return s.nativeCheck ? s.nativeCheck(e) : s.nativeVerdict })
   on('ui.render', ($, e) => { s.rendered = e; return s.nativeTree || { type: 'Text', props: {}, children: e.props.modes } })
   // Host values every snapshot read uses: the Work host token (env.get) and the
   // gate's correlation log (ui.log). hints() records ui.log itself.
@@ -94,6 +94,40 @@ function setup(on, extra = {}) {
   })
   return s
 }
+for (const autoAssigned of [true, false]) {
+  test('explicit dispatch rereads an exact auto assignment after capacity refusal; assigned=' + autoAssigned, async ($, on) => {
+    const s = setup(on, {phase:'executing'})
+    const lease = {id:'auto-lease',item_id:'n301',priority:'P3',role:'worker',state:'running',slot:true,
+      host_id:'auto-agent',owner_process:'own',native:{status:'running'}}
+    let reserved = false, spawns = 0
+    s.parallelStatus = () => ({...HOST_REPLIES.work_parallel_status,version:reserved ? 2 : 1,
+      leases:reserved && autoAssigned ? {'auto-lease':lease} : {},
+      policy:{enabled:true,paused:false}})
+    s.parallelEvent = args => {
+      if (args.event === 'reserve') {
+        reserved = true
+        return {isError:true,content:[{type:'text',text:'active slot capacity reached for P3 (1/1)'}]}
+      }
+      return {recorded:true}
+    }
+    s.nativeCheck = e => {
+      const nonce = e.input?.ciel_work_gate_probe
+      return nonce ? {decision:'ask',plugin:'ciel-work-gate',reason:'ciel-work-gate 1 ' + nonce} : {decision:'allow'}
+    }
+    on('agent.spawn', () => {spawns++; return {agentId:'unexpected'}})
+    const result = await $.tool.call({tool:T+'work_parallel_run',item_id:'n301',priority:'P3',role:'worker'})
+    if (autoAssigned) {
+      expect(result.deny).toBeUndefined()
+      const body = JSON.parse(result.result)
+      expect(body.dispatch).toBe('already_assigned')
+      expect(body.lease_id).toBe('auto-lease')
+      expect(body.native.status).toBe('running')
+      expect(body.instruction).toContain('did not start another fork')
+    } else expect(result.deny).toContain('capacity reached')
+    expect(spawns).toBe(0)
+  })
+}
+
 test('main resumes its approved parked worker even when the active goal is planning', async ($, on) => {
   const s = setup(on, { phase: 'planning' })
   const lease = { id:'recovery-lease', item_id:'n2', role:'worker', state:'waiting_input', slot:false,
@@ -2439,6 +2473,38 @@ test('exit-contract salvage never sends a second message that revives a revoked 
   expect(leaseState).toBe('unreported')
   expect(sends.filter(x => x.to === 'fork-salv-1').length).toBe(1)
   expect(s.tools.some(e => e.tool === 'TaskStop' && e.task_id === 'fork-salv-1')).toBe(true)
+})
+
+test('nonretryable exact failed fork is salvaged without reviving its session', { timeoutMs: 30000 }, async ($, on) => {
+  // Prody n1749 2026-12-11: its own local patch, adopted officially.
+  const s = hints(on); const clock = mock.clock(on)
+  const sends: Array<{ to?: string }> = []; const events: string[] = []
+  on('session.send', (_, e) => { sends.push(e); return { isDelivered: true } })
+  s.gateReply = () => ({ interval_minutes: 999, queued: false, reason: 'no_gates' })
+  let state = 'running'; let failed = false
+  s.agents = [{ id: 'fork-n1749', type: 'fork', status: 'running', name: 'work-auto-n1749' }]
+  s.parallelStatus = () => ({ version: 5, active_device: 1, policy: { enabled: false },
+    leases: { L: { id: 'L', item_id: 'n1749', state, host_id: 'fork-n1749', owner_process: 'own', slot: state === 'running' } },
+    coordination: { runs: [], receipts: [] },
+    fork_api_errors: failed ? { L: { agent_id: 'fork-n1749', retryable: false, status: 400, message: 'invalid request' } } : {} })
+  s.parallelEvent = args => {
+    events.push(String(args.event || ''))
+    if (args.event === 'host_salvage') return { salvaged: true, receipt_digest: 'a'.repeat(64) }
+    if (args.event === 'unreported') { state = 'unreported'; return { state } }
+    return { recorded: true }
+  }
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
+  await clock.advance(1)
+  failed = true
+  s.agents = [{ id: 'fork-n1749', type: 'fork', status: 'failed', name: 'work-auto-n1749' }]
+  await clock.advance(16000)
+  expect(sends.filter(x => x.to === 'fork-n1749').length).toBe(0)
+  expect(events.includes('host_salvage')).toBe(false)
+  await clock.advance(40000)
+  expect(events.filter(e => e === 'host_salvage').length).toBe(1)
+  expect(state).toBe('unreported')
+  expect(sends.filter(x => x.to === 'fork-n1749').length).toBe(0)
+  expect(s.tools.some(e => e.tool === 'TaskStop' && e.task_id === 'fork-n1749')).toBe(true)
 })
 
 // Celly 2026-12-09: every fork round left "Prompt dropped by a hook: Owned Work

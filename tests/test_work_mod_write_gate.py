@@ -2293,6 +2293,11 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual(1, new["spawned"], new)
         self.assertTrue(new["hasOkf"], new)
         self.assertTrue(new["hasContract"], new)
+        # 2026-12-11: the typed check guidance follows the router's wait_check.
+        self.assertFalse(new["hasTypedCheck"], new)
+        typed = self.run_scenario("parallel-fork-prompt-question-wait-capability", "typed")
+        self.assertTrue(typed["hasContract"], typed)
+        self.assertTrue(typed["hasTypedCheck"], typed)
 
     def test_lost_reserve_reply_does_not_pin_the_priority_slot(self):
         result = self.run_scenario("parallel-lost-reserve-reply")

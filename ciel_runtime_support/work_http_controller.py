@@ -773,9 +773,11 @@ class WorkHttpController:
                 raise tree.WorkPlanError("unsupported gate check fields")
             if self.services.load_config().get("work_mode", True) is not True:
                 raise tree.WorkPlanError("Work must be enabled to run the gate checker")
+            from .work_wait_checks import host_wait_checks
             cycle = GateCycle(self.services.state_dir, identity)
-            answer = cycle.run(self._store(identity).read_snapshot(), now=time.time(),
-                               prompt=body.get("prompt", ""))
+            board = self._store(identity).read_snapshot()
+            answer = cycle.run(board, now=time.time(), prompt=body.get("prompt", ""),
+                               wait_checks=host_wait_checks(board, self.services.load_config(), identity))
             return queue_round(self.services.state_dir, identity, cycle, answer) \
                 if answer["state"] == "ready" else {**answer, "queued": False}
         if action.startswith("workflow_"):

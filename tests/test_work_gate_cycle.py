@@ -6,6 +6,12 @@ from ciel_runtime_support.work_gate_cycle import GateCycle
 from ciel_runtime_support.work_plan_tree import WorkPlanError
 
 
+def _entry(ident, finding='f', evidence='e', **extra):
+    """A gate report entry with the required provenance (source, checked_at, observed)."""
+    return {'item_id': ident, 'finding': finding, 'evidence': evidence, 'source': 'fixture lookup',
+            'checked_at': '2099-01-01T00:00:00Z', 'observed': 'fixture value', **extra}
+
+
 class GateCycleTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -35,7 +41,7 @@ class GateCycleTests(unittest.TestCase):
         count = 0
         while offset is not None:
             page = self.cycle.page(round_id=ident, offset=offset)
-            entries = [{'item_id': row['id'], 'finding': 'Still blocked', 'evidence': 'source unavailable'}
+            entries = [_entry(row['id'], 'Still blocked', 'source unavailable')
                        for row in page['items']]
             report = self.cycle.report(round_id=ident, entries=entries)
             count += len(entries)
@@ -59,29 +65,57 @@ class GateCycleTests(unittest.TestCase):
     # entries and never finished. Every refusal names its items.
     def test_refused_report_names_every_bad_item_and_stores_nothing(self):
         ident = self.ready()['round_id']
-        self.cycle.report(round_id=ident, entries=[{'item_id': '1', 'finding': 'f', 'evidence': 'e'}])
+        self.cycle.report(round_id=ident, entries=[_entry('1', 'f', 'e')])
         before = self.cycle.status()
-        entries = [{'item_id': '2', 'finding': 'f', 'evidence': 'e'},
-                   {'item_id': 'n9999', 'finding': 'f', 'evidence': 'e'},
-                   {'item_id': '3', 'finding': 'f', 'evidence': 'e'},
-                   {'item_id': '3', 'finding': 'f', 'evidence': 'e'},
-                   {'item_id': '4', 'finding': 'f', 'evidence': ' '},
-                   {'item_id': '1', 'finding': 'reworded', 'evidence': 'e'},
-                   {'item_id': ['5'], 'finding': 'f', 'evidence': 'e'},
+        entries = [_entry('2', 'f', 'e'),
+                   _entry('n9999', 'f', 'e'),
+                   _entry('3', 'f', 'e'),
+                   _entry('3', 'f', 'e'),
+                   _entry('4', 'f', ' '),
+                   _entry('1', 'reworded', 'e'),
+                   _entry(['5'], 'f', 'e'),
                    'n5']
         with self.assertRaises(WorkPlanError) as raised:
             self.cycle.report(round_id=ident, entries=entries)
         text = str(raised.exception)
         for part in ("nothing stored", "n9999: not in this round's manifest", '3: listed more than once',
                      '4: needs nonempty finding and evidence', '1: already reported in this round with different content',
-                     "item_id an array: not in this round's manifest", 'a string: not an {item_id, finding, evidence} object'):
+                     "item_id an array: not in this round's manifest", 'a string: not an {item_id, finding, evidence, source, checked_at, observed} object'):
             self.assertIn(part, text)
         self.assertNotIn('2:', text)
         self.assertEqual((before['reported'], before['version']), (self.cycle.status()['reported'], self.cycle.status()['version']))
         # The identical resend of a stored item still passes with the rest.
-        stored = self.cycle.report(round_id=ident, entries=[{'item_id': '1', 'finding': 'f', 'evidence': 'e'},
-                                                            {'item_id': '2', 'finding': 'f', 'evidence': 'e'}])
+        stored = self.cycle.report(round_id=ident, entries=[_entry('1', 'f', 'e'),
+                                                            _entry('2', 'f', 'e')])
         self.assertEqual(2, stored['reported'])
+
+    # User 2026-12-11 (Grant): findings repeated earlier conclusions without a
+    # fresh external lookup. Every entry names where, when and what was seen.
+    def test_each_finding_carries_its_source_time_and_observed_value(self):
+        ident = self.ready()['round_id']
+        bare = {'item_id': '1', 'finding': 'f', 'evidence': 'e'}
+        no_time = _entry('2', checked_at='yesterday')
+        naive = _entry('3', checked_at='2026-12-11T20:01:00')
+        empty = _entry('4', observed='  ')
+        with self.assertRaises(WorkPlanError) as raised:
+            self.cycle.report(round_id=ident, entries=[bare, no_time, naive, empty])
+        text = str(raised.exception)
+        self.assertIn('1: needs nonempty source, checked_at, observed', text)
+        self.assertIn('2: checked_at must be an ISO-8601 time with a timezone', text)
+        self.assertIn('3: checked_at must be an ISO-8601 time with a timezone', text)
+        self.assertIn('4: needs nonempty observed', text)
+        self.assertEqual(0, self.cycle.status()['reported'])
+        failed = _entry('1', 'lookup failed', 'GET returned 403', source='Walkie message 175085',
+                        checked_at='2099-01-01T09:00:00+09:00', observed='403 access denied')
+        self.cycle.report(round_id=ident, entries=[failed])
+        row = self.cycle.report_page(round_id=ident)['entries'][1]
+        self.assertEqual(('Walkie message 175085', '403 access denied'), (row['source'], row['observed']))
+        self.assertNotIn('stale', row)
+
+    def test_a_lookup_older_than_the_round_is_stored_as_stale(self):
+        ident = self.ready()['round_id']
+        self.cycle.report(round_id=ident, entries=[_entry('1', checked_at='1970-01-01T00:00:00Z')])
+        self.assertTrue(self.cycle.report_page(round_id=ident)['entries'][1]['stale'])
 
     def test_report_entries_sent_as_a_string_are_named(self):
         ident = self.ready()['round_id']
@@ -92,11 +126,11 @@ class GateCycleTests(unittest.TestCase):
     def test_incomplete_finish_names_the_unreported_items(self):
         ident = self.ready()['round_id']
         self.cycle.report(round_id=ident, entries=[
-            {'item_id': str(n), 'finding': 'f', 'evidence': 'e'} for n in range(501) if n not in (7, 8)])
+            _entry(str(n), 'f', 'e') for n in range(501) if n not in (7, 8)])
         with self.assertRaisesRegex(WorkPlanError, r'coverage incomplete: 2 of 501 items not reported \(7, 8\)'):
             self.cycle.finish(round_id=ident)
-        self.cycle.report(round_id=ident, entries=[{'item_id': '7', 'finding': 'f', 'evidence': 'e'}])
-        self.cycle.report(round_id=ident, entries=[{'item_id': '8', 'finding': 'f', 'evidence': 'e'}])
+        self.cycle.report(round_id=ident, entries=[_entry('7', 'f', 'e')])
+        self.cycle.report(round_id=ident, entries=[_entry('8', 'f', 'e')])
         self.assertTrue(self.cycle.finish(round_id=ident)['coverage_complete'])
 
     # Prody 2026-12-10: 13 repeated finishes of a finished round, each refused
@@ -108,17 +142,32 @@ class GateCycleTests(unittest.TestCase):
         self.assertEqual((True, 501, True), (again['coverage_complete'], again['reported'], again['already_finished']))
         self.assertEqual(version, self.cycle.status()['version'])
         for call in (lambda: self.cycle.page(round_id=ident),
-                     lambda: self.cycle.report(round_id=ident, entries=[{'item_id': '1', 'finding': 'f', 'evidence': 'e'}])):
+                     lambda: self.cycle.report(round_id=ident, entries=[_entry('1', 'f', 'e')])):
             with self.assertRaisesRegex(WorkPlanError, 'already finished; nothing more to report'):
                 call()
 
     def test_cancelled_round_says_why(self):
         result = self.ready()
         self.poll(602, activity_epoch='next-turn')
-        with self.assertRaisesRegex(WorkPlanError, 'no longer active: it was cancelled because main or a Work fork'):
+        with self.assertRaisesRegex(WorkPlanError, r'no longer active: it was cancelled \(main_resumed\); '
+                                                    r'its findings so far are kept'):
             self.cycle.finish(round_id=result['round_id'])
-        with self.assertRaisesRegex(WorkPlanError, r'no longer active; stop this investigation'):
+        with self.assertRaisesRegex(WorkPlanError, 'unknown-round is not a recorded gate round; nothing was changed'):
             self.cycle.page(round_id='unknown-round')
+
+    # Grant 2026-12-11 (a18f23a8): finish without round_id was answered "no
+    # longer active" while the round was active with 11/11 reported.
+    def test_a_missing_or_wrong_round_id_is_named_and_the_round_stays_active(self):
+        ident = self.ready()['round_id']
+        self.cycle.report(round_id=ident, entries=[_entry(str(n)) for n in range(501)])
+        for missing, shape in ((None, 'nothing'), ('', 'a string'), (7, 'a number')):
+            with self.assertRaisesRegex(WorkPlanError, r'gate round_id missing \(got ' + shape + r'\); nothing was changed'):
+                self.cycle.finish(round_id=missing)
+        with self.assertRaisesRegex(WorkPlanError, 'not-this-round is not a recorded gate round'):
+            self.cycle.finish(round_id='not-this-round')
+        status = self.cycle.status()
+        self.assertEqual((ident, 'running', 501), (status['round_id'], status['status'], status['reported']))
+        self.assertTrue(self.cycle.finish(round_id=ident)['coverage_complete'])
 
     def test_long_refusal_lists_are_bounded(self):
         ident = self.ready()['round_id']
@@ -188,7 +237,7 @@ class GateCycleTests(unittest.TestCase):
         result = self.ready()
         ident = result['round_id']
         self.cycle.report(round_id=ident, entries=[
-            {'item_id': str(n), 'finding': 'Still blocked', 'evidence': 'source unavailable'} for n in range(501)])
+            _entry(str(n), 'Still blocked', 'source unavailable') for n in range(501)])
         self.cycle.finish(round_id=ident)
         return result
 

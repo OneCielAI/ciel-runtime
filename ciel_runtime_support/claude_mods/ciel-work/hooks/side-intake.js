@@ -379,9 +379,12 @@ function compactReleaseHint(hint) {
     && text.length === line(text, text.length).length && text === line(text, text.length)
   if (!valid(condition) || condition.length > 600 || !valid(lookup) || lookup.length > 600
       || (prompt !== undefined && (!valid(prompt) || prompt.length > 400))) return null
-  if (Object.keys(hint).some(key => !['condition','lookup','prompt'].includes(key))) return null
+  if (Object.keys(hint).some(key => !['condition','lookup','prompt','check'].includes(key))) return null
+  // The router validated the versioned check on write (work_wait_checks);
+  // keep its exact source/target so the reader looks up that object.
+  const check = hint.check && typeof hint.check === 'object' && !Array.isArray(hint.check) ? hint.check : null
   return {condition:line(condition,600), lookup:line(lookup,600),
-    ...(prompt ? {prompt:line(prompt,400)} : {})}
+    ...(prompt ? {prompt:line(prompt,400)} : {}), ...(check ? {check} : {})}
 }
 // The newest part of one board record (note, progress, evidence), one line.
 const RECORD_TAIL = 400
