@@ -1,0 +1,67 @@
+{
+  "ok": true,
+  "error": null,
+  "checks": {
+    "explicit_call_not_error": true,
+    "answer_names_existing_lease": true,
+    "no_second_slot_lease": true
+  },
+  "auto_lease": {
+    "id": "b6f87f918da14e869479d9e9fed2bcc1",
+    "state": "reserved",
+    "slot": true,
+    "host_id": null,
+    "priority": "P3",
+    "dispatch_name": "work-auto-mxjt82vb-iu83xfm0bdj"
+  },
+  "leases_after": [
+    {
+      "id": "b6f87f918da14e869479d9e9fed2bcc1",
+      "state": "reserved",
+      "slot": true,
+      "host_id": null
+    }
+  ],
+  "explicit_result": {
+    "is_error": false,
+    "text": "{\"dispatch\":\"already_assigned\",\"item_id\":\"n2\",\"lease_id\":\"b6f87f918da14e869479d9e9fed2bcc1\",\"agent_id\":null,\"state\":\"reserved\",\"slot\":true,\"native\":null,\"version\":2,\"instruction\":\"The latest host state already has this item assigned. This call did not start another fork. Read the returned lease and native evidence before reporting a failure or capacity leak. A slot reservation alone is not proof of processing; do not add a wait merely because this duplicate dispatch did not start.\"}"
+  },
+  "guard_unchanged": true,
+  "events": [
+    {
+      "t": 11.6,
+      "kind": "launched",
+      "session_id": "claude:f8320862-28db-4d67-8a6c-c620f706bee1"
+    },
+    {
+      "t": 16.7,
+      "kind": "seeded"
+    },
+    {
+      "t": 19.7,
+      "kind": "reached",
+      "label": "host reserved n2 with no fork yet"
+    },
+    {
+      "t": 19.7,
+      "kind": "prompt_typed"
+    },
+    {
+      "t": 20.0,
+      "kind": "explicit_run_call",
+      "tool": "mcp__ciel-runtime-router__work_parallel_run"
+    },
+    {
+      "t": 22.4,
+      "kind": "explicit_run_result",
+      "is_error": false,
+      "text": "{\"dispatch\":\"already_assigned\",\"item_id\":\"n2\",\"lease_id\":\"b6f87f918da14e869479d9e9fed2bcc1\",\"agent_id\":null,\"state\":\"reserved\",\"slot\":true,\"native\":null,\"version\":2,\"instruction\":\"The latest host state already has this item assigned. This call did not start another fork. Read the returned lease and native evidence before reporting a failure or capacity leak. A slot reservation alone is not proof of processing; do not add a wait merely because this duplicate dispatch did not start.\"}"
+    },
+    {
+      "t": 22.7,
+      "kind": "reached",
+      "label": "main received the explicit dispatch result"
+    }
+  ],
+  "source": "commit 2eb809a"
+}

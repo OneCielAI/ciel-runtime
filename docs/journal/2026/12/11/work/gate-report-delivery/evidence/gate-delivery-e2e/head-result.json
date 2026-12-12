@@ -1,0 +1,280 @@
+{
+  "ok": false,
+  "error": null,
+  "checks": {
+    "round1_reached_main_incomplete": false,
+    "round1_page_keeps_findings": false,
+    "round2_reached_main_finished": false,
+    "no_wait_released": true
+  },
+  "missing_notices": [
+    "8332023f7090496795553094325c7143"
+  ],
+  "receipts": {
+    "8332023f7090496795553094325c7143": "WorkPlanError('invalid side receipt identity')"
+  },
+  "guard_unchanged": true,
+  "source": "HEAD ca17996 archive (--no-typed: HEAD refuses release_hint.check)",
+  "round1": {
+    "round_id": "8332023f7090496795553094325c7143",
+    "expected": "incomplete",
+    "notice": {},
+    "page_status": {
+      "status": null,
+      "reported": null,
+      "total": 3,
+      "coverage_complete": null,
+      "finished": false,
+      "cancelled": true,
+      "reason": null,
+      "error": null
+    },
+    "page_entries": [
+      {
+        "item_id": "n2",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\"",
+        "source": "file fixture.txt",
+        "checked_at": "2026-12-12T01:43:00Z",
+        "observed": "gate checker fixture"
+      },
+      {
+        "item_id": "n4",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\"",
+        "source": "file fixture.txt",
+        "checked_at": "2026-12-12T01:43:00Z",
+        "observed": "gate checker fixture"
+      },
+      {
+        "item_id": "n6",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\"",
+        "source": "file fixture.txt",
+        "checked_at": "2026-12-12T01:43:00Z",
+        "observed": "gate checker fixture"
+      }
+    ],
+    "actor_page_wait_checks": {
+      "n2": null,
+      "n4": null,
+      "n6": null
+    }
+  },
+  "round2": {
+    "round_id": "5175f54cd1e34ea08e11e7d92d117ce5",
+    "expected": "finished",
+    "notice": {
+      "t": 260.6,
+      "kind": "main_report_notice",
+      "round_id": "5175f54cd1e34ea08e11e7d92d117ce5",
+      "status": null,
+      "partial_rule": false,
+      "recheck_rule": true
+    },
+    "page_status": {
+      "status": null,
+      "reported": null,
+      "total": 3,
+      "coverage_complete": null,
+      "finished": true,
+      "cancelled": false,
+      "reason": null,
+      "error": null
+    },
+    "page_entries": [
+      {
+        "item_id": "n2",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\"",
+        "source": "file fixture.txt",
+        "checked_at": "2026-12-12T01:47:01Z",
+        "observed": "gate checker fixture"
+      },
+      {
+        "item_id": "n4",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\"",
+        "source": "file fixture.txt",
+        "checked_at": "2026-12-12T01:47:01Z",
+        "observed": "gate checker fixture"
+      },
+      {
+        "item_id": "n6",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\"",
+        "source": "file fixture.txt",
+        "checked_at": "2026-12-12T01:47:01Z",
+        "observed": "gate checker fixture"
+      }
+    ],
+    "actor_page_wait_checks": {
+      "n2": null,
+      "n4": null,
+      "n6": null
+    }
+  },
+  "events": [
+    {
+      "t": 12.7,
+      "kind": "launched",
+      "session_id": "claude:9f6b76ec-6989-48ec-8a20-939fbcc83fd2"
+    },
+    {
+      "t": 17.7,
+      "kind": "seeded",
+      "version": 1
+    },
+    {
+      "t": 17.8,
+      "kind": "operator_run",
+      "label": "round1",
+      "status": 200,
+      "result": {
+        "ok": true,
+        "schema_version": 1,
+        "session_id": "claude:9f6b76ec-6989-48ec-8a20-939fbcc83fd2",
+        "operation_id": "d8440db2680f4204a33e222e6f81a7ad",
+        "replayed": false,
+        "result": {
+          "state": "ready",
+          "round_id": "8332023f7090496795553094325c7143",
+          "total": 3,
+          "instruction_epoch": 0,
+          "trigger": "manual",
+          "version": 1,
+          "queued": true,
+          "receipt_id": "e3590771ed0d96eb6d16fb28c0ea674860e274dad44eaf3adf425d95c2bf4edf"
+        }
+      }
+    },
+    {
+      "t": 17.9,
+      "kind": "reached",
+      "label": "round1 round queued"
+    },
+    {
+      "t": 19.5,
+      "kind": "actor_page",
+      "round_id": "8332023f7090496795553094325c7143",
+      "mode": "incomplete"
+    },
+    {
+      "t": 19.6,
+      "kind": "actor_report",
+      "round_id": "8332023f7090496795553094325c7143",
+      "items": [
+        "n2",
+        "n4",
+        "n6"
+      ],
+      "wait_checks": {
+        "n2": null,
+        "n4": null,
+        "n6": null
+      }
+    },
+    {
+      "t": 20.7,
+      "kind": "actor_decision",
+      "round_id": "8332023f7090496795553094325c7143",
+      "mode": "incomplete",
+      "report_result": {
+        "reported": 3,
+        "total": 3,
+        "coverage_complete": true,
+        "version": 2
+      }
+    },
+    {
+      "t": 258.0,
+      "kind": "timeout",
+      "label": "round1 report to main"
+    },
+    {
+      "t": 258.1,
+      "kind": "operator_run",
+      "label": "round2",
+      "status": 200,
+      "result": {
+        "ok": true,
+        "schema_version": 1,
+        "session_id": "claude:9f6b76ec-6989-48ec-8a20-939fbcc83fd2",
+        "operation_id": "4a87c8e072e541b5935d45b61c99de61",
+        "replayed": false,
+        "result": {
+          "state": "ready",
+          "round_id": "5175f54cd1e34ea08e11e7d92d117ce5",
+          "total": 3,
+          "instruction_epoch": 0,
+          "trigger": "manual",
+          "version": 4,
+          "queued": true,
+          "receipt_id": "cd6dd73cb504472bb166f31043fd686ddd4dece1d6628215fa887d4354b4ccf1"
+        }
+      }
+    },
+    {
+      "t": 258.1,
+      "kind": "reached",
+      "label": "round2 round queued"
+    },
+    {
+      "t": 259.9,
+      "kind": "actor_page",
+      "round_id": "5175f54cd1e34ea08e11e7d92d117ce5",
+      "mode": "finished"
+    },
+    {
+      "t": 260.0,
+      "kind": "actor_report",
+      "round_id": "5175f54cd1e34ea08e11e7d92d117ce5",
+      "items": [
+        "n2",
+        "n4",
+        "n6"
+      ],
+      "wait_checks": {
+        "n2": null,
+        "n4": null,
+        "n6": null
+      }
+    },
+    {
+      "t": 260.2,
+      "kind": "actor_finish",
+      "round_id": "5175f54cd1e34ea08e11e7d92d117ce5",
+      "report_result": {
+        "reported": 3,
+        "total": 3,
+        "coverage_complete": true,
+        "version": 5
+      }
+    },
+    {
+      "t": 260.3,
+      "kind": "actor_decision",
+      "round_id": "5175f54cd1e34ea08e11e7d92d117ce5",
+      "mode": "finished",
+      "report_result": {
+        "reported": 3,
+        "total": 3,
+        "coverage_complete": true,
+        "version": 5
+      }
+    },
+    {
+      "t": 260.6,
+      "kind": "main_report_notice",
+      "round_id": "5175f54cd1e34ea08e11e7d92d117ce5",
+      "status": null,
+      "partial_rule": false,
+      "recheck_rule": true
+    },
+    {
+      "t": 261.1,
+      "kind": "reached",
+      "label": "round2 report to main"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+Ciel Runtime startup: router_start completed in 7.8s.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────Accessingworkspace:C:\Users\djlov\AppData\Local\Temp\dispatch-race-e2e-1cfss683\workspaceQuicksafetycheck:Isthisaprojectyoucreatedoroneyoutrust?(Likeyourowncode,awell-knownopensourceproject,orworkfromyourteam).Ifnot,takeamomenttoreviewwhat'sinthisfolderfirst.ClaudeCode'llbeabletoread,edit,andexecutefileshere.Security guide❯No,exitYes,Itrustthisfolderentertoconfirm·esctocancel No, exit❯Yes, I trust this folder
+Claude Code v2.1.346
+ciel-runtime-cielairouter-stub-model · API Usage Billing
+~\AppData\Local\Temp\dispatch-race-e2e-1cfss683\workspace
+⚠ CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set, so dangerous rm commands can run without a prompt in bypass  permissions mode once managed settings and plugin hooks have loaded. If you didn't set it, check your shell profile.
+⚠ CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set. In bypass permissions mode, once managed settings and
+  plugin hooks have loaded, Claude in Chrome actions in any Chrome connected to your account can run without auto mode's  safety check, a permission prompt, or the Chrome extension's site permissions. If you didn't set it, check your shell
+  profile.
+● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agentswork: unavailablew:Workunavailable[+][-] ▝▝   ▝▝ ▜██████▘
+ ▝▝   ▝▝ ▗▟▛▛█▄▜██████▘
+ ▝▝   ▝▝ ▐▛▛█
+·▜██████·
+~~ ▐▛███▛█
+▝▜███▀
+ ▝▝   ▝▝ ▂▂▛▛0/0 no goal   work: plan 0/0∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)1[ ] P3 measurementleaf[+] work: ru1❯ FIXTURE-EXPLICIT-DISPATCH                                                                                             ✶Beboppin'… ❯ esc to interrupt · ← for agents✻
+✽ Callingciel-runtime-router…
+●Beboppin'…Beboppin'…(0s · ↓7 tokens)Beboppin'…11 tokens)  ⎿  Not run · permission denied│Reason: work_parallel_event (reserve) failed: active slot capacity reached for P3 (1/1) 요청에 필요한 현재 상태 │조건이 충족되지 않았습니다. 원래 오류의 조건을 먼저 확인하십시오. work_status 또는 work_paralle…Beboppin'…3✻Beboppin'…4
+✶Beboppin'…6
+*8
+✢120Beboppin'…1
+·Beboppin'…3Beboppin'…5Beboppin'…
+✢Beboppin'…Beboppin'… ▝▝   ▝▝ ~\AppData\Local\Temp\dispatch-race-e2e-1cfss683\workspace
+⚠ CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set, so dangerous rm commands can run without a prompt in bypass  permissions mode once managed settings and plugin hooks have loaded. If you didn't set it, check your shell profile.
+⚠CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set. In bypass permissions mode, once managed settings and
+ plugin hooks have loaded, Claude in Chrome actionsnany Chrome connectedt your acount can run without automode'safety check, a permission promp, or the Chrome extenion'ssite permissions. If you ddn't setit, check your shll
+ profile.                                                                                                                      ∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)
+❯ FIXTURE-EXPLICIT-DISPATCH
+Did not run 1 call
+  ⎿  ciel-runtime-router - work_parallel_run (MCP)(item_id: "n2", priority: "P3", role: "worker")                         ⎿  Not run · permission denied
+    │ Reason: work_parallel_event (reserve) failed: active slot capacity reached for P3 (1/1) 요청에 필요한 현재 상태
+     │ 조건이 충족되지 않았습니다. 원래 오류의 조건을 먼저 확인하십시오. work_status 또는 work_paralle…
+●Fixture main read the dispatch result.Beboppin'…Beboppin'…32
+*Beboppin'…6
+✶8▐▛███▛█ Claude Code v2.1.346
+▝▜██████▀ciel-runtime-cielairouter-stub-model · API Usage Billing
+ ▝▝   ▝▝   ~\AppData\Local\Temp\dispatch-race-e2e-1cfss683\workspace                                                    ,sodangerous rm commands can runwithouta prompti bypassermssins mode once managed sttings andplugi hooks have loaded. If you didn'tset it,heck your shell prfile.  ⚠CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is et. In bypass permssions mode, once managed settings and      lugn hooks have loaded, Claude in Chrome actions in any Chrome connected to your account can run without auto mode'ssafety check, a permission prompt, or the Chrome extension's site permissions. If you didn't set it, check your shell
+ profile.
+∷ciel-wrk:Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options →
+  Work mode, or the agent (work_mode_set)                                                                               ❯ FIXTURE-EXPLICIT-DISPATCH                                                                                                                                                                                                                       Did not run 1 call
+  ⎿  ciel-rutime-router - work_parallel_run(MCP)(item_d:"n2", priority: "P3",rle: "worker")
+  ⎿  Not run · permission denied│Reason: work_parallel_event (reserve) failed: active slot capacity reached for P3 (1/1) 요청에 필요한 현재 상태
+    │ 조건이 충족되지 않았습니다. 원래 오류의 조건을 먼저 확인하십시오. work_status 또는 work_paralle…●Fixture main read the dispatchresult.❯ ▝▝   ▝▝ ~\AppData\Local\Temp\dispatch-race-e2e-1cfss683\workspace
+⚠ CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set, so dangerous rm commands can run without a prompt in bypasspermissions mode once managed settings and plugin hooks have loaded. If you didn't set it, check your shell profile..Inbypass permissions mode, oncemanagedsettingsad      lugn hoks have loaded, Claud in Chromeactios in any Chrome connected to youraccountan run without aut mode's safety check, a permission prompt, or the Chrome extenion's site permissons. If you didn't set it, check your shellrofle.                                                                                                                                                                                                                                    ∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options →
+ Work mde,or the agent (work_mode_set)
+❯ FIXTURE-EXPLICIT-DISPATCH                                                                                               Did not run 1 call                                                                                                      ⎿  ciel-runtime-router - work_parallel_run (MCP)(item_id: "n2", priority: "P3", role: "worker")
+  ⎿  Not run · permission denied
+     │ Reaso: work_parallel_event (reserve)failed: actveslot capacity reachedfr P3 (1/1) 요청에 필요한 현재 상태
+     │ 조건이 충족되지 않았습니다. 원래 오류의 조건을 먼저 확인하십시오. work_status 또는 work_paralle…
+●Fixture main read the dispatch result.✻Churned for 2s · done 4:23 PM

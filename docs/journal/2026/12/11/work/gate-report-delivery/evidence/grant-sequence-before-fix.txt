@@ -1,0 +1,13 @@
+finish: {'coverage_complete': True, 'reported': 2, 'version': 6}
+next round: ready
+understanding error: True side processing is disabled
+사이드 접수·핸드오프·아웃박스 또는 코드 읽기 전제조건이 맞지 않습니다. 기존 영수증과 보드는 보존됐습니다.
+첫 줄의 누락·불일치 조건을 확인하고 work_status(코디네이터는 work_side_status 포함)로 최신 영수증·대기
+resolve error: True side processing is disabled
+사이드 접수·핸드오프·아웃박스 또는 코드 읽기 전제조건이 맞지 않습니다. 기존 영수증과 보드는 보존됐습니다.
+첫 줄의 누락·불일치 조건을 확인하고 work_status(코디네이터는 work_side_status 포함)로 최신 영수증·대기
+report-page old round: gate report round unavailable; reread status for its round_id
+요청에 필요한 현재 상태 조건이 충족되지 않았습니다. 원래 오류의 조건을 먼저 확인하십시오.
+work_s
+receipt stage: received
+main_notices offered: []

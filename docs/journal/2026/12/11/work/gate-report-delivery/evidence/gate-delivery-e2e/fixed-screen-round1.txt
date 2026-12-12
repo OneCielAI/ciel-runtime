@@ -1,0 +1,38 @@
+Ciel Runtime startup: router_start completed in 7.9s.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────Accessingworkspace:C:\Users\djlov\AppData\Local\Temp\gate-delivery-e2e-zm4z5hpk\workspaceQuicksafetycheck:Isthisaprojectyoucreatedoroneyoutrust?(Likeyourowncode,awell-knownopensourceproject,orworkfromyourteam).Ifnot,takeamomenttoreviewwhat'sinthisfolderfirst.ClaudeCode'llbeabletoread,edit,andexecutefileshere.Security guide❯No,exitYes,Itrustthisfolderentertoconfirm·esctocancel
+Claude Code v2.1.346
+ciel-runtime-cielairouter-stub-model · API Usage Billing
+~\AppData\Local\Temp\gate-delivery-e2e-zm4z5hpk\workspace
+⚠ CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set, so dangerous rm commands can run without a prompt in bypass  permissions mode once managed settings and plugin hooks have loaded. If you didn't set it, check your shell profile.
+⚠ CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set. In bypass permissions mode, once managed settings and
+  plugin hooks have loaded, Claude in Chrome actions in any Chrome connected to your account can run without auto mode's  safety check, a permission prompt, or the Chrome extension's site permissions. If you didn't set it, check your shell
+  profile.
+● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agentswork: unavailablew:Workunavailable[+][-]█▟
+██▀
+   █▟██▀▝▝ █▟██▀   ▟█▟██▀▝▝ █▟█▟██▀
+▝   ▐█▟█▟
+▜██▀
+ ▝▝  ▐█▟█▟
+▝▜██▀▝▝ ▝ ▛█▛█▂▂▛▛0/0 no goal   work: plan 0/0∷ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)w:Work0/0nogoal[+][-]● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents · ↓ to manage                            work: plan 0/0
+  ● main                                                                                                                ◯ gate-checker [ea76486094f3] - Side gate-checkea76486094f314◷ Legcy wait◷fixtureCIrun7green[+] work: ru14
+                                                                                                                        w: Work1/4◷Legacywait◷fixtureCIrun7green[+][-]
+                                                                                                      ● high · /effort  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────⏵⏵ bypass permissions on (shift+tab to cycle) ·/tasks to see subagents · ← for agentswork: run 1/4›Prompt from the ciel-work plugin
+❯ Ciel side wake ea76486094f3: a host message beginning "Ciel side asks main" was added to this conversation while you    were idle. Durable source: work_side_claim main_wakes event ref ea76486094f3. Read it there and act on it now. This     wake holds no event data, needs no acknowledgment and grants no approval. Wake ref eeb0ad4a7eb0.                      ·Architecting…
+w:Work1/4◷Legacywait◷fixtureCIrun7green[+][-]
+                                          ● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯                                                                                                                       ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ⏵⏵ bypass permissions on (shift+tab to cycle) · /tasks to see subagents · esc to interrupt · ← for agents             tt
+✢ic
+*he
+✶
+✻ct
+✽ri
+✽ Architecting…                                                                                                         w:Work1/4◷Legacywait◷fixtureCIrun7green[+][-]
+                                                                                                                        ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────❯                                                                                                                       ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────⏵⏵ bypass permissions on (shift+tab to cycle) · /tasks to see subagents · esc to interruptAhcCiel side wake ea76486094f3: a host message beginning "Ciel side asks main" was added to this conversation while you were idle. Durable source: work_side_claim main_wakes event ref ea76486094f3. Read it there and act on it now. This wake holds no event data, needs no acknowledgment and grants no approval. Wake ref eeb0ad4a7eb0.●Gatereportread.Architecting…
+✻Architecting…(1s · ↓10 tokens)
+✶Architecting…1
+✻Crunched for 1s ·done 8:42 PM                                                                                        ❯

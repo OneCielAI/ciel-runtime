@@ -1,0 +1,586 @@
+{
+  "ok": true,
+  "error": null,
+  "checks": {
+    "round1_reached_main_incomplete": true,
+    "round1_page_keeps_findings": true,
+    "round2_reached_main_finished": true,
+    "item_done_check_met_with_proposal": true,
+    "external_target_verbatim_unverified": true,
+    "legacy_unverified": true,
+    "no_wait_released": true
+  },
+  "guard_unchanged": true,
+  "source": "commit 2eb809a",
+  "round1": {
+    "round_id": "fb19fb4d5a7448f6a5cfc7f36eb44a6f",
+    "expected": "incomplete",
+    "notice": {
+      "t": 22.4,
+      "kind": "main_report_notice",
+      "round_id": "fb19fb4d5a7448f6a5cfc7f36eb44a6f",
+      "status": "incomplete",
+      "partial_rule": true,
+      "recheck_rule": false
+    },
+    "page_status": {
+      "status": "incomplete",
+      "reported": 3,
+      "total": 3,
+      "coverage_complete": true,
+      "finished": false,
+      "cancelled": false,
+      "reason": "actor_ended_before_finish",
+      "error": null
+    },
+    "page_entries": [
+      {
+        "item_id": "n2",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\"",
+        "source": "file fixture.txt",
+        "checked_at": "2026-12-12T02:42:23Z",
+        "observed": "gate checker fixture",
+        "wait_check": {
+          "board_version": 1,
+          "check": null,
+          "met": null,
+          "evidence": {
+            "reason": "legacy text requires explicit verification"
+          }
+        }
+      },
+      {
+        "item_id": "n4",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\"",
+        "source": "file fixture.txt",
+        "checked_at": "2026-12-12T02:42:23Z",
+        "observed": "gate checker fixture",
+        "wait_check": {
+          "board_version": 1,
+          "check": {
+            "version": 1,
+            "kind": "item_done",
+            "item_id": "n5"
+          },
+          "met": true,
+          "evidence": {
+            "item_id": "n5",
+            "status": "done"
+          },
+          "release_proposal": {
+            "id": "n4",
+            "waiting_on": "n5 done",
+            "status": "pending",
+            "release_hint": {
+              "condition": "n5 done",
+              "lookup": "board n5",
+              "check": {
+                "version": 1,
+                "kind": "item_done",
+                "item_id": "n5"
+              }
+            },
+            "expected_version": 1
+          }
+        }
+      },
+      {
+        "item_id": "n6",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\"",
+        "source": "file fixture.txt",
+        "checked_at": "2026-12-12T02:42:23Z",
+        "observed": "gate checker fixture",
+        "wait_check": {
+          "board_version": 1,
+          "check": {
+            "version": 1,
+            "kind": "external",
+            "source": "github",
+            "target": "org/repo actions run 77 attempt 1"
+          },
+          "met": null,
+          "evidence": {
+            "reason": "external lookup required",
+            "source": "github",
+            "target": "org/repo actions run 77 attempt 1"
+          }
+        }
+      }
+    ],
+    "actor_page_wait_checks": {
+      "n2": {
+        "board_version": 1,
+        "check": null,
+        "met": null,
+        "evidence": {
+          "reason": "legacy text requires explicit verification"
+        }
+      },
+      "n4": {
+        "board_version": 1,
+        "check": {
+          "version": 1,
+          "kind": "item_done",
+          "item_id": "n5"
+        },
+        "met": true,
+        "evidence": {
+          "item_id": "n5",
+          "status": "done"
+        },
+        "release_proposal": {
+          "id": "n4",
+          "waiting_on": "n5 done",
+          "status": "pending",
+          "release_hint": {
+            "condition": "n5 done",
+            "lookup": "board n5",
+            "check": {
+              "version": 1,
+              "kind": "item_done",
+              "item_id": "n5"
+            }
+          },
+          "expected_version": 1
+        }
+      },
+      "n6": {
+        "board_version": 1,
+        "check": {
+          "version": 1,
+          "kind": "external",
+          "source": "github",
+          "target": "org/repo actions run 77 attempt 1"
+        },
+        "met": null,
+        "evidence": {
+          "reason": "external lookup required",
+          "source": "github",
+          "target": "org/repo actions run 77 attempt 1"
+        }
+      }
+    }
+  },
+  "round2": {
+    "round_id": "62750c0335674d8c8c2727b298d694da",
+    "expected": "finished",
+    "notice": {
+      "t": 25.2,
+      "kind": "main_report_notice",
+      "round_id": "62750c0335674d8c8c2727b298d694da",
+      "status": "finished",
+      "partial_rule": false,
+      "recheck_rule": true
+    },
+    "page_status": {
+      "status": "finished",
+      "reported": 3,
+      "total": 3,
+      "coverage_complete": true,
+      "finished": true,
+      "cancelled": false,
+      "reason": null,
+      "error": null
+    },
+    "page_entries": [
+      {
+        "item_id": "n2",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\"",
+        "source": "file fixture.txt",
+        "checked_at": "2026-12-12T02:42:27Z",
+        "observed": "gate checker fixture",
+        "wait_check": {
+          "board_version": 1,
+          "check": null,
+          "met": null,
+          "evidence": {
+            "reason": "legacy text requires explicit verification"
+          }
+        }
+      },
+      {
+        "item_id": "n4",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\"",
+        "source": "file fixture.txt",
+        "checked_at": "2026-12-12T02:42:27Z",
+        "observed": "gate checker fixture",
+        "wait_check": {
+          "board_version": 1,
+          "check": {
+            "version": 1,
+            "kind": "item_done",
+            "item_id": "n5"
+          },
+          "met": true,
+          "evidence": {
+            "item_id": "n5",
+            "status": "done"
+          },
+          "release_proposal": {
+            "id": "n4",
+            "waiting_on": "n5 done",
+            "status": "pending",
+            "release_hint": {
+              "condition": "n5 done",
+              "lookup": "board n5",
+              "check": {
+                "version": 1,
+                "kind": "item_done",
+                "item_id": "n5"
+              }
+            },
+            "expected_version": 1
+          }
+        }
+      },
+      {
+        "item_id": "n6",
+        "finding": "unmet: fixture.txt has no CI result",
+        "evidence": "fixture.txt:1 \"gate checker fixture\"",
+        "source": "file fixture.txt",
+        "checked_at": "2026-12-12T02:42:27Z",
+        "observed": "gate checker fixture",
+        "wait_check": {
+          "board_version": 1,
+          "check": {
+            "version": 1,
+            "kind": "external",
+            "source": "github",
+            "target": "org/repo actions run 77 attempt 1"
+          },
+          "met": null,
+          "evidence": {
+            "reason": "external lookup required",
+            "source": "github",
+            "target": "org/repo actions run 77 attempt 1"
+          }
+        }
+      }
+    ],
+    "actor_page_wait_checks": {
+      "n2": {
+        "board_version": 1,
+        "check": null,
+        "met": null,
+        "evidence": {
+          "reason": "legacy text requires explicit verification"
+        }
+      },
+      "n4": {
+        "board_version": 1,
+        "check": {
+          "version": 1,
+          "kind": "item_done",
+          "item_id": "n5"
+        },
+        "met": true,
+        "evidence": {
+          "item_id": "n5",
+          "status": "done"
+        },
+        "release_proposal": {
+          "id": "n4",
+          "waiting_on": "n5 done",
+          "status": "pending",
+          "release_hint": {
+            "condition": "n5 done",
+            "lookup": "board n5",
+            "check": {
+              "version": 1,
+              "kind": "item_done",
+              "item_id": "n5"
+            }
+          },
+          "expected_version": 1
+        }
+      },
+      "n6": {
+        "board_version": 1,
+        "check": {
+          "version": 1,
+          "kind": "external",
+          "source": "github",
+          "target": "org/repo actions run 77 attempt 1"
+        },
+        "met": null,
+        "evidence": {
+          "reason": "external lookup required",
+          "source": "github",
+          "target": "org/repo actions run 77 attempt 1"
+        }
+      }
+    }
+  },
+  "events": [
+    {
+      "t": 13.7,
+      "kind": "launched",
+      "session_id": "claude:ad997605-4ce8-4c8d-a5c6-b46711e2f346"
+    },
+    {
+      "t": 18.8,
+      "kind": "seeded",
+      "version": 1
+    },
+    {
+      "t": 18.9,
+      "kind": "operator_run",
+      "label": "round1",
+      "status": 200,
+      "result": {
+        "ok": true,
+        "schema_version": 1,
+        "session_id": "claude:ad997605-4ce8-4c8d-a5c6-b46711e2f346",
+        "operation_id": "08ccb544cc434977946b6ddb09deea85",
+        "replayed": false,
+        "result": {
+          "state": "ready",
+          "round_id": "fb19fb4d5a7448f6a5cfc7f36eb44a6f",
+          "total": 3,
+          "instruction_epoch": 0,
+          "trigger": "manual",
+          "version": 1,
+          "queued": true,
+          "receipt_id": "ea76486094f34f92d65b7e03015079469fc610b2c54e6dabc6473cd0c8ca2a75"
+        }
+      }
+    },
+    {
+      "t": 18.9,
+      "kind": "reached",
+      "label": "round1 round queued"
+    },
+    {
+      "t": 20.6,
+      "kind": "actor_page",
+      "round_id": "fb19fb4d5a7448f6a5cfc7f36eb44a6f",
+      "mode": "incomplete"
+    },
+    {
+      "t": 20.7,
+      "kind": "actor_report",
+      "round_id": "fb19fb4d5a7448f6a5cfc7f36eb44a6f",
+      "items": [
+        "n2",
+        "n4",
+        "n6"
+      ],
+      "wait_checks": {
+        "n2": {
+          "board_version": 1,
+          "check": null,
+          "met": null,
+          "evidence": {
+            "reason": "legacy text requires explicit verification"
+          }
+        },
+        "n4": {
+          "board_version": 1,
+          "check": {
+            "version": 1,
+            "kind": "item_done",
+            "item_id": "n5"
+          },
+          "met": true,
+          "evidence": {
+            "item_id": "n5",
+            "status": "done"
+          },
+          "release_proposal": {
+            "id": "n4",
+            "waiting_on": "n5 done",
+            "status": "pending",
+            "release_hint": {
+              "condition": "n5 done",
+              "lookup": "board n5",
+              "check": {
+                "version": 1,
+                "kind": "item_done",
+                "item_id": "n5"
+              }
+            },
+            "expected_version": 1
+          }
+        },
+        "n6": {
+          "board_version": 1,
+          "check": {
+            "version": 1,
+            "kind": "external",
+            "source": "github",
+            "target": "org/repo actions run 77 attempt 1"
+          },
+          "met": null,
+          "evidence": {
+            "reason": "external lookup required",
+            "source": "github",
+            "target": "org/repo actions run 77 attempt 1"
+          }
+        }
+      }
+    },
+    {
+      "t": 20.8,
+      "kind": "actor_decision",
+      "round_id": "fb19fb4d5a7448f6a5cfc7f36eb44a6f",
+      "mode": "incomplete",
+      "report_result": {
+        "reported": 3,
+        "total": 3,
+        "coverage_complete": true,
+        "version": 2
+      }
+    },
+    {
+      "t": 22.4,
+      "kind": "main_report_notice",
+      "round_id": "fb19fb4d5a7448f6a5cfc7f36eb44a6f",
+      "status": "incomplete",
+      "partial_rule": true,
+      "recheck_rule": false
+    },
+    {
+      "t": 22.9,
+      "kind": "reached",
+      "label": "round1 report to main"
+    },
+    {
+      "t": 23.0,
+      "kind": "operator_run",
+      "label": "round2",
+      "status": 200,
+      "result": {
+        "ok": true,
+        "schema_version": 1,
+        "session_id": "claude:ad997605-4ce8-4c8d-a5c6-b46711e2f346",
+        "operation_id": "e4236939b24e484d9161c10257da4183",
+        "replayed": false,
+        "result": {
+          "state": "ready",
+          "round_id": "62750c0335674d8c8c2727b298d694da",
+          "total": 3,
+          "instruction_epoch": 0,
+          "trigger": "manual",
+          "version": 7,
+          "queued": true,
+          "receipt_id": "90e86731c8632319d8018cc205104a6b6ea6a68fb19f12237877513b166dfec9"
+        }
+      }
+    },
+    {
+      "t": 23.0,
+      "kind": "reached",
+      "label": "round2 round queued"
+    },
+    {
+      "t": 24.5,
+      "kind": "actor_page",
+      "round_id": "62750c0335674d8c8c2727b298d694da",
+      "mode": "finished"
+    },
+    {
+      "t": 24.6,
+      "kind": "actor_report",
+      "round_id": "62750c0335674d8c8c2727b298d694da",
+      "items": [
+        "n2",
+        "n4",
+        "n6"
+      ],
+      "wait_checks": {
+        "n2": {
+          "board_version": 1,
+          "check": null,
+          "met": null,
+          "evidence": {
+            "reason": "legacy text requires explicit verification"
+          }
+        },
+        "n4": {
+          "board_version": 1,
+          "check": {
+            "version": 1,
+            "kind": "item_done",
+            "item_id": "n5"
+          },
+          "met": true,
+          "evidence": {
+            "item_id": "n5",
+            "status": "done"
+          },
+          "release_proposal": {
+            "id": "n4",
+            "waiting_on": "n5 done",
+            "status": "pending",
+            "release_hint": {
+              "condition": "n5 done",
+              "lookup": "board n5",
+              "check": {
+                "version": 1,
+                "kind": "item_done",
+                "item_id": "n5"
+              }
+            },
+            "expected_version": 1
+          }
+        },
+        "n6": {
+          "board_version": 1,
+          "check": {
+            "version": 1,
+            "kind": "external",
+            "source": "github",
+            "target": "org/repo actions run 77 attempt 1"
+          },
+          "met": null,
+          "evidence": {
+            "reason": "external lookup required",
+            "source": "github",
+            "target": "org/repo actions run 77 attempt 1"
+          }
+        }
+      }
+    },
+    {
+      "t": 24.7,
+      "kind": "actor_finish",
+      "round_id": "62750c0335674d8c8c2727b298d694da",
+      "report_result": {
+        "reported": 3,
+        "total": 3,
+        "coverage_complete": true,
+        "version": 8
+      }
+    },
+    {
+      "t": 24.8,
+      "kind": "actor_decision",
+      "round_id": "62750c0335674d8c8c2727b298d694da",
+      "mode": "finished",
+      "report_result": {
+        "reported": 3,
+        "total": 3,
+        "coverage_complete": true,
+        "version": 8
+      }
+    },
+    {
+      "t": 25.2,
+      "kind": "main_report_notice",
+      "round_id": "62750c0335674d8c8c2727b298d694da",
+      "status": "finished",
+      "partial_rule": false,
+      "recheck_rule": true
+    },
+    {
+      "t": 26.0,
+      "kind": "reached",
+      "label": "round2 report to main"
+    }
+  ]
+}

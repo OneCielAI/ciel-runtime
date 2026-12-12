@@ -1,0 +1,67 @@
+{
+  "ok": false,
+  "error": null,
+  "checks": {
+    "explicit_call_not_error": false,
+    "answer_names_existing_lease": false,
+    "no_second_slot_lease": true
+  },
+  "auto_lease": {
+    "id": "e5d4137c9c014e9b80d8034d16a98586",
+    "state": "reserved",
+    "slot": true,
+    "host_id": null,
+    "priority": "P3",
+    "dispatch_name": "work-auto-mxjjxvz7-vxpia02oh5"
+  },
+  "leases_after": [
+    {
+      "id": "e5d4137c9c014e9b80d8034d16a98586",
+      "state": "reserved",
+      "slot": true,
+      "host_id": null
+    }
+  ],
+  "explicit_result": {
+    "is_error": true,
+    "text": "<tool_use_error>work_parallel_event (reserve) failed: active slot capacity reached for P3 (1/1) 요청에 필요한 현재 상태 조건이 충족되지 않았습니다. 원래 오류의 조건을 먼저 확인하십시오. work_status 또는 work_parallel_status에서 현재 단계·승인·대기·리스·버전을 확인하십시오. …</tool_use_error>"
+  },
+  "guard_unchanged": false,
+  "events": [
+    {
+      "t": 12.7,
+      "kind": "launched",
+      "session_id": "claude:f8ac83f3-b76a-4473-b9c9-5b75ef956896"
+    },
+    {
+      "t": 17.7,
+      "kind": "seeded"
+    },
+    {
+      "t": 21.3,
+      "kind": "reached",
+      "label": "host reserved n2 with no fork yet"
+    },
+    {
+      "t": 21.3,
+      "kind": "prompt_typed"
+    },
+    {
+      "t": 21.6,
+      "kind": "explicit_run_call",
+      "tool": "mcp__ciel-runtime-router__work_parallel_run"
+    },
+    {
+      "t": 23.0,
+      "kind": "explicit_run_result",
+      "is_error": true,
+      "text": "<tool_use_error>work_parallel_event (reserve) failed: active slot capacity reached for P3 (1/1) 요청에 필요한 현재 상태 조건이 충족되지 않았습니다. 원래 오류의 조건을 먼저 확인하십시오. work_status 또는 work_parallel_status에서 현재 단계·승인·대기·리스·버전을 확인하십시오. …</tool_use_error>"
+    },
+    {
+      "t": 23.3,
+      "kind": "reached",
+      "label": "main received the explicit dispatch result"
+    }
+  ],
+  "source": "HEAD ca17996 archive"
+}
