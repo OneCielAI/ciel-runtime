@@ -688,7 +688,7 @@ test('gate checker: a router without gate_resume gets the start check but no hos
   expect(polls.length).toBe(1)
   expect(polls.some(e => 'host_start' in e.args || 'resume' in e.args)).toBe(false)
 })
-test('gate checker: a queued round starts the side pump and the next check waits one interval', async ($, on) => {
+test('gate checker: a queued round starts the side pump without arming another check', async ($, on) => {
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
   const clock = mock.clock(on)
   s.agents = []
@@ -704,8 +704,8 @@ test('gate checker: a queued round starts the side pump and the next check waits
   await clock.advance(10 * 60000 - 1000)
   expect(idlePolls().length).toBe(1)
   await clock.advance(2000)
-  // Nothing changed: the same instructions run again after the interval.
-  expect(idlePolls().length).toBe(2)
+  // Admission is not completion: even a whole interval cannot retry it.
+  expect(idlePolls().length).toBe(1)
 })
 test('gate checker: person input cancels the deferred check', async ($, on) => {
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})

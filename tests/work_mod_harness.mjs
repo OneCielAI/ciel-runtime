@@ -159,6 +159,69 @@ const mainTurn = async ($, turnId) => {
 }
 
 const scenarios = {
+  async 'gate-completion-schedule'() {
+    const mode = process.argv[3] || 'normal'
+    let claimed = false, polls = 0, now = 0
+    const timers = []
+    const {$,state} = host(async (tool,args) => {
+      if (tool === 'work_parallel_status') return text({version:1,leases:{},policy:{},capabilities:['gate_checker']})
+      if (tool === 'work_side_claim') {
+        if (claimed) return text({claim:null,settings:{}})
+        claimed = true
+        return text({claim:{receipt_id:'a'.repeat(64),generation:'b'.repeat(32),lease_until:Date.now()/1000+3600,
+          text:'check',route:{source_kind:'gate_check'},workload:{version:1,truncated:false,nodes:[]}},settings:{}})
+      }
+      if (tool === 'work_side_gate_check') {
+        if (args.operation === 'poll' && args.idle) polls++
+        return text({state:claimed?'no_waiting_items':'ready',queued:!claimed,interval_minutes:5})
+      }
+      return text(snapshot())
+    })
+    $.clock.after = (delay,fn) => { const row={at:now+delay,fn,cancelled:false};
+      // Drive checker intervals and native-stop retries, not unrelated UI,
+      // periodic pump or native-observation clocks in this focused scenario.
+      if (delay === 300000 || delay === 10 || delay === 1000 || delay === 2000) timers.push(row)
+      return {cancel(){row.cancelled=true}} }
+    const advance = async ms => {
+      const end=now+ms
+      for (;;) {
+        const row=timers.filter(t=>!t.cancelled && t.at<=end).sort((a,b)=>a.at-b.at)[0]
+        if (!row) break
+        row.cancelled=true; now=row.at; await row.fn(); await startSettled($)
+      }
+      now=end; await startSettled($)
+    }
+    $.agent.spawn = async () => {
+      state.agents=[{id:'checker',type:'ciel-work:gate-checker-fresh',description:'Side gate-check aaaaaaaaaaaa',status:'running'}]
+      return {agentId:'checker'}
+    }
+    $.tool.call = async () => ({deny:'still running'})
+    await handlers['session.start']($,{isInteractive:true,surface:'terminal'},next({}))
+    await handlers['turn.start']($,{turnId:'main',text:'work'},next({}))
+    await handlers['turn.complete']($,{turnId:'main',reason:'answer',answer:'done'},next({}))
+    await startSettled($)
+    const initial=polls
+    await advance(360000)
+    const active=polls
+    if (mode !== 'no-event') await completeSide($,{agentId:'checker',reason:'error'})
+    await advance(10)
+    const unconfirmed=polls
+    if (mode === 'main-before') await handlers['turn.start']($,{turnId:'new',text:'resume'},next({}))
+    if (mode === 'main-ended-before-stop') {
+      await handlers['turn.start']($,{turnId:'new',text:'resume'},next({}))
+      await handlers['turn.complete']($,{turnId:'new',reason:'answer',answer:'done'},next({}))
+    }
+    if (mode === 'fork-running') state.agents.push({id:'worker',type:'fork',description:'Work worker',status:'running'})
+    state.agents[0].status='failed'
+    if (mode === 'no-event') await sidePump($)
+    await advance(mode === 'no-event'?0:1000)
+    if (mode === 'main-after') await handlers['turn.start']($,{turnId:'new',text:'resume'},next({}))
+    const stopped=polls
+    await advance(299999)
+    const before=polls
+    await advance(1)
+    return {initial,active,unconfirmed,stopped,before,after:polls}
+  },
   async 'side-receipt-ready-is-consumed-and-claims-now'() {
     let claims = 0
     const { $, state } = host(async (tool) => {

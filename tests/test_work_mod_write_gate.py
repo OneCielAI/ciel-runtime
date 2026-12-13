@@ -128,6 +128,15 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertTrue(row['nextWindowPumped'], row)
         self.assertFalse(row['childStepPumped'], row)
 
+    def test_gate_interval_begins_only_after_native_stop(self):
+        for mode in ('normal', 'no-event', 'main-before', 'main-after', 'fork-running', 'main-ended-before-stop'):
+            with self.subTest(mode=mode):
+                row = self.run_scenario('gate-completion-schedule', mode)
+                self.assertEqual(row['initial'], 1, row)
+                for stage in ('active', 'unconfirmed', 'stopped', 'before'):
+                    self.assertEqual(row[stage], 1, row)
+                self.assertEqual(row['after'], 1 if mode in ('main-before', 'main-after', 'fork-running') else 2, row)
+
     def run_scenario(self, name, *args):
         done = subprocess.run([NODE, HARNESS.name, name, *args], cwd=self.root, capture_output=True, text=True,
                               encoding="utf-8", timeout=60, check=False)

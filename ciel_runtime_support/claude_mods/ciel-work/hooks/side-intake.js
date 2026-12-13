@@ -37,6 +37,16 @@ export function sideActors(identity) {
       source_kind: actor.current.route?.source_kind || 'external_event' }))
 }
 export function sideMcpParity() { return {...mcpParity} }
+// Native stop confirmation, not report commit or turn.complete, owns the next
+// checker interval. The callback's ticket retains the host's activity fence.
+let gateLifecycle = () => null
+export function sideGateLifecycle(fn) { gateLifecycle = fn }
+function gateStopped(actor) {
+  if (!actor?.gateTicket) return
+  const ticket = actor.gateTicket
+  actor.gateTicket = null
+  gateLifecycle('stopped', ticket)
+}
 async function recoverReply($,identity,event) {
   const flight = identity + ':' + event.receipt_id + ':' + (event.source_status ? 'status' : 'reply')
   if (replying.has(flight)) return
@@ -623,7 +633,9 @@ async function stopRetiredActor($, id, attempt) {
   attempt.running = false
   if (retiredSideActors.get(id) !== attempt) return
   if (confirmed) {
+    const actor = actors.get(id)
     retiredSideActors.delete(id); actors.delete(id)
+    gateStopped(actor)
     // Keep the ownership tombstone for the delayed TaskStop notification.
     if (ownedSideActors.size > 200) ownedSideActors.delete(ownedSideActors.values().next().value)
   } else if (attempt.count < SIDE_STOP_MAX_ATTEMPTS) {
@@ -1904,6 +1916,17 @@ export async function pollSide($, identity) {
     // again ran one event on two actors. The router revives the claim only
     // while no other claim took the event; otherwise it refuses and the actor
     // is stopped below, as before.
+    // A killed/failed native actor may never emit turn.complete. Reconcile
+    // that terminal evidence on the existing side pump (no checker timer).
+    if (actor.gateTicket && await sideActorEnded($, actor.id) === true) {
+      // Also reconciles a stop that became effective after cleanup's bounded
+      // retries. No new TaskStop is needed once the native list proves exit.
+      if (actor.current && !actor.retired)
+        await recordFailure($, actor, actor.current, 'native_actor_ended', 'Native actor ended without turn.complete')
+      actors.delete(actor.id); retiredSideActors.delete(actor.id)
+      gateStopped(actor)
+      continue
+    }
     let refused = false
     let disabled = false
     if (actor.current && actor.current.lease_until*1000 - Date.now() < 90000) {
@@ -2126,7 +2149,8 @@ export async function pollSide($, identity) {
     pendingName = name
     pending.set(name,{identity,event,conversation,generation,description,subagentType:agentType})
     const fingerprint = agentType === 'fork' ? 'native-fork' : 'fresh-session'
-    claimedActor = {identity,model:'inherit',modelFingerprint:fingerprint,id:''}
+    claimedActor = {identity,model:'inherit',modelFingerprint:fingerprint,id:'',
+      gateTicket: gateCheck ? gateLifecycle('starting', {identity}) : null}
     // Unnamed on purpose. Owned probe named-fork-d48887c3 (Claude Code 2.1.321):
     // a named native fork stayed status "idle" after its turn and after TaskStop
     // ("not running"), lingering as a resumable agent; the unnamed fork ended
@@ -2142,6 +2166,7 @@ export async function pollSide($, identity) {
     }
     ownedSideActors.add(spawned.agentId)
     actor = actors.get(spawned.agentId) || {id:spawned.agentId,identity,conversation,generation,current:event}
+    actor.gateTicket = claimedActor.gateTicket
     claimedActor = actor
     actor.resolved = false
     actor.model = 'inherit'
@@ -2175,7 +2200,10 @@ export async function pollSide($, identity) {
       return generation === lifecycle
     }
     return false
-  } finally { if (pendingName) pending.delete(pendingName); busy = false }
+  } finally {
+    if (claimedActor && !claimedActor.id) gateStopped(claimedActor)
+    if (pendingName) pending.delete(pendingName); busy = false
+  }
 }
 export function sideOwns(agentId) { return actors.get(agentId) }
 // null: not a side spawn. e: the exact pending native fork, unchanged. {deny}:
@@ -2197,8 +2225,8 @@ export function sideSpawnInput(e,next) {
   if (e.description !== row.description) reasons.push('description mismatch')
   // Side forks are spawned unnamed; a name would leave an idle agent behind.
   if (e.name !== undefined && e.name !== null && e.name !== '') reasons.push('side fork must be unnamed')
-  const fresh = row.subagentType === FRESH_SIDE_TYPE
-  if (e.subagentType !== row.subagentType || !(fresh || row.subagentType === 'fork')) reasons.push('not the side agent type')
+  const fresh = row.subagentType === FRESH_SIDE_TYPE || row.subagentType === FRESH_CHECKER_TYPE
+  if ((e.subagentType || e.subagent_type) !== row.subagentType || !(fresh || row.subagentType === 'fork')) reasons.push('not the side agent type')
   if (!fresh && e.fork !== true) reasons.push('fork is not true')
   if (e.parentAgentId !== undefined) reasons.push('spawned by another agent')
   if (next?.origin?.plugin !== 'ciel-work') reasons.push('not plugin ciel-work origin')

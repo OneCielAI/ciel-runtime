@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import { startSide, pollSide, sideSpawnInput, sideTool, completeSide, suppressSide, ownedSideAgent, sideReceipts, sideActors, sideMcpParity, readWorkMcp, callWorkMcp, recoverWorkMcpFailure, resetWorkMcpRecovery, hostJson, eventView, sideMainBusy, sideStopWake, sideRecordStopWake, sideWakeKnown, sidePromptSubmit, sidePromptPending, sidePromptTurnStart, sidePromptTurnComplete, sidePromptReassert, sidePromptRef, sideMainTurnStart, sideMainStep, sideMainFence, sideAppendStored, sideStopNotPresented, sideWakeRead, sideWakeReminded, sideReviewAppended, sideReviewDelivery, sideReviewRecheck, noticeToMain, questionToMain, sideParkedResume, sideWorkflowApproved, sidePersonInput } from './side-intake.js'
+import { startSide, pollSide, sideSpawnInput, sideTool, completeSide, suppressSide, ownedSideAgent, sideReceipts, sideActors, sideMcpParity, readWorkMcp, callWorkMcp, recoverWorkMcpFailure, resetWorkMcpRecovery, hostJson, eventView, sideMainBusy, sideStopWake, sideRecordStopWake, sideWakeKnown, sidePromptSubmit, sidePromptPending, sidePromptTurnStart, sidePromptTurnComplete, sidePromptReassert, sidePromptRef, sideMainTurnStart, sideMainStep, sideMainFence, sideAppendStored, sideStopNotPresented, sideWakeRead, sideWakeReminded, sideReviewAppended, sideReviewDelivery, sideReviewRecheck, noticeToMain, questionToMain, sideParkedResume, sideWorkflowApproved, sidePersonInput, sideGateLifecycle } from './side-intake.js'
 import { T, setTextOverrides } from './texts.generated.js'
 import { reportModeHealth } from './mode-health.js'
 
@@ -317,8 +317,9 @@ function nativeWorkForks(agents) {
 // work_gate_check_minutes, main is asked for blocker-check instructions, a side
 // actor investigates every waiting and blocked item and main gets the report.
 // Main's turn end arms one deferred check, as do a Work fork's turn end, the end
-// of a compact run while main is idle, and a queued round (the next round after
-// another interval, while nothing changed). A session start arms the same check
+// of a compact run while main is idle, and a checker's confirmed native stop
+// (the next round after another interval, while nothing changed). Admission or
+// report commit does not arm a timer. A session start arms the same check
 // (user 2026-12-10: a restarted CLI whose items are all waiting or blocked, with
 // main and the forks idle, must get the checker without a person turn); its first
 // observation runs GATE_START_DELAY_MS after the start phase, off the start path.
@@ -330,7 +331,31 @@ let gateTimer = null
 let gateInputEpoch = 0
 let gateForkEpoch = 0
 let gateForkStarting = 0
-const GATE_DEFAULT_MS = 10 * 60000
+const gateCheckers = new Set()
+let gateDeferredBoundary = null
+let gateInterval = 10 * 60000
+function gateLifecycleEvent($, state, ticket) {
+  if (state === 'starting') {
+    const started = { identity:ticket.identity, lifecycle:starts, turn:mainTurnEpoch,
+      input:gateInputEpoch, fork:gateForkEpoch }
+    gateCheckers.add(started)
+    cancelGateTimer()
+    return started
+  }
+  if (!gateCheckers.delete(ticket)) return
+  const boundary = gateDeferredBoundary
+  gateDeferredBoundary = null
+  if (boundary && boundary.lifecycle === starts && boundary.turn === mainTurnEpoch
+      && boundary.input === gateInputEpoch && boundary.fork === gateForkEpoch) {
+    void armGate($, { afterChecker:true, expectedIdentity:ticket.identity }).catch(() => {})
+    return
+  }
+  // A delayed stop must not undo main/fork activity, even after that work
+  // finishes. Its own idle boundary owns the next schedule instead.
+  if (ticket.lifecycle !== starts || ticket.turn !== mainTurnEpoch
+      || ticket.input !== gateInputEpoch || ticket.fork !== gateForkEpoch) return
+  void armGate($, { afterChecker:true, expectedIdentity:ticket.identity }).catch(() => {})
+}
 // The session start's first gate observation waits as long as the session's
 // first native observation (scheduleNativeObservation): the start phase itself
 // makes no native list or gate call (KOBE 2026-11-18 start budget).
@@ -373,24 +398,39 @@ async function gateObserve($, idle, forks) {
 }
 function gateCurrent(row) {
   return row === gateTimer && row.lifecycle === starts && row.turn === mainTurnEpoch
+    && !gateCheckers.size && !gateForkStarting && row.input === gateInputEpoch && row.fork === gateForkEpoch
     && interactive && !working && enabled && !compacting(row.identity)
 }
 // sessionStart: the arm after the start phase. It stands down once a main turn
 // started or a person typed since the start (Celly 2026-12-10: a resumed main
 // turn ended before the start phase finished, and the start phase's arm replaced
 // that turn end's check). Its first observation waits GATE_START_DELAY_MS.
-async function armGate($, { sessionStart = false } = {}) {
-  if (!interactive || working || !enabled) return
-  const turn = mainTurnEpoch, lifecycle = starts, fence = gateInputEpoch
+async function armGate($, { sessionStart = false, afterChecker = false, expectedIdentity = null } = {}) {
+  if (!interactive || working || !enabled || gateForkStarting) return
+  if (gateCheckers.size) {
+    gateDeferredBoundary = {lifecycle:starts, turn:mainTurnEpoch, input:gateInputEpoch, fork:gateForkEpoch}
+    return
+  }
+  const turn = mainTurnEpoch, lifecycle = starts, fence = gateInputEpoch, fork = gateForkEpoch
   const identity = await sessionId($)
-  if (!identity || !await routerSupports($, 'gate_checker')) return
-  if (turn !== mainTurnEpoch || lifecycle !== starts || fence !== gateInputEpoch || working || !enabled || !interactive) return
+  if (!identity || (expectedIdentity && expectedIdentity !== identity) || !await routerSupports($, 'gate_checker')) return
+  if (turn !== mainTurnEpoch || lifecycle !== starts || fence !== gateInputEpoch || fork !== gateForkEpoch
+      || gateCheckers.size || gateForkStarting || working || !enabled || !interactive) return
   if (sessionStart && (gateStartFence?.lifecycle !== lifecycle || gateStartFence.input !== gateInputEpoch
       || gateStartFence.turn !== turn)) return
   cancelGateTimer()
-  const row = { identity, turn, lifecycle, timer:null, interval:GATE_DEFAULT_MS }
+  const row = { identity, turn, lifecycle, input:fence, fork, timer:null, interval:gateInterval }
   gateTimer = row
-  if (sessionStart) row.timer = $.clock.after(GATE_START_DELAY_MS, () => gateCheck($, row))
+  if (afterChecker) {
+    const native = await listNativeAgents($)
+    const forks = nativeWorkForks(native)
+    if (!gateCurrent(row) || forks === null || forks.some(x => !IDLE_NATIVE_FORK_STATES.has(x.status))) {
+      if (gateTimer === row) cancelGateTimer()
+      return
+    }
+    row.timer = $.clock.after(row.interval, () => gateCheck($, row))
+  }
+  else if (sessionStart) row.timer = $.clock.after(GATE_START_DELAY_MS, () => gateCheck($, row))
   else await gateCheck($, row)
 }
 async function gateCheck($, row) {
@@ -408,11 +448,12 @@ async function gateCheck($, row) {
     if (!gateCurrent(row) || forkEpoch !== gateForkEpoch || gateForkStarting) return
     const check = await gatePoll($, true, forks && forks.map(x => ({ status:x.status })), row.identity)
     if (!gateCurrent(row)) return
-    if (Number.isInteger(check?.interval_minutes) && check.interval_minutes > 0) row.interval = check.interval_minutes * 60000
+    if (Number.isInteger(check?.interval_minutes) && check.interval_minutes > 0)
+      gateInterval = row.interval = check.interval_minutes * 60000
     if (check?.state === 'ready' && check.queued) {
       sideStatusDirty = true
       void runSidePump($, row.identity).catch(() => {})
-      next = row.interval
+      // The actor's confirmed native stop, not admission, starts the interval.
     } else if (['instructions_required', 'awaiting_instructions'].includes(check?.state)) {
       // One request per instruction epoch and host process; main's answer turn
       // ends and arms the next check.
@@ -427,7 +468,7 @@ async function gateCheck($, row) {
       }
     } else if (['not_idle_long_enough', 'not_due'].includes(check?.state) && Number.isInteger(check.due_in)) {
       next = Math.max(1, check.due_in) * 1000
-    } else if (['in_flight', 'fork_state_unknown'].includes(check?.state)) next = row.interval
+    } else if (check?.state === 'fork_state_unknown') next = row.interval
   } catch {
     // A failed read breaks the idle proof like an unknown fork status; the
     // router hears it, and the check runs again after the interval.
@@ -6558,9 +6599,11 @@ export function register(on) {
     gateActivity()
     resetWorkMcpRecovery()
     const ticket = ++starts
+    gateCheckers.clear(); gateDeferredBoundary = null
     gateStartFence = { lifecycle:ticket, input:gateInputEpoch, turn:mainTurnEpoch }
     // A released wait resumes its parked worker from the host first (Stage 3);
     // side-intake.js calls this closure, bound to this session, with no $.
+    sideGateLifecycle((state, ticket) => gateLifecycleEvent($, state, ticket))
     sideParkedResume((ids, texts) => parallelResumeReleased($, ids, texts))
     // A host-verified approval (spec 4.4) wakes the fork pump at once.
     sideWorkflowApproved(() => { void parallelPump($, 'workflow-approved').catch(() => {}) })
