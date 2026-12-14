@@ -1,0 +1,19 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\craftanything\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/work_gate_cycle.py",
+      "ciel_runtime_support/work_gate_policy.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_workflow_prompts.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [
+      "ciel_runtime_support/work_parallel_workspace.py"
+    ],
+    "applied": false,
+    "restarted": false
+  }
+]
