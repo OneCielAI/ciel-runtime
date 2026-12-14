@@ -1,0 +1,20 @@
+{
+ "pid": 3612,
+ "pattern": "\\b0\\.\\d{2,3}\\.\\d+\\b",
+ "found": false,
+ "answered": [],
+ "screens": [],
+ "hwnd": 1314944,
+ "screen": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\.claude\\jobs\\7e3fe3d7\\tmp\\cvs-e2e\\codex\\ws\n  permissions: YOLO mode\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n› Ask Codex to do anything\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  stub-model (vLLM) medium · ~\\.claude\\jobs\\7e3fe3d7\\tmp\\cvs-e2e\\codex\\ws\n  ← for agents · ? for shortcuts                                                              ⚠ 2 warnings · f2 to view",
+ "screens_after": [
+  {
+   "key": "f2",
+   "screen": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\.claude\\jobs\\7e3fe3d7\\tmp\\cvs-e2e\\codex\\ws\n  permissions: YOLO mode\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  Warnings · 1 of 2 · Startup\n\n  Project-local config, hooks, and exec policies are disabled in the following folders until the project is trusted,\n  but skills still load.\n      1. C:\\Users\\djlov\\.codex\n         To load project-local config, hooks, and exec policies, add c:\\ as a trusted project in C:\n  \\Users\\djlov\\.claude\\jobs\\7e3fe3d7\\tmp\\cvs-e2e\\codex\\codex-home\\config.toml.\n\n\n\n\n  k keep & next · esc dismiss & close · ctrl+o copy · ←/→ warning"
+  },
+  {
+   "key": "right",
+   "screen": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\.claude\\jobs\\7e3fe3d7\\tmp\\cvs-e2e\\codex\\ws\n  permissions: YOLO mode\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  Warnings · 2 of 2 · Startup\n\n  Running without the shared background server: a command-line configuration override (-c, --enable, or --disable)\n  requires embedded mode.\n\n\n\n\n\n\n\n  k keep & next · esc dismiss & close · ctrl+o copy · ←/→ warning"
+  }
+ ],
+ "screen_after": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\.claude\\jobs\\7e3fe3d7\\tmp\\cvs-e2e\\codex\\ws\n  permissions: YOLO mode\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  Warnings · 2 of 2 · Startup\n\n  Running without the shared background server: a command-line configuration override (-c, --enable, or --disable)\n  requires embedded mode.\n\n\n\n\n\n\n\n  k keep & next · esc dismiss & close · ctrl+o copy · ←/→ warning"
+}

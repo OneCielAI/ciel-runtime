@@ -1,0 +1,30 @@
+
+  >_ OpenAI Codex (v0.177.4)
+     ~\.claude\jobs\7e3fe3d7\tmp\cvs-e2e\codex\ws
+  permissions: YOLO mode
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  Warnings · 2 of 2 · Startup
+
+  Running without the shared background server: a command-line configuration override (-c, --enable, or --disable)
+  requires embedded mode.
+
+
+
+
+
+
+
+  k keep & next · esc dismiss & close · ctrl+o copy · ←/→ warning

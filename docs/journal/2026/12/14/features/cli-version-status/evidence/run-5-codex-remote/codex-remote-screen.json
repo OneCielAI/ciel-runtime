@@ -1,0 +1,10 @@
+{
+ "pid": 228,
+ "pattern": "\\b0\\.\\d{2,3}\\.\\d+\\b",
+ "found": true,
+ "answered": [],
+ "screens": [],
+ "hwnd": 6164482,
+ "match": "0.177.4",
+ "screen": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\.claude\\jobs\\7e3fe3d7\\tmp\\cvs-e2e\\codex-remote\\ws\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n› Ask Codex to do anything\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  stub-model (vLLM) medium · C:\\Users\\djlov\\.claude\\jobs\\7e3fe3d7\\tmp\\cvs-e2e\\codex-remote\\ws · 0.177.4\n  ← for agents · ? for shortcuts                                                               ⚠ 1 warning · f2 to view"
+}

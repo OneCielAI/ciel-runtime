@@ -1,0 +1,23 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\craftanything\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "CHANGELOG.md",
+      "ciel_runtime_support/agy_cli.py",
+      "ciel_runtime_support/cli_version_status.py",
+      "ciel_runtime_support/cli_version_status_command.py",
+      "ciel_runtime_support/runtime_adapters.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/runtime_launch.py",
+      "ciel_runtime_support/statusline_script.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [
+      "ciel_runtime_support/work_parallel_workspace.py"
+    ],
+    "applied": true,
+    "restarted": false,
+    "backup": "C:\\Users\\djlov\\craftanything\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-362d79f-9073664406c4486f86ff2f13e479c9bc"
+  }
+]

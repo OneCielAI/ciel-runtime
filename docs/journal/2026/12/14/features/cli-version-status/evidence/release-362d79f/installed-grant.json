@@ -1,0 +1,23 @@
+[
+  {
+    "target": "E:\\aap\\u22\\home\\ganti-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "362d79fdf18bd023f77561e953fcd479005d7cb0",
+    "version": "0.2.51-theta.20261214-232508.362d79f",
+    "integrity_verified": true,
+    "backup": "E:\\aap\\u22\\home\\ganti-ai\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-362d79f-b257af2dd4e848a6a135cdf445aee8d6",
+    "checked": 675,
+    "changed": 9,
+    "changed_files": [
+      "CHANGELOG.md",
+      "ciel_runtime_support/agy_cli.py",
+      "ciel_runtime_support/cli_version_status.py",
+      "ciel_runtime_support/cli_version_status_command.py",
+      "ciel_runtime_support/runtime_adapters.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/runtime_launch.py",
+      "ciel_runtime_support/statusline_script.py",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]

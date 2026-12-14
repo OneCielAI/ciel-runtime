@@ -1,0 +1,30 @@
+
+  >_ OpenAI Codex (v0.177.4)
+     ~\.claude\jobs\7e3fe3d7\tmp\cvs-e2e\codex\ws
+  permissions: YOLO mode
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+› Ask Codex to do anything
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  stub-model (vLLM) medium · ~\.claude\jobs\7e3fe3d7\tmp\cvs-e2e\codex\ws · 0.177.4
+  ← for agents · ? for shortcuts                                                              ⚠ 2 warnings · f2 to view

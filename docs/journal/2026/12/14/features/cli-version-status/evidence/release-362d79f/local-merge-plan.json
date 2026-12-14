@@ -1,0 +1,56 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "CHANGELOG.md",
+      "ciel_runtime_support/agy_cli.py",
+      "ciel_runtime_support/cli_version_status.py",
+      "ciel_runtime_support/cli_version_status_command.py",
+      "ciel_runtime_support/runtime_adapters.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/runtime_launch.py",
+      "ciel_runtime_support/statusline_script.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [],
+    "applied": false,
+    "restarted": false
+  },
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "writes": [
+      "CHANGELOG.md",
+      "ciel_runtime_support/agy_cli.py",
+      "ciel_runtime_support/cli_version_status.py",
+      "ciel_runtime_support/cli_version_status_command.py",
+      "ciel_runtime_support/runtime_adapters.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/runtime_launch.py",
+      "ciel_runtime_support/statusline_script.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [],
+    "applied": false,
+    "restarted": false
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "CHANGELOG.md",
+      "ciel_runtime_support/agy_cli.py",
+      "ciel_runtime_support/cli_version_status.py",
+      "ciel_runtime_support/cli_version_status_command.py",
+      "ciel_runtime_support/runtime_adapters.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/runtime_launch.py",
+      "ciel_runtime_support/statusline_script.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [],
+    "applied": false,
+    "restarted": false
+  }
+]

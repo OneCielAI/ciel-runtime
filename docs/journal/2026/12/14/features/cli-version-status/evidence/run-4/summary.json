@@ -1,0 +1,30 @@
+{
+ "results": [
+  {
+   "runtime": "codex",
+   "found": true,
+   "match": "0.177.4",
+   "error": null
+  },
+  {
+   "runtime": "agy",
+   "found": true,
+   "match": "agy 1.5.30",
+   "error": null
+  }
+ ],
+ "live_profile_changed": [
+  "C:\\Users\\djlov\\.claude.json"
+ ],
+ "live_profile_changed_keys": {
+  "C:\\Users\\djlov\\.claude.json": [
+   "/promptQueueUseCount"
+  ]
+ },
+ "stub_requests": [
+  "GET /v1/models",
+  "GET /v1/models",
+  "GET /v1/models",
+  "GET /v1/models"
+ ]
+}
