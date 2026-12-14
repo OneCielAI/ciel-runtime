@@ -2854,12 +2854,14 @@ def _retire_orphaned_stranded_lease(store, identity, lease_id, *, reason=None):
     lease here is the exact close-without-approval path the finalization close
     uses: the board is never changed and the workspace is retained.
     """
+    # The stranded sidecar decides first: publication calls this for every
+    # submitted lease, and only a terminal stranded row makes it an orphan.
+    side = stranded(store).read()["rows"].get(lease_id)
+    if side is None or side["scope"] != identity or side["state"] not in ("done", "superseded"):
+        return None
     lease = store.read()["leases"].get(lease_id)
     if (lease is None or lease["scope"] != identity or lease["state"] != "submitted"
             or lease.get("slot") or not lease.get("artifact")):
-        return None
-    side = stranded(store).read()["rows"].get(lease_id)
-    if side is None or side["scope"] != identity or side["state"] not in ("done", "superseded"):
         return None
     review = finalization(store).read()["reviews"].get(lease_id)
     if review is not None and review.get("state") != "finalized":

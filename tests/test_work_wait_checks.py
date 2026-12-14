@@ -304,25 +304,32 @@ class GateWaitCheckMcpTests(unittest.TestCase):
                 self.call(operation='page', round_id=ready['round_id'])['items']}
         status = self.call(operation='status')
         self.assertEqual(inventory, page)
+        # Router-evaluated waits (board facts, this session's own ledger) are not
+        # the checker actor's work: its manifest holds only what an AI must look up.
+        self.assertEqual({ids['ci'], ids['compound'], ids['legacy']}, set(page))
+        self.assertEqual(2, ready['auto_checked'])
+        self.assertEqual(2, status['auto_checked'])
         # The actor and main see the exact external lookup target as recorded.
         self.assertEqual((None, external['target']), (page[ids['ci']]['met'], page[ids['ci']]['evidence']['target']))
-        # Board facts and this session's own ledger are evaluated by the router.
-        self.assertIs(True, page[ids['done']]['met'])
-        self.assertIs(True, page[ids['slot']]['met'])
-        self.assertEqual(0, page[ids['slot']]['evidence']['total_active'])
         # A compound with an external part, and legacy prose, stay unverified.
         self.assertIsNone(page[ids['compound']]['met'])
         self.assertIsNone(page[ids['legacy']]['met'])
         self.assertNotIn('release_proposal', page[ids['legacy']])
+        # Main still sees every typed check, router-evaluated ones included.
         self.assertEqual({'met': 2, 'unmet': 0, 'unverified': 3, 'proposals': [ids['done'], ids['slot']]},
                          status['wait_checks'])
         entries = [{'item_id': ident, 'finding': 'f', 'evidence': 'e', 'source': 'fixture',
                     'checked_at': '2099-01-01T00:00:00Z', 'observed': 'fixture'} for ident in page]
         self.call(operation='report', round_id=ready['round_id'], entries=entries)
         self.call(operation='finish', round_id=ready['round_id'])
-        report = {row['item_id']: row for row in
-                  self.call(operation='report-page', round_id=ready['round_id'])['entries']}
-        proposal = report[ids['done']]['wait_check']['release_proposal']
+        report_page = self.call(operation='report-page', round_id=ready['round_id'])
+        report = {row['item_id']: row for row in report_page['entries']}
+        auto = {row['item_id']: row['wait_check'] for row in report_page['auto_wait_checks']}
+        self.assertEqual({ids['done'], ids['slot']}, set(auto))
+        self.assertIs(True, auto[ids['done']]['met'])
+        self.assertIs(True, auto[ids['slot']]['met'])
+        self.assertEqual(0, auto[ids['slot']]['evidence']['total_active'])
+        proposal = auto[ids['done']]['release_proposal']
         self.assertEqual((ids['done'], 'Dependency done', before['version']),
                          (proposal['id'], proposal['waiting_on'], proposal['expected_version']))
         self.assertNotIn('release_proposal', report[ids['ci']]['wait_check'])

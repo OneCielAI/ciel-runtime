@@ -799,6 +799,15 @@ class MainReviewTests(unittest.TestCase):
         self.assertEqual("done", self.store.read()["leases"][ident]["state"])
         self.assertIsNone(self.review_row(ident))
 
+    def test_orphan_check_reads_no_ledger_without_a_terminal_stranded_row(self):
+        # Review publication runs this check for every submitted lease. Without
+        # a terminal stranded row the ledger is not read and nothing changes.
+        from types import SimpleNamespace
+        ledger_reads = []
+        probe = SimpleNamespace(path=self.store.path, read=lambda: ledger_reads.append(1) or self.store.read())
+        self.assertIsNone(m._retire_orphaned_stranded_lease(probe, "claude:none", "no-such-lease"))
+        self.assertEqual([], ledger_reads)
+
     def test_short_commit_requires_git_resolution_of_exact_commit(self):
         from ciel_runtime_support.work_parallel_workspace import commit_matches, WorkspaceError
         full = 'abcdef012' + '1' * 31
