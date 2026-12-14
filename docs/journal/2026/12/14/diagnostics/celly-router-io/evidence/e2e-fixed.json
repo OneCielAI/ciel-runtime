@@ -1,0 +1,156 @@
+{
+ "tree": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\theta-ci-1214",
+ "port": 58666,
+ "stall_seconds": 45.0,
+ "ready_status": 200,
+ "before_stall": [
+  {
+   "name": "health",
+   "ok": true,
+   "seconds": 0.02,
+   "status": 200,
+   "pid": 94540
+  }
+ ],
+ "during_stall": [
+  {
+   "name": "health",
+   "ok": true,
+   "seconds": 0.02,
+   "status": 200,
+   "pid": 94540
+  },
+  {
+   "name": "health",
+   "ok": true,
+   "seconds": 0.02,
+   "status": 200,
+   "pid": 94540
+  },
+  {
+   "name": "health",
+   "ok": true,
+   "seconds": 0.02,
+   "status": 200,
+   "pid": 94540
+  },
+  {
+   "name": "health",
+   "ok": true,
+   "seconds": 0.02,
+   "status": 200,
+   "pid": 94540
+  },
+  {
+   "name": "health",
+   "ok": true,
+   "seconds": 0.02,
+   "status": 200,
+   "pid": 94540
+  },
+  {
+   "name": "health",
+   "ok": true,
+   "seconds": 0.02,
+   "status": 200,
+   "pid": 94540
+  },
+  {
+   "name": "health",
+   "ok": true,
+   "seconds": 0.03,
+   "status": 200,
+   "pid": 94540
+  },
+  {
+   "name": "health",
+   "ok": true,
+   "seconds": 0.02,
+   "status": 200,
+   "pid": 94540
+  },
+  {
+   "name": "mcp_initialize_0",
+   "ok": true,
+   "seconds": 0.03,
+   "status": 200,
+   "server": "ciel-runtime-router"
+  },
+  {
+   "name": "mcp_initialize_1",
+   "ok": true,
+   "seconds": 0.05,
+   "status": 200,
+   "server": "ciel-runtime-router"
+  },
+  {
+   "name": "mcp_initialize_2",
+   "ok": true,
+   "seconds": 0.06,
+   "status": 200,
+   "server": "ciel-runtime-router"
+  },
+  {
+   "name": "mcp_initialize_3",
+   "ok": true,
+   "seconds": 0.08,
+   "status": 200,
+   "server": "ciel-runtime-router"
+  },
+  {
+   "name": "mcp_tools_list_0",
+   "ok": true,
+   "seconds": 0.17,
+   "status": 200,
+   "tools": 60
+  },
+  {
+   "name": "mcp_tools_list_1",
+   "ok": true,
+   "seconds": 0.17,
+   "status": 200,
+   "tools": 60
+  },
+  {
+   "name": "mcp_tools_list_2",
+   "ok": true,
+   "seconds": 0.17,
+   "status": 200,
+   "tools": 60
+  },
+  {
+   "name": "mcp_tools_list_3",
+   "ok": true,
+   "seconds": 0.17,
+   "status": 200,
+   "tools": 60
+  }
+ ],
+ "during_stall_wall_seconds": 0.19,
+ "during_stall_ok": 16,
+ "during_stall_max_seconds": 0.17,
+ "after_stall": [
+  {
+   "name": "health",
+   "ok": true,
+   "seconds": 0.01,
+   "status": 200,
+   "pid": 94540
+  }
+ ],
+ "injected_fault": {
+  "name": "fault",
+  "ok": false,
+  "seconds": 0.0,
+  "error": "RemoteDisconnected: Remote end closed connection without response"
+ },
+ "router_log_access_lines": 22,
+ "router_log_mcp_lines": 8,
+ "router_log_stall_lines": [],
+ "router_log_request_errors": [
+  "2026-12-14T12:53:27 [ERROR] router_request_error client=('127.0.0.1', 61832) error=RuntimeError: e2e injected handler fault frames=bootstrap.py:13 in faulting_get < server.py:424 in handle_one_request < server.py:436 in handle < socketserver.py:755 in __init__ < socketserver.py:361 in finish_request < socketserver.py:691 in process_request_thread"
+ ],
+ "router_output_tail": "ciel-runtime router starting on 127.0.0.1:58666 (client base http://127.0.0.1:58666, log level INFO, source=env)\r\nweb: http://127.0.0.1:58666/\r\nweb_tailscale_https_recommended: ciel-runtime --ca-web-port 58666 --ca-tailscale-https=58666\r\n",
+ "router_output_traceback": false,
+ "router_output_fault_text": false
+}

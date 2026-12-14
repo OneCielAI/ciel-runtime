@@ -1,0 +1,22 @@
+py-spy 0.4.4 record --nonblocking --pid 72004 --duration 40 --rate 40 (Celly router, 2026-12-14 ~12:15 local); samples 781
+top ciel frames:
+145 SqliteStateBackend._load
+40 -
+35 validate
+33 exclusive_file_lock
+32 appended_records
+27 estimate_tokens.<locals>.<genexpr>
+25 JsonConfigRepository.load
+22 estimate_tokens
+21 StatJsonCache.get
+19 transaction
+19 _verify
+19 overlay_config
+19 _complete_end
+17 ForkTurnWatch._poll
+17 without_shared_credentials
+11 normalize_document
+9 is_shared_credential_field
+9 WorkParallelP0Store._read
+9 _input_rows
+8 _split

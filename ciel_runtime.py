@@ -444,7 +444,7 @@ from ciel_runtime_support.runtime_constants import (ADVISOR_FEEDBACK_MARKER,  # 
                                                     ZAI_DEFAULT_MODEL, ZAI_MANAGED_MCP_SERVERS, ZAI_MODEL_CONTEXT_HINTS)
 from ciel_runtime_support.runtime_launch_context import RuntimeLaunchCompatibilityApi, RuntimeLaunchContext, RuntimeLaunchRunners, RuntimeLaunchServiceFactories
 from ciel_runtime_support.runtime_llm_options import RuntimeLlmConfigPorts, RuntimeLlmMutationPorts, RuntimeLlmOptionsApi, RuntimeLlmOptionsController, RuntimeLlmPresentationPorts, RuntimeLlmSettings
-from ciel_runtime_support.runtime_logging import LOG_LEVEL_NAMES, LOG_LEVELS, LogLevelApi, LogLevelRepository, RouterFileLogger
+from ciel_runtime_support.runtime_logging import LOG_LEVEL_NAMES, LOG_LEVELS, LogLevelApi, LogLevelRepository, RouterFileLogger, RouterLogDispatcher
 from ciel_runtime_support.runtime_logging import normalize_log_level as normalize_runtime_log_level
 from ciel_runtime_support.runtime_maintenance_assembly import RuntimeMaintenanceAssembly, RuntimeMaintenanceCommandPorts
 from ciel_runtime_support.runtime_maintenance_context import RuntimeMaintenanceCompatibilityApi, RuntimeMaintenanceContext
@@ -1074,12 +1074,12 @@ log_level_status = _LOG_LEVEL_API.status
 normalize_log_level = normalize_runtime_log_level
 set_log_level_config = _LOG_LEVEL_API.set
 
+_ROUTER_LOG_DISPATCHER = RouterLogDispatcher()
 def router_log(level: str, message: str) -> None:
     """Append a line to router.log if the active level allows it.
-    Rotates router.log when it exceeds ROUTER_LOG_MAX_BYTES."""
-    RouterFileLogger(CONFIG_DIR, LOG_PATH, ROUTER_LOG_MAX_BYTES, log_level_repository()).write(
-        level, message
-    )
+    Rotates router.log when it exceeds ROUTER_LOG_MAX_BYTES. While the router
+    serves, one writer thread does this file IO, never the calling thread."""
+    _ROUTER_LOG_DISPATCHER.write(RouterFileLogger(CONFIG_DIR, LOG_PATH, ROUTER_LOG_MAX_BYTES, log_level_repository()), level, message)
 
 def provider_tool_policy() -> ProviderToolPolicy: return ProviderToolPolicy(configured_provider_adapter, provider_contract_config, current_upstream_model_id, strip_claude_context_suffix, resolve_emitted_tool_name, frozenset(DEFAULT_BLOCKED_TOOLS_NON_ANTHROPIC), frozenset(ANTHROPIC_PASSTHROUGH_TOOL_INPUT_REPAIR_TOOLS), router_log)
 def resolve_blocked_tools(provider: str, pcfg: dict[str, Any]) -> set[str]: return provider_tool_policy().blocked_tools(provider, pcfg)
@@ -3010,10 +3010,10 @@ def _router_server_context() -> RouterServerContext:
     server_runtime = router_server_runtime.RouterServerRuntime(
         router_server_runtime.RouterServerConfig(ROUTER_INSTANCE_DIR, PID_PATH, ROUTER_PORT, ROUTER_BASE, LOG_LEVEL_PATH, LOG_LEVEL_NAMES, RouterHandler),
         router_server_runtime.RouterServerStatePorts(load_config, reset_api_key_cooldowns_for_router_start, router_bind_host, current_log_level, os.getpid, os.environ.get, _ROUTER_ACCESS_POLICY.administrative_external_access_enabled, _REMOTE_BRIDGE.enabled, ensure_router_external_access_token, ensure_remote_bridge_access_token),
-        router_server_runtime.RouterServerEffects(os.chmod, sys.stderr, ThreadingHTTPServer, start_managed_router_lifetime_watchdog,  # RouterServerRuntime raises the listen backlog to ROUTER_REQUEST_QUEUE_SIZE
+        router_server_runtime.RouterServerEffects(os.chmod, sys.stderr, router_server_runtime.logging_request_errors(ThreadingHTTPServer, router_log), start_managed_router_lifetime_watchdog,  # RouterServerRuntime raises the listen backlog to ROUTER_REQUEST_QUEUE_SIZE
                                                   lambda bind_host: configure_requested_web_endpoints(ROUTER_PORT, ROUTER_HOST, bind_host,
                                                                                                        config=load_config()),
-                                                   configure_router_server_transport, lambda: (_SESSION_API_KEYS.attach_markers(), migrate_work_ledger_storage(), start_router_services())[-1], stop_router_services, lambda path: fault_log.enable(path, "router"), lambda: router_stall_watch.start(fault_log.record_handle(), lambda timeout: isinstance(http_json(f"{ROUTER_BASE}/health", headers=_ROUTER_ACCESS_POLICY.health_headers(ROUTER_BASE, load_config(), router_external_access_token), timeout=timeout), dict), router_log)),
+                                                   configure_router_server_transport, lambda: (_ROUTER_LOG_DISPATCHER.start(), _SESSION_API_KEYS.attach_markers(), migrate_work_ledger_storage(), start_router_services())[-1], lambda: (stop_router_services(), _ROUTER_LOG_DISPATCHER.flush())[0], lambda path: fault_log.enable(path, "router"), lambda: router_stall_watch.start(fault_log.record_handle(), lambda timeout: isinstance(http_json(f"{ROUTER_BASE}/health", headers=_ROUTER_ACCESS_POLICY.health_headers(ROUTER_BASE, load_config(), router_external_access_token), timeout=timeout), dict), router_log)),
     )
     return RouterServerContext(
         health=RouterHealthPresentationPorts(VERSION, SOURCE_FINGERPRINT, RouterHealthRuntimePorts(os.getpid, active_router_client_pids), getpass.getuser, HOME, ROUTER_INSTANCE_DIR, ROUTER_WORKSPACE, ROUTER_PORT, ROUTER_INSTANCE_ID, current_alias),

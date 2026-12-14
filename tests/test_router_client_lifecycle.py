@@ -219,6 +219,36 @@ class RouterClientLifecycleTests(unittest.TestCase):
         self.assertEqual(1, len(probes))
         self.assertTrue(any("reason=router_process_exited" in line for line in logs))
 
+    def test_failed_supervisor_check_keeps_the_watch_thread_and_restarts_later(self):
+        # One raised check (MemoryError while Celly's host was out of commit,
+        # 2026-12-14 11:46Z) used to end the only supervisor thread, so the
+        # router was never restarted again.
+        calls, logs, probes = [], [], []
+
+        def health():
+            probes.append(1)
+            if len(probes) == 1:
+                raise MemoryError()
+            return None
+
+        supervisor = self._supervisor(health=health, alive=lambda: False, calls=calls, logs=logs)
+        stop = threading.Event()
+        with mock.patch.dict(os.environ, {"CIEL_RUNTIME_ROUTER_SUPERVISOR_SECONDS": "0.5"}):
+            thread = supervisor.start(stop)
+            try:
+                deadline = threading.Event()
+                for _ in range(60):
+                    if calls:
+                        break
+                    deadline.wait(0.1)
+                self.assertTrue(thread.is_alive())
+            finally:
+                stop.set()
+                thread.join(2)
+        self.assertEqual("spawn", calls[0])
+        self.assertTrue(any("router_lifetime_supervisor_check_failed error=MemoryError" in line for line in logs))
+        self.assertTrue(any("reason=router_process_exited" in line for line in logs))
+
     def test_down_confirmation_is_wall_clock_time_not_a_probe_count(self):
         # A refused loopback connect takes ~2 s on Windows; 30 counted probes
         # turned the 15 s window into ~78 s.

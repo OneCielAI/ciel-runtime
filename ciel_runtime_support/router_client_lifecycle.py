@@ -329,7 +329,22 @@ class RouterClientSupervisor:
         def watch() -> None:
             interval = self.interval_seconds()
             while not stop_event.wait(interval):
-                self.ensure_running(stop_event)
+                # One failed check must not end supervision: an uncaught
+                # exception here ended this only thread, and the router was
+                # never restarted again for the rest of the client's life.
+                # Celly's host ran out of commit on 2026-12-14 11:46Z (System
+                # event 26) while its router answered MemoryError.
+                try:
+                    self.ensure_running(stop_event)
+                except Exception as exc:
+                    try:
+                        self._ports.log(
+                            "ERROR",
+                            f"router_lifetime_supervisor_check_failed error={type(exc).__name__}: {exc} "
+                            f"base={self._router_base}",
+                        )
+                    except Exception:
+                        pass
 
         thread = threading.Thread(target=watch, daemon=True, name="ca-router-client-supervisor")
         thread.start()

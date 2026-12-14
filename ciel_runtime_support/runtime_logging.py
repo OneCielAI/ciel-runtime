@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import queue
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -76,6 +78,17 @@ class LogLevelRepository:
             pass
         return None
 
+    def cached_allows(self, threshold: int) -> bool:
+        """Level check from memory only; unknown or stale caches allow.
+
+        Request threads use this before queueing a line. The writer still
+        makes the authoritative ``current()`` check, which refreshes the cache.
+        """
+        value = self.cache.get("value")
+        if value is None or time.time() - float(self.cache.get("checked_at") or 0.0) >= 1.0:
+            return threshold > 0
+        return 0 < threshold <= int(value)
+
     def reset_cache(self) -> None:
         self.cache.update(value=None, checked_at=0.0, file_mtime=0.0)
 
@@ -140,6 +153,79 @@ class LogLevelApi:
         return self.repository_factory().set(value)
 
 
+class RouterLogDispatcher:
+    """Keep filesystem IO off HTTP threads; serialize writes and rotation.
+
+    Only the serving process enables this dispatcher. CLI commands retain
+    synchronous logging. Queue entries capture the logger and occurrence time,
+    so delayed writes neither change paths nor pretend to be new events.
+    """
+
+    # Celly's busiest minute wrote 954 lines; its longest recorded G: IO took
+    # 368 s. This bound holds about an hour of that rate in memory; lines past
+    # it are counted and the count is written once the device answers again.
+    MAX_PENDING = 50_000
+
+    def __init__(self, max_pending: int = MAX_PENDING) -> None:
+        self._queue: queue.Queue[Any] = queue.Queue(maxsize=max_pending)
+        self._thread: threading.Thread | None = None
+        self._lock = threading.Lock()
+        self._enabled = False
+        self._dropped = 0
+
+    def start(self) -> None:
+        with self._lock:
+            if self._enabled:
+                return
+            self._thread = threading.Thread(target=self._run, name="ca-router-log-writer", daemon=True)
+            self._thread.start()
+            self._enabled = True
+
+    def write(self, logger: RouterFileLogger, level: str, message: str) -> None:
+        with self._lock:
+            enabled = self._enabled
+        if not enabled:
+            logger.write(level, message)
+            return
+        if not logger.levels.cached_allows(LOG_LEVELS.get(level, 0)):
+            return
+        try:
+            self._queue.put_nowait((logger, level, message, time.strftime("%Y-%m-%dT%H:%M:%S")))
+        except queue.Full:
+            with self._lock:
+                self._dropped += 1
+
+    def flush(self, timeout: float = 2.0) -> bool:
+        """Wait for prior records without hanging shutdown on stalled storage."""
+        with self._lock:
+            if not self._enabled:
+                return True
+        barrier = threading.Event()
+        try:
+            self._queue.put(barrier, timeout=timeout)
+        except queue.Full:
+            return False
+        return barrier.wait(timeout)
+
+    def _run(self) -> None:
+        while True:
+            entry = self._queue.get()
+            if isinstance(entry, threading.Event):
+                entry.set()
+                continue
+            logger, level, message, stamp = entry
+            try:
+                logger.write(level, message, timestamp=stamp)
+                with self._lock:
+                    dropped, self._dropped = self._dropped, 0
+                if dropped:
+                    logger.write("WARN", f"router_log_dropped lines={dropped} reason=writer_backlog_full "
+                                         f"max_pending={self._queue.maxsize}")
+            except Exception:
+                # A malformed record must not permanently stop later logging.
+                pass
+
+
 _ROTATE_FAIL_COOLDOWN_SECONDS = 30.0
 _ROTATE_FAIL_UNTIL: dict[str, float] = {}
 
@@ -151,15 +237,16 @@ class RouterFileLogger:
     max_bytes: int
     levels: LogLevelRepository
 
-    def write(self, level: str, message: str) -> None:
+    def write(self, level: str, message: str, *, timestamp: str | None = None) -> None:
         threshold = LOG_LEVELS.get(level, 0)
         if threshold <= 0 or threshold > self.levels.current():
             return
         try:
             self.config_dir.mkdir(parents=True, exist_ok=True)
             self._rotate_if_needed()
+            stamp = timestamp or time.strftime("%Y-%m-%dT%H:%M:%S")
             with self.path.open("a", encoding="utf-8") as handle:
-                handle.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} [{level}] {message}\n")
+                handle.write(f"{stamp} [{level}] {message}\n")
         except Exception:
             pass
 

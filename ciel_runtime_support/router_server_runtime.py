@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import socket
 import socketserver
+import sys
+import traceback
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -14,6 +16,36 @@ from typing import Any, Callable
 # backlog at 5, so bursts of 6+ concurrent MCP calls fail with ECONNREFUSED
 # (Andy/Celly 2026-11-21). Set request_queue_size BEFORE server_activate().
 ROUTER_REQUEST_QUEUE_SIZE = 256
+
+
+def request_error_line(client_address: Any, error: BaseException | None) -> str:
+    """One router.log line for a failed request, built without disk reads.
+
+    socketserver's default handle_error prints to stderr and formats the
+    traceback with linecache, which opens the router's source files. Celly's
+    stall dumps (2026-12-10..14) held request threads in both while the G:
+    volume stalled, so this line names frames by file, line and function only.
+    """
+    frames = []
+    if error is not None:
+        frames = [f"{Path(frame.f_code.co_filename).name}:{line} in {frame.f_code.co_name}"
+                  for frame, line in traceback.walk_tb(error.__traceback__)]
+    kind = type(error).__name__ if error is not None else "unknown"
+    detail = " ".join(str(error).split())[:300] if error is not None else ""
+    return (f"router_request_error client={client_address!r} error={kind}: {detail} "
+            f"frames={' < '.join(reversed(frames[-12:])) or '-'}")
+
+
+def logging_request_errors(factory: type[socketserver.TCPServer],
+                           log: Callable[[str, str], None]) -> type[socketserver.TCPServer]:
+    """The server class whose failed requests go to ``log`` (router.log)."""
+
+    class LoggedErrorServer(factory):
+        def handle_error(self, request, client_address):
+            log("ERROR", request_error_line(client_address, sys.exc_info()[1]))
+
+    LoggedErrorServer.__name__ = LoggedErrorServer.__qualname__ = f"LoggedError{factory.__name__}"
+    return LoggedErrorServer
 
 
 def _server_factory_with_backlog(factory: Callable[..., Any], backlog: int = ROUTER_REQUEST_QUEUE_SIZE) -> Callable[..., Any]:

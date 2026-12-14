@@ -240,6 +240,66 @@ class RouterServerRuntimeTests(unittest.TestCase):
             self.assertGreaterEqual(accepted_count, 24)
             self.assertGreaterEqual(getattr(created[0], "request_queue_size", 0), 256)
 
+    def test_request_error_is_logged_without_source_reads_or_stderr(self):
+        import linecache
+        import socketserver
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from unittest import mock
+        from urllib.error import URLError
+        from urllib.request import urlopen
+
+        from ciel_runtime_support.router_server_runtime import _server_factory_with_backlog, logging_request_errors
+
+        lines = []
+
+        class Failing(BaseHTTPRequestHandler):
+            def do_GET(self):
+                raise ValueError("boom\nsecond line")
+
+            def log_message(self, *_args):
+                pass
+
+        factory = _server_factory_with_backlog(
+            logging_request_errors(ThreadingHTTPServer, lambda level, text: lines.append((level, text))))
+        server = factory(("127.0.0.1", 0), Failing)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with mock.patch.object(linecache, "getline", side_effect=AssertionError("source read")), \
+                    mock.patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                with self.assertRaises((URLError, ConnectionError, OSError)):
+                    urlopen(f"http://127.0.0.1:{server.server_port}/", timeout=2).read()
+                for _ in range(100):
+                    if lines:
+                        break
+                    threading.Event().wait(0.02)
+            self.assertEqual("", stderr.getvalue())
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(2)
+        self.assertEqual(1, len(lines))
+        level, text = lines[0]
+        self.assertEqual("ERROR", level)
+        self.assertIn("router_request_error", text)
+        self.assertIn("ValueError: boom second line", text)
+        self.assertIn("in do_GET", text)
+        self.assertTrue(issubclass(factory, socketserver.TCPServer))
+
+    def test_server_without_error_log_keeps_default_handle_error(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from unittest import mock
+        from ciel_runtime_support.router_server_runtime import _server_factory_with_backlog
+
+        factory = _server_factory_with_backlog(ThreadingHTTPServer)
+        server = factory(("127.0.0.1", 0), BaseHTTPRequestHandler)
+        try:
+            with mock.patch.object(ThreadingHTTPServer, "handle_error") as default:
+                server.handle_error(object(), ("127.0.0.1", 1))
+            default.assert_called_once()
+        finally:
+            server.server_close()
 
 if __name__ == "__main__":
     unittest.main()

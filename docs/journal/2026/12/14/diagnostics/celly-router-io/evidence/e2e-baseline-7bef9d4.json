@@ -1,0 +1,141 @@
+{
+ "tree": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\router-io-baseline",
+ "port": 58663,
+ "stall_seconds": 45.0,
+ "ready_status": 200,
+ "before_stall": [
+  {
+   "name": "health",
+   "ok": true,
+   "seconds": 0.02,
+   "status": 200,
+   "pid": 94244
+  }
+ ],
+ "during_stall": [
+  {
+   "name": "health",
+   "ok": false,
+   "seconds": 30.02,
+   "error": "TimeoutError: timed out"
+  },
+  {
+   "name": "health",
+   "ok": false,
+   "seconds": 30.02,
+   "error": "TimeoutError: timed out"
+  },
+  {
+   "name": "health",
+   "ok": false,
+   "seconds": 30.02,
+   "error": "TimeoutError: timed out"
+  },
+  {
+   "name": "health",
+   "ok": false,
+   "seconds": 30.02,
+   "error": "TimeoutError: timed out"
+  },
+  {
+   "name": "health",
+   "ok": false,
+   "seconds": 30.02,
+   "error": "TimeoutError: timed out"
+  },
+  {
+   "name": "health",
+   "ok": false,
+   "seconds": 30.02,
+   "error": "TimeoutError: timed out"
+  },
+  {
+   "name": "health",
+   "ok": false,
+   "seconds": 30.02,
+   "error": "TimeoutError: timed out"
+  },
+  {
+   "name": "health",
+   "ok": false,
+   "seconds": 30.02,
+   "error": "TimeoutError: timed out"
+  },
+  {
+   "name": "mcp_initialize_0",
+   "ok": false,
+   "seconds": 30.02,
+   "error": "TimeoutError: timed out"
+  },
+  {
+   "name": "mcp_initialize_1",
+   "ok": false,
+   "seconds": 30.02,
+   "error": "TimeoutError: timed out"
+  },
+  {
+   "name": "mcp_initialize_2",
+   "ok": false,
+   "seconds": 30.02,
+   "error": "TimeoutError: timed out"
+  },
+  {
+   "name": "mcp_initialize_3",
+   "ok": false,
+   "seconds": 30.03,
+   "error": "TimeoutError: timed out"
+  },
+  {
+   "name": "mcp_tools_list_0",
+   "ok": false,
+   "seconds": 30.02,
+   "error": "TimeoutError: timed out"
+  },
+  {
+   "name": "mcp_tools_list_1",
+   "ok": false,
+   "seconds": 30.02,
+   "error": "TimeoutError: timed out"
+  },
+  {
+   "name": "mcp_tools_list_2",
+   "ok": false,
+   "seconds": 30.02,
+   "error": "TimeoutError: timed out"
+  },
+  {
+   "name": "mcp_tools_list_3",
+   "ok": false,
+   "seconds": 30.02,
+   "error": "TimeoutError: timed out"
+  }
+ ],
+ "during_stall_wall_seconds": 30.05,
+ "during_stall_ok": 0,
+ "during_stall_max_seconds": 30.03,
+ "after_stall": [
+  {
+   "name": "health",
+   "ok": true,
+   "seconds": 0.02,
+   "status": 200,
+   "pid": 94244
+  }
+ ],
+ "injected_fault": {
+  "name": "fault",
+  "ok": false,
+  "seconds": 10.0,
+  "error": "TimeoutError: timed out"
+ },
+ "router_log_access_lines": 22,
+ "router_log_mcp_lines": 0,
+ "router_log_stall_lines": [
+  "2026-12-14T12:53:13 [WARN] router_stall kind=probe health_unanswered_seconds=20.0 stacks=router-fault.log",
+  "2026-12-14T12:53:28 [INFO] router_stall_recovered kind=probe lasted_seconds=35.0"
+ ],
+ "router_log_request_errors": [],
+ "router_output_tail": " status: int = 200) -> None: http_response_adapter().write_json(handler, obj, status)\r\n                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\r\n  File \"C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\router-io-baseline\\ciel_runtime_support\\http_response.py\", line 28, in write_json\r\n    handler.wfile.write(body)\r\n  File \"C:\\Program Files\\Python311\\Lib\\socketserver.py\", line 834, in write\r\n    self._sock.sendall(b)\r\n",
+ "router_output_traceback": true,
+ "router_output_fault_text": false
+}

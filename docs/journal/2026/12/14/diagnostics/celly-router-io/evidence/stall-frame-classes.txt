@@ -1,0 +1,66 @@
+469 ('runtime_logging.py:161:write', 'runtime_logging.py:write')
+49 ('__init__.py:771:open', 'runtime_logging.py:write')
+33 ('glob.py:555:scandir', 'router_client_lifecycle.py:active_pids')
+26 ('__init__.py:671:exists', 'router_client_lifecycle.py:active_pids')
+24 ('__init__.py:671:exists', 'runtime_logging.py:_file_level')
+23 ('threading.py:376:wait', 'streaming_anthropic.py:upstream_lines_with_downstream_keepalive')
+21 ('glob.py:556:scandir', 'router_client_lifecycle.py:active_pids')
+19 ('threading.py:376:wait', 'tui_observation.py:wait_after')
+16 ('durable_json_file.py:68:write_bytes', 'durable_json_file.py:write_bytes')
+15 ('work_sqlite_store.py:139:_table_exists', 'work_sqlite_store.py:_table_exists')
+14 ('socketserver.py:378:handle_error', '-')
+14 ('__init__.py:771:open', 'runtime_activity_repository.py:_write')
+14 ('subprocess.py:1614:_readerthread', '-')
+13 ('<frozen ntpath>:709:realpath', 'durable_json_file.py:_io_lock')
+13 ('__init__.py:654:stat', 'config_repository.py:load')
+12 ('__init__.py:771:open', 'durable_file_lock.py:exclusive_file_lock')
+12 ('__init__.py:1091:replace', 'runtime_activity_repository.py:_write')
+11 ('work_parallel_sqlite.py:62:_initialized', 'work_parallel_sqlite.py:_initialized')
+10 ('socket.py:729:readinto', '-')
+10 ('__init__.py:1011:mkdir', 'durable_file_lock.py:exclusive_file_lock')
+7 ('__init__.py:1042:unlink', 'host_result_pages.py:_prune')
+7 ('socketserver.py:845:write', 'http_response.py:write_json')
+6 ('durable_json_file.py:64:write_bytes', 'durable_json_file.py:write_bytes')
+6 ('__init__.py:654:stat', 'runtime_logging.py:_file_level')
+5 ('socketserver.py:379:handle_error', '-')
+5 ('__init__.py:771:open', 'durable_json_file.py:write_bytes')
+5 ('durable_file_lock.py:41:exclusive_file_lock', 'durable_file_lock.py:exclusive_file_lock')
+5 ('durable_json_file.py:62:write_bytes', 'durable_json_file.py:write_bytes')
+4 ('__init__.py:771:open', 'secure_json_repository.py:save')
+4 ('socketserver.py:518:shutdown_request', '-')
+4 ('__init__.py:1011:mkdir', 'runtime_logging.py:write')
+4 ('__init__.py:788:read_text', 'router_client_lifecycle.py:active_pids')
+3 ('router_http.py:1244:_safe_log', 'router_http.py:_safe_log')
+3 ('<frozen ntpath>:739:realpath', 'durable_json_file.py:_io_lock')
+3 ('File "G:\\ciel-bridge-service\\AppData\\Local\\ciel-runtime\\pyth', '-')
+3 ('__init__.py:679:is_dir', 'durable_file_lock.py:exclusive_file_lock')
+3 ('__init__.py:771:open', 'channel_transcript_repository.py:_claude_session_identity')
+3 ('File   File ""G:\\ciel-bridge-service\\.npm-global\\node_module', '-')
+3 ('linecache.py:98:checkcache', '-')
+3 ('File   File ""G:\\ciel-bridge-service\\AppData\\Local\\ciel-runt', '-')
+
+=== router_stall kind=probe at=2026-12-13T04:45:05 health_unanswered_seconds=20.0 stacks=b | req 9 | [(('runtime_logging.py:161:write', 'runtime_logging.py:write'), 8), (('__init__.py:771:open', 'runtime_activity_repository.py:_write'), 1)]
+=== router_stall kind=probe at=2026-12-13T05:14:34 health_unanswered_seconds=20.0 stacks=b | req 20 | [(('__init__.py:771:open', 'durable_file_lock.py:exclusive_file_lock'), 10), (('__init__.py:671:exists', 'router_client_lifecycle.py:active_pids'), 7), (('glob.py:556:scandir', 'router_client_lifecycle.py:active_pids'), 1), (('runtime_logging.py:161:write', 'runtime_logging.py:write'), 1)]
+=== router_stall kind=probe at=2026-12-13T05:55:55 health_unanswered_seconds=20.0 stacks=b | req 18 | [(('socketserver.py:845:write', 'http_response.py:write_json'), 4), (('socketserver.py:378:handle_error', '-'), 3), (('socketserver.py:518:shutdown_request', '-'), 3), (('__init__.py:671:exists', 'runtime_logging.py:_file_level'), 2)]
+=== router_stall kind=probe at=2026-12-13T06:42:13 health_unanswered_seconds=20.0 stacks=b | req 6 | [(('runtime_logging.py:161:write', 'runtime_logging.py:write'), 5), (('threading.py:376:wait', 'streaming_anthropic.py:upstream_lines_with_downstream_keepalive'), 1)]
+=== router_stall kind=probe at=2026-12-13T07:18:49 health_unanswered_seconds=20.0 stacks=b | req 18 | [(('runtime_logging.py:161:write', 'runtime_logging.py:write'), 17), (('threading.py:376:wait', 'tui_observation.py:wait_after'), 1)]
+=== router_stall kind=probe at=2026-12-13T08:06:07 health_unanswered_seconds=20.0 stacks=b | req 11 | [(('work_parallel_sqlite.py:62:_initialized', 'work_parallel_sqlite.py:_initialized'), 4), (('__init__.py:671:exists', 'router_client_lifecycle.py:active_pids'), 1), (('__init__.py:1091:replace', 'runtime_activity_repository.py:_write'), 1), (('__init__.py:1042:unlink', 'host_result_pages.py:_prune'), 1)]
+=== router_stall kind=probe at=2026-12-13T08:36:26 health_unanswered_seconds=21.9 stacks=b | req 12 | [(('socketserver.py:378:handle_error', '-'), 3), (('socket.py:729:readinto', '-'), 1), (('socketserver.py:379:handle_error', '-'), 1), (('durable_file_lock.py:31:exclusive_file_lock', 'durable_file_lock.py:exclusive_file_lock'), 1)]
+=== router_stall kind=probe at=2026-12-13T09:36:23 health_unanswered_seconds=20.0 stacks=b | req 11 | [(('runtime_logging.py:161:write', 'runtime_logging.py:write'), 10), (('__init__.py:771:open', 'runtime_activity_repository.py:_write'), 1)]
+=== router_stall kind=probe at=2026-12-13T10:21:10 health_unanswered_seconds=20.0 stacks=b | req 17 | [(('runtime_logging.py:161:write', 'runtime_logging.py:write'), 8), (('__init__.py:771:open', 'durable_json_file.py:write_bytes'), 2), (('durable_json_file.py:68:write_bytes', 'durable_json_file.py:write_bytes'), 2), (('work_sqlite_store.py:139:_table_exists', 'work_sqlite_store.py:_table_exists'), 2)]
+=== router_stall kind=probe at=2026-12-13T17:36:24 health_unanswered_seconds=20.0 stacks=b | req 11 | [(('runtime_logging.py:161:write', 'runtime_logging.py:write'), 10), (('threading.py:376:wait', 'tui_observation.py:wait_after'), 1)]
+=== router_stall kind=probe at=2026-12-13T18:51:20 health_unanswered_seconds=20.0 stacks=b | req 9 | [(('runtime_logging.py:161:write', 'runtime_logging.py:write'), 7), (('__init__.py:771:open', 'runtime_activity_repository.py:_write'), 1), (('threading.py:376:wait', 'streaming_anthropic.py:upstream_lines_with_downstream_keepalive'), 1)]
+=== router_stall kind=probe at=2026-12-13T19:30:57 health_unanswered_seconds=20.0 stacks=b | req 37 | [(('glob.py:555:scandir', 'router_client_lifecycle.py:active_pids'), 25), (('glob.py:556:scandir', 'router_client_lifecycle.py:active_pids'), 2), (('socketserver.py:378:handle_error', '-'), 2), (('__init__.py:1011:mkdir', 'durable_file_lock.py:exclusive_file_lock'), 2)]
+=== router_stall kind=probe at=2026-12-13T19:55:37 health_unanswered_seconds=20.0 stacks=b | req 13 | [(('runtime_logging.py:161:write', 'runtime_logging.py:write'), 13)]
+=== router_stall kind=probe at=2026-12-13T20:25:30 health_unanswered_seconds=20.0 stacks=b | req 6 | [(('runtime_logging.py:161:write', 'runtime_logging.py:write'), 4), (('durable_json_file.py:68:write_bytes', 'durable_json_file.py:write_bytes'), 1), (('threading.py:376:wait', 'streaming_anthropic.py:upstream_lines_with_downstream_keepalive'), 1)]
+=== router_stall kind=probe at=2026-12-13T21:05:03 health_unanswered_seconds=20.0 stacks=b | req 20 | [(('runtime_logging.py:161:write', 'runtime_logging.py:write'), 13), (('subprocess.py:1614:_readerthread', '-'), 4), (('router_http.py:1244:_safe_log', 'router_http.py:_safe_log'), 1), (('socketserver.py:845:write', 'http_response.py:write_json'), 1)]
+=== router_stall kind=probe at=2026-12-13T21:48:04 health_unanswered_seconds=20.0 stacks=b | req 6 | [(('runtime_logging.py:161:write', 'runtime_logging.py:write'), 4), (('threading.py:376:wait', 'streaming_anthropic.py:upstream_lines_with_downstream_keepalive'), 1), (('threading.py:376:wait', 'tui_observation.py:wait_after'), 1)]
+=== router_stall kind=probe at=2026-12-13T22:19:34 health_unanswered_seconds=20.0 stacks=b | req 13 | [(('runtime_logging.py:161:write', 'runtime_logging.py:write'), 7), (('threading.py:376:wait', 'streaming_anthropic.py:upstream_lines_with_downstream_keepalive'), 3), (('work_parallel_sqlite.py:62:_initialized', 'work_parallel_sqlite.py:_initialized'), 1), (('__init__.py:1091:replace', 'runtime_activity_repository.py:_write'), 1)]
+=== router_stall kind=probe at=2026-12-13T23:39:04 health_unanswered_seconds=20.0 stacks=b | req 11 | [(('runtime_logging.py:161:write', 'runtime_logging.py:write'), 9), (('durable_json_file.py:68:write_bytes', 'durable_json_file.py:write_bytes'), 1), (('threading.py:376:wait', 'tui_observation.py:wait_after'), 1)]
+=== router_stall kind=probe at=2026-12-14T02:05:22 health_unanswered_seconds=20.0 stacks=b | req 12 | [(('subprocess.py:1614:_readerthread', '-'), 4), (('socketserver.py:378:handle_error', '-'), 3), (('File ("pG:\\ciel-bridge-service\\AppData\\Local\\ciel-runtime\\py', '-'), 1), (('__init__.py:771:open', 'secure_json_repository.py:save'), 1)]
+=== router_stall kind=probe at=2026-12-14T02:49:26 health_unanswered_seconds=20.1 stacks=b | req 17 | [(('runtime_logging.py:161:write', 'runtime_logging.py:write'), 11), (('threading.py:376:wait', 'streaming_anthropic.py:upstream_lines_with_downstream_keepalive'), 2), (('subprocess.py:1614:_readerthread', '-'), 2), (('__init__.py:771:open', 'runtime_activity_repository.py:_write'), 1)]
+=== router_stall kind=probe at=2026-12-14T03:39:21 health_unanswered_seconds=20.0 stacks=b | req 9 | [(('runtime_logging.py:161:write', 'runtime_logging.py:write'), 5), (('subprocess.py:1614:_readerthread', '-'), 2), (('__init__.py:771:open', 'runtime_activity_repository.py:_write'), 1), (('threading.py:376:wait', 'tui_observation.py:wait_after'), 1)]
+=== router_stall kind=probe at=2026-12-14T04:56:57 health_unanswered_seconds=20.0 stacks=b | req 11 | [(('runtime_logging.py:161:write', 'runtime_logging.py:write'), 9), (('threading.py:376:wait', 'streaming_anthropic.py:upstream_lines_with_downstream_keepalive'), 2)]
+=== router_stall kind=probe at=2026-12-14T05:54:50 health_unanswered_seconds=20.0 stacks=b | req 1 | [(('threading.py:376:wait', 'tui_observation.py:wait_after'), 1)]
+=== router_stall kind=probe at=2026-12-14T12:43:00 health_unanswered_seconds=20.0 stacks=b | req 17 | [(('__init__.py:671:exists', 'router_client_lifecycle.py:active_pids'), 6), (('__init__.py:771:open', 'runtime_logging.py:write'), 2), (('__init__.py:671:exists', '-'), 1), (('work_sqlite_store.py:139:_table_exists', 'work_sqlite_store.py:_table_exists'), 1)]
+=== router_stall kind=probe at=2026-12-14T13:04:27 health_unanswered_seconds=20.0 stacks=b | req 52 | [(('glob.py:556:scandir', 'router_client_lifecycle.py:active_pids'), 15), (('__init__.py:654:stat', 'config_repository.py:load'), 7), (('glob.py:555:scandir', 'router_client_lifecycle.py:active_pids'), 7), (('__init__.py:671:exists', 'router_client_lifecycle.py:active_pids'), 4)]
