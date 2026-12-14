@@ -57,6 +57,9 @@ class WorkModWriteGateTests(unittest.TestCase):
         row = self.run_scenario('gate-actor-bridge-origin')
         for operation in ('page', 'report', 'finish', 'status'):
             self.assertEqual('reached', row['gate:' + operation], row)
+        self.assertEqual('reached', row['ciel-work-gate:texts'], row)
+        self.assertEqual('deny', row['engine:texts'], row)
+        self.assertEqual('deny', row['unrelated-plugin:texts'], row)
         # Only the actor's operations: the host's poll is not bridged.
         self.assertEqual('deny', row['gate:poll'], row)
         # Main (engine origin) still cannot call the actor's operations.
@@ -2137,11 +2140,11 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual(1, result["spawnedCount"], result)
         self.assertTrue(result["bound"], result)
 
-    def test_unresumable_parked_question_never_wakes_or_blocks_stop(self):
+    def test_unresumable_parked_question_still_reaches_main(self):
         result = self.run_scenario("parallel-unresumable-question-never-wakes")
-        self.assertEqual(0, result["appends"], result)
-        self.assertEqual(0, result["prompts"], result)
-        self.assertFalse(result["stop"].get("block"), result)
+        self.assertEqual(1, result["appends"], result)
+        self.assertIn("STALE-REMOVED-ITEM-QUESTION", result["stop"].get("block", ""), result)
+        self.assertIn('"resume_approved":false', result["stop"]["block"], result)
 
     def test_rework_decision_starts_resume_fork_from_retained_workspace(self):
         result = self.lifecycle(self.run_scenario("parallel-rework-dispatch-started"))

@@ -129,8 +129,16 @@ def _worker_question(store, board_store, lease, coord, assignment, args, evidenc
     has_wait = "waiting_on" in detail and "release_hint" in detail
     # Validate the receipt body before any board, coordination, or ledger write.
     _validate_question_detail_before_write(detail)
+    wait_warning = None
     if has_wait:
-        _record_question_wait(board_store, lease, detail)
+        try:
+            _record_question_wait(board_store, lease, detail)
+        except WorkParallelError as error:
+            # Removal of an assigned node must not erase the worker's question.
+            # Keep its exact receipt; do not recreate the node or approve a resume.
+            if str(error) != "unknown assigned Work item":
+                raise
+            wait_warning = str(error)
     if assignment is not None:
         cstate = coord.read()
         _, question_receipt_digest = coord.persist_receipt(
@@ -152,4 +160,6 @@ def _worker_question(store, board_store, lease, coord, assignment, args, evidenc
               "state": d["leases"][lease["id"]]["state"], "slot_released": True}
     if question_receipt_digest:
         result["receipt_digest"] = question_receipt_digest
+    if wait_warning:
+        result["wait_warning"] = wait_warning
     return result

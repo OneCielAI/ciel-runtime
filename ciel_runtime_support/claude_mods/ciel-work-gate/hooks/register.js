@@ -60,7 +60,7 @@ const SIDE_WALKIE_READS = new Set(['walkie_read_messages', 'walkie_knowledge_sea
 const SIDE_WALKIE_READ_OPERATIONS = new Set(['threads.read', 'threads.list', 'messages.work.get',
   'messages.context', 'messages.get', 'tasks.search', 'tasks.get', 'approvals.list', 'approvals.get'])
 const SIDE_ROUTER_READS = new Set(['work_status', 'work_parallel_status', 'work_proposal_status',
-  'work_side_code_read', 'work_side_code_search'].map(tool => PREFIX + tool))
+  'work_side_code_read', 'work_side_code_search', 'work_side_texts'].map(tool => PREFIX + tool))
 const SIDE_DENY = 'Ciel Work side gate: '
 // A fork is bound while its lease is one of these (backend bind sets running).
 const BOUND_STATES = new Set(['running', 'waiting_input'])
@@ -535,11 +535,20 @@ export function register(on) {
         catch (error) { return {deny:String(error?.message || error)} }
       }
     }
+    // Managed prompts are read-only. Serve an owned side actor's lookup through
+    // the host, without accepting model-supplied credentials or identity.
+    if (e.tool === PREFIX + 'work_side_texts') {
+      const fork = await classify($, e.agentId)
+      if (fork.kind === 'side') {
+        try { return {result:JSON.stringify(await routerJson($, 'work_side_texts'))} }
+        catch (error) { return {deny:String(error?.message || error)} }
+      }
+    }
     const boardRead = e.tool === PREFIX + 'work_status'
     const parallelRead = e.tool === PREFIX + 'work_parallel_status'
     if (boardRead || parallelRead) {
       const fork = await classify($, e.agentId)
-      if (fork.kind === 'work' || (boardRead && fork.kind === 'side')) {
+      if (fork.kind === 'work' || fork.kind === 'side') {
         const id = await $.session.id()
         if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,200}$/.test(id))
           return { deny: DENY + 'the session identity is unavailable.' }

@@ -315,42 +315,54 @@ class WorkspaceMcpLaunchService:
         if not servers:
             return WorkspaceMcpLaunch()
         launch_id = uuid.uuid4().hex
-        directory = self.launches_dir / launch_id
+        # Only publish a launch after its projection and manifest both exist.
+        # Concurrent stale scans must never see a half-written launch.
+        directory = self.launches_dir / f".preparing-{self.ports.current_pid()}-{launch_id}"
         directory.mkdir(parents=True, exist_ok=False)
         try:
-            os.chmod(directory, 0o700)
-        except OSError:
-            pass
-        claude_paths: tuple[Path, ...] = ()
-        codex_args: tuple[str, ...] = ()
-        projected_digest = ""
-        if runtime == "claude":
-            path = directory / "claude-mcp.json"
-            payload = project_claude_mcp(servers, environment)
-            _atomic_json(path, payload)
-            claude_paths = (path,)
-            projected_digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        else:
-            codex_args = tuple(project_codex_mcp_args(servers))
-            payload = {"args": list(codex_args)}
-            path = directory / "codex-mcp.json"
-            _atomic_json(path, payload)
-            projected_digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            try:
+                os.chmod(directory, 0o700)
+            except OSError:
+                pass
+            claude_paths: tuple[Path, ...] = ()
+            codex_args: tuple[str, ...] = ()
+            projected_digest = ""
+            if runtime == "claude":
+                path = directory / "claude-mcp.json"
+                payload = project_claude_mcp(servers, environment)
+                _atomic_json(path, payload)
+                claude_paths = (path,)
+                projected_digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            else:
+                codex_args = tuple(project_codex_mcp_args(servers))
+                payload = {"args": list(codex_args)}
+                path = directory / "codex-mcp.json"
+                _atomic_json(path, payload)
+                projected_digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            manifest = directory / "manifest.json"
+            _atomic_json(
+                manifest,
+                {
+                    "schema": "ciel-runtime.workspace-mcp-launch/v1",
+                    "launch_id": launch_id,
+                    "workspace": self.workspace,
+                    "runtime": runtime,
+                    "owner_pid": self.ports.current_pid(),
+                    "created_at": time.time(),
+                    "server_names": sorted(servers),
+                    "projection_sha256": projected_digest,
+                    "state": "prepared",
+                },
+            )
+            published = self.launches_dir / launch_id
+            directory.rename(published)
+        except Exception:
+            self._remove_launch_dir(directory, "prepare_failed")
+            raise
+        directory = published
         manifest = directory / "manifest.json"
-        _atomic_json(
-            manifest,
-            {
-                "schema": "ciel-runtime.workspace-mcp-launch/v1",
-                "launch_id": launch_id,
-                "workspace": self.workspace,
-                "runtime": runtime,
-                "owner_pid": self.ports.current_pid(),
-                "created_at": time.time(),
-                "server_names": sorted(servers),
-                "projection_sha256": projected_digest,
-                "state": "prepared",
-            },
-        )
+        if runtime == "claude":
+            claude_paths = (directory / "claude-mcp.json",)
         self.ports.log(
             "INFO",
             f"workspace_mcp_launch_prepared launch_id={launch_id} runtime={runtime} "
@@ -405,8 +417,23 @@ class WorkspaceMcpLaunchService:
     def recover_stale(self) -> None:
         if not self.launches_dir.exists():
             return
+        now = time.time()
         for directory in sorted(self.launches_dir.iterdir()):
             if not directory.is_dir():
+                continue
+            if directory.name.startswith(".preparing-"):
+                parts = directory.name.split("-", 2)
+                prep_pid = int(parts[1]) if len(parts) == 3 and parts[1].isdigit() else 0
+                if prep_pid > 0:
+                    if not self.ports.pid_running(prep_pid):
+                        self._remove_launch_dir(directory, "abandoned_prepare")
+                    continue
+                try:
+                    age = now - directory.stat().st_mtime
+                except OSError:
+                    continue
+                if age >= 60.0:
+                    self._remove_launch_dir(directory, "abandoned_prepare")
                 continue
             manifest = directory / "manifest.json"
             try:

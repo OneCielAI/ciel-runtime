@@ -128,6 +128,24 @@ for (const autoAssigned of [true, false]) {
   })
 }
 
+test('parked recovery reconciles a currently running native fork without claiming delivery', async ($, on) => {
+  const s = setup(on)
+  const lease = { id:'recovery-live', item_id:'n2', role:'worker', state:'waiting_input', slot:false,
+    host_id:'live-agent', agent_name:'work-auto-live', plan_version:1, owner_process:'own' }
+  s.parallelStatus = () => ({ version:1, policy:{enabled:true,paused:false}, leases:{[lease.id]:lease},
+    forks:{evidence_version:0}, coordination:{runs:[{lease_id:lease.id,agent_id:lease.host_id,
+      generation:1,state:'waiting',native_status:'failed',exit:{kind:'question',digest:'a'.repeat(64)}}]} })
+  s.agents = [{id:lease.host_id,type:'fork',status:'running',spawnedBy:'ciel-work',name:lease.agent_name}]
+  const result = await $.tool.call({tool:T+'work_parallel_event',event:'recover_parked_worker',
+    lease_id:lease.id,generation:1,detail_digest:'a'.repeat(64),evidence:'Answer'})
+  const body = JSON.parse(result.result)
+  expect(body.state).toBe('already_active')
+  expect(body.delivered).toBe(false)
+  expect(body.native_status).toBe('running')
+  expect(s.hostCalls.some(e => e.args?.event === 'native_observation'
+    && e.args.rows.some(row => row.agent_id === lease.host_id && row.status === 'running'))).toBe(true)
+})
+
 test('main resumes its approved parked worker even when the active goal is planning', async ($, on) => {
   const s = setup(on, { phase: 'planning' })
   const lease = { id:'recovery-lease', item_id:'n2', role:'worker', state:'waiting_input', slot:false,

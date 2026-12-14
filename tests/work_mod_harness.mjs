@@ -5572,6 +5572,9 @@ Object.assign(scenarios, {
     for (const operation of ['page', 'report', 'finish', 'status', 'poll'])
       out['gate:' + operation] = await handlers['tool.call']($, { tool:'mcp__ciel-runtime-router__work_side_gate_check',
         operation, round_id:'r1' }, via('ciel-work-gate'))
+    for (const plugin of ['ciel-work-gate', 'engine', 'unrelated-plugin'])
+      out[plugin + ':texts'] = await handlers['tool.call']($, { tool:'mcp__ciel-runtime-router__work_side_texts',
+        operation:'texts' }, via(plugin))
     for (const operation of ['page', 'report', 'finish'])
       out['engine:' + operation] = await handlers['tool.call']($, { tool:'mcp__ciel-runtime-router__work_side_gate_check',
         operation, round_id:'r1' }, via('engine'))

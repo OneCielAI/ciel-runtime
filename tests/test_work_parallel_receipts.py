@@ -154,6 +154,19 @@ class CoordinationStoreTests(unittest.TestCase):
                                                        expected_version=state["version"])
         self.assertEqual(60, cases)
 
+    def test_question_native_failure_can_be_followed_by_live_observation(self):
+        self.approve()
+        state = self.assign()
+        state, _ = self.store.bind_run("l1", "agent-1", "work-i1", expected_version=state["version"])
+        state, _ = self.store.persist_receipt("l1", "question", {
+            "question": "Which branch?", "blocking_todos": ["i1"], "decision_needed": "Choose"
+        }, expected_version=state["version"])
+        state, _ = self.store.update_native("l1", "failed", parked=True, expected_version=state["version"])
+        state, run = self.store.update_native("l1", "running", parked=True, expected_version=state["version"])
+        self.assertEqual("running", run["native_status"])
+        self.assertEqual("waiting", run["state"])
+        self.assertEqual("question", run["exit"]["kind"])
+
     def test_question_release_hint_is_a_strict_optional_release_pair(self):
         from ciel_runtime_support.work_parallel_receipts import _validate_detail
 

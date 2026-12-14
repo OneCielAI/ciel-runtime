@@ -840,9 +840,12 @@ class WorkCoordinationStore:
         def apply(state):
             run = state["runs"].get(lease_id)
             require(run is not None and run["agent_id"] is not None, "unknown bound run")
-            require(run["native_status"] not in ("completed", "failed", "killed")
-                    or run["native_status"] == status, "terminal native status is immutable")
             kind = (run["exit"] or {}).get("kind")
+            # Question-bearing forks can run again on the same native id.
+            # Preserve the receipt/parked state below, not an obsolete failure
+            # observation that disagrees with the current native agent list.
+            require(kind == "question" or run["native_status"] not in ("completed", "failed", "killed")
+                    or run["native_status"] == status, "terminal native status is immutable")
             parked_question = parked is True and kind == "question"
             if run["native_status"] == status and not (parked_question and run["state"] != "waiting"):
                 return run

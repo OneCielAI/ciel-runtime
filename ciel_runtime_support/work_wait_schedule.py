@@ -224,9 +224,17 @@ def held_out(rows: list[dict[str, Any]], holds: Mapping[str, int], counts: Mappi
     one of the total's slots: once the active forks and the holds fill the
     total, no other candidate takes the slot the held one waits for.
     """
-    total_held = sum(count for count in holds.values() if count)
+    usable_holds = {}
+    for priority, count in holds.items():
+        if count <= 0:
+            continue
+        free_in_priority = max(0, limits.get(priority, 0) - counts.get(priority, 0))
+        effective = min(count, free_in_priority)
+        if effective > 0:
+            usable_holds[priority] = effective
+    total_held = sum(usable_holds.values())
     if total_limit is not None and total_held and sum(counts.values()) + total_held >= total_limit:
-        return [], sorted({priority for priority, count in holds.items() if count})
+        return [], sorted(usable_holds)
     kept, held = [], []
     for row in rows:
         priority = row["priority"]

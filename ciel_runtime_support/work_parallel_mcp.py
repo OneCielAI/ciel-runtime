@@ -828,6 +828,12 @@ def _worker_event(store, board_store, lease, args):
     # assignment (user 2026-11-19; Celly lost 10 completions to it): main
     # reviews the result, which shows approval_changed.
     evidence = args.get("evidence")
+    # A question is communication, not a claim of completed work. Its body
+    # already supplies the text; do not demand a duplicate evidence argument.
+    if event == "question" and not evidence:
+        detail = args.get("detail")
+        if isinstance(detail, dict):
+            evidence = detail.get("question")
     artifact = args.get("artifact")
     # The ledger half of every report requires this text. Check it before the
     # coordination receipt is written: Prody 2026-11-22 n1076 stored a handoff

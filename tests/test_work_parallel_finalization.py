@@ -1252,6 +1252,25 @@ class MainReviewTests(unittest.TestCase):
         self.assertEqual("in_progress", self.node()["status"])
         self.assertEqual("Ticket decision", self.node()["waiting_on"])
 
+    def test_removed_assigned_item_does_not_discard_its_question(self):
+        detail = {
+            "question": "Which ticket?", "blocking_todos": [self.board.item],
+            "decision_needed": "Choose a ticket.", "waiting_on": "Ticket decision",
+            "release_hint": {"condition": "Ticket answered", "lookup": "Read the ticket"},
+        }
+        lease_id, base = self._question(detail=detail)
+        self.board.transaction(lambda d: tree.remove_node(d, self.board.item),
+                               expected_version=self.board.read()["version"])
+        before = self.board.read()
+        with patch.object(m, "ledger", return_value=self.store):
+            result = json.loads(m.report(base, self.board, self.config))
+        self.assertEqual("unknown assigned Work item", result["wait_warning"])
+        self.assertEqual("waiting_input", result["state"])
+        self.assertFalse(self.store.read()["leases"][lease_id]["slot"])
+        coord = m.coordination(self.store).read()
+        self.assertEqual(detail, coord["details"][result["receipt_digest"]]["body"])
+        self.assertEqual(before, self.board.read())
+
     def test_question_wait_refuses_root_item_and_its_ancestors_stay_unchanged(self):
         detail = {
             "question": "Which ticket?", "blocking_todos": [self.board.root],

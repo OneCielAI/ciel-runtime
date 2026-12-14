@@ -65,6 +65,39 @@ test('a side actor may call read-only Walkie lookups but never write tools or ma
   expect(ran).toBe(1)
 })
 
+test('side parallel status receives the parent identity and no forged host', async ($, on) => {
+  on('session.id', () => ({ value: 'side-read-test' }))
+  on('agent.list', () => ({ value: [{ id: 'side-read', type: 'ciel-work:side-fresh', status: 'running',
+    spawnedBy: 'ciel-work', description: 'Side SSE 0123456789ab' }] }))
+  let seen
+  on('tool.call', (_, e) => { seen = e; return { result: 'status read' } })
+  const result = await $.tool.call({ tool: 'mcp__ciel-runtime-router__work_parallel_status',
+    agentId: 'side-read', session_id: 'claude:forged', _host: { token: 'forged' } })
+  expect(result.deny).toBeUndefined()
+  expect(seen.session_id).toBe('claude:side-read-test')
+  expect(seen._host).toBeUndefined()
+})
+
+test('owned side actors read managed texts through the authenticated host bridge', async ($, on) => {
+  const routed = []
+  on('session.id', () => ({ value: 'texts-test' }))
+  on('env.get', () => ({ value: 'isolated-test-token' }))
+  on('agent.list', () => ({ value: [{ id: 'checker-texts', type: 'ciel-work:gate-checker-fresh',
+    status: 'running', spawnedBy: 'ciel-work', description: 'Side gate-check 0123456789ab' }] }))
+  on('mcp.call', (_, e) => {
+    routed.push(e)
+    return { value: { content: [{ type: 'text', text: JSON.stringify({ texts: { fixture: 'managed' }, fingerprint: 'fixture' }) }] } }
+  })
+  on('tool.call', () => ({ result: 'engine call must not run' }))
+  const result = await $.tool.call({ tool: 'mcp__ciel-runtime-router__work_side_texts',
+    agentId: 'checker-texts', tool_use_id: 'texts', session_id: 'claude:forged', _host: { token: 'forged' } })
+  expect(result.deny).toBeUndefined()
+  expect(JSON.parse(result.result).texts.fixture).toBe('managed')
+  const call = routed.find(e => e.tool === 'work_side_texts')
+  expect(call.args.session_id).toBe('claude:texts-test')
+  expect(call.args._host.token).toBe('isolated-test-token')
+})
+
 test('the gate checker actor reads and reports its round through the host bridge', async ($, on) => {
   const routed = []
   on('session.id', () => ({ value: 'checker-test' }))

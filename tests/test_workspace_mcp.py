@@ -254,6 +254,50 @@ class WorkspaceMcpLeaseTests(unittest.TestCase):
             service.finish(launch)
             self.assertFalse(launch.directory and launch.directory.exists())
 
+    def test_concurrent_prepare_cannot_remove_unpublished_projection(self) -> None:
+        from unittest.mock import patch
+        from ciel_runtime_support import workspace_mcp
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "mcp-launches"
+            service = self.service(root, {11}, [])
+            original = workspace_mcp._atomic_json
+
+            def observe_during_write(path, payload):
+                if path.name == "claude-mcp.json":
+                    # Another launch's stale scan runs after mkdir but before
+                    # this launch has published its manifest.
+                    service.recover_stale()
+                    self.assertTrue(path.parent.exists())
+                original(path, payload)
+
+            with patch.object(workspace_mcp, "_atomic_json", side_effect=observe_during_write):
+                launch = service.prepare("claude", sample_config())
+            self.assertTrue(launch.claude_config_paths[0].exists())
+
+    def test_staging_is_kept_for_live_preparer_and_removed_after_its_exit(self) -> None:
+        import os
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "mcp-launches"
+            staging = root / (".preparing-11-" + "a" * 32)
+            staging.mkdir(parents=True)
+            os.utime(staging, (1, 1))
+            service = self.service(root, {11}, [])
+            service.recover_stale()
+            self.assertTrue(staging.exists())
+            self.service(root, set(), []).recover_stale()
+            self.assertFalse(staging.exists())
+
+    def test_failed_projection_does_not_leave_staging_artifacts(self) -> None:
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "mcp-launches"
+            service = self.service(root, {11}, [])
+            with patch("ciel_runtime_support.workspace_mcp._atomic_json", side_effect=OSError("fixture")):
+                with self.assertRaises(OSError):
+                    service.prepare("claude", sample_config())
+            self.assertEqual([], list(root.iterdir()))
+
     def test_prepare_uses_the_exact_child_environment_snapshot(self) -> None:
         config = {
             "workspace_mcp": {

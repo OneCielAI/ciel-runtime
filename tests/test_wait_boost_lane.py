@@ -250,6 +250,28 @@ class LaneTests(unittest.TestCase):
                          (row["state"], row["outcome"], row["completed_lease_id"]))
         self.assertEqual("none", m.project(self.ledger, SCOPE)["wait_boost"]["reason"])
 
+    def test_full_parked_lane_does_not_block_other_priority_under_total(self):
+        self.configure(1)
+        ident = self.park("a")
+        # Another P1 leaf takes P1's only slot (1/1) while a is parked and boosted.
+        # Under total_limit=2, one global slot remains free; a's unusable P1 hold
+        # must not block an ordinary P3 leaf from taking that free global slot.
+        self.ledger.total_limit = 2
+        active_p1 = self.run_event({"fork": True}, event="reserve", item_id="b", priority="P1")
+        self.assertEqual("b", active_p1["item_id"])
+        self.boost("a", "approval", 400.0, parked=ident)
+        self.board["nodes"].extend([
+            {"id": "g3", "parent_id": None, "title": "Other goal", "phase": "executing",
+             "status": "pending", "updated_at": 1, "created_at": 2.0, "priority": "P3", "note": "approved"},
+            {"id": "d", "parent_id": "g3", "title": "Other leaf", "status": "pending",
+             "updated_at": 1, "created_at": 20.0},
+        ])
+        reserved = self.reserve_next()
+        self.assertEqual("d", reserved["item_id"])
+        self.assertEqual("boosted", self.row("a")["state"])
+        parked = self.ledger.read()["leases"][ident]
+        self.assertEqual(("waiting_input", False), (parked["state"], parked["slot"]))
+
     def test_reblock_removes_the_row_before_selection_and_a_new_release_replaces_it(self):
         self.configure(3)
         self.boost("a", "first", 100.0)

@@ -2617,7 +2617,9 @@ function parallelQuestionQueue(state) {
     if (!lease || !run) continue
     if (lease.state !== 'waiting_input' || lease.slot !== false || !lease.host_id || !ownLeaseProcess(lease)) continue
     if (lease.role === 'reviewer' || lease.id !== source.lease_id || lease.host_id !== source.agent_id) continue
-    if (lease.resume_approved === false || lease.wait_cleared === true || lease.effective_priority === 'P0') continue
+    // Showing a question grants no execution authority. Even a removed or
+    // unapproved assignment must be able to tell main why it cannot continue.
+    if (lease.wait_cleared === true || lease.effective_priority === 'P0') continue
     if (run.state !== 'waiting' || run.agent_id !== source.agent_id) continue
     if (!Number.isInteger(source.generation) || run.generation !== source.generation) continue
     if (run.exit?.kind !== 'question' || run.exit.digest !== source.question_digest) continue
@@ -2627,7 +2629,7 @@ function parallelQuestionQueue(state) {
         || !source.blocking_todos.every(value => validQuestionText(value, 200))) continue
     rows.push({ lease_id:lease.id, item_id:lease.item_id, agent_id:lease.host_id,
       generation:run.generation, question_digest:source.question_digest,
-      parking_episode:source.parking_episode,
+      parking_episode:source.parking_episode, resume_approved:lease.resume_approved,
       question:source.question, decision_needed:source.decision_needed, blocking_todos:source.blocking_todos })
   }
   return rows
@@ -3444,8 +3446,13 @@ async function recoverParkedWorker($, args) {
     const target = agents.filter(a => a.id === before.lease.host_id)
     if (target.length > 1 || target.some(a => (a.type && a.type !== 'fork') || sideOwned(a)))
       throw new Error('Target is not one exact Work fork')
-    if (target.some(a => ['running','pending'].includes(a.status)))
-      return {lease_id:leaseId,state:'already_active',delivered:false}
+    if (target.some(a => ['running','pending'].includes(a.status))) {
+      // Reconcile the positive native observation before returning; otherwise
+      // diagnosis can keep showing a prior failed turn on this same fork id.
+      await parallelObserveNative($, agents)
+      return {lease_id:leaseId,state:'already_active',delivered:false,
+        native_status:target[0].status, activity_verified:false}
+    }
     let current = await inspect()
     if (current.lease.host_id !== before.lease.host_id || current.lease.agent_name !== before.lease.agent_name)
       throw new Error('Recovery target changed; reread status')
@@ -3569,6 +3576,8 @@ async function parallelToolCall($, e, next) {
     if (sideSettings?.settings?.enabled === true) return { deny: T('mod_terminal_question_refused') }
   }
   if (next.origin?.plugin === 'ciel-work' && (e.tool === PREFIX+'send_message' || e.tool.startsWith(PREFIX+'work_side_'))) return next(e)
+  // The independent gate bridges read-only managed text lookups for its actors.
+  if (next.origin?.plugin === FORK_GATE_PLUGIN && e.tool === PREFIX+'work_side_texts') return next(e)
   if (HOST_ONLY_SIDE_TOOLS.has(e.tool))
     return {deny:e.tool.slice(PREFIX.length)+' is called only by the Ciel Work host itself. A person retries an uncertain delivery from the Side pane or the Work web UI; acknowledge side events with work_side_handoff.'}
   // E2E 2026-12-09: without this the actor's page/report/finish were refused as

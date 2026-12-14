@@ -350,9 +350,7 @@ class SplitReportTests(unittest.TestCase):
     def test_a_report_missing_its_evidence_writes_no_receipt(self):
         a = self.env.launch("n1", "agent-a")
         completion = {"summary": "s", "coverage": [{"item_id": "n1", "verified": True}], "verification": "v"}
-        question = {"question": "which?", "blocking_todos": ["n1"], "decision_needed": "pick"}
         for event, extra, message in (("handoff", {"detail": HANDOFF}, "handoff proof required"),
-                                      ("question", {"detail": question}, "question evidence required"),
                                       ("completion", {"detail": completion, "artifact": "a" * 64},
                                        "completion evidence required")):
             with self.subTest(event):
@@ -367,6 +365,18 @@ class SplitReportTests(unittest.TestCase):
                         evidence="handed off: E2E remains")
         lease = self.env.store.read()["leases"][a]
         self.assertEqual(("unreported", False), (lease["state"], lease["slot"]))
+
+    def test_question_body_does_not_require_duplicate_evidence(self):
+        a = self.env.launch("n1", "agent-a")
+        question = {"question": "which?", "blocking_todos": ["n1"], "decision_needed": "pick"}
+        self.env.report(a, event="question", detail=question)
+        lease = self.env.store.read()["leases"][a]
+        self.assertEqual(("waiting_input", False), (lease["state"], lease["slot"]))
+        self.assertEqual("which?", lease["evidence"])
+        coord = self.coordination()
+        receipt = coord["runs"][a]["exit"]
+        self.assertEqual("question", receipt["kind"])
+        self.assertEqual(question, coord["details"][receipt["digest"]]["body"])
 
     def split_handoff(self, lease_id):
         """The state an older build left: the receipt landed, the ledger half did not."""

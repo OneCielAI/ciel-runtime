@@ -124,6 +124,14 @@ class TotalAdmissionTests(unittest.TestCase):
         self.assertEqual((rows, []), held_out(rows, {"P2": 1}, counts, limits, 3))
         self.assertEqual((rows, []), held_out(rows, {}, counts, limits, 2))
 
+    def test_priority_blocked_hold_does_not_waste_another_priority_total_slot(self):
+        rows = [{"item_id": "n9", "priority": "P3"}]
+        counts = dict(P1=1, P2=0, P3=0, P4=0, P5=0)
+        limits = dict(P1=1, P2=0, P3=1, P4=1, P5=1)
+        # Neither parked worker can reacquire its own priority's slot. Their
+        # holds must not monopolize the free global slot usable by P3.
+        self.assertEqual((rows, []), held_out(rows, {"P1": 1, "P2": 1}, counts, limits, 2))
+
     def test_diagnosis_names_the_total(self):
         store = self.store(2)
         self.reserve(store, [candidate("a", "P1")])
