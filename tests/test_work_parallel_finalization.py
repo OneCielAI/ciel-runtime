@@ -748,6 +748,57 @@ class MainReviewTests(unittest.TestCase):
         # The reported worktree's parent stays retained.
         self.assertTrue(workspace.is_dir())
 
+    def stranded_workspace_unavailable(self):
+        """One submitted lease whose completion receipt names a nested worktree."""
+        reserve = self.call("event", {"fork": True, "workspace_repo": str(self.repo)},
+                            event="reserve", item_id=self.board.item, priority="P1")
+        ident = reserve["lease_id"]
+        self.call("event", {"host_id": "worker-1"}, event="bind", lease_id=ident)
+        workspace = Path(reserve["workspace"]["path"])
+        nested = workspace / ".claude" / "worktrees" / "d0"
+        with patch.object(m, "ledger", return_value=self.store):
+            m.report({"lease_id": ident, "worker_token": reserve["worker_token"],
+                      "event": "completion", "plan_version": self.board.read()["version"],
+                      "artifact": "a" * 64, "evidence": "merged",
+                      "detail": {"summary": "done", "coverage": [{"item_id": self.board.item, "verified": True}],
+                                 "verification": "merged", "workspace": {
+                                     "path": str(nested), "branch": "feat/qa-view-grant", "head": "e" * 40,
+                                     "dirty": False, "changed_files": [], "diff_stat": "clean"}}},
+                     self.board, self.config)
+        self.idle(ident)
+        row = m.stranded(self.store).read()["rows"][ident]
+        self.assertEqual(("pending", "workspace_unavailable"), (row["state"], row["kind"]))
+        return ident
+
+    def test_closing_a_resolved_stranded_review_retires_its_submitted_lease(self):
+        # Andy 2026-12-14 b247074b / n3622: closing the stranded row for a board
+        # item already done left the ledger lease submitted forever.
+        ident = self.stranded_workspace_unavailable()
+        self.assertEqual("submitted", self.store.read()["leases"][ident]["state"])
+        self.board.transaction(lambda d: tree.update_node(d, self.board.item, status="done", evidence="main did it"),
+                               expected_version=self.board.read()["version"])
+        closed = self.call("event", {"internal": True}, event="review_close_resolved")["closed"]
+        self.assertIn(ident, [row["lease_id"] for row in closed])
+        self.assertEqual("done", m.stranded(self.store).read()["rows"][ident]["state"])
+        lease = self.store.read()["leases"][ident]
+        self.assertEqual("done", lease["state"])
+        self.assertIn("orphaned stranded", lease["evidence"])
+
+    def test_an_already_orphaned_stranded_lease_is_retired_instead_of_stranded_facts_changed(self):
+        # The exact old-build dead end: stranded row terminal (done) while the
+        # lease is still submitted. Approval must retire the orphan, not fail
+        # comparing changed capture_ledger_version/binding facts.
+        ident = self.stranded_workspace_unavailable()
+        m._close_stranded(self.store, ident, undecided_only=True)
+        self.assertEqual("done", m.stranded(self.store).read()["rows"][ident]["state"])
+        self.assertEqual("submitted", self.store.read()["leases"][ident]["state"])
+        self.board.transaction(lambda d: tree.update_node(d, self.board.item, status="done", evidence="main did it"),
+                               expected_version=self.board.read()["version"])
+        result = self.review(ident, "approve")
+        self.assertEqual(("closed", True), (result["state"], result["repaired"]))
+        self.assertEqual("done", self.store.read()["leases"][ident]["state"])
+        self.assertIsNone(self.review_row(ident))
+
     def test_short_commit_requires_git_resolution_of_exact_commit(self):
         from ciel_runtime_support.work_parallel_workspace import commit_matches, WorkspaceError
         full = 'abcdef012' + '1' * 31

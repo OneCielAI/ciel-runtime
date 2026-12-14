@@ -53,9 +53,20 @@ class GatePolicyTests(unittest.TestCase):
         state['instructions'] = {'epoch': 0, 'text': 'Investigate'}
         same = self.observation(state, now=1200)
         self.assertEqual('ready', due(same, now=1200, main_idle=True, forks=[])['state'])
+        # Releases alone narrow the same scope: stored instructions and the
+        # epoch stay valid instead of forcing main to reread and rewrite all.
         changed = observe(same, {'nodes': []}, now=1201, activity_epoch='a', fork_epoch='f', main_idle=True, forks=[])
-        self.assertNotIn('instructions', changed)
-        self.assertEqual(1, changed['instruction_epoch'])
+        self.assertEqual({'epoch': 0, 'text': 'Investigate'}, changed['instructions'])
+        self.assertEqual(0, changed.get('instruction_epoch', 0))
+        self.assertEqual('no_waiting_items', due(changed, now=1300, main_idle=True, forks=[])['state'])
+        # A new target still asks main for scope confirmation, keeping the
+        # previous text as the supplement base and naming only the new ids.
+        added = observe(changed, self.board(), now=1400, activity_epoch='a', fork_epoch='f',
+                        main_idle=True, forks=[])
+        self.assertNotIn('instructions', added)
+        self.assertEqual(1, added['instruction_epoch'])
+        self.assertEqual({'epoch': 0, 'text': 'Investigate'}, added['instructions_to_supplement'])
+        self.assertEqual(['b', 'w'], added['instruction_added_ids'])
         forked = self.observation(state, now=1201, fork_epoch='f2')
         self.assertNotIn('instructions', forked)
 

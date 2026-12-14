@@ -1955,6 +1955,16 @@ def _publish_pending_review(store, identity, lease):
     57dbfb3 would show it as an undecidable pending review and hold Stop on it.
     """
     from .work_parallel_workspace import WorkspaceError
+    # An already-terminal stranded row on a still-submitted lease means the
+    # stranded lifecycle ended; retire the orphan instead of republishing and
+    # failing on changed immutable stranded facts (Andy 2026-12-14).
+    try:
+        if _retire_orphaned_stranded_lease(
+                store, identity, lease["id"],
+                reason="idle review publication found a terminal stranded row") is not None:
+            return
+    except (WorkParallelConflict, ValueError):
+        pass
     try:
         facts = _review_facts(store, identity, lease)
     except ReceiptWorkspaceMismatch as error:
@@ -2349,6 +2359,18 @@ def _main_review(store, board_store, identity, host, args):
     if _active_stranded(store, identity, lease_id) is not None:
         _converge_legacy_review(store, lease_id)
         return _stranded_review(store, board_store, identity, host, args, reviews.read()["version"])
+    # A terminal stranded row (done/superseded) with no active completion review
+    # means the stranded lifecycle already ended; retire the orphaned lease
+    # instead of failing publication with "stranded facts changed".
+    try:
+        repaired = _retire_orphaned_stranded_lease(store, identity, lease_id,
+                                                   reason="main review found a terminal stranded row")
+    except (WorkParallelConflict, ValueError):
+        repaired = None
+    if repaired is not None:
+        return {"decision": "close", "lease_id": lease_id, "item_id": repaired["item_id"],
+                "state": "closed", "repaired": True, "stranded_state": repaired["stranded_state"],
+                "reason": "stranded result was already closed; the orphaned submitted lease is now done"}
 
     # With a semantic pin, retry only the finalization CAS. Each attempt reads
     # and revalidates every fact again. Without one, the legacy version rule is
@@ -2512,11 +2534,35 @@ def close_resolved_reviews(store, board_store, identity, *, limit=CLOSE_RESOLVED
                 continue  # Do not cancel a possibly live replacement.
         try:
             _close_stranded(store, row["lease_id"], undecided_only=(row["state"] != "recovered"))
-        except WorkParallelConflict:
+            retired = _retire_orphaned_stranded_lease(
+                store, identity, row["lease_id"],
+                reason="item resolved on board while review was stranded")
+        except (WorkParallelConflict, WorkParallelError):
             continue
         closed.append({"lease_id": row["lease_id"], "item_id": row["item_id"],
                        "reason": "removed from the board" if node is None else "completed on the board",
-                       "state": "done"})
+                       "state": "done", **({"lease_retired": True} if retired else {})})
+    # Older builds closed the stranded row but left its submitted lease parked
+    # (Andy 2026-12-14 b247074b / n3622). Retire those orphans for resolved
+    # board items so they stop fencing the item and blocking history archival.
+    for lease in list(store.read()["leases"].values()):
+        if len(closed) >= limit:
+            break
+        if (lease["scope"] != identity or lease["state"] != "submitted"
+                or lease.get("slot") or not lease.get("artifact")):
+            continue
+        node = nodes.get(lease["item_id"])
+        if node is not None and node.get("status") != "done":
+            continue
+        try:
+            retired = _retire_orphaned_stranded_lease(
+                store, identity, lease["id"], reason="item resolved on board")
+        except (WorkParallelConflict, WorkParallelError):
+            continue
+        if retired is not None:
+            closed.append({"lease_id": lease["id"], "item_id": lease["item_id"],
+                           "reason": "retired orphaned lease for resolved item",
+                           "state": "done", "lease_retired": True})
     return closed
 
 
@@ -2794,6 +2840,45 @@ def _active_stranded(store, identity, lease_id):
     if row is None or row["scope"] != identity or row["state"] == "done":
         return None
     return row
+
+
+def _retire_orphaned_stranded_lease(store, identity, lease_id, *, reason=None):
+    """Retire a submitted lease whose stranded review already ended.
+
+    A resolved board item closes its stranded row (``done``) or a newer execution
+    supersedes it (``superseded``). The stranded row alone was closed in older
+    builds, leaving the ledger lease ``submitted`` forever: review publication
+    then compared changed immutable stranded facts against the terminal row
+    ("stranded facts changed"), takeover refused artifact leases and archive
+    kept the lease active (Andy 2026-12-14, b247074b / n3622). Retiring the
+    lease here is the exact close-without-approval path the finalization close
+    uses: the board is never changed and the workspace is retained.
+    """
+    lease = store.read()["leases"].get(lease_id)
+    if (lease is None or lease["scope"] != identity or lease["state"] != "submitted"
+            or lease.get("slot") or not lease.get("artifact")):
+        return None
+    side = stranded(store).read()["rows"].get(lease_id)
+    if side is None or side["scope"] != identity or side["state"] not in ("done", "superseded"):
+        return None
+    review = finalization(store).read()["reviews"].get(lease_id)
+    if review is not None and review.get("state") != "finalized":
+        return None  # An active completion review owns its own roll-forward.
+    evidence = ("Closed orphaned stranded result: stranded review is %s (%s); no active completion "
+                "review remains for lease %s; the board was not changed." % (
+                    side["state"], reason or "already terminal", lease_id))[:2000]
+    current = store.read()
+    store.main_accept(lease_id, plan_version=lease["plan_version"], artifact=lease["artifact"],
+                      evidence=evidence, expected_version=current["version"])
+    current = store.read()
+    binding = lease.get("workspace") if isinstance(lease.get("workspace"), dict) else None
+    cleanup = ("retained workspace as recorded: " + str(binding.get("path")) if binding and binding.get("path")
+               else "no workspace: retained result without worktree")
+    store.finalize_accepted(lease_id, plan_version=lease["plan_version"], artifact=lease["artifact"],
+                            evidence=evidence, cleanup_proof=cleanup[:500],
+                            expected_version=current["version"])
+    return {"lease_id": lease_id, "item_id": lease["item_id"], "state": "done",
+            "stranded_state": side["state"]}
 
 
 def _stranded_review(store, board_store, identity, host, args, finalization_version, *,
