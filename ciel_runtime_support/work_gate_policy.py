@@ -86,10 +86,6 @@ def observe(state: dict[str, Any], board: dict[str, Any], *, now: float,
                                     and inventory[ident]['since'] != value.get('since')))
         for ident, value in old.items())
     removed_ids = [ident for ident in old if ident not in inventory]
-    released = any(ident not in inventory or inventory[ident]['condition'] != value['condition']
-                   or (inventory[ident]['age_basis'] == value.get('age_basis') == 'transition'
-                       and inventory[ident]['since'] != value['since'])
-                   for ident, value in old.items())
     live_now = forks_known(forks) and any(row['status'] in LIVE_FORK_STATES for row in forks)
     fork_changed = ((out.get('fork_epoch') is not None and out['fork_epoch'] != fork_epoch)
                     or (live_now and not out.get('forks_active', False)))
