@@ -1,0 +1,20 @@
+[
+  {
+    "target": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "fb9f9039527773d1fcaa27bd44732b8159d05f34",
+    "version": "0.2.51-theta.20261214-204346.fb9f903",
+    "integrity_verified": true,
+    "backup": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-fb9f903-d2e1bbe8728a46b8ac910dbd544b29e0",
+    "checked": 673,
+    "changed": 6,
+    "changed_files": [
+      "ciel_runtime.py",
+      "ciel_runtime_support/router_client_lifecycle.py",
+      "ciel_runtime_support/router_server_runtime.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/runtime_logging.py",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]

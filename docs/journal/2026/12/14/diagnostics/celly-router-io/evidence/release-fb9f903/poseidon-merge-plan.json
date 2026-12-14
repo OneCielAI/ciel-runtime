@@ -1,0 +1,19 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\craftanything\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "ciel_runtime.py",
+      "ciel_runtime_support/router_client_lifecycle.py",
+      "ciel_runtime_support/router_server_runtime.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/runtime_logging.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [
+      "ciel_runtime_support/work_parallel_workspace.py"
+    ],
+    "applied": false,
+    "restarted": false
+  }
+]

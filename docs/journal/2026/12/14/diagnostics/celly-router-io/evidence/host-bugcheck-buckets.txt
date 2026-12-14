@@ -1,0 +1,70 @@
+# kd.exe -z <minidump> -c ".reload; !analyze -v; q" with _NT_SYMBOL_PATH=srv*<cache>*https://msdl.microsoft.com/download/symbols
+# dumps copied read-only (elevated) from C:\Windows\Minidump on 2026-12-14 14:19 local
+
+== 121026-29000-01.dmp
+BUGCHECK_CODE:  7e
+BUGCHECK_P1: ffffffffc0000420
+BUGCHECK_P2: fffff805aae6188c
+Assertion: (((NTSTATUS)(Status)) >= 0)
+PROCESS_NAME:  vmmemWSL
+SYMBOL_NAME:  nt!VmpInvalidateSingleGpaRange+44
+IMAGE_VERSION:  10.0.26100.9974
+FAILURE_BUCKET_ID:  0x7E_C0000420_nt!VmpInvalidateSingleGpaRange
+FAILURE_ID_HASH:  {a9270265-d553-0ae1-9a99-f3429c97b86d}
+
+== 121126-27546-01.dmp
+BUGCHECK_CODE:  7e
+BUGCHECK_P1: ffffffffc0000420
+BUGCHECK_P2: fffff8079046188c
+Assertion: (((NTSTATUS)(Status)) >= 0)
+PROCESS_NAME:  vmmemWSL
+SYMBOL_NAME:  nt!VmpInvalidateSingleGpaRange+44
+IMAGE_VERSION:  10.0.26100.9974
+FAILURE_BUCKET_ID:  0x7E_C0000420_nt!VmpInvalidateSingleGpaRange
+FAILURE_ID_HASH:  {a9270265-d553-0ae1-9a99-f3429c97b86d}
+
+== 121226-27718-01.dmp
+BUGCHECK_CODE:  7e
+BUGCHECK_P1: ffffffffc0000420
+BUGCHECK_P2: fffff802d9e6188c
+Assertion: (((NTSTATUS)(Status)) >= 0)
+PROCESS_NAME:  vmmemWSL
+SYMBOL_NAME:  nt!VmpInvalidateSingleGpaRange+44
+IMAGE_VERSION:  10.0.26100.9974
+FAILURE_BUCKET_ID:  0x7E_C0000420_nt!VmpInvalidateSingleGpaRange
+FAILURE_ID_HASH:  {a9270265-d553-0ae1-9a99-f3429c97b86d}
+
+== 121426-31421-01.dmp
+BUGCHECK_CODE:  7e
+BUGCHECK_P1: ffffffffc0000420
+BUGCHECK_P2: fffff806c645f63c
+Assertion: (((NTSTATUS)(Status)) >= 0)
+PROCESS_NAME:  vmmemWSL
+SYMBOL_NAME:  nt!VmpInvalidateSingleGpaRange+44
+IMAGE_VERSION:  10.0.26100.10248
+FAILURE_BUCKET_ID:  0x7E_C0000420_nt!VmpInvalidateSingleGpaRange
+FAILURE_ID_HASH:  {a9270265-d553-0ae1-9a99-f3429c97b86d}
+
+== 121426 STACK_TEXT (frames only)
+nt!VmpInvalidateSingleGpaRange+0x44
+nt!VmpProcessInvalidateList+0x2d1635
+nt!VmpFlushTb+0x146
+nt!MiFlushTbList+0x8aa
+nt!MiFlushSingleTbEntry+0x2e8
+nt!MiStealPage+0x442
+nt!MiTradePage+0x287
+nt!MiFindContiguousPagesEx+0x501
+nt!MiRebuildLargePage+0x194
+nt!MiRebuildLargePages+0x2f8
+nt!ExpWorkerThread+0x29f
+nt!PspSystemThreadStartup+0x5a
+nt!KiStartSystemThread+0x34
+
+
+SYMBOL_NAME:  nt!VmpInvalidateSingleGpaRange+44
+
+MODULE_NAME: nt
+
+IMAGE_NAME:  ntkrnlmp.exe
+
+IMAGE_VERSION:  10.0.26100.10248

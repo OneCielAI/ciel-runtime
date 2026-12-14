@@ -1,0 +1,50 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "ciel_runtime.py",
+      "ciel_runtime_support/router_client_lifecycle.py",
+      "ciel_runtime_support/router_server_runtime.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/runtime_logging.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [],
+    "applied": true,
+    "restarted": false,
+    "backup": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\runtime-before-fb9f903-c6b67cd9f23d4558ba49f8572aa3df18"
+  },
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "writes": [
+      "ciel_runtime.py",
+      "ciel_runtime_support/router_client_lifecycle.py",
+      "ciel_runtime_support/router_server_runtime.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/runtime_logging.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [],
+    "applied": true,
+    "restarted": false,
+    "backup": "C:\\Users\\djlov\\.local\\share\\runtime-before-fb9f903-43090868443b441db7f101c6ea14fa13"
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "ciel_runtime.py",
+      "ciel_runtime_support/router_client_lifecycle.py",
+      "ciel_runtime_support/router_server_runtime.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/runtime_logging.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [],
+    "applied": true,
+    "restarted": false,
+    "backup": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-fb9f903-c5306dc6419848bbabdd435b71325be0"
+  }
+]
