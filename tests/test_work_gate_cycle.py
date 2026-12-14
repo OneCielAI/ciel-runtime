@@ -285,3 +285,72 @@ class GateCycleTests(unittest.TestCase):
         asked = self.poll(600, activity_epoch='1', fork_epoch='0')
         self.assertEqual(('instructions_required', 0), (asked['state'], asked['instruction_epoch']))
         self.assertEqual(0, self.cycle.status()['instructions_requested'])
+
+    def test_router_evaluated_internal_checks_are_not_in_the_actor_manifest(self):
+        from ciel_runtime_support.work_wait_checks import evaluate_waits
+        board = {'nodes': [
+            {'id': 'dep', 'status': 'done'},
+            {'id': 'w', 'status': 'blocked',
+             'release_hint': {'check': {'version': 1, 'kind': 'item_done', 'item_id': 'dep'}}},
+            {'id': 'ext', 'status': 'blocked',
+             'release_hint': {'check': {'version': 1, 'kind': 'external', 'source': 'https://example.invalid',
+                                        'target': 'report'}}},
+        ]}
+        checks = evaluate_waits(board)
+        self.cycle.poll(board, now=0, activity_epoch='a', fork_epoch='f', main_idle=True,
+                        forks=[], wait_checks=checks)
+        asked = self.cycle.poll(board, now=600, activity_epoch='a', fork_epoch='f', main_idle=True,
+                                forks=[], wait_checks=checks)
+        self.assertEqual('instructions_required', asked['state'])
+        self.assertEqual((1, 1), (asked['total'], asked['auto_checked']))
+        page = self.cycle.instruction_page(epoch=asked['instruction_epoch'])
+        self.assertEqual(['ext'], [row['id'] for row in page['items']])
+        self.cycle.instructions(epoch=asked['instruction_epoch'], text='Check the external report',
+                                expected_version=asked['version'])
+        ready = self.cycle.poll(board, now=601, activity_epoch='a', fork_epoch='f', main_idle=True,
+                                forks=[], wait_checks=checks)
+        self.assertEqual('ready', ready['state'])
+        self.assertEqual((1, 1), (ready['total'], ready['auto_checked']))
+        round_items = self.cycle.page(round_id=ready['round_id'])['items']
+        self.assertEqual(['ext'], [row['id'] for row in round_items])
+        self.cycle.report(round_id=ready['round_id'], entries=[_entry('ext', 'still waiting', 'value')])
+        self.assertTrue(self.cycle.finish(round_id=ready['round_id'])['coverage_complete'])
+        saved = self.cycle.report_page(round_id=ready['round_id'])
+        self.assertEqual(['ext'], [row['item_id'] for row in saved['entries']])
+        self.assertEqual(['w'], [row['item_id'] for row in saved['auto_wait_checks']])
+        self.assertEqual(['w'], self.cycle.status()['wait_checks']['proposals'])
+
+    def test_only_router_evaluated_waits_skip_the_ai_round(self):
+        from ciel_runtime_support.work_wait_checks import evaluate_waits
+        board = {'nodes': [
+            {'id': 'dep', 'status': 'done'},
+            {'id': 'w', 'status': 'blocked',
+             'release_hint': {'check': {'version': 1, 'kind': 'item_done', 'item_id': 'dep'}}},
+        ]}
+        self.cycle.poll(board, now=0, activity_epoch='a', fork_epoch='f', main_idle=True,
+                        forks=[], wait_checks=evaluate_waits(board))
+        result = self.cycle.poll(board, now=600, activity_epoch='a', fork_epoch='f', main_idle=True,
+                                 forks=[], wait_checks=evaluate_waits(board))
+        self.assertEqual('auto_checked_only', result['state'])
+        self.assertNotIn('round_id', result)
+        self.assertEqual(['w'], self.cycle.status()['wait_checks']['proposals'])
+
+    def test_instruction_supplement_merges_with_previous_instructions_for_new_items(self):
+        board = {'nodes': [{'id': 'a', 'status': 'blocked'}]}
+        self.cycle.poll(board, now=0, activity_epoch='a', fork_epoch='f', main_idle=True, forks=[])
+        first = self.cycle.poll(board, now=600, activity_epoch='a', fork_epoch='f', main_idle=True, forks=[])
+        self.assertEqual('instructions_required', first['state'])
+        self.cycle.instructions(epoch=first['instruction_epoch'], text='Investigate A',
+                                expected_version=first['version'])
+        widened = {'nodes': board['nodes'] + [{'id': 'b', 'status': 'blocked'}]}
+        asked = self.cycle.poll(widened, now=700, activity_epoch='a', fork_epoch='f', main_idle=True, forks=[])
+        self.assertEqual('instructions_required', asked['state'])
+        page = self.cycle.instruction_page(epoch=asked['instruction_epoch'])
+        self.assertEqual(['b'], page['added_item_ids'])
+        self.assertEqual(['b'], [row['id'] for row in page['added_items']])
+        self.assertEqual({'epoch': 0, 'text': 'Investigate A'}, page['previous_instructions'])
+        stored = self.cycle.instructions(epoch=asked['instruction_epoch'], text='Investigate B',
+                                         expected_version=asked['version'])
+        self.assertTrue(stored['merged_previous'])
+        self.assertEqual({'epoch': 1, 'text': 'Investigate A\n\nInvestigate B'},
+                         self.cycle.status()['instructions'])

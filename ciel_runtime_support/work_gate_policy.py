@@ -80,6 +80,12 @@ def observe(state: dict[str, Any], board: dict[str, Any], *, now: float,
         else:
             inventory[ident] = {'condition': condition, 'since': stamp if known else now,
                                 'age_basis': 'transition' if known else 'first_observed'}
+    changed_existing = any(
+        ident in inventory and (inventory[ident]['condition'] != value['condition']
+                                or (inventory[ident]['age_basis'] == value.get('age_basis') == 'transition'
+                                    and inventory[ident]['since'] != value.get('since')))
+        for ident, value in old.items())
+    removed_ids = [ident for ident in old if ident not in inventory]
     released = any(ident not in inventory or inventory[ident]['condition'] != value['condition']
                    or (inventory[ident]['age_basis'] == value.get('age_basis') == 'transition'
                        and inventory[ident]['since'] != value['since'])
@@ -88,18 +94,27 @@ def observe(state: dict[str, Any], board: dict[str, Any], *, now: float,
     fork_changed = ((out.get('fork_epoch') is not None and out['fork_epoch'] != fork_epoch)
                     or (live_now and not out.get('forks_active', False)))
     out['forks_active'] = live_now
-    # New targets need an explicit scope confirmation from main; silently
-    # reusing instructions written for a smaller inventory can miss them.
-    added = bool(set(inventory) - set(old)) and (
+    # New targets and changed waits need an explicit scope confirmation from
+    # main; silently reusing instructions written for a smaller inventory can
+    # miss them. Items that only LEFT the waiting inventory narrow the same
+    # scope, so the stored instructions stay valid without a rewrite (Celly
+    # 2026-12-14: a single release forced main to reread all 32 items).
+    added_ids = sorted(set(inventory) - set(old))
+    added = bool(added_ids) and (
         bool(out.get('instructions')) or 'instructions_requested' in out)
-    if released or fork_changed or added:
+    if fork_changed or added or changed_existing:
         out['instruction_epoch'] = int(out.get('instruction_epoch', 0)) + 1
-        if added and not released and not fork_changed and out.get('instructions'):
+        if added and not removed_ids and not changed_existing and not fork_changed and out.get('instructions'):
             out['instructions_to_supplement'] = copy.deepcopy(out['instructions'])
+            out['instruction_added_ids'] = added_ids
         else:
             out.pop('instructions_to_supplement', None)
+            out.pop('instruction_added_ids', None)
         out.pop('instructions', None)
         out.pop('instructions_requested', None)
+    elif removed_ids:
+        out.pop('instructions_to_supplement', None)
+        out.pop('instruction_added_ids', None)
     activity_changed = out.get('activity_epoch') != activity_epoch
     live = not forks_known(forks) or any(row.get('status') in LIVE_FORK_STATES for row in forks)
     if not main_idle or live:

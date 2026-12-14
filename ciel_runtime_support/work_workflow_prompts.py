@@ -144,8 +144,12 @@ DEFAULTS: dict[str, str] = {
     # editable from REST and the web and applies without a restart.
     'gate_idle_instructions': (
         '게이트 체커가 차단 조사 지침을 요청합니다(첫 지침이거나 새 대기 항목이 생겨 보완이 필요함). '
-        'work_side_gate_check(operation=instruction-page,epoch=instruction_epoch,offset=0)부터 '
-        'next_offset이 없어질 때까지 모든 대기·차단 항목을 읽으십시오. '
+        'work_side_gate_check(operation=instruction-page,epoch=instruction_epoch,offset=0)에서 '
+        'previous_instructions와 added_items를 먼저 확인하십시오. previous_instructions가 있으면 '
+        'added_items(added_item_ids)의 새 항목만 확인해 새 항목용 보완 지침만 보내면 라우터가 기존 지침에 합칩니다. '
+        '그 경우 전체 항목을 다시 읽거나 이전 지침 전체를 다시 쓰지 마십시오. '
+        'previous_instructions가 없을 때만 next_offset이 없어질 때까지 모든 대기·차단 항목을 읽으십시오. '
+        '라우터가 로컬에서 평가하는 내부 조건(auto_checked)은 항목 목록에서 빠지고 wait_checks 제안으로만 전달됩니다. '
         '각 항목의 목적, 실제 최신 원본의 정확한 외부 조회 대상(Walkie 대화·메시지·스레드 ID, URL, 저장소·SHA·workflow·run·receipt 등), '
         '사용할 실제 도구와 인증 상태, 충족 기준, 조회 한계를 현재 맥락에 근거해 작성하십시오. '
         '항목의 wait_check는 라우터의 관찰입니다: check.kind=external의 source·target은 그대로 조회 대상으로 쓰고, '

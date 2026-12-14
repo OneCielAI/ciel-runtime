@@ -98,6 +98,41 @@ def _wait_summary(items: list[dict[str, Any]]) -> dict[str, Any]:
     return summary(items)
 
 
+# Typed waits whose truth the router evaluates locally from the board/ledger.
+# An actor would only repeat that observation, so they are kept as router
+# checks (release proposals still reach main) and left out of the AI manifest.
+AUTO_CHECK_KINDS = frozenset(("item_done", "urgent_released", "capacity_available"))
+
+
+def _check_kinds(check: Any) -> frozenset[str]:
+    if not isinstance(check, dict):
+        return frozenset()
+    kinds = set()
+    kind = check.get("kind")
+    if isinstance(kind, str) and kind != "all":
+        kinds.add(kind)
+    children = check.get("checks")
+    if isinstance(children, list):
+        for child in children:
+            kinds.update(_check_kinds(child))
+    return frozenset(kinds)
+
+
+def _is_auto_checked(item: dict[str, Any]) -> bool:
+    wait_check = item.get("wait_check") if isinstance(item.get("wait_check"), dict) else {}
+    if wait_check.get("met") is None or not isinstance(wait_check.get("check"), dict):
+        return False
+    kinds = _check_kinds(wait_check["check"])
+    return bool(kinds) and kinds <= AUTO_CHECK_KINDS
+
+
+def _split_items(board: dict[str, Any], wait_checks: list[dict[str, Any]] | None):
+    """(manifest for the checker actor, router-evaluated waits kept for main)."""
+    items = _items(board, wait_checks)
+    return ([item for item in items if not _is_auto_checked(item)],
+            [item for item in items if _is_auto_checked(item)])
+
+
 def _round(state: dict[str, Any], round_id: Any) -> dict[str, Any]:
     if not isinstance(round_id, str):
         return {}
@@ -235,19 +270,38 @@ class GateCycle:
                     _end(state, state['round'], 'cancelled', reason)
             result = due(state, now=now, idle_minutes=idle_minutes, enabled=enabled,
                          main_idle=main_idle, forks=forks)
+            if result['state'] in ('instructions_required', 'ready'):
+                manifest, auto_items = _split_items(board, wait_checks)
+                if not manifest:
+                    # Only router-evaluated structured waits remain: there is
+                    # nothing for an AI checker to investigate. Proposals stay
+                    # visible through status.wait_checks.
+                    state['instruction_items'] = []
+                    state['instruction_auto_items'] = auto_items
+                    if state.get('instructions_requested') == result.get('instruction_epoch'):
+                        state.pop('instructions_requested', None)
+                    return {'state': 'auto_checked_only',
+                            'instruction_epoch': int(state.get('instruction_epoch', 0)),
+                            'auto_checked': len(auto_items),
+                            'wait_checks': _wait_summary(auto_items)}
             if result['state'] == 'instructions_required':
                 state['instructions_requested'] = result['instruction_epoch']
-                state['instruction_items'] = _items(board, wait_checks)
-                result['total'] = len(state['instruction_items'])
+                manifest, auto_items = _split_items(board, wait_checks)
+                state['instruction_items'] = manifest
+                state['instruction_auto_items'] = auto_items
+                result['total'] = len(manifest)
+                result['auto_checked'] = len(auto_items)
             elif result['state'] == 'ready':
                 _archive(state)
                 ident = uuid.uuid4().hex
+                manifest, auto_items = _split_items(board, wait_checks)
                 state['active_round'] = ident
                 state['round'] = {'id': ident, 'epoch': result['instruction_epoch'],
-                                  'items': _items(board, wait_checks), 'reports': {}, 'at': now,
+                                  'items': manifest, 'auto_items': auto_items, 'reports': {}, 'at': now,
                                   'instructions': state['instructions']['text']}
                 state['last_trigger_at'] = now
-                result.update(round_id=ident, total=len(state['round']['items']), trigger='idle')
+                result.update(round_id=ident, total=len(manifest), auto_checked=len(auto_items),
+                              trigger='idle')
             return result
         return self._change(change)
 
@@ -265,9 +319,10 @@ class GateCycle:
         def change(state):
             if state.get('active_round'):
                 return {'state': 'in_flight', 'round_id': state['active_round']}
-            items = _items(board, wait_checks)
+            items, auto_items = _split_items(board, wait_checks)
             if not items:
-                return {'state': 'no_waiting_items'}
+                return {'state': 'auto_checked_only' if auto_items else 'no_waiting_items',
+                        'auto_checked': len(auto_items)}
             epoch = int(state.get('instruction_epoch', 0))
             stored = state.get('instructions') or {}
             current = str(stored.get('text') or '').strip() if stored.get('epoch') == epoch else ''
@@ -279,10 +334,10 @@ class GateCycle:
             _archive(state)
             ident = uuid.uuid4().hex
             state['active_round'] = ident
-            state['round'] = {'id': ident, 'epoch': epoch, 'items': items, 'reports': {}, 'at': now,
-                              'instructions': text, 'manual': True}
-            return {'state': 'ready', 'round_id': ident, 'total': len(items), 'instruction_epoch': epoch,
-                    'trigger': 'manual'}
+            state['round'] = {'id': ident, 'epoch': epoch, 'items': items, 'auto_items': auto_items,
+                              'reports': {}, 'at': now, 'instructions': text, 'manual': True}
+            return {'state': 'ready', 'round_id': ident, 'total': len(items),
+                    'auto_checked': len(auto_items), 'instruction_epoch': epoch, 'trigger': 'manual'}
         return self._change(change)
 
     def manual(self, round_id: str) -> bool:
@@ -315,9 +370,13 @@ class GateCycle:
                 raise WorkPlanError('gate instruction inventory changed; reread status and use its instruction_epoch')
             items = state.get('instruction_items', [])
             end = min(offset + limit, len(items))
+            added_ids = set(state.get('instruction_added_ids', []) or [])
             return {'instruction_epoch': epoch, 'items': copy.deepcopy(items[offset:end]),
                     'offset': offset, 'next_offset': end if end < len(items) else None,
                     'total': len(items), 'version': state.get('version', 0),
+                    'auto_checked': len(state.get('instruction_auto_items', [])),
+                    'added_item_ids': sorted(added_ids),
+                    'added_items': copy.deepcopy([row for row in items if row.get('id') in added_ids]),
                     'previous_instructions': copy.deepcopy(state.get('instructions_to_supplement'))}
 
     def instructions(self, *, epoch: int, text: str, expected_version: int):
@@ -330,15 +389,26 @@ class GateCycle:
                 raise WorkPlanError('gate state changed; reread status and retry with its version')
             if epoch != int(state.get('instruction_epoch', 0)):
                 raise WorkPlanError('gate instruction epoch changed; reread status')
-            state['instructions'] = {'epoch': epoch, 'text': text.strip()}
+            incoming = text.strip()
+            previous = state.get('instructions_to_supplement') or {}
+            previous_text = str(previous.get('text') or '').strip() if isinstance(previous, dict) else ''
+            # Additions-only epochs keep the prior instructions and accept a
+            # supplement for the new items; a full rewrite that already embeds
+            # the previous text is stored unchanged.
+            stored = previous_text + '\n\n' + incoming if previous_text and previous_text not in incoming else incoming
+            state['instructions'] = {'epoch': epoch, 'text': stored}
             state.pop('instructions_to_supplement', None)
-            return {'stored': True, 'instruction_epoch': epoch}
+            state.pop('instruction_added_ids', None)
+            return {'stored': True, 'instruction_epoch': epoch, 'merged_previous': bool(previous_text)}
         return self._change(change)
 
     def status(self):
         with exclusive_file_lock(self.record.lock_path):
             state = (self.record.read() or {}).get('unified') or {}
             cycle = state.get('round') or {}
+            wait_items = ((cycle.get('items') or []) + (cycle.get('auto_items') or [])
+                          if cycle else (state.get('instruction_items') or [])
+                          + (state.get('instruction_auto_items') or []))
             # version and instruction_epoch are always present: main stores its
             # instructions with exactly these two values (gate_idle_instructions).
             return {key: copy.deepcopy(state[key]) for key in (
@@ -349,8 +419,11 @@ class GateCycle:
                     **(_outcome(state, cycle) if cycle else {'total': 0, 'reported': 0}),
                     'instruction_total': len(state.get('instruction_items', [])),
                     'instructions_requested': state.get('instructions_requested'),
+                    'added_item_ids': copy.deepcopy(state.get('instruction_added_ids', [])),
+                    'auto_checked': len(cycle.get('auto_items') or []) if cycle
+                                    else len(state.get('instruction_auto_items') or []),
                     # The round's typed wait checks (work_wait_checks): proposals, not releases.
-                    'wait_checks': _wait_summary(cycle.get('items', []))}
+                    'wait_checks': _wait_summary(wait_items)}
 
     def report_page(self, *, round_id: str, offset: int = 0, limit: int = 20):
         """Main can read full findings after finish; no lossy notice is the record."""
@@ -372,6 +445,9 @@ class GateCycle:
                     {'wait_check': copy.deepcopy(checks[ident])} if ident in checks else {})}
                 for ident in ids[offset:end]],
                 'offset': offset, 'next_offset': end if end < len(ids) else None,
+                'auto_wait_checks': [{'item_id': row['id'], 'wait_check': copy.deepcopy(row['wait_check'])}
+                                     for row in cycle.get('auto_items', [])
+                                     if isinstance(row.get('wait_check'), dict)],
                 **_outcome(state, cycle),
                 'error': copy.deepcopy(cycle.get('error'))}
 
