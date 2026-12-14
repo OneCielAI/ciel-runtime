@@ -1,5 +1,6 @@
 import copy
 import io
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -164,7 +165,10 @@ class AgyRuntimeTests(unittest.TestCase):
 
         self.assertEqual(0, rc)
         self.assertTrue(captured["manage_router"])
-        self.assertEqual(["agy", "--dangerously-skip-permissions", "--conversation", "conversation-1"], captured["cmd"])
+        cmd = captured["cmd"]
+        self.assertEqual(["agy", "--dangerously-skip-permissions", "--settings"], cmd[:3])
+        self.assertIn("cli_version_status_command", json.loads(cmd[3])["statusLine"]["command"])
+        self.assertEqual(["--conversation", "conversation-1"], cmd[4:])
         self.assertTrue(captured["wake_for_llm_delivery"])
         self.assertEqual(4, captured["channel_wake_submit_retries"])
         self.assertTrue(captured["channel_wake_confirm_submit"])

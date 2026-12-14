@@ -126,6 +126,45 @@ class StatuslineTests(unittest.TestCase):
 
         self.assertIn("[claude-sonnet-4-6]", out)
 
+    def run_statusline_session(self, session: dict) -> str:
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "statusline.py"
+            script.write_text(ciel_runtime.STATUSLINE_SCRIPT, encoding="utf-8")
+            env = statusline_probe_env()
+            env.update({"CIEL_RUNTIME_CONFIG_DIR": tmp, "CIEL_RUNTIME_STATUSLINE_ANSI": "0",
+                        "CIEL_RUNTIME_PROVIDER": "ollama-cloud", "PYTHONIOENCODING": "cp1252"})
+            proc = subprocess.run(
+                [sys.executable, str(script)],
+                input=json.dumps({"workspace": {"current_dir": str(Path(tmp) / "ws")}, **session}),
+                text=True, capture_output=True, env=env, check=True,
+            )
+        return proc.stdout.strip()
+
+    def test_statusline_shows_the_claude_code_version_from_its_input(self):
+        out = self.run_statusline_session({"model": {"display_name": "m"}, "version": "2.1.339"})
+        self.assertEqual(["[m] ws", "claude 2.1.339"], out.split(" | ")[:2])
+
+    def test_a_plain_claude_session_shows_only_its_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "statusline.py"
+            script.write_text(ciel_runtime.STATUSLINE_SCRIPT, encoding="utf-8")
+            env = statusline_probe_env()
+            env.update({"CIEL_RUNTIME_CONFIG_DIR": tmp, "CIEL_RUNTIME_STATUSLINE_ANSI": "0"})
+            proc = subprocess.run(
+                [sys.executable, str(script)],
+                input=json.dumps({"model": {"display_name": "Opus"}, "version": "2.1.347"}),
+                text=True, capture_output=True, env=env, check=True,
+            )
+        self.assertEqual("claude 2.1.347", proc.stdout.strip())
+
+    def test_statusline_omits_a_missing_or_malformed_version(self):
+        for version in (None, "", "2.1 339", "x" * 41, {"v": 1}):
+            with self.subTest(version=version):
+                session = {"model": {"display_name": "m"}}
+                if version is not None:
+                    session["version"] = version
+                self.assertNotIn("claude ", self.run_statusline_session(session))
+
     def test_statusline_shows_anthropic_cache_hit_write_and_uncached_tokens(self):
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp) / "statusline.py"

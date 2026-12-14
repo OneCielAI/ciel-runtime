@@ -12,6 +12,13 @@ AGY_COMMAND_NAMES = {
 }
 
 
+# Every subcommand `agy --help` lists (AGY 1.5.30); none of them opens the TUI.
+AGY_SUBCOMMAND_NAMES = AGY_COMMAND_NAMES | {
+    "acp", "agent", "agents", "conversations", "login", "logout", "mcp",
+    "mic-serve", "remote-control", "usage",
+}
+
+
 AGY_OPTIONS_WITH_VALUE = {
     "--add-dir",
     "--conversation",

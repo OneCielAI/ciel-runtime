@@ -479,6 +479,14 @@ def routed_model_label(session, providers):
     return f"{suffix} ({owner})"
 
 
+def cli_version_status_text(session):
+    # Claude Code sends its own version on stdin as "version" (statusline docs).
+    version = str(session.get("version") or "").strip()
+    if not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z.+_-]{0,39}", version):
+        return ""
+    return f"claude {version}"
+
+
 def display_capacity(rpm):
     if rpm <= 1:
         return rpm
@@ -500,6 +508,9 @@ def main():
     if not is_ciel_runtime_session(session):
         # 비런타임 세션(일반 claude): 상태줄 전체는 생략하고 [work] 보드 세그먼트만 표시
         work_only = (work_plan_status_text(session) or work_board_status_text(session))
+        version_only = cli_version_status_text(session)
+        if version_only:
+            print(color(version_only))
         if work_only:
             print(work_only)
         return
@@ -589,6 +600,9 @@ def main():
     if dir_name:
         left += f" {dir_name}"
     status_parts = []
+    version_text = cli_version_status_text(session)
+    if version_text:
+        status_parts.append(color(version_text))
     gate_mode = "off" if cfg.get("sse_gate_enabled") is False else "on"
     gate = load_json(ROUTER_STATE_DIR / "sse-gate-status.json", {})
     try:

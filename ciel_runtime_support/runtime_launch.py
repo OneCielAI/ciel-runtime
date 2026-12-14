@@ -17,6 +17,7 @@ from ciel_runtime_support.managed_tool_injection import should_inject_tool, code
 from ciel_runtime_support import codex_loopback_resume
 from ciel_runtime_support.codex_cli import codex_passthrough_first_non_option_index, codex_without_resume_command
 from ciel_runtime_support.codex_config import codex_config_override_keys
+from ciel_runtime_support.cli_version_status import codex_version_status_args
 from ciel_runtime_support.codex_session_repository import CodexSessionRepository, codex_sqlite_home
 from ciel_runtime_support.codex_router_auth import authenticated_codex_command
 from ciel_runtime_support.runtime_constants import (
@@ -2125,6 +2126,8 @@ def run_codex_app_server(
             passthrough=[*passthrough, *config_args, *codex_mcp_compat_args], env=env, cwd=launch_cwd,
         ))
         config_args = [*config_args, *codex_mcp_compat_args]
+        # Carried to the --remote TUI by remote_tui_command (a tui.* key, not server-only).
+        config_args.extend(codex_version_status_args(list(passthrough), env, launch_cwd))
         listen_url = codex_app_server_default_listen_url()
         app_server_args = codex_app_server_launch_args(
             passthrough,
