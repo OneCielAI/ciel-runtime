@@ -104,6 +104,11 @@ class RemoteTuiCommandTests(unittest.TestCase):
             remote_tui_command(SERVER_CMD, "ws://127.0.0.1:19961"),
         )
 
+    def test_the_status_line_override_reaches_the_remote_tui(self):
+        status = 'tui.status_line=["model-with-reasoning", "current-dir", "thread-name", "codex-version"]'
+        cmd = ["codex", "app-server", "-c", status, "--listen", "ws://127.0.0.1:1"]
+        self.assertEqual(["codex", "-c", status, "--remote", "ws://127.0.0.1:1"], remote_tui_command(cmd, "ws://127.0.0.1:1"))
+
     def test_wrapped_executable_prefix_is_kept(self):
         cmd = ["node", "codex.js", "app-server", "--listen", "ws://127.0.0.1:1"]
         self.assertEqual(["node", "codex.js", "--remote", "ws://127.0.0.1:1"], remote_tui_command(cmd, "ws://127.0.0.1:1"))

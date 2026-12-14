@@ -12,9 +12,13 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import ciel_runtime
+
 from ciel_runtime_support.protocols.openai_responses import (
     _CODEX_0150_APPLY_PATCH_LARK,
 )
+
+# A launch that opens the Codex TUI appends the built-in version item to Codex's defaults.
+CODEX_DEFAULT_STATUS_LINE = 'tui.status_line=["model-with-reasoning", "current-dir", "thread-name", "codex-version"]'
 
 
 class FakeSSEHandler:
@@ -791,7 +795,7 @@ class CodexRuntimeTests(unittest.TestCase):
 
         self.assertEqual(0, rc)
         prelaunch.assert_called_once_with(["resume"], skip_menu=True, force_menu=False)
-        self.assertEqual(["codex", "--yolo", "-c", "mcp_servers.duckduckgo.enabled=false", "-c", "mcp_servers.web_fetch.enabled=false", "resume"], captured["cmd"])
+        self.assertEqual(["codex", "--yolo", "-c", CODEX_DEFAULT_STATUS_LINE, "-c", "mcp_servers.duckduckgo.enabled=false", "-c", "mcp_servers.web_fetch.enabled=false", "resume"], captured["cmd"])
         self.assertTrue(captured["wake_for_llm_delivery"])
 
     def test_launch_codex_builds_command_with_router_provider(self):

@@ -54,6 +54,17 @@ class CodexStatusLineTests(unittest.TestCase):
         self.assertEqual([], self.args(["-c", 'tui.status_line=["model-name"]']))
         self.assertEqual([], self.args(['--config=tui.status_line=[]']))
 
+    def test_only_launches_that_open_the_tui_get_the_item(self):
+        for passthrough in ([], ["resume", "--last"], ["fork"], ["--model", "m"]):
+            with self.subTest(passthrough=passthrough):
+                self.assertIn("codex-version", codex_items(self.args(passthrough)))
+        for passthrough in (["exec", "hi"], ["review"], ["mcp", "list"], ["app-server"], ["login"]):
+            with self.subTest(passthrough=passthrough):
+                self.assertEqual([], self.args(passthrough))
+        # The app-server feeding a --remote TUI names the TUI's command itself.
+        remote = status.codex_version_status_args(["--listen", "ws://x"], self.env, self.cwd, tui_command="")
+        self.assertIn("codex-version", codex_items(remote))
+
     def test_other_tables_and_unparsable_values_are_not_the_status_line(self):
         (self.home / "config.toml").write_text(
             '[notice]\nstatus_line = ["nope"]\n[tui]\nstatus_line = "not-a-list"\n', encoding="utf-8")

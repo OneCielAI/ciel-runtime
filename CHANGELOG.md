@@ -11,8 +11,10 @@ capability, followed by the complete commit ledger merged into each release.
   bottom status bar. Claude: `claude <version>` from the `version` field Claude
   Code sends to the Ciel status line (also in a plain `claude` session). Codex:
   the built-in `codex-version` item is appended to the status line items the
-  user already shows, or to Codex's defaults; a `-c tui.status_line=…` on the
-  command line or a list that already has the item is left alone. AGY: a
+  user already shows, or to Codex's defaults, for launches that open the Codex
+  TUI (interactive, `resume`, `fork`, and the `--remote` TUI); `exec` and other
+  subcommands, a `-c tui.status_line=…` on the command line, or a list that
+  already has the item are left alone. AGY: a
   session-only `--settings` status line prints `agy <version>` below AGY's own
   line; a `statusLine` command in the user's AGY settings still runs and keeps
   its output; `--settings`, `--print` and subcommands are left alone.

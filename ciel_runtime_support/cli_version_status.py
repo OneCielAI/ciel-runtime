@@ -23,9 +23,12 @@ import sys
 from typing import Callable, Mapping
 
 from .agy_cli import AGY_SUBCOMMAND_NAMES, agy_passthrough_first_non_option_arg
+from .codex_cli import codex_passthrough_first_non_option_arg
 from .codex_config import codex_config_override_keys
 
 CODEX_STATUS_LINE_KEY = "tui.status_line"
+# `codex --help` 0.177.4: no subcommand, resume and fork open the interactive TUI.
+CODEX_TUI_COMMANDS = ("", "resume", "fork")
 CODEX_VERSION_ITEM = "codex-version"
 # DEFAULT_STATUS_LINE_ITEMS in codex-rs/tui (rust-v0.158.0 and rust-v0.177.4).
 CODEX_DEFAULT_STATUS_LINE_ITEMS = ("model-with-reasoning", "current-dir", "thread-name")
@@ -84,8 +87,17 @@ def _codex_config_candidates(env: Mapping[str, str], cwd: Path) -> list[Path]:
 def codex_version_status_args(
     passthrough: list[str], env: Mapping[str, str] | None = None, cwd: Path | None = None,
     read_text: Callable[[Path], str] = lambda path: path.read_text(encoding="utf-8"),
+    *, tui_command: str | None = None,
 ) -> list[str]:
-    if CODEX_STATUS_LINE_KEY in codex_config_override_keys([str(arg) for arg in passthrough]):
+    """``-c tui.status_line=[..., "codex-version"]`` for a launch that opens the Codex TUI.
+
+    ``tui_command`` is the subcommand of a launch whose TUI is opened elsewhere
+    (the app-server feeds a ``--remote`` TUI); by default the passthrough's own
+    subcommand decides: none, ``resume`` and ``fork`` open the TUI.
+    """
+    args = [str(arg) for arg in passthrough]
+    command = tui_command if tui_command is not None else codex_passthrough_first_non_option_arg(args)
+    if command not in CODEX_TUI_COMMANDS or CODEX_STATUS_LINE_KEY in codex_config_override_keys(args):
         return []
     environment = os.environ if env is None else env
     items: list[str] | None = None
