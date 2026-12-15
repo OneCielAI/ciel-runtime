@@ -34,6 +34,32 @@ class PromptCompactionServices:
     runtime: PromptCompactionRuntime
 
 
+def _budget_suffix_start(
+    body: dict[str, Any],
+    key: str,
+    items: list[dict[str, Any]],
+    budget_tokens: int,
+    estimate_tokens: Callable[..., int],
+) -> int:
+    """Find the longest fitting suffix using a monotone payload-size estimate.
+
+    Removing list items cannot increase the real JSON-based estimate. Search
+    that boundary without repeatedly serializing every growing suffix. The
+    end index is a sentinel (no nonempty suffix fits), not an empty-payload
+    estimate: callers retain their existing last-item fallback in that case.
+    """
+    low, high = 0, len(items)
+    while low < high:
+        middle = (low + high) // 2
+        candidate = dict(body)
+        candidate[key] = items[middle:]
+        if estimate_tokens(candidate) <= budget_tokens:
+            high = middle
+        else:
+            low = middle + 1
+    return low
+
+
 def compact_chat_messages_for_budget(
     messages: list[dict[str, Any]],
     tools: list[dict[str, Any]],
@@ -348,13 +374,7 @@ def compact_responses_input_for_budget(
 
     summary_budget = max(1024, min(24576, budget_tokens // 10))
     tail_budget = max(8192, budget_tokens - summary_budget)
-    tail_start = len(typed)
-    for index in range(len(typed) - 1, -1, -1):
-        candidate = dict(body)
-        candidate["input"] = typed[index:]
-        if runtime.estimate_tokens(candidate) > tail_budget:
-            break
-        tail_start = index
+    tail_start = _budget_suffix_start(body, "input", typed, tail_budget, runtime.estimate_tokens)
     while tail_start < len(typed) and not responses_tail_is_safe(typed, tail_start):
         tail_start += 1
     if tail_start >= len(typed):
@@ -527,15 +547,9 @@ def compact_anthropic_body_for_budget(
 
     summary_budget = max(1024, min(24576, budget_tokens // 10))
     tail_budget = max(8192, budget_tokens - summary_budget)
-    tail_start = len(typed_messages)
-    base = dict(body)
-    for index in range(len(typed_messages) - 1, -1, -1):
-        candidate_body = dict(base)
-        candidate_body["messages"] = typed_messages[index:]
-        if runtime.estimate_tokens(candidate_body) <= tail_budget:
-            tail_start = index
-            continue
-        break
+    tail_start = _budget_suffix_start(
+        body, "messages", typed_messages, tail_budget, runtime.estimate_tokens
+    )
     while tail_start < len(typed_messages) and not anthropic_safe_tail_start(typed_messages[tail_start]):
         tail_start += 1
     if tail_start >= len(typed_messages):

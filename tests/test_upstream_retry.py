@@ -1,6 +1,7 @@
 import http.client
 import http.server
 import io
+import json
 import threading
 import unittest
 import urllib.error
@@ -89,6 +90,34 @@ class ClosesWithoutResponse(http.server.BaseHTTPRequestHandler):
 
     def log_message(self, *_args):
         pass
+
+class LoggedRequestBytesTests(unittest.TestCase):
+    def test_non_ascii_body_logs_the_exact_wire_byte_count(self):
+        body = {"messages": [{"role": "user", "content": "한글😀 é \"quoted\""}]}
+        wire = json.dumps(body).encode("utf-8")
+        unescaped = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        self.assertNotEqual(len(wire), len(unescaped))
+        for fn in ENTRYPOINTS:
+            with self.subTest(entrypoint=fn.__name__):
+                sent = []
+                def dispatch(req, **_):
+                    sent.append(req.data)
+                    return Response()
+                activity, log = mock.Mock(), mock.Mock()
+                config = {"base_url": OLD, "gateway_retries": 0}
+                result = fn(OLD + "/v1/chat/completions", body, {"authorization": "Bearer test"}, 1,
+                            "stub", config, "test-model", services=services(dispatch, activity=activity, log=log))
+                if fn is not retry.post_json_with_rate_retry:
+                    result.close()
+                self.assertEqual([wire], sent)
+                logged = [call.kwargs["bytes"] for call in activity.call_args_list if "bytes" in call.kwargs]
+                self.assertTrue(logged)
+                self.assertEqual({len(wire)}, set(logged))
+                lines = [call.args[1] for call in log.call_args_list if " bytes=" in call.args[1]]
+                self.assertTrue(lines)
+                for line in lines:
+                    self.assertIn(f" bytes={len(wire)} ", f"{line} ")
+
 
 class GatewayRetryBoundaryTests(unittest.TestCase):
     def test_failed_gateway_dispatches_once_then_next_request_reselects(self):

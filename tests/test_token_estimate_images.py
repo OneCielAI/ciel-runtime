@@ -1,7 +1,10 @@
 import copy
 import json
 import unittest
-from unittest.mock import Mock
+from math import ceil, log2
+from unittest.mock import Mock, patch
+
+from ciel_runtime_support import prompt_compaction as compaction
 
 from ciel_runtime_support.context_summary_policy import ContextSummaryPolicy
 from ciel_runtime_support.media_payload import opaque_media
@@ -115,6 +118,113 @@ class ImagePayloadTests(unittest.TestCase):
 
         self.assertIs(result, body)
         auxiliary.assert_not_called()
+
+
+def linear_suffix_start(body, key, items, budget, estimate):
+    """The original backwards scan, kept as an output-equivalence oracle."""
+    start = len(items)
+    for index in range(len(items) - 1, -1, -1):
+        candidate = dict(body)
+        candidate[key] = items[index:]
+        if estimate(candidate) > budget:
+            break
+        start = index
+    return start
+
+
+class BudgetSuffixTests(unittest.TestCase):
+    def services(self, estimate=estimate_tokens):
+        return PromptCompactionServices(
+            PromptCompactionText(
+                content_to_text=lambda value: json.dumps(value, ensure_ascii=False),
+                compact_text=lambda value: value[:200],
+                build_summary=lambda omitted, budget: f"[summary {len(omitted)}]",
+                append_system_texts=lambda system, texts: [*(system or []), *texts],
+                truncate=lambda value, limit: value[:limit],
+                chunk_count=lambda omitted, budget: int(bool(omitted)),
+            ),
+            PromptCompactionRuntime(estimate, Mock(return_value=None), Mock(), Mock()),
+        )
+
+    def test_real_estimator_suffix_boundary_matches_linear_at_every_budget(self):
+        # ASCII rounding, escaped characters, CJK, emoji, tool payloads and
+        # base64-like data all use the unchanged real estimator.
+        items = [
+            {"role": "user", "content": "a"},
+            {"role": "assistant", "content": "한글😀\\\"\n"},
+            {"role": "user", "content": [{"type": "tool_result", "content": "A" * 40}]},
+        ]
+        for key in ("messages", "input"):
+            for values in ([], items[:1], items):
+                body = {key: values, "system": "고정😀", "tools": [{"name": "t"}]}
+                before = copy.deepcopy(body)
+                costs = [estimate_tokens({**body, key: values[i:]}) for i in range(len(values) + 1)]
+                self.assertEqual(costs, sorted(costs, reverse=True))
+                for budget in range(-1, max(costs) + 2):
+                    with self.subTest(key=key, count=len(values), budget=budget):
+                        self.assertEqual(
+                            linear_suffix_start(body, key, values, budget, estimate_tokens),
+                            compaction._budget_suffix_start(body, key, values, budget, estimate_tokens),
+                        )
+                self.assertEqual(before, body)
+
+    def test_complete_compaction_output_and_observations_match_old_scan(self):
+        histories = [[], [{"role": "user", "content": "x" * 50000}]]
+        histories.append([
+            {"role": "user" if i % 2 == 0 else "assistant", "content": "한😀" * 300 + "x" * (i * 7)}
+            for i in range(60)
+        ])
+        histories.append([
+            {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "read", "input": {}}]},
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": "x" * 50000}]},
+        ])
+        for key, function in (("messages", compaction.compact_anthropic_body_for_budget),
+                              ("input", compaction.compact_responses_input_for_budget)):
+            for history in histories:
+                for envelope in ("", "s" * 50000):
+                    body = {key: copy.deepcopy(history), "system": [envelope],
+                            "instructions": envelope, "tools": [{"name": "read"}]}
+                    if key == "input" and len(history) > 2:
+                        body[key] = [
+                            item for i in range(20) for item in (
+                                {"type": "message", "role": "user", "content": "한😀" * 400},
+                                {"type": "function_call", "call_id": str(i), "name": "read", "arguments": "{}"},
+                                {"type": "function_call_output", "call_id": str(i), "output": "x" * 500},
+                            )
+                        ]
+                    before = copy.deepcopy(body)
+                    for checkpoint in ((0, 8) if key == "input" else (0,)):
+                        kwargs = {"stable_prefix_checkpoint_items": checkpoint} if key == "input" else {}
+                        old, new = self.services(), self.services()
+                        with patch.object(compaction, "_budget_suffix_start", linear_suffix_start):
+                            expected = function(body, 12000, provider="stub", model="m", services=old, **kwargs)
+                        actual = function(body, 12000, provider="stub", model="m", services=new, **kwargs)
+                        self.assertEqual(expected, actual)
+                        self.assertEqual(old.runtime.log.call_args_list, new.runtime.log.call_args_list)
+                        self.assertEqual(old.runtime.write_activity.call_args_list, new.runtime.write_activity.call_args_list)
+                        self.assertEqual(before, body)
+
+    def test_1497_item_compaction_has_logarithmically_bounded_estimate_calls(self):
+        # Count calls rather than asserting a machine-dependent wall-clock time.
+        filler = ("lorem ipsum dolor sit amet " * 160)[:4300]
+        messages = [{"role": "user" if i % 2 == 0 else "assistant",
+                     "content": [{"type": "text", "text": f"{i} {filler}"}]} for i in range(1497)]
+        tools = [{"name": f"tool_{i}", "description": "d" * 600,
+                  "input_schema": {"type": "object", "properties": {}}} for i in range(295)]
+        body = {"model": "m", "max_tokens": 8192, "system": [{"type": "text", "text": "s" * 40000}],
+                "tools": tools, "messages": messages}
+        for key, function in (("messages", compaction.compact_anthropic_body_for_budget),
+                              ("input", compaction.compact_responses_input_for_budget)):
+            payload = dict(body)
+            if key == "input":
+                payload["input"] = payload.pop("messages")
+            counted = Mock(side_effect=estimate_tokens)
+            result = function(payload, 1032192, services=self.services(counted))
+            self.assertLessEqual(counted.call_count, ceil(log2(len(messages) + 1)) + 5)
+            self.assertLessEqual(estimate_tokens(result), 1032192)
+            if key == "messages":
+                self.assertEqual(865, len(result[key]))
+            self.assertLess(len(result[key]), len(messages))
 
 
 if __name__ == "__main__":

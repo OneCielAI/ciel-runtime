@@ -320,7 +320,9 @@ def post_json_with_rate_retry(
         else max(max_attempts, provider_api_key_count(provider, pcfg))
     )
     token_estimate = estimate_tokens(req_body)
-    byte_estimate = len(json.dumps(req_body, ensure_ascii=False).encode("utf-8"))
+    # The logged size is the wire body: ASCII-escaped JSON, not its UTF-8 text.
+    data_bytes = json.dumps(req_body).encode("utf-8")
+    byte_estimate = len(data_bytes)
     for attempt in range(rate_limit_max_attempts):
         try:
             headers = prepare_runtime_headers(provider, pcfg, headers)
@@ -335,7 +337,6 @@ def post_json_with_rate_retry(
                 timeout=timeout,
             )
             router_log("INFO", f"upstream_request provider={provider} model={model} attempt={attempt + 1}/{max_attempts} tokens={token_estimate} bytes={byte_estimate} timeout={timeout}")
-            data_bytes = json.dumps(req_body).encode("utf-8")
             req = urllib.request.Request(url, data=data_bytes, headers=headers, method="POST")
             def open_once() -> Any:
                 return provider_urlopen(req, timeout=bounded_timeout(pcfg, provider, timeout), provider=provider, pcfg=pcfg)
@@ -500,8 +501,8 @@ def open_provider_request_with_key_retry(
         else max(max_attempts, provider_api_key_count(provider, pcfg))
     )
     token_estimate = estimate_tokens(req_body)
-    byte_estimate = len(json.dumps(req_body, ensure_ascii=False).encode("utf-8"))
     data_bytes = json.dumps(req_body).encode("utf-8")
+    byte_estimate = len(data_bytes)
     endpoint = _upstream_endpoint_identity(url)
     for attempt in range(rate_limit_max_attempts):
         sent_at: float | None = None
@@ -720,8 +721,8 @@ def open_openai_stream_with_rate_retry(
         else max(max_attempts, provider_api_key_count(provider, pcfg))
     )
     token_estimate = estimate_tokens(req_body)
-    byte_estimate = len(json.dumps(req_body, ensure_ascii=False).encode("utf-8"))
     data_bytes = json.dumps(req_body).encode("utf-8")
+    byte_estimate = len(data_bytes)
     endpoint = _upstream_endpoint_identity(url)
     for attempt in range(rate_limit_max_attempts):
         write_router_activity(
