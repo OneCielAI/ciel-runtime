@@ -4819,9 +4819,22 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                         "tool": "work_node_update", "id": node["id"],
                         "clear_wait": True, "expected_version": board["version"],
                     }
+        # Betty 2026-12-15: main read native_status "running" last observed 20
+        # minutes earlier as live and told the user the fork was running; the
+        # fork ended 5 minutes later. The stored status is a past observation:
+        # only a recent one is reported as current, and its age is explicit.
+        from .work_parallel_native import FRESH_SECONDS
+        seen_at = run.get("native_seen_at")
+        seen_age = (round(max(0.0, time.time() - seen_at), 1)
+                    if isinstance(seen_at, (int, float)) and not isinstance(seen_at, bool) else None)
+        observed = run.get("native_status")
+        live_states = ("pending", "running")
+        current = (observed if observed not in live_states
+                   or (seen_age is not None and seen_age <= FRESH_SECONDS) else "unknown_stale")
         result = {"recovery": recovery, "lease_id": lease_id, "item_id": lease["item_id"], "agent_id": lease.get("host_id"),
-                  "state": lease["state"], "native_status": run.get("native_status"),
-                  "native_seen_at": run.get("native_seen_at"),
+                  "state": lease["state"], "native_status": current,
+                  "native_status_observed": observed, "native_seen_age_seconds": seen_age,
+                  "native_seen_at": seen_at,
                   "exit_kind": (run.get("exit") or {}).get("kind"),
                   "terminal_reason": (lease.get("terminal") or {}).get("reason"),
                   "api_error": None}

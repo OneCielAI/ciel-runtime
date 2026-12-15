@@ -3,6 +3,7 @@
 import json
 import subprocess
 import time
+from types import SimpleNamespace
 from unittest.mock import patch
 import unittest
 from pathlib import Path
@@ -372,6 +373,29 @@ class WorkParallelMCPTests(unittest.TestCase):
         self.assertNotIn('private', result['api_error'])
         self.assertEqual(before, store.read())
         self.assertEqual(coord_before, m.coordination(store).read())
+
+    def test_fork_diagnosis_reports_a_stale_running_observation_as_unknown(self):
+        # Betty 2026-12-15: native_status "running" last observed 20 min earlier
+        # was read by main as a live fork; the fork ended 5 min later.
+        store, _, _, run = self.env
+        ident = launch(self.env)
+        coord = m.coordination(store)
+        state = coord.read()
+        state["runs"][ident].update(native_status="running", native_seen_at=time.time() - 1200)
+        with patch.object(m, "coordination", return_value=SimpleNamespace(read=lambda: state)):
+            stale = run('event', {'internal': True}, event='fork_diagnose', lease_id=ident)
+        self.assertEqual("unknown_stale", stale["native_status"])
+        self.assertEqual("running", stale["native_status_observed"])
+        self.assertGreaterEqual(stale["native_seen_age_seconds"], 1199)
+        state["runs"][ident].update(native_seen_at=time.time() - 5)
+        with patch.object(m, "coordination", return_value=SimpleNamespace(read=lambda: state)):
+            fresh = run('event', {'internal': True}, event='fork_diagnose', lease_id=ident)
+        self.assertEqual("running", fresh["native_status"])
+        state["runs"][ident].update(native_status="completed", native_seen_at=time.time() - 1200)
+        with patch.object(m, "coordination", return_value=SimpleNamespace(read=lambda: state)):
+            ended = run('event', {'internal': True}, event='fork_diagnose', lease_id=ident)
+        # An ended observation stays an end however old it is.
+        self.assertEqual("completed", ended["native_status"])
 
     def test_agent_recovers_ended_lease_with_pinned_sqlite_version(self):
         store, board, _, run = self.env
