@@ -862,6 +862,82 @@ const scenarios = {
   // record"), so the actor never got the correction (Celly: 0 of 15 failed
   // side actors received one). The correction resume of that exact owned actor
   // must pass; a resume of any other id in the side namespace stays denied.
+  // Poseidon 2026-12-15 01:27Z (receipt 10f7c6367a57): a gate checker answered
+  // without a decision JSON, the host's correction resumed it, and a pump pass
+  // in between read the native row as "completed" (ended, but a message resumes
+  // it under the same id). It recorded native_actor_ended; the router released
+  // the claim after 5 s and a second checker ran the same round beside the
+  // first. mode "resumed": the correction's turn starts and answers. mode
+  // "never": the delivered correction never starts a turn.
+  async 'gate-checker-correction-is-not-an-end'() {
+    const mode = process.argv[3] || 'resumed'
+    const id='d'.repeat(64); let claims=0; const timers=[]; let now=0
+    const {$,state}=host(async(tool,args)=>{
+      if(tool==='work_status') return text({ ...snapshot(), side_intake_enabled:true })
+      if(tool==='work_side_status') return text({ enabled:true, side_inbox_receipts:[] })
+      if(tool==='work_parallel_status') return text({version:1,policy:{enabled:true,paused:false},leases:{},capabilities:['gate_checker']})
+      if(tool==='work_side_gate_check') return text({state:'no_waiting_items'})
+      if(tool==='work_side_claim'){
+        // A released claim is offered again with a new generation, as the router does.
+        if(claims && !(state.failed||[]).length) return text({claim:null,settings:{}})
+        if(claims>1) return text({claim:null,settings:{}})
+        claims++
+        return text({claim:{receipt_id:id,generation:String(claims).padStart(32,'0'),text:'gate round',route:{source_kind:'gate_check'},
+          lease_until:Date.now()/1000+600,workload:{version:5,truncated:false,nodes:[],queue_order:[]}},settings:{}})
+      }
+      if(tool==='work_side_fail') { (state.failed ||= []).push(args); return text({receipt:{receipt_id:id}}) }
+      if(tool==='work_side_understanding') return text({receipt:{receipt_id:id,stage:'understood'}})
+      if(tool==='work_side_resolve') { state.resolved=(state.resolved||0)+1
+        return text({receipt:{receipt_id:id,stage:'processed'},result:{action:'answer',summary:'nothing released',duplicate:false}}) }
+      return text({})
+    })
+    $.clock.after=(delay,callback)=>{const row={at:now+delay,delay,callback,cancelled:false};timers.push(row);return{cancel(){row.cancelled=true}}}
+    let spawned=0
+    $.agent.spawn=async args=>{
+      // Only the gate checker counts; Work dispatch has nothing to run here.
+      if (!/^Side gate-check /.test(String(args.description || ''))) return {deny:'fixture: no Work dispatch'}
+      spawned++
+      const agentId='checker-'+spawned
+      const own=async input=>({agentId}); own.origin={plugin:'ciel-work'}
+      const result=await handlers['agent.spawn']($,{...args,parentAgentId:undefined},own)
+      if(result?.agentId) (state.agents ||= []).push({id:agentId,type:args.subagentType,description:args.description,status:'running',spawnedBy:'ciel-work'})
+      return result
+    }
+    // The engine: a send to an ended agent resumes it under the same id once the
+    // queued message starts its next turn; until then the row still says "completed".
+    $.session.send=async args=>{ (state.sent ||= []).push(args); return {isDelivered:true} }
+    await handlers['session.start']($,{isInteractive:false},next(undefined))
+    for (const t of timers.filter(t=>t.delay===2000 && !t.cancelled)) { t.cancelled=true; await t.callback() }
+    await startSettled($)
+    const first=(state.agents||[])[0]
+    // The checker's first answer carries no decision JSON: one correction is sent.
+    first.status='completed'
+    await handlers['turn.complete']($,{agentId:first.id,reason:'answer',answer:'Ready. No request received yet.'},next(undefined))
+    const out={correctionSent:(state.sent||[]).length}
+    // A side pump pass while the resumed turn has not started.
+    await sidePump($)
+    await startSettled($)
+    out.failedWhileResuming=(state.failed||[]).map(f=>f.category)
+    out.checkersAfterPump=spawned
+    if (mode === 'resumed') {
+      first.status='running'
+      await sidePump($)
+      first.status='completed'
+      const answer=JSON.stringify({understanding:'gate round checked',decision:{action:'answer',kind:'info',summary:'nothing released',reply:'no change'}})
+      await handlers['turn.complete']($,{agentId:first.id,reason:'answer',answer},next(undefined))
+    } else {
+      // The delivered correction never started a turn: after the bounded wait
+      // the native end is reconciled as before (158d6d4), and recorded once.
+      later(10*60000)
+      await sidePump($)
+      await startSettled($)
+    }
+    out.failed=(state.failed||[]).map(f=>f.category)
+    out.checkers=spawned
+    out.resolved=state.resolved||0
+    if (process.env.HARNESS_DEBUG) { out.failures=state.failed; out.debug=(state.debugLogs||[]).slice(-8) }
+    return out
+  },
   async 'side-correction-resume-of-owned-actor'() {
     const id='c'.repeat(64); let claimed=false; const timers=[]; const outcome={}
     const {$,state}=host(async(tool,args)=>{

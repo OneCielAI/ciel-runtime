@@ -612,6 +612,24 @@ async function sideActorEnded($, id) {
     return !row || ['completed','failed','killed'].includes(row.status)
   } catch { return undefined }
 }
+// A checker the host just sent its correction to is listed "completed" until
+// the queued message starts its next turn (an ended agent is resumed under the
+// same id). That row is not an end. Poseidon 2026-12-15 01:27Z: reading it as
+// one recorded native_actor_ended, the router released the claim and a second
+// checker ran the same round beside the first. A delivered correction that
+// never starts a turn is reconciled as before once this wait has passed.
+const CORRECTION_START_WAIT_MS = 5 * 60000
+async function gateActorEnded($, actor) {
+  const ended = await sideActorEnded($, actor.id)
+  if (ended !== true || !actor.correctingSince) return ended
+  if (Date.now() - actor.correctingSince >= CORRECTION_START_WAIT_MS) return true
+  // Inside the wait only "completed" is the resume gap; failed, killed or an
+  // agent gone from the list is still an end.
+  try {
+    const row = (await $.agent.list()).find(entry => entry?.id === actor.id)
+    return row?.status !== 'completed'
+  } catch { return undefined }
+}
 async function stopRetiredActor($, id, attempt) {
   if (retiredSideActors.get(id) !== attempt || attempt.running
       || attempt.count >= SIDE_STOP_MAX_ATTEMPTS) return
@@ -1918,7 +1936,7 @@ export async function pollSide($, identity) {
     // is stopped below, as before.
     // A killed/failed native actor may never emit turn.complete. Reconcile
     // that terminal evidence on the existing side pump (no checker timer).
-    if (actor.gateTicket && await sideActorEnded($, actor.id) === true) {
+    if (actor.gateTicket && await gateActorEnded($, actor) === true) {
       // Also reconciles a stop that became effective after cleanup's bounded
       // retries. No new TaskStop is needed once the native list proves exit.
       if (actor.current && !actor.retired)
@@ -3094,7 +3112,7 @@ async function correctSide($,actor,event,reason) {
   const asked = () => { try { $.ui.log('Ciel side: asked the side actor for '+event.receipt_id.slice(0,12)
     +' to correct its answer ('+line(reason,160)+')',{to:'debug'}) } catch {} }
   const sent = await sendCorrection($,actor,reason,event)
-  if (sent?.isDelivered) { asked(); return true }
+  if (sent?.isDelivered) { actor.correctingSince = Date.now(); asked(); return true }
   // Inside the fork's own turn end the engine may not take a message for it
   // yet; ask once more after this hook returned. Not delivered then: the
   // original refusal counts, as before.
@@ -3106,7 +3124,7 @@ async function correctSide($,actor,event,reason) {
 async function correctLater($,actor,event,reason,asked) {
   if (actor.retired || actor.resolved || actor.current !== event) return
   const sent = await sendCorrection($,actor,reason,event)
-  if (sent?.isDelivered) { asked(); return }
+  if (sent?.isDelivered) { actor.correctingSince = Date.now(); asked(); return }
   try { $.ui.log('Ciel side: correction for '+event.receipt_id.slice(0,12)+' not delivered ('
     +line(sent?.reason || 'no reason',160)+'); the refusal counts',{to:'debug'}) } catch {}
   await recordFailure($,actor,event,'invalid_answer',reason)

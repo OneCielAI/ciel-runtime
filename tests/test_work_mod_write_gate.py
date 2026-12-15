@@ -131,6 +131,26 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertTrue(row['nextWindowPumped'], row)
         self.assertFalse(row['childStepPumped'], row)
 
+    def test_gate_checker_awaiting_its_correction_is_not_ended(self):
+        # Poseidon 2026-12-15 01:27Z: the pump read the corrected checker's
+        # "completed" row as an end, released the claim and a second checker
+        # ran the same round.
+        row = self.run_scenario('gate-checker-correction-is-not-an-end', 'resumed')
+        self.assertEqual(row['correctionSent'], 1, row)
+        self.assertEqual(row['failedWhileResuming'], [], row)
+        self.assertEqual(row['checkersAfterPump'], 1, row)
+        self.assertEqual(row['failed'], [], row)
+        self.assertEqual(row['checkers'], 1, row)
+        # The corrected answer of the one checker is the round's decision.
+        self.assertEqual(row['resolved'], 1, row)
+        # A delivered correction that never starts a turn is still reconciled
+        # as an end after the wait; only then is the round claimed again.
+        row = self.run_scenario('gate-checker-correction-is-not-an-end', 'never')
+        self.assertEqual(row['failedWhileResuming'], [], row)
+        self.assertEqual(row['checkersAfterPump'], 1, row)
+        self.assertEqual(row['failed'], ['native_actor_ended'], row)
+        self.assertEqual(row['checkers'], 2, row)
+
     def test_gate_interval_begins_only_after_native_stop(self):
         for mode in ('normal', 'no-event', 'main-before', 'main-after', 'fork-running', 'main-ended-before-stop'):
             with self.subTest(mode=mode):
