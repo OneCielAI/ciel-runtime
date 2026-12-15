@@ -1057,6 +1057,87 @@ const scenarios = {
     await new Promise(resolve => setTimeout(resolve, 20))
     return { stops, pending: timers.length, unconfirmed: state.logs.filter(t => /cleanup unconfirmed/.test(String(t))) }
   },
+  // Poseidon 2026-12-15 (receipt 446a3543a355): a retired gate checker whose
+  // row read "completed" at retirement was listed "waiting" hours later. The
+  // retirement forgot it; only a reload re-scanned the list. mode "stopped":
+  // the engine ends it on the first late TaskStop. mode "refused": TaskStop
+  // answers as 2.1.330 does for an ended task and the row stays held.
+  async 'side-retirement-reconciles-late-waiting'() {
+    const mode = process.argv[3] || 'stopped'
+    const {$,state}=host(async tool=>tool==='work_status'
+      ? text({...snapshot(),side_intake_enabled:true}) : text({}))
+    state.agents=[
+      {id:'done',type:'ciel-work:gate-checker-fresh',status:'completed',taskStatus:'completed',description:'Side gate-check abcdef123456'},
+      {id:'work',type:'fork',spawnedBy:'ciel-work',status:'waiting',taskStatus:'completed',description:'Work worker'},
+      {id:'foreign',type:'fork',status:'waiting',taskStatus:'completed',description:'Unrelated fork'},
+    ]
+    const stops=[]
+    $.tool.call=async ({task_id})=>{
+      stops.push(task_id)
+      if (mode==='stopped') { state.agents[0].status='killed'; state.agents[0].taskStatus='killed'
+        return {result:{task_id,task_type:'local_agent',message:'stopped'}} }
+      return {ref:1,result:'Error: Task '+task_id+' is not running (status: completed)',
+        text:'<tool_use_error>Task '+task_id+' is not running (status: completed)</tool_use_error>'}
+    }
+    await handlers['session.start']($,{isInteractive:false},next(undefined))
+    await sleep(20)
+    const initial=stops.length
+    // The settled checker is later listed held. The existing pump runs for
+    // 6 minutes; no reload rediscovers it.
+    state.agents[0].status='waiting'
+    for (let i=0;i<12;i++) { later(30000); await sidePump($); await sleep(10) }
+    return {initial,stops,status:state.agents[0].status,
+      gaveUp:(state.debugLogs||[]).filter(t=>/still listed waiting/.test(String(t))).length}
+  },
+  // The late sweep never touches an actor serving its own event, held on its
+  // own background work or awaiting its correction's turn: only a retirement
+  // puts an actor in reach of it.
+  async 'side-sweep-spares-an-actor-in-its-event'() {
+    const id='e'.repeat(64); let claims=0
+    const {$,state}=host(async(tool,args)=>{
+      if(tool==='work_status') return text({ ...snapshot(), side_intake_enabled:true })
+      if(tool==='work_side_status') return text({ enabled:true, side_inbox_receipts:[] })
+      if(tool==='work_parallel_status') return text({version:1,policy:{enabled:true,paused:false},leases:{},capabilities:['gate_checker']})
+      if(tool==='work_side_gate_check') return text({state:'no_waiting_items'})
+      if(tool==='work_side_claim'){
+        if(claims) return text({claim:null,settings:{}})
+        claims++
+        return text({claim:{receipt_id:id,generation:'1'.padStart(32,'0'),text:'gate round',route:{source_kind:'gate_check'},
+          lease_until:Date.now()/1000+3600,workload:{version:5,truncated:false,nodes:[],queue_order:[]}},settings:{}})
+      }
+      if(tool==='work_side_fail') { (state.failed ||= []).push(args); return text({}) }
+      return text({})
+    })
+    const timers=[]
+    $.clock.after=(delay,callback)=>{timers.push({delay,callback});return{cancel(){}}}
+    $.agent.spawn=async args=>{
+      if (!/^Side gate-check /.test(String(args.description || ''))) return {deny:'fixture: no Work dispatch'}
+      const own=async()=>({agentId:'checker'}); own.origin={plugin:'ciel-work'}
+      const result=await handlers['agent.spawn']($,{...args,parentAgentId:undefined},own)
+      if(result?.agentId) (state.agents ||= []).push({id:'checker',type:args.subagentType,description:args.description,
+        status:'running',taskStatus:'running',spawnedBy:'ciel-work'})
+      return result
+    }
+    const stops=[]
+    $.tool.call=async ({task_id})=>{ stops.push(task_id); return {deny:'fixture'} }
+    // A settled actor from an earlier lifecycle keeps the sweep armed.
+    state.agents=[{id:'old',type:'ciel-work:gate-checker-fresh',status:'completed',taskStatus:'completed',description:'Side gate-check 0123456789ab'}]
+    await handlers['session.start']($,{isInteractive:false},next(undefined))
+    for (const t of timers.filter(t=>t.delay===2000)) await t.callback()
+    await startSettled($)
+    const checker=state.agents.find(a=>a.id==='checker')
+    // Held on its own background work while it serves the event.
+    checker.status='waiting'; checker.taskStatus='completed'
+    for (let i=0;i<6;i++) { later(60000); await sidePump($); await sleep(10) }
+    const duringEvent=[...stops]
+    // Its answer has no decision JSON: the correction is delivered, and the
+    // row is held until the queued message starts the next turn.
+    await handlers['turn.complete']($,{agentId:'checker',reason:'answer',answer:'no JSON here'},next(undefined))
+    const correction=(state.sent||[]).length
+    for (let i=0;i<4;i++) { later(60000); await sidePump($); await sleep(10) }
+    return {spawned:!!checker,duringEvent,duringCorrection:stops.slice(duringEvent.length),correction,
+      failed:(state.failed||[]).map(f=>f.category)}
+  },
   async 'side-notification-isolation'() {
     const { $, state } = host(async tool => tool === 'work_status'
       ? text({ ...snapshot(), side_intake_enabled: true })

@@ -651,16 +651,76 @@ async function stopRetiredActor($, id, attempt) {
   attempt.running = false
   if (retiredSideActors.get(id) !== attempt) return
   if (confirmed) {
-    const actor = actors.get(id)
-    retiredSideActors.delete(id); actors.delete(id)
-    gateStopped(actor)
+    settleSide(id)
     // Keep the ownership tombstone for the delayed TaskStop notification.
     if (ownedSideActors.size > 200) ownedSideActors.delete(ownedSideActors.values().next().value)
   } else if (attempt.count < SIDE_STOP_MAX_ATTEMPTS) {
     scheduleSideStop($, id, attempt, 1000 * attempt.count)
   } else {
     try { $.ui.log('Ciel side: actor cleanup unconfirmed after ' + attempt.count + ' attempts: ' + id, {to:'debug'}) } catch {}
+    // Still tracked as before; a later list that shows it held is retried below.
+    watchSettled(id)
   }
+}
+// An ended row is not a permanent exit. Claude Code lists a subagent whose turn
+// ended "completed" whatever still holds it, a message may yet resume one under
+// the same id, and one held on background work it owns is listed "waiting"
+// (AgentInfo.status/taskStatus, plugin types 2.1.347). Retirement used to forget
+// an actor as soon as its row read ended; a later waiting row had no cleanup
+// path until reload. The harness reproduces that transition; the live incident
+// motivated it but did not capture the row at the instant of retirement.
+// Settled owned side actors stay watched (bounded): the side pump lists the
+// agents at most once a minute and stops one listed "waiting", with at most
+// SIDE_STOP_MAX_ATTEMPTS late stops. A completed row is never stopped (2.1.330
+// answers TaskStop on it "is not running"); a row the engine dropped leaves the
+// watch. Only actors this module retired are here: never main, a Work fork, an
+// actor serving its event or one awaiting its correction's turn.
+const settledSideActors = new Map()
+const SIDE_SETTLED_MAX = 200
+const SIDE_LATE_SWEEP_MS = 60000
+let lateSweepAt = 0
+let lateSweeping = false
+function watchSettled(id) {
+  if (!settledSideActors.has(id)) settledSideActors.set(id, {stops:0})
+  while (settledSideActors.size > SIDE_SETTLED_MAX) settledSideActors.delete(settledSideActors.keys().next().value)
+}
+// The native list proved the retired actor ended: release its slot and gate
+// ticket, and keep watching it.
+function settleSide(id) {
+  const actor = actors.get(id)
+  retiredSideActors.delete(id); actors.delete(id)
+  gateStopped(actor)
+  watchSettled(id)
+}
+async function sweepSettledSides($) {
+  if (lateSweeping || !settledSideActors.size || Date.now() < lateSweepAt) return
+  lateSweeping = true
+  lateSweepAt = Date.now() + SIDE_LATE_SWEEP_MS
+  try {
+    const listed = await $.agent.list()
+    if (!Array.isArray(listed) || !listed.every(row => row && typeof row.id === 'string')) return
+    const rows = new Map(listed.map(row => [row.id, row]))
+    for (const [id, watch] of [...settledSideActors]) {
+      const row = rows.get(id)
+      if (!row) { settledSideActors.delete(id); continue }
+      if (row.status !== 'waiting') continue
+      const actor = actors.get(id)
+      if ((actor?.current && !actor.retired) || retiredSideActors.get(id)?.running) continue
+      watch.stops++
+      let ended
+      try {
+        await $.tool.call({tool:'TaskStop',task_id:id})
+        ended = await sideActorEnded($, id)
+      } catch { /* A rejected call is not evidence the actor was stopped. */ }
+      if (settledSideActors.get(id) !== watch) continue
+      if (ended === true) settleSide(id)
+      if (watch.stops >= SIDE_STOP_MAX_ATTEMPTS) {
+        settledSideActors.delete(id)
+        if (ended !== true) try { $.ui.log('Ciel side: retired actor still listed waiting after ' + watch.stops + ' late stops: ' + id, {to:'debug'}) } catch {}
+      }
+    }
+  } catch { /* An unreadable list is retried at the next sweep. */ }
+  finally { lateSweeping = false }
 }
 function scheduleSideStop($, id, attempt, delay) {
   try { $.clock.after(delay, () => stopRetiredActor($, id, attempt)) }
@@ -1941,8 +2001,7 @@ export async function pollSide($, identity) {
       // retries. No new TaskStop is needed once the native list proves exit.
       if (actor.current && !actor.retired)
         await recordFailure($, actor, actor.current, 'native_actor_ended', 'Native actor ended without turn.complete')
-      actors.delete(actor.id); retiredSideActors.delete(actor.id)
-      gateStopped(actor)
+      settleSide(actor.id)
       continue
     }
     let refused = false
@@ -1970,6 +2029,8 @@ export async function pollSide($, identity) {
   }
   // A completed or killed actor never holds a slot; stop any that lost its event.
   for (const actor of [...actors.values()]) if (!actor.current && !actor.retired) retire($,actor)
+  // A settled actor a later list shows held again (see settledSideActors).
+  void sweepSettledSides($)
   // Serialize admission itself, not the actors already processing events.
   if (busy) return false
   // A Stop hold refuses every spawn: claim nothing until a person's input or

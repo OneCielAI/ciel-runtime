@@ -985,6 +985,30 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual([], result['stops'])
         self.assertEqual([], result['unconfirmed'])
 
+    def test_retired_completed_checker_is_reconciled_if_later_waiting(self):
+        # Poseidon 2026-12-15 (446a3543a355): a gate checker retired on a
+        # "completed" row was listed "waiting" for hours; nothing stopped it.
+        row = self.run_scenario('side-retirement-reconciles-late-waiting', 'stopped')
+        # Retirement itself still issues no TaskStop to a completed row (2.1.330).
+        self.assertEqual(0, row['initial'], row)
+        # One late stop of that actor alone; never the Work fork or a foreign one.
+        self.assertEqual(['done'], row['stops'], row)
+        self.assertEqual('killed', row['status'], row)
+        self.assertEqual(0, row['gaveUp'], row)
+        # A stop the engine keeps answering "not running" is bounded.
+        row = self.run_scenario('side-retirement-reconciles-late-waiting', 'refused')
+        self.assertEqual(0, row['initial'], row)
+        self.assertEqual(['done', 'done', 'done'], row['stops'], row)
+        self.assertEqual(1, row['gaveUp'], row)
+
+    def test_late_sweep_spares_an_actor_serving_or_awaiting_its_correction(self):
+        row = self.run_scenario('side-sweep-spares-an-actor-in-its-event')
+        self.assertTrue(row['spawned'], row)
+        self.assertEqual([], row['duringEvent'], row)
+        self.assertEqual(1, row['correction'], row)
+        self.assertEqual([], row['duringCorrection'], row)
+        self.assertEqual([], row['failed'], row)
+
     def test_owned_side_notification_is_consumed_before_main_queue(self):
         result = self.run_scenario('side-notification-isolation')
         self.assertIn('consumed', result['owned'])
