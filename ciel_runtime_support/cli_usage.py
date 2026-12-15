@@ -84,6 +84,7 @@ Control plane, runs before Claude Code and does not require LLM connectivity:
                                       --session ID [--json]   Web console read views
   ciel-runtimectl work review-approve LEASE [EVIDENCE] --session ID --confirm [--expected-review-pin P]
   ciel-runtimectl work review-rework LEASE EVIDENCE --session ID [--expected-review-pin P]
+  ciel-runtimectl work review-close LEASE EVIDENCE --session ID
   ciel-runtimectl work launch-resolve|legacy-accept LEASE --session ID --confirm
   ciel-runtimectl work orphan-release LEASE --session ID --confirm [--preview-digest D]
   ciel-runtimectl work orphan-reconcile --session ID --confirm [--preview-digest D]

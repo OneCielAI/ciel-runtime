@@ -799,6 +799,212 @@ class MainReviewTests(unittest.TestCase):
         self.assertEqual("done", self.store.read()["leases"][ident]["state"])
         self.assertIsNone(self.review_row(ident))
 
+    # Legacy submitted leases with no review or stranded row (Andy 2026-12-15) --
+
+    def legacy_submitted(self, item_id=None, worker_id="worker-1"):
+        """A submitted, idle result an older build left without any journal row."""
+        reserve, workspace, artifact = self.completed(item_id=item_id, worker_id=worker_id)
+        ident = reserve["lease_id"]
+        self.assertIsNone(self.review_row(ident))
+        self.assertIsNone(m.stranded(self.store).read()["rows"].get(ident))
+        lease = self.store.read()["leases"][ident]
+        self.assertEqual(("submitted", False), (lease["state"], lease["slot"]))
+        self.assertIsNotNone(lease["idle_proof"])
+        return ident, workspace
+
+    def test_resolved_legacy_submitted_lease_is_closed_unreviewed_by_the_sweep(self):
+        done_ident, done_ws = self.legacy_submitted()
+        gone_ident, gone_ws = self.legacy_submitted(item_id=self.board.item2, worker_id="worker-2")
+        self.board.transaction(lambda d: tree.update_node(d, self.board.item, status="done", evidence="main did it"),
+                               expected_version=self.board.read()["version"])
+        self.board.transaction(lambda d: tree.remove_node(d, self.board.item2),
+                               expected_version=self.board.read()["version"])
+        board_before = self.board.read()
+        closed = {row["lease_id"]: row for row in self.close_resolved()["closed"]}
+        self.assertEqual({done_ident, gone_ident}, set(closed))
+        self.assertTrue(all(row["reason"] == "closed unreviewed lease for resolved item" for row in closed.values()))
+        for ident, ws in ((done_ident, done_ws), (gone_ident, gone_ws)):
+            lease = self.store.read()["leases"][ident]
+            self.assertEqual("done", lease["state"])
+            self.assertIn("Closed unreviewed", lease["evidence"])
+            self.assertIn("not approved", lease["evidence"])
+            self.assertIn("retained workspace as recorded", lease["cleanup_proof"])
+            self.assertTrue(ws.is_dir())
+            self.assertIsNone(self.review_row(ident))
+        self.assertEqual(board_before, self.board.read())
+        self.assertEqual("main did it", self.node()["evidence"])
+        self.assertEqual([], self.close_resolved()["closed"])
+
+    def test_legacy_submitted_lease_of_an_unfinished_item_is_never_closed_automatically(self):
+        ident, _ = self.legacy_submitted()
+        self.assertEqual([], self.close_resolved()["closed"])
+        self.assertEqual("submitted", self.store.read()["leases"][ident]["state"])
+        self.assertNotEqual("done", self.node()["status"])
+
+    def test_main_explicitly_closes_a_legacy_submitted_lease_without_changing_the_board(self):
+        ident, workspace = self.legacy_submitted()
+        board_before = self.board.read()
+        result = self.call("item_review", {}, lease_id=ident, decision="close",
+                           evidence="superseded by main's own implementation")
+        self.assertEqual(("close", "done", True), (result["decision"], result["state"], result["unreviewed"]))
+        lease = self.store.read()["leases"][ident]
+        self.assertEqual("done", lease["state"])
+        self.assertIn("superseded by main's own implementation", lease["evidence"])
+        self.assertTrue(workspace.is_dir())
+        self.assertEqual(board_before, self.board.read())
+        self.assertIsNone(self.review_row(ident))
+        with self.assertRaisesRegex(WorkParallelError, "close requires an idle submitted lease"):
+            self.call("item_review", {}, lease_id=ident, decision="close", evidence="again")
+
+    def test_explicit_close_refuses_a_journaled_or_unidled_result(self):
+        # A published review keeps its own approve/rework/close path.
+        reserve, _, _ = self.completed()
+        self.idle(reserve["lease_id"])
+        self.assertIsNotNone(self.review_row(reserve["lease_id"]))
+        with self.assertRaisesRegex(WorkParallelError, "close requires an idle submitted lease"):
+            self.call("item_review", {}, lease_id=reserve["lease_id"], decision="close", evidence="skip it")
+        self.assertEqual("submitted", self.store.read()["leases"][reserve["lease_id"]]["state"])
+        # The atomic ledger close itself refuses another conversation's lease.
+        ident, _ = self.legacy_submitted(item_id=self.board.item2, worker_id="worker-2")
+        doc = self.store.read()
+        lease = doc["leases"][ident]
+        with self.assertRaisesRegex(WorkParallelError, "stale unreviewed result"):
+            self.store.close_submitted_unreviewed(ident, scope="claude:other", plan_version=lease["plan_version"],
+                                                  artifact=lease["artifact"], evidence="e", cleanup_proof="c",
+                                                  expected_version=doc["version"])
+        self.assertEqual("submitted", self.store.read()["leases"][ident]["state"])
+
+    def test_close_submitted_unreviewed_is_one_atomic_ledger_write(self):
+        ident, _ = self.legacy_submitted()
+        before = self.store.read()
+        lease = before["leases"][ident]
+        after, row = self.store.close_submitted_unreviewed(
+            ident, scope=SCOPE, plan_version=lease["plan_version"], artifact=lease["artifact"],
+            evidence="closed", cleanup_proof="retained", expected_version=before["version"])
+        self.assertEqual(before["version"] + 1, after["version"])
+        self.assertEqual(("done", "retained"), (row["state"], row["cleanup_proof"]))
+        self.assertNotIn("accepted", [after["leases"][ident]["state"]])
+
+    # Delayed launch preflight (Walkie 2026-12-15 n3524) ------------------------
+
+    def preflight(self, lease_id):
+        return self.call("event", {"internal": True}, event="launch_preflight", lease_id=lease_id)
+
+    def test_launch_preflight_allows_a_runnable_reservation(self):
+        reserve = self.call("event", {"fork": True}, event="reserve", item_id=self.board.item, priority="P1")
+        result = self.preflight(reserve["lease_id"])
+        self.assertEqual({"launchable": True, "lease_id": reserve["lease_id"], "item_id": self.board.item}, result)
+        self.assertEqual("reserved", self.store.read()["leases"][reserve["lease_id"]]["state"])
+
+    def test_launch_preflight_releases_a_reservation_whose_item_main_completed(self):
+        reserve = self.call("event", {"fork": True, "workspace_repo": str(self.repo)},
+                            event="reserve", item_id=self.board.item, priority="P1")
+        ident = reserve["lease_id"]
+        self.board.transaction(lambda d: tree.update_node(d, self.board.item, status="done", evidence="main did it"),
+                               expected_version=self.board.read()["version"])
+        result = self.preflight(ident)
+        self.assertEqual((False, True), (result["launchable"], result["released"]))
+        self.assertIn("is done", result["reason"])
+        self.assertNotIn(ident, self.store.read()["leases"])
+        self.assertNotIn(ident, m.coordination(self.store).read()["runs"])
+        self.assertTrue(Path(reserve["workspace"]["path"]).is_dir())  # the prepared worktree is retained
+        self.assertEqual("main did it", self.node()["evidence"])
+        # A replay after release reports nothing to start.
+        again = self.preflight(ident)
+        self.assertEqual((False, True), (again["launchable"], again["released"]))
+
+    def test_launch_preflight_releases_a_reservation_whose_item_was_removed_or_waits(self):
+        removed = self.call("event", {"fork": True}, event="reserve", item_id=self.board.item2, priority="P1")
+        self.board.transaction(lambda d: tree.remove_node(d, self.board.item2),
+                               expected_version=self.board.read()["version"])
+        result = self.preflight(removed["lease_id"])
+        self.assertEqual((False, True), (result["launchable"], result["released"]))
+        self.assertIn("removed from the board", result["reason"])
+        waiting = self.call("event", {"fork": True}, event="reserve", item_id=self.board.item, priority="P1")
+        self.board.transaction(lambda d: tree.update_node(d, self.board.item, waiting_on="user answer"),
+                               expected_version=self.board.read()["version"])
+        result = self.preflight(waiting["lease_id"])
+        self.assertEqual((False, True), (result["launchable"], result["released"]))
+        self.assertIn("waiting_on", result["reason"])
+
+    def test_launch_preflight_never_touches_a_bound_fork_and_requires_the_host(self):
+        reserve = self.call("event", {"fork": True}, event="reserve", item_id=self.board.item, priority="P1")
+        with self.assertRaisesRegex(WorkParallelError, "launch preflight required"):
+            self.call("event", {}, event="launch_preflight", lease_id=reserve["lease_id"])
+        with self.assertRaisesRegex(WorkParallelError, "launch preflight required"):
+            self.call("event", {"internal": True, "agent_id": "fork-x"}, event="launch_preflight",
+                      lease_id=reserve["lease_id"])
+        self.call("event", {"host_id": "worker-1"}, event="bind", lease_id=reserve["lease_id"])
+        self.board.transaction(lambda d: tree.update_node(d, self.board.item, status="done", evidence="main did it"),
+                               expected_version=self.board.read()["version"])
+        result = self.preflight(reserve["lease_id"])
+        self.assertEqual((False, False), (result["launchable"], result["released"]))
+        self.assertEqual("running", self.store.read()["leases"][reserve["lease_id"]]["state"])
+
+    def test_launch_preflight_is_advertised(self):
+        self.assertIn("launch_preflight", self.call("status", {})["capabilities"])
+
+    # ledger_takeover fence (Walkie 2026-12-15 n3524) ---------------------------
+
+    def test_ledger_takeover_fence_blocks_rereserve_not_slots_or_completion(self):
+        reserve = self.call("event", {"fork": True}, event="reserve", item_id=self.board.item, priority="P1")
+        ident = reserve["lease_id"]
+        taken = self.call("event", {"internal": True}, event="ledger_takeover", lease_id=ident,
+                          reason="main completes it")
+        self.assertEqual("main_takeover", taken["state"])
+        # 1. The pump cannot reserve the item again.
+        with self.assertRaisesRegex(WorkParallelError, "main_takeover_release"):
+            self.call("event", {"fork": True}, event="reserve", item_id=self.board.item, priority="P1")
+        # 2. It holds no priority slot.
+        status = self.call("status", {})
+        self.assertEqual(0, status["active_by_priority"]["P1"])
+        lease = self.store.read()["leases"][ident]
+        from ciel_runtime_support.work_parallel import ACTIVE_STATES
+        self.assertNotIn(lease["state"], ACTIVE_STATES)
+        self.assertFalse(lease["slot"])
+        # The automatic pump skips the fenced item and takes the other one.
+        other = self.call("event", {"fork": True}, event="reserve_next")
+        self.assertEqual(self.board.item2, other["item_id"])
+        self.assertEqual("reserved", self.store.read()["leases"][other["lease_id"]]["state"])
+        with self.assertRaisesRegex(WorkParallelError, "no eligible candidate"):
+            self.call("event", {"fork": True}, event="reserve_next")
+        # 3. Main still completes the item; the fence is not an open lease.
+        self.board.transaction(lambda d: tree.update_node(d, self.board.item, status="done", evidence="main did it"),
+                               expected_version=self.board.read()["version"])
+        self.assertEqual("done", self.node()["status"])
+        self.call("event", {"internal": True}, event="main_takeover_done", lease_id=ident, reason="finished")
+        self.assertEqual("main_takeover_done", self.store.read()["leases"][ident]["terminal"]["reason"])
+
+    def test_ledger_takeover_row_is_diagnosable_and_releasable(self):
+        reserve = self.call("event", {"fork": True}, event="reserve", item_id=self.board.item, priority="P1")
+        ident = reserve["lease_id"]
+        self.call("event", {"internal": True}, event="ledger_takeover", lease_id=ident, reason="main checks it")
+        diagnosis = self.call("event", {"internal": True}, event="fork_diagnose", lease_id=ident)
+        self.assertEqual(("unreported", None, "main_takeover"),
+                         (diagnosis["state"], diagnosis["agent_id"], diagnosis["terminal_reason"]))
+        release = diagnosis["recovery"]["release_to_dispatch"]
+        self.assertEqual("main_takeover_release", release["event"])
+        self.call("event", {"internal": True}, event="main_takeover_release", lease_id=ident,
+                  reason=release["reason"], expected_version=release["expected_version"])
+        again = self.call("event", {"fork": True}, event="reserve", item_id=self.board.item, priority="P1")
+        self.assertNotEqual(ident, again["lease_id"])
+
+    def test_unbound_takeover_validation_is_exact(self):
+        from ciel_runtime_support.work_parallel import validate
+        reserve = self.call("event", {"fork": True}, event="reserve", item_id=self.board.item, priority="P1")
+        self.call("event", {"internal": True}, event="ledger_takeover", lease_id=reserve["lease_id"], reason="r")
+        doc = self.store.read()
+        validate(doc)
+        row = doc["leases"][reserve["lease_id"]]
+        for change in ({"terminal": dict(row["terminal"], reason="handoff")},
+                       {"terminal": dict(row["terminal"], reason="unreported")},
+                       {"state": "orphaned", "terminal": dict(row["terminal"], reason="orphaned")},
+                       {"role": "reviewer"}):
+            bad = copy.deepcopy(doc)
+            bad["leases"][row["id"]].update(change)
+            with self.assertRaisesRegex(WorkParallelError, "unbound worker"):
+                validate(bad)
+
     def test_orphan_check_reads_no_ledger_without_a_terminal_stranded_row(self):
         # Review publication runs this check for every submitted lease. Without
         # a terminal stranded row the ledger is not read and nothing changes.

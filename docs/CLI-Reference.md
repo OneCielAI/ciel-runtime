@@ -182,6 +182,7 @@ ciel-runtimectl work receipt RECEIPT --session S
 ciel-runtimectl work orphan-preview --session S
 ciel-runtimectl work review-approve LEASE [EVIDENCE] --session S --confirm
 ciel-runtimectl work review-rework LEASE "필요한 변경" --session S
+ciel-runtimectl work review-close LEASE "사유" --session S
 ciel-runtimectl work launch-resolve LEASE --session S --confirm
 ciel-runtimectl work legacy-accept LEASE --session S --confirm
 ciel-runtimectl work orphan-release LEASE --session S --confirm [--preview-digest D]
@@ -225,6 +226,7 @@ ciel-runtimectl work prompt-reset NAME --session S
 | ctl 조치 | REST 명령 | 확인 |
 |---|---|---|
 | `review-approve` / `review-rework` | `parallel-item-review` | approve만 `--confirm` |
+| `review-close` | `parallel-item-review` (`decision=close`, 리뷰·stranded 기록 없는 idle submitted 결과만, 보드 불변) | 사유 필수 |
 | `launch-resolve` | `parallel-launch-resolve` | `--confirm` |
 | `legacy-accept` | `parallel-legacy-accept` | `--confirm` |
 | `orphan-preview` / `orphan-release` | `parallel-orphans-preview` / `parallel-orphans-apply` | release는 `--confirm` |

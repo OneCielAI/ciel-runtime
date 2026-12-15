@@ -1015,6 +1015,14 @@ class WorkHttpController:
         result = public_projection(projected, identity)
         result.update(self._public_reviews(projected, self._public_launches(identity)))
         result["parallel_legacy_reviews"] = self._public_legacy_reviews(projected)
+        # A display list: an unreadable ledger or sidecar leaves it empty and
+        # never takes down the rest of the parallel view.
+        from .work_parallel_menu import unreviewed_submitted_rows
+        try:
+            result["parallel_unreviewed"] = (unreviewed_submitted_rows(self.services.parallel_store(), identity)
+                                             if self.services.parallel_store is not None else [])
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, tree.WorkPlanError):
+            result["parallel_unreviewed"] = []
         result.update(self._public_failures(identity))
         result.update(self._public_fork_gate(identity))
         return result
@@ -1272,14 +1280,14 @@ class WorkHttpController:
         lease_id, decision = body.get("lease_id"), body.get("decision")
         if not isinstance(lease_id, str) or not lease_id or len(lease_id) > 200:
             raise tree.WorkPlanError("lease_id must be a nonempty string")
-        if decision not in ("approve", "rework"):
-            raise tree.WorkPlanError("decision must be approve or rework")
+        if decision not in ("approve", "rework", "close"):
+            raise tree.WorkPlanError("decision must be approve, rework or close")
         evidence = body.get("evidence", "")
         if not isinstance(evidence, str):
             raise tree.WorkPlanError("evidence must be text")
         evidence = evidence.strip()
-        if decision == "rework" and not evidence:
-            raise tree.WorkPlanError("rework requires the required change as evidence")
+        if decision in ("rework", "close") and not evidence:
+            raise tree.WorkPlanError(decision + " requires evidence")
         if not evidence:
             evidence = "Approved by the authenticated operator in the Work web console after reviewing the bounded receipt."
         expected = body.get("expected_finalization_version")
@@ -1354,6 +1362,7 @@ class WorkHttpController:
         # from another surface (menu, ctl, REST) refreshes it too.
         return (json.dumps([rows, device.get("active_by_priority"), device.get("paused"), reviews,
                             view.get("review_version"), view.get("stranded_version"), ended, legacy,
+                            view.get("parallel_unreviewed", []),
                             view.get("failures_version"), view.get("version"), view.get("policy"),
                             view.get("fork_gate"), view.get("gate_presence_version"), failures],
                            sort_keys=True),

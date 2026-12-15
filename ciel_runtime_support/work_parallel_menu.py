@@ -95,6 +95,23 @@ def release_previewed(store, preview_digest, lease_id, *, proof, legacy_confirme
             "state": lease["state"] if lease else "removed"}
 
 
+def unreviewed_submitted_rows(store, identity=None):
+    """Allowlisted idle submitted results with no journal owner; read only."""
+    from .work_parallel_mcp import finalization, stranded, coordination
+    reviews, side = finalization(store).read()["reviews"], stranded(store).read()["rows"]
+    runs = coordination(store).read()["runs"]
+    rows = []
+    for ident, lease in store.read()["leases"].items():
+        run = runs.get(ident)
+        if ((identity is None or lease["scope"] == identity) and lease["role"] in ("worker", "resume")
+                and lease["state"] == "submitted" and not lease["slot"] and lease.get("artifact")
+                and lease.get("idle_proof") is not None and ident not in reviews and ident not in side
+                and (run is None or run["state"] in ("terminal", "handed_off", "superseded"))):
+            rows.append({"lease_id": ident, "item_id": lease["item_id"],
+                         "priority": lease["priority"], "state": "submitted"})
+    return rows
+
+
 def release_orphans(store, value, *, proof):
     """Menu entry point: ``release|legacy <lease id> <preview digest>``.
 
@@ -102,6 +119,19 @@ def release_orphans(store, value, *, proof):
     from, so the release is pinned exactly like the web operator's.
     """
     parts = str(value).split()
+    if len(parts) == 3 and parts[0] == "close":
+        from .work_parallel_mcp import _retire_unjournaled_submitted_lease
+        current = store.read()
+        if str(current["version"]) != parts[2]:
+            raise WorkParallelError("ledger changed; reopen the cleanup menu")
+        lease = current["leases"].get(parts[1])
+        if lease is None:
+            raise WorkParallelError("lease no longer exists")
+        result = _retire_unjournaled_submitted_lease(
+            store, lease["scope"], lease["id"], how="was explicitly closed unreviewed from the cleanup menu")
+        if result is None:
+            raise WorkParallelError("lease is no longer eligible for unreviewed close")
+        return [result]
     if len(parts) == 2 and parts[0] == "reconcile":
         return [{"reconcile": reconcile_previewed(store, parts[1])}]
     if len(parts) != 3 or parts[0] not in ("release", "legacy"):
@@ -125,6 +155,13 @@ def orphan_choices(store=None):
             choices.append((f"Legacy {row['lease_id'][:8]} {row['item_id']} {row['priority']}"
                             " (confirm its session is shut down)",
                             f"legacy {row['lease_id']} {preview['digest']}"))
+    from .work_parallel_mcp import ledger
+    source = store or ledger()
+    version = source.read()["version"]
+    for row in unreviewed_submitted_rows(source):
+        choices.append((f"Close unreviewed {row['lease_id'][:8]} {row['item_id']} {row['priority']}"
+                        " (no approval; board unchanged; workspace retained)",
+                        f"close {row['lease_id']} {version}"))
     return preview, choices
 
 
@@ -183,7 +220,8 @@ def apply(config, key, value, save_config):
                 lines.append(f"  retired runs={done['cancelled_runs']} P0 intents={done['cancelled_p0_intents']}"
                              f" · backup {done['backup'] or 'none (nothing to retire)'}")
             else:
-                lines.append(f"  released {row['lease_id']} ({row['state']})")
+                verb = "closed unreviewed" if row.get("unreviewed") else "released"
+                lines.append(f"  {verb} {row['lease_id']} ({row['state']})")
         return [f"{menu_text(key, language)}: {len(released)}", *lines,
                 menu_text("work_parallel_saved", language)]
 

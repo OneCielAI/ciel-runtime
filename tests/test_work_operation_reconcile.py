@@ -74,6 +74,23 @@ class OperationReconcileTests(unittest.TestCase):
         status, audit = self.request("/ca/work/api/v1/audit")
         return next(row for row in audit["events"] if row["operation_id"] == key)
 
+    def test_close_review_is_observed_from_the_ledger(self):
+        from ciel_runtime_support.work_operation_reconcile import observe
+        lease = {"scope": SCOPE, "state": "submitted", "slot": False}
+        self.ledger.read.return_value = {"leases": {LEASE: lease}}
+        request = {"lease_id": LEASE, "decision": "close"}
+        self.assertEqual(("not_applied", "lease_still_submitted"),
+                         observe("parallel_item_review", request, identity=SCOPE, board={},
+                                 parallel_store=lambda: self.ledger))
+        lease.update(state="done", evidence="Closed unreviewed: n1", cleanup_proof="retained")
+        self.assertEqual(("applied", "closed_unreviewed"),
+                         observe("parallel_item_review", request, identity=SCOPE, board={},
+                                 parallel_store=lambda: self.ledger))
+        lease.update(scope="claude:other")
+        self.assertEqual(("not_observable", "lease_absent"),
+                         observe("parallel_item_review", request, identity=SCOPE, board={},
+                                 parallel_store=lambda: self.ledger))
+
     def unknown_review(self, key, decision="approve"):
         """A decision whose receipt commit was lost: the receipt stays prepared."""
         effect = mock.Mock(return_value={"decision": decision, "lease_id": LEASE, "state": "finalized"})

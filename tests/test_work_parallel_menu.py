@@ -91,6 +91,30 @@ class ParallelMenuTests(unittest.TestCase):
                 self.assertEqual("orphaned", store.read()["leases"][legacy]["state"])
                 self.assertTrue(store.read()["leases"][live]["slot"])
 
+    def test_cleanup_menu_closes_one_unreviewed_submitted_result_pinned_to_the_ledger_version(self):
+        from ciel_runtime_support.work_parallel_menu import orphan_choices
+        with tempfile.TemporaryDirectory() as root:
+            store = WorkParallelStore(Path(root) / "parallel.json")
+            version = store.read()["version"]
+            d, ident = store.reserve([dict(item_id="n1", priority="P1", created_at=1, approved=True, focused=True,
+                                           dependencies_done=True, plan_version=1, usage=.05, role="worker",
+                                           mode="fork")], scope="claude:menu", expected_version=version)
+            d, _ = store.bind(ident, "host-n1", expected_version=d["version"])
+            store.report_completion(ident, plan_version=1, artifact="d" * 64, evidence="done",
+                                    expected_version=d["version"])
+            with patch("ciel_runtime_support.work_parallel_mcp.ledger", return_value=store):
+                _, choices = orphan_choices()
+                value = next(value for label, value in choices if label.startswith("Close unreviewed"))
+                self.assertEqual("close " + ident + " " + str(store.read()["version"]), value)
+                with self.assertRaises(ValueError):
+                    apply({}, "work_parallel_orphans", "close " + ident + " 0", lambda _: None)
+                self.assertEqual("submitted", store.read()["leases"][ident]["state"])
+                message = apply({}, "work_parallel_orphans", value, lambda _: None)
+                self.assertIn(ident, "\n".join(message))
+                lease = store.read()["leases"][ident]
+                self.assertEqual("done", lease["state"])
+                self.assertTrue(lease["evidence"].startswith("Closed unreviewed:"))
+
     def test_invalid_value_does_not_save(self):
         with tempfile.TemporaryDirectory() as root:
             store = WorkParallelStore(Path(root) / "parallel.json")

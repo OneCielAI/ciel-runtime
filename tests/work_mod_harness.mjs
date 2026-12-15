@@ -1630,6 +1630,7 @@ const scenarios = {
     // delay with its slot reserved; the router names it in the reservation.
     const mode = process.argv[3] || 'start'
     const parallel = { version: 11, active_device: 0,
+      capabilities: ['launch_preflight'],
       policy: { enabled: true, paused: false, priority_limits: { P1: 1, P2: 1, P3: 1, P4: 1, P5: 1 }, launches_per_minute: 4, max_rework: 2 }, leases: {} }
     const calls = []
     const timers = []
@@ -1645,6 +1646,16 @@ const scenarios = {
         }
         if (args.event === 'bind') { parallel.leases.L9.host_id = 'host-9'; parallel.leases.L9.state = 'running'; return text({ version: 13, leases: {} }) }
         if (args.event === 'release') { delete parallel.leases.L9; return text({ lease_id: 'L9', version: 13, released: true }) }
+        if (args.event === 'launch_preflight') {
+          // The router owns the board check. Main completed n227 while this
+          // reservation waited, so preflight releases the slot.
+          if (mode === 'item-done') {
+            delete parallel.leases.L9
+            return text({ launchable: false, released: true, lease_id: 'L9', item_id: 'n227',
+              reason: 'Work item n227 cannot dispatch: node n227 is done' })
+          }
+          return text({ launchable: true, lease_id: 'L9', item_id: 'n227' })
+        }
       }
       return text(snapshot())
     })
@@ -1659,6 +1670,7 @@ const scenarios = {
     const delayed = timers.filter(timer => timer.delay === 300000)
     if (mode === 'paused') parallel.policy.paused = true
     if (mode === 'released') delete parallel.leases.L9
+    if (mode === 'legacy-router') parallel.capabilities = []
     for (const timer of delayed) await timer.callback()
     return { mode, run: JSON.parse(run.result), before, delayedTimers: delayed.length, spawns, calls,
       spawned: state.spawned || null }

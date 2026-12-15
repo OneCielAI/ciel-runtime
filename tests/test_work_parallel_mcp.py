@@ -410,7 +410,7 @@ class WorkParallelMCPTests(unittest.TestCase):
         reopened = WorkParallelStore(store.path)
         self.assertEqual("main_takeover", reopened.read()["leases"][ident]["terminal"]["reason"])
 
-    def test_ledger_takeover_releases_exact_unbound_reservation(self):
+    def test_ledger_takeover_fences_exact_unbound_reservation(self):
         store, _, _, run = self.env
         store.migrate_storage()
         reserved = run('event', {'fork': True}, event='reserve', item_id='n1', priority='P1')
@@ -429,9 +429,27 @@ class WorkParallelMCPTests(unittest.TestCase):
                 run('event', {'internal': True}, event='ledger_takeover', lease_id=ident, reason='fixture')
         self.assertIn(ident, store.read()['leases'])
         taken = run('event', {'internal': True}, event='ledger_takeover', lease_id=ident, reason='fixture')
-        self.assertEqual({'lease_id': ident, 'released': True, 'pending': []}, taken)
-        self.assertNotIn(ident, store.read()['leases'])
+        self.assertEqual(('main_takeover', 'active', True, []),
+                         (taken['state'], taken['takeover'], taken['released'], taken['pending']))
+        lease = store.read()['leases'][ident]
+        self.assertEqual(('unreported', None, False, 'main_takeover'),
+                         (lease['state'], lease['host_id'], lease['slot'], lease['terminal']['reason']))
         self.assertNotIn(ident, m.coordination(store).read()['runs'])
+        with self.assertRaisesRegex(WorkParallelError, 'main_takeover_release'):
+            run('event', {'fork': True}, event='reserve', item_id='n1', priority='P1')
+        status = run('status', {'internal': True})
+        self.assertEqual(0, status['active_by_priority']['P1'])
+        self.assertIn(ident, [row['lease_id'] for row in status['takeovers']])
+        diagnosis = run('event', {'internal': True}, event='fork_diagnose', lease_id=ident)
+        self.assertIsNone(diagnosis['agent_id'])
+        self.assertEqual('already_taken_over', diagnosis['recovery']['state'])
+        run('event', {'internal': True}, event='main_takeover_release', lease_id=ident,
+            reason='return unfinished work')
+        self.assertEqual('main_takeover_released', store.read()['leases'][ident]['terminal']['reason'])
+        next_lease = run('event', {'fork': True}, event='reserve', item_id='n1', priority='P1')['lease_id']
+        run('event', {'internal': True}, event='ledger_takeover', lease_id=next_lease, reason='main finishes')
+        run('event', {'internal': True}, event='main_takeover_done', lease_id=next_lease, reason='main finished')
+        self.assertEqual('main_takeover_done', store.read()['leases'][next_lease]['terminal']['reason'])
 
     def test_main_takeover_retires_the_fork_and_keeps_its_workspace(self):
         # 2026-12-02: a fork that cannot proceed must not stop the item. Main

@@ -60,8 +60,11 @@ MODEL_LEASE_LIMIT = 24
 # epochs as activity and drop main's instructions (Ganti 2026-12-09).
 # wait_check: release_hint accepts the versioned typed check (work_wait_checks,
 # 2026-12-11); an older router refuses the extra key (exact field set).
+# launch_preflight: a delayed fork re-checks its board item right before spawn
+# (Walkie 2026-12-15 n3524 started 78 s after main completed it); an older
+# router has no such event, so the mod calls it only when advertised.
 PARALLEL_CAPABILITIES = ("question_wait", "execute_root", "durable_recovery_attempt", "gate_checker",
-                         "restart_revival", "gate_resume", "wait_check")
+                         "restart_revival", "gate_resume", "wait_check", "launch_preflight")
 MODEL_ENDED_LIMIT = 8
 MODEL_TEXT_LIMIT = 180
 MAX_ENDED_REVIEWS = 20

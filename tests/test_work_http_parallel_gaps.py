@@ -84,6 +84,44 @@ class StrandedLaunchRestTests(rw.ReworkFixture):
         controller._store = lambda identity: self.board.store
         return controller, serve(self, controller)
 
+    def test_journal_less_submitted_result_is_listed_and_closed_over_rest(self):
+        # Andy 2026-12-15: a submitted result with no review or stranded row.
+        reserve = self.call("event", {"fork": True}, event="reserve", item_id=self.board.item, priority="P1")
+        ident = reserve["lease_id"]
+        self.call("event", {"host_id": "legacy-worker"}, event="bind", lease_id=ident)
+        with patch.object(m, "ledger", return_value=self.store):
+            m.report({"lease_id": ident, "worker_token": reserve["worker_token"], "event": "completion",
+                      "plan_version": self.board.store.read()["version"], "artifact": "c" * 64,
+                      "evidence": "done", "detail": {"summary": "done", "coverage": [
+                          {"item_id": self.board.item, "verified": True}], "verification": "done"}},
+                     self.board.store, self.config)
+        _, request = self.controller()
+        status, view = request("/ca/work/api/v1/parallel")
+        self.assertEqual(200, status, view)
+        self.assertEqual([ident], [row["lease_id"] for row in view["parallel_unreviewed"]])
+        self.assertNotIn("idle_proof", view["parallel_unreviewed"][0])
+        board_before = self.board.store.read()
+        status, refused = request("/ca/work/api/v1/commands/parallel-item-review",
+                                  {"lease_id": ident, "decision": "close", "expected_finalization_version": 0})
+        self.assertNotEqual(200, status, refused)
+        status, closed = request("/ca/work/api/v1/commands/parallel-item-review",
+                                 {"lease_id": ident, "decision": "close", "evidence": "main superseded it",
+                                  "expected_finalization_version": 0})
+        self.assertEqual(200, status, closed)
+        self.assertEqual("done", self.store.read()["leases"][ident]["state"])
+        self.assertEqual(board_before["nodes"], self.board.store.read()["nodes"])
+        self.assertEqual([], request("/ca/work/api/v1/parallel")[1]["parallel_unreviewed"])
+
+    def test_unreviewed_rows_change_the_live_poll_fingerprint(self):
+        controller, _ = self.controller()
+        board = self.board.store.read()
+        with patch("ciel_runtime_support.work_parallel_menu.unreviewed_submitted_rows", return_value=[]):
+            empty = controller._parallel_fingerprint(SCOPE, board)[0]
+        with patch("ciel_runtime_support.work_parallel_menu.unreviewed_submitted_rows",
+                   return_value=[{"lease_id": "a" * 32, "item_id": "n1", "priority": "P1", "state": "submitted"}]):
+            listed = controller._parallel_fingerprint(SCOPE, board)[0]
+        self.assertNotEqual(empty, listed)
+
     def unresolved_recovery_launch(self):
         message = "owned path unavailable; retained"
         first, replacement, token = self.strand(rw.delete_worktree, message)
@@ -243,7 +281,7 @@ class OpenApiTests(unittest.TestCase):
         launch = body("parallel-launch-resolve")["properties"]
         self.assertIn("expected_finalization_version", launch)
         self.assertIn("expected_stranded_version", launch)
-        self.assertEqual(["approve", "rework"], body("parallel-item-review")["properties"]["decision"]["enum"])
+        self.assertEqual(["approve", "rework", "close"], body("parallel-item-review")["properties"]["decision"]["enum"])
         self.assertEqual({"type": "boolean", "const": True}, body("side-notice-retry")["properties"]["confirmed"])
         # Replay pins of the side retries (continue-sse contract): the exact
         # attempt and revision the person saw; the reply attempt ref is null
@@ -283,6 +321,8 @@ class OpenApiTests(unittest.TestCase):
                          (schemes["webSession"]["in"], schemes["webSession"]["name"]))
         self.assertEqual([{"adminBearer": []}, {"adminToken": []}, {"webSession": []}], document["security"])
         fields = document["components"]["schemas"]["ParallelView"]["properties"]
+        self.assertEqual(["lease_id", "item_id", "priority", "state"],
+                         fields["parallel_unreviewed"]["items"]["required"])
         for name in ("stranded_version", "parallel_reviews_ended", "parallel_legacy_reviews",
                      "parallel_failures", "failures_version"):
             self.assertIn(name, fields)

@@ -263,7 +263,11 @@ def validate(d):
         require(r["artifact"] is None or digest(r["artifact"]), "artifact")
         require(all(r[k] is None or text(r[k]) for k in ("evidence", "idle_proof", "cleanup_proof")), "proof")
         require(r["slot"] or (r["idle_proof"] is not None and r["usage"] == 0), "idle proof missing")
-        if r["state"] != "reserved":
+        unbound_takeover = (r["role"] in ("worker", "resume") and r["state"] == "unreported"
+                            and r["host_id"] is None and r["slot"] is False and r["artifact"] is None
+                            and (terminal or {}).get("reason") in (
+                                "main_takeover", "main_takeover_done", "main_takeover_released"))
+        if r["state"] != "reserved" and not unbound_takeover:
             require(r["host_id"] is not None, "unbound worker")
         if r["state"] in ("submitted", "verifying", "reviewing", "accepted", "cleanup_pending", "done"):
             require(r["artifact"] is not None, "missing artifact")
@@ -1066,6 +1070,22 @@ class WorkParallelStore:
             r.update(state="unreported", slot=False, usage=0, artifact=None,
                      evidence=evidence, idle_proof=evidence, report_hash=None,
                      terminal={"reason": "handoff", "observed_at": stamp, "proof": evidence})
+        return self._change(apply, expected_version)
+
+    def close_submitted_unreviewed(self, ident, *, scope, plan_version, artifact, evidence,
+                                   cleanup_proof, expected_version):
+        """Atomically retire an idle result without accepting or publishing its work."""
+        require(integer(plan_version) and digest(artifact), "close identity required")
+        require(text(evidence) and text(cleanup_proof), "close/retention proof required")
+        def apply(d):
+            row = self._lease(d, ident)
+            require(row["scope"] == scope and row["plan_version"] == plan_version
+                    and row["artifact"] == artifact, "stale unreviewed result")
+            require(row["role"] in ("worker", "resume") and row["state"] == "submitted"
+                    and not row["slot"] and row["idle_proof"] is not None,
+                    "unreviewed result is not idle submitted work")
+            row.update(state="done", evidence=evidence, cleanup_proof=cleanup_proof, report_hash=None)
+            return row
         return self._change(apply, expected_version)
 
     def main_accept(self, ident, *, plan_version, artifact, evidence, expected_version):

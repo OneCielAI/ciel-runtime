@@ -1539,8 +1539,26 @@ class WorkModWriteGateTests(unittest.TestCase):
                                             [c for c in result["before"]["calls"] if c != "gate_presence"]), result)
         self.assertEqual(1, result["delayedTimers"], result)
         self.assertEqual(1, result["spawns"], result)
-        self.assertEqual(["reserve", "bind"], [c for c in result["calls"] if c in ("reserve", "bind", "release")])
+        self.assertEqual(["reserve", "launch_preflight", "bind"],
+                         [c for c in result["calls"] if c in ("reserve", "launch_preflight", "bind", "release")])
         self.assertIn('"lease_id":"L9"', result["spawned"]["prompt"])
+
+    def test_a_delayed_fork_for_an_item_main_completed_never_starts(self):
+        # Walkie 2026-12-15 n3524: main completed the item at board v17007 while
+        # a fork reserved against v17006 waited its start delay; it started 78 s
+        # later. The router's preflight refuses and releases it before spawn.
+        result = self.run_scenario("parallel-direct-spawn-waits-its-start-delay", "item-done")
+        self.assertEqual("scheduled", result["run"]["dispatch"], result)
+        self.assertEqual(0, result["spawns"], result)
+        self.assertEqual(["reserve", "launch_preflight"],
+                         [c for c in result["calls"] if c in ("reserve", "launch_preflight", "bind", "release")])
+
+    def test_a_router_without_launch_preflight_keeps_the_existing_delayed_start(self):
+        # An installed mod may run against a router that was not restarted yet.
+        result = self.run_scenario("parallel-direct-spawn-waits-its-start-delay", "legacy-router")
+        self.assertEqual(1, result["spawns"], result)
+        self.assertEqual(["reserve", "bind"],
+                         [c for c in result["calls"] if c in ("reserve", "launch_preflight", "bind", "release")])
 
     def test_paused_dispatch_releases_a_reservation_still_waiting_its_start_delay(self):
         result = self.run_scenario("parallel-direct-spawn-waits-its-start-delay", "paused")

@@ -759,6 +759,20 @@ class QueuedReworkDisplay(unittest.TestCase):
         self.assertFalse(any("error" in line.lower() or "fail" in line.lower() for line in lines), lines)
 
 
+class CloseUnreviewed(unittest.TestCase):
+    def test_close_uses_submitted_candidates_not_pending_reviews(self):
+        from ciel_runtime_support.work_ctl import WorkCtl
+        ctl = WorkCtl(lambda: {}, lambda _config: None, Path(tempfile.gettempdir()))
+        view = {"review_version": 7, "parallel_reviews": [],
+                "parallel_unreviewed": [{"lease_id": "b" * 32, "item_id": "n1"}]}
+        posts = []
+        with patch.object(WorkCtl, "get", return_value=view), patch.object(
+                WorkCtl, "post", side_effect=lambda _s, cmd, body, _op: posts.append((cmd, body))):
+            ctl.act("review-close", A, ns("review-close", "b" * 12, "main superseded it"))
+        self.assertEqual(("parallel-item-review", "close", "main superseded it"),
+                         (posts[0][0], posts[0][1]["decision"], posts[0][1]["evidence"]))
+
+
 class ReviewPin(unittest.TestCase):
     """R1: ctl sends the review_pin of the row it rendered (lead ruling)."""
 

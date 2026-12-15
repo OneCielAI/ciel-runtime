@@ -4180,6 +4180,17 @@ function scheduleDelayedLaunch($, key, request, r, scope, delayMs) {
       + ' s. Do not call Agent for this item; the host starts the fork itself.' }) }
 }
 async function parallelLaunchReserved($, key, request, r, scope) {
+  // A reservation can wait minutes while main completes the item. Revalidate
+  // the board through the router immediately before starting native work; a
+  // reserved slot alone is not proof that its assignment is still runnable.
+  if (await routerSupports($, 'launch_preflight')) {
+    const preflight = await parallelEvent($, { event:'launch_preflight', lease_id:request.lease_id }, { internal:true })
+    if (preflight?.launchable !== true) {
+      parallelPending.delete(key)
+      return { result:JSON.stringify({ dispatch:'cancelled', lease_id:request.lease_id,
+        item_id:request.item_id, reason:preflight?.reason || 'assignment no longer runnable' }) }
+    }
+  }
   // reserve/reserve_next may return the P0 launch shape when its candidate is
   // effectively P0. Run the exact assignment/spawning protocol and use the
   // backend's deterministic dispatch name instead of the ordinary auto key.

@@ -63,6 +63,17 @@ def observe(command: str, request: dict[str, Any], *, identity: str, board: dict
     if command == "parallel_item_review":
         decision = request.get("decision")
         journal, row = _review_row(parallel_store, identity, lease_id)
+        if decision == "close":
+            lease = _ledger_lease(parallel_store, lease_id)
+            if lease is None or lease["scope"] != identity:
+                return NOT_OBSERVABLE, "lease_absent"
+            if (lease["state"] == "done" and not lease["slot"]
+                    and str(lease.get("evidence") or "").startswith("Closed unreviewed:")
+                    and lease.get("cleanup_proof")):
+                return APPLIED, "closed_unreviewed"
+            if lease["state"] == "submitted":
+                return NOT_APPLIED, "lease_still_submitted"
+            return NOT_OBSERVABLE, "lease_" + lease["state"]
         if row is None or decision not in ("approve", "rework"):
             return NOT_OBSERVABLE, "review_absent"
         if journal == "stranded":

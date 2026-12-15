@@ -31,7 +31,7 @@ EXIT_REFUSED, EXIT_CONFIRM = 1, 3
 
 READS = ("storage", "mode-health", "item", "ledger-history", "ledger-assets", "worktree-refs", "sessions", "reviews", "launches", "capacity", "receipts", "receipt", "handoffs", "notices",
          "review-delivery", "audit", "orphan-preview", "workflow", "workflow-prompts", "workflow-metrics")
-WRITES = ("ledger-archive-preview", "ledger-archive-apply", "worktree-ref-add", "worktree-ref-remove", "alias-add", "alias-remove", "review-approve", "review-rework", "launch-resolve", "recover-ended", "legacy-accept", "orphan-release", "orphan-reconcile",
+WRITES = ("ledger-archive-preview", "ledger-archive-apply", "worktree-ref-add", "worktree-ref-remove", "alias-add", "alias-remove", "review-approve", "review-rework", "review-close", "launch-resolve", "recover-ended", "legacy-accept", "orphan-release", "orphan-reconcile",
           "wake-retry", "reappend-retry", "review-reappend-retry", "notice-retry", "reply-retry",
           "side-review-ok", "side-review-corrected", "handoff-ack", "side-drain", "side-discard-failed",
           "operation-reconcile", "operation-release", "execute", "priority", "gate-check-run",
@@ -554,6 +554,14 @@ class WorkCtl:
             body = {"lease_id": target, "reason": value, "confirmed": True, "expected_version": args.expected_version}
             gate(action, body, title=target)
             return self.post(session, "parallel-recover-ended", body, op)
+        if action == "review-close":
+            view = self.get(session, "/ca/work/api/v1/parallel")
+            row = self._one(view.get("parallel_unreviewed") or [], "lease_id", target, "unreviewed submitted lease")
+            if not value or not value.strip():
+                raise ValueError("review-close requires evidence")
+            return self.post(session, "parallel-item-review", {
+                "lease_id": row["lease_id"], "decision": "close", "evidence": value,
+                "expected_finalization_version": view.get("review_version") or 0}, op)
         if action in ("review-approve", "review-rework", "launch-resolve"):
             view = self.get(session, "/ca/work/api/v1/parallel")
             row = self._one(view.get("parallel_reviews") or [], "lease_id", target, "pending review")

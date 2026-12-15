@@ -866,7 +866,7 @@ OPERATOR_BODIES: dict[str, Any] = {
                        "is refused; preview again."},
     "parallel-item-review": _obj(
         ("lease_id", "decision", "expected_finalization_version"), lease_id=_LEASE,
-        decision={"type": "string", "enum": ["approve", "rework"]},
+        decision={"type": "string", "enum": ["approve", "rework", "close"]},
         evidence={"type": "string", "maxLength": 2000, "description": "Required for rework"},
         expected_finalization_version={**_VERSION, "description": "GET /parallel review_version"},
         expected_review_pin={"type": "string", "pattern": "^rp1:[0-9a-f]{64}$", "description":
@@ -1036,6 +1036,12 @@ def _component_schemas() -> dict[str, Any]:
             "review_version": {"type": ["integer", "null"], "description": "Finalization journal version"},
             "stranded_version": {"type": ["integer", "null"], "description": "Stranded-v1 journal version"},
             "parallel_reviews": {"type": "array", "items": review},
+            "parallel_unreviewed": {"type": "array", "items": {
+                "type": "object", "additionalProperties": False,
+                "required": ["lease_id", "item_id", "priority", "state"], "properties": {
+                    "lease_id": _LEASE, "item_id": {"type": "string"},
+                    "priority": {"type": "string", "enum": ["P1", "P2", "P3", "P4", "P5"]},
+                    "state": {"type": "string", "const": "submitted"}}}},
             "parallel_reviews_ended": {"type": "array", "maxItems": 20, "items": ended},
             "parallel_legacy_reviews": {"type": "array", "maxItems": 50, "items": legacy},
             "parallel_failures": {"type": "array", "maxItems": 50, "items": failure},

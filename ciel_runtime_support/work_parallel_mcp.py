@@ -502,10 +502,13 @@ def _p0_next_rows(store, board, identity, *, include_refused=True):
     side_doc = p0_state(store).read()
     replayable = {row["dispatch_name"] for row in side_doc["intents"].values()
                   if row["scope"] == identity and row["state"] in ("intent", "reserved", "spawning")}
+    # A main takeover fences its item exactly as ledger admission does, so the
+    # P0 lane does not pick an item reserve() can only refuse.
     fenced = {lease["item_id"] for lease in store.read()["leases"].values()
               if lease["scope"] == identity and lease["role"] in ("worker", "resume")
-              and lease["state"] in ACTIVE_STATES
-              and not (lease.get("dispatch_name") in replayable and lease.get("host_id") is None)}
+              and ((lease["state"] in ACTIVE_STATES
+                    and not (lease.get("dispatch_name") in replayable and lease.get("host_id") is None))
+                   or (lease.get("terminal") or {}).get("reason") == "main_takeover")}
     rows = [row for row in rows if row["item_id"] not in fenced]
     saved = P0Outcomes(store.path).read()["roots"]
     nodes = {node["id"]: node for node in board.get("nodes", [])}
@@ -2353,6 +2356,13 @@ def _main_review(store, board_store, identity, host, args):
         if not review_pin_valid(expected_pin):
             raise WorkParallelError("expected_review_pin must be rp1: followed by 64 lowercase hex characters")
 
+    if decision == "close":
+        require(text(evidence, 2000) and evidence.strip(), "close evidence required")
+        closed = _retire_unjournaled_submitted_lease(
+            store, identity, lease_id, how="was explicitly closed unreviewed by main (" + evidence[:1200] + ")")
+        require(closed is not None, "close requires an idle submitted lease without a review or stranded row")
+        return {**closed, "decision": "close"}
+
     # An existing stranded row owns the decision (including a schema-5 row a
     # host moved after main rendered it). Tombstone old_version is the exact
     # finalization version at which that captured row was removed.
@@ -2554,14 +2564,18 @@ def close_resolved_reviews(store, board_store, identity, *, limit=CLOSE_RESOLVED
         node = nodes.get(lease["item_id"])
         if node is not None and node.get("status") != "done":
             continue
+        how = "was removed from the board" if node is None else "was completed on the board"
         try:
             retired = _retire_orphaned_stranded_lease(
                 store, identity, lease["id"], reason="item resolved on board")
+            if retired is None:
+                retired = _retire_unjournaled_submitted_lease(store, identity, lease["id"], how=how)
         except (WorkParallelConflict, WorkParallelError):
             continue
         if retired is not None:
             closed.append({"lease_id": lease["id"], "item_id": lease["item_id"],
-                           "reason": "retired orphaned lease for resolved item",
+                           "reason": ("closed unreviewed lease for resolved item" if retired.get("unreviewed")
+                                      else "retired orphaned lease for resolved item"),
                            "state": "done", "lease_retired": True})
     return closed
 
@@ -2881,6 +2895,55 @@ def _retire_orphaned_stranded_lease(store, identity, lease_id, *, reason=None):
                             expected_version=current["version"])
     return {"lease_id": lease_id, "item_id": lease["item_id"], "state": "done",
             "stranded_state": side["state"]}
+
+
+def _retire_unjournaled_submitted_lease(store, identity, lease_id, *, how):
+    """Close a submitted result that never got a review or stranded record.
+
+    Builds before the review/stranded journals (Walkie leases from 2026-11-10)
+    left slot-free submitted leases with an artifact and no sidecar row at all.
+    _retire_orphaned_stranded_lease needs a terminal stranded row, so these
+    stayed submitted for 860 h. The automatic sweep passes only board items that
+    are already done or gone; main closes others explicitly. The result is closed
+    unreviewed in one ledger write, never accepted or approved, the board is not
+    changed and the workspace stays as recorded.
+    """
+    if stranded(store).read()["rows"].get(lease_id) is not None:
+        return None  # The stranded lifecycle owns it.
+    if finalization(store).read()["reviews"].get(lease_id) is not None:
+        return None  # A completion review owns it.
+    current = store.read()
+    lease = current["leases"].get(lease_id)
+    if (lease is None or lease["scope"] != identity or lease["role"] not in ("worker", "resume")
+            or lease["state"] != "submitted" or lease.get("slot") or not lease.get("artifact")
+            or lease.get("idle_proof") is None):
+        return None
+    run_row = coordination(store).read()["runs"].get(lease_id)
+    if run_row is not None and run_row["state"] not in ("terminal", "handed_off", "superseded"):
+        # Coordination has no exit for this execution yet (a durable exit
+        # receipt makes a run terminal); never close it here.
+        return None
+    evidence = ("Closed unreviewed: Work item %s %s; lease %s had no review or stranded record. "
+                "The result was not approved; the board was not changed." % (
+                    lease["item_id"], how, lease_id))[:2000]
+    binding = lease.get("workspace") if isinstance(lease.get("workspace"), dict) else None
+    cleanup = ("retained workspace as recorded: " + str(binding.get("path")) if binding and binding.get("path")
+               else "no workspace: retained result without worktree")
+    store.close_submitted_unreviewed(lease_id, scope=identity, plan_version=lease["plan_version"],
+                                     artifact=lease["artifact"], evidence=evidence,
+                                     cleanup_proof=cleanup[:500], expected_version=current["version"])
+    # The ledger close is the decision. A terminal coordination run of the same
+    # lease is archived when present; a missing or non-terminal one is left as is.
+    coord = coordination(store)
+    try:
+        run_row = coord.read()["runs"].get(lease_id)
+        if run_row is not None and run_row["state"] in ("terminal", "handed_off", "superseded"):
+            _archive_retry(coord, lease_id, {"state": "done", "outcome": "closed unreviewed: no review was recorded",
+                                             "artifact_digest": lease["artifact"], "published": False})
+    except (WorkParallelConflict, WorkParallelError):
+        pass
+    return {"lease_id": lease_id, "item_id": lease["item_id"], "state": "done", "unreviewed": True,
+            "workspace": binding.get("path") if binding else None}
 
 
 def _stranded_review(store, board_store, identity, host, args, finalization_version, *,
@@ -4766,6 +4829,43 @@ def run(name, args, board_store, identity, config, save_config, log=None):
             result["api_error"] = {key: error.get(key) for key in (
                 "kind", "status_code", "reason", "last_progress_at", "record_at", "retryable", "alternatives")}
         return json.dumps(result, ensure_ascii=False)
+    if event == "launch_preflight":
+        # Walkie 2026-12-15 n3524: a fork reserved against board v17006 waited
+        # its start delay while main completed the item (v17007) and started
+        # 78 s later. The host asks right before spawn; the board decides.
+        require(actor is None and _internal_host(host), "coordinator host launch preflight required")
+        require(text(args.get("lease_id"), 200), "exact lease_id required")
+        current = store.read()
+        lease = current["leases"].get(args.get("lease_id"))
+        if lease is None:
+            # Released meanwhile (orphan sweep, preemption): nothing to start.
+            return json.dumps({"launchable": False, "released": True, "pending": [],
+                               "lease_id": args["lease_id"], "reason": "reservation is no longer open"},
+                              ensure_ascii=False)
+        require(lease["scope"] == identity, "unknown conversation lease")
+        if not (lease["state"] == "reserved" and lease["host_id"] is None and lease["slot"]):
+            return json.dumps({"launchable": False, "released": False, "pending": [],
+                               "lease_id": lease["id"], "item_id": lease["item_id"],
+                               "reason": "lease is no longer an unbound reservation (" + lease["state"] + ")"},
+                              ensure_ascii=False)
+        refusal = _launch_refusal(store, board_store.read(), lease)
+        if not refusal:
+            return json.dumps({"launchable": True, "lease_id": lease["id"], "item_id": lease["item_id"]},
+                              ensure_ascii=False)
+        with _p0_launch_lock(store):
+            intent = p0_state(store).approval_intent(lease["id"], scope=identity, item_id=lease["item_id"])
+            require(intent is None or intent["state"] == "reserved",
+                    "reservation already has a P0 launch in progress or on record")
+            pending = _release_failed_reservation(store, lease["id"], intent,
+                                                  reason="launch preflight: " + refusal[:400],
+                                                  preserve_on_lease_failure=True)
+        released = lease["id"] not in store.read()["leases"]
+        if released:
+            from .work_fork_start_trace import record_release
+            record_release(board_store, lease["item_id"], lease["id"], log=log)
+        return json.dumps({"launchable": False, "released": released, "pending": pending,
+                           "lease_id": lease["id"], "item_id": lease["item_id"], "reason": refusal},
+                          ensure_ascii=False)
     if event == "ledger_takeover":
         require(actor is None and _internal_host(host), "main session ledger takeover required")
         require(text(args.get("reason"), 400) and args["reason"].strip(), "takeover reason required")
@@ -4778,11 +4878,26 @@ def run(name, args, board_store, identity, config, save_config, log=None):
             intent = p0_state(store).approval_intent(lease["id"], scope=identity, item_id=lease["item_id"])
             require(intent is None or intent["state"] == "reserved",
                     "reservation already has a P0 launch in progress or on record")
-            pending = _release_failed_reservation(store, lease["id"], intent,
-                                                  reason="main ledger recovery: " + args["reason"],
-                                                  preserve_on_lease_failure=True)
-        released = lease["id"] not in store.read()["leases"]
-        return json.dumps({"lease_id": lease["id"], "released": released, "pending": pending})
+            # Releasing by deletion opens a race: the pump reserves the item
+            # again before main's following status=done commits (n3524). Keep
+            # the existing slot-free main-takeover fence instead. Main may
+            # finish the item or explicitly return it through takeover_release.
+            taken, _ = store.main_takeover(lease["id"], proof="main ledger recovery: " + args["reason"],
+                                           expected_version=current["version"])
+            pending = []
+            coord = coordination(store)
+            cstate = coord.read()
+            run_row = cstate["runs"].get(lease["id"])
+            if run_row is not None and run_row["state"] == "reserved" and run_row["agent_id"] is None:
+                coord.cancel_reserved(lease["id"], outcome="main took over before native launch",
+                                      expected_version=cstate["version"])
+            if intent is not None:
+                side = p0_state(store)
+                side.release_reservation(intent["intent_id"], lease["id"],
+                                         expected_version=side.read()["version"])
+        return json.dumps({"lease_id": lease["id"], "item_id": lease["item_id"], "released": True,
+                           "pending": pending, "takeover": "active", "state": "main_takeover",
+                           "version": taken["version"]})
     if event in ("main_takeover", "main_takeover_done", "main_takeover_release", "recover_ended_fork"):
         if actor is not None or host.get("internal") is not True:
             raise WorkParallelError("main session takeover request required")
@@ -5221,6 +5336,35 @@ def legacy_accept(store, board_store, identity, lease_id, *, expected_version, e
                                        artifact=lease["artifact"], evidence=evidence,
                                        expected_version=expected_version)
     return {"lease_id": lease_id, "state": d["leases"][lease_id]["state"], "version": d["version"]}
+
+
+def _launch_refusal(store, board, lease):
+    """Why a reserved lease must not start now, from the current board; "" when it may.
+
+    An exact P0 reservation is dispatched without goal approval, so only the
+    gates the P0 lane itself honours apply to it (_p0_runnable_leaves): the item
+    exists, no node on its path is done, blocked or waiting, no workflow gate.
+    """
+    item_id = lease["item_id"]
+    nodes = {node["id"]: node for node in board["nodes"]}
+    if item_id not in nodes:
+        return f"Work item {item_id} was removed from the board"
+    if lease["role"] == "resume":
+        return _resume_approval_error(store, board, lease)
+    if p0_state(store).approval_intent(lease["id"], scope=lease["scope"], item_id=item_id) is None:
+        return dispatch_refusal(board, item_id)
+    current = nodes[item_id]
+    while True:
+        if current["status"] in ("done", "blocked"):
+            return f"Work item {item_id} cannot dispatch: node {current['id']} is {current['status']}"
+        if current.get("waiting_on"):
+            return f"Work item {item_id} cannot dispatch: node {current['id']} has waiting_on: {current['waiting_on']}"
+        if current["parent_id"] is None:
+            if board.get("workflows") and workflow_gate(board, current["id"]):
+                from .work_workflow import gate_text
+                return f"Work item {item_id} cannot dispatch: " + gate_text(current["id"], workflow_gate(board, current["id"]))
+            return ""
+        current = nodes[current["parent_id"]]
 
 
 def dispatch_refusal(board, item_id):
