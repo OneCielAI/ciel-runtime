@@ -49,9 +49,21 @@ Harness scenario `gate-checker-correction-is-not-an-end` (tests/work_mod_harness
   - n599 `a06fac27` also got the 15:46 "Work recovery" message and continued.
 - `revival_refused` entries are refused SendMessage revivals from main/other plugins (`register.js` 3364-3371), not restart recovery.
 
-## Unfixed gap (code reading + extracted reproduction; not observed live)
+## Gap found and fixed (code + tests; not observed live)
 
-A running lease whose owner launcher is gone is handled only by `parallelRecoverWorkers` (`register.js` ~6251-6278). It marks the attempt before the send and never retries within the same start ticket; a failed delivery (`isDelivered:false`, or the resume spawn denied when the hook's status read fails) leaves the lease running, holding its slot, until the next session start. Absent-fork settlement excludes `gone` owners. Failed recovery sends leave no durable record. Whether any reported case went through this path is not established.
+Before: a running lease whose owner launcher is gone (after a reboot) is handled only by `parallelRecoverWorkers`. It marks the attempt before the send and never retries within the same start ticket, so one failed delivery (`isDelivered:false`, or the resume spawn denied when the hook's status read fails) left the lease running, holding its slot and fencing its item, until the next session start. Absent-fork settlement excludes `gone` owners, and failed recovery sends left no record.
+
+Fix (`register.js`):
+- The recovery send's outcome is kept per start ticket: sending, delivered, uncertain (the send threw), failed (undelivered, or the deferred resume spawn refused, matched by exact `host_id` in `guardNativeForkResume`), resumed.
+- `parallelRetryRestartRecovery`, on the existing pump before orphan revival: for a gone owner's running lease whose recovery failed, on the same lease and the same fork, it sends again. A fork listed pending/running is marked resumed; one listed ended is left to session.start's exit contract. Delivered or uncertain sends are never resent (X2 criterion 6). Same-launcher leases keep one attempt; absence settles them as before.
+- A failed recovery is recorded (`restart-recovery`), each distinct reason once.
+- No new timer or count limit, no slot release, no Work re-approval, no backend owner change.
+
+Not done: after a successful recovery the lease owner stays `gone`; a resumed fork that later vanishes without reporting has no settle path in that ticket. Changing that needs a backend owner-takeover event with its own fence (not in this release).
+
+Tests: `work.test.ts` 4 new (2 fail on the old file: one send where two are expected), real-backend scenario `gone-recovery-retry` (old 1→1→1 sends; fixed 2→3→3, lease keeps its slot, one lease per item), `claude plugin test` ciel-work 137/137, ciel-work-gate 11/11, `claude plugin validate` passed.
+
+Whether any reported case went through this path is not established; Celly's 15:46 recovery messages were delivered.
 
 ## Next evidence for a reported case
 

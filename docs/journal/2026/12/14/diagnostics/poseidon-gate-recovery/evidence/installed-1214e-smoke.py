@@ -7,7 +7,7 @@ a live ThreadingHTTPServer that answers while the installed writer is held.
 Adds the CLI-version status bar release: the installed statusline prints the
 Claude Code version, the Codex adapter appends codex-version, the AGY adapter
 adds a session-only status line whose installed command prints the version.
-Adds the gate checker fix: a checker awaiting its correction is not read as ended.
+Adds the gate checker fix (a checker awaiting its correction is not read as ended)\nand the gone-owner restart recovery retry.
 TEMP config only, no CLI or router launch."""
 import json, os, sys, tempfile
 from pathlib import Path
@@ -190,5 +190,9 @@ with tempfile.TemporaryDirectory(prefix='installed-1214c-smoke-') as root:
     checks['gate_checker_correction_not_an_end'] = ('async function gateActorEnded' in side_js
                                                    and 'await gateActorEnded($, actor) === true' in side_js
                                                    and side_js.count('actor.correctingSince = Date.now()') == 2)
+    register_js = (source / 'ciel_runtime_support' / 'claude_mods' / 'ciel-work' / 'hooks' / 'register.js').read_text(encoding='utf-8')
+    checks['gone_owner_recovery_retried'] = ('async function parallelRetryRestartRecovery' in register_js
+                                             and 'await parallelRetryRestartRecovery($, state, listed)' in register_js
+                                             and 'noteRestartResumeSpawn(id, result)' in register_js)
     print(json.dumps({'source': str(source), 'version': VERSION, 'checks': checks, 'ok': all(checks.values())}))
     assert all(checks.values()), checks

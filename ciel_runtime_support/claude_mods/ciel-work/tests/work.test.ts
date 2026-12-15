@@ -217,6 +217,116 @@ for (const delivered of [true, false]) {
     expect(events.filter(e => e.event === 'revive_end').length).toBe(delivered ? 0 : 1)
   })
 }
+// A running lease of a launcher gone since (a reboot) is owned by restart
+// recovery alone: absence never settles it (absentForkSettleable). One failed
+// recovery at session.start left it running, holding its slot and fencing its
+// item, until the next session.start (2026-12-14 review of parallelRecoverWorkers).
+function goneRestartLease(s, policy = () => ({ enabled:true, paused:false })) {
+  const lease = { id:'gone-lease', item_id:'n786', priority:'P1', role:'worker', state:'running', slot:true,
+    host_id:'agent-gone', agent_name:'work-auto-mxgone-1', plan_version:1, owner_process:'gone' }
+  s.agents = []
+  s.parallelStatus = () => ({ ...HOST_REPLIES.work_parallel_status, policy:policy(), leases:{ [lease.id]:lease } })
+  return lease
+}
+function restartRecoveries(sends) {
+  return sends.filter(e => String(e.text || '').startsWith('Work recovery:'))
+}
+test('an undelivered restart recovery of a gone owner\'s fork is sent again by the pump, never after delivery', async ($, on) => {
+  const s = setup(on, { phase:'executing' })
+  const clock = mock.clock(on)
+  const lease = goneRestartLease(s)
+  const sends = []
+  let deliver = false
+  on('session.send', (_, e) => { sends.push(e)
+    return deliver ? { isDelivered:true } : { isDelivered:false, reason:'agent record not readable yet' } })
+  await $.session.start({ surface:'terminal', isInteractive:true, cwd:'/isolated' })
+  await clock.settle()
+  const undelivered = restartRecoveries(sends).length
+  expect(undelivered).toBeGreaterThanOrEqual(1)
+  expect(restartRecoveries(sends).every(e => (e.to?.agentId ?? e.to) === lease.host_id)).toBe(true)
+  deliver = true
+  await clock.advance(60000)
+  expect(restartRecoveries(sends).length).toBe(undelivered + 1)
+  // Delivered but not listed yet: a delivered recovery is never sent again (X2 criterion 6).
+  await clock.advance(60000)
+  await clock.advance(60000)
+  expect(restartRecoveries(sends).length).toBe(undelivered + 1)
+})
+test('a restart recovery whose resume spawn is refused is sent again once dispatch runs, resuming the same fork', async ($, on) => {
+  const s = setup(on, { phase:'executing' })
+  const clock = mock.clock(on)
+  let paused = true
+  const lease = goneRestartLease(s, () => ({ enabled:true, paused }))
+  const sends = [], spawns = []
+  on('session.send', (_, e) => { sends.push(e); return { isDelivered:true } })
+  on('agent.spawn', (_, e) => {
+    spawns.push(e)
+    s.agents = [{ id:lease.host_id, type:'fork', status:'running', spawnedBy:'ciel-work', name:lease.agent_name }]
+    return { model:'fixture', agentId:lease.host_id }
+  })
+  // The engine raises the deferred resume spawn after a delivered send.
+  const resumeSpawn = () => $.agent.spawn({ tool_use_id:'', prompt:'Work recovery', description:'Work n786',
+    subagentType:'fork', provider:{ plugin:'engine', tier:'core' }, parentModel:'fixture', background:true,
+    fork:true, resume:{ agentId:lease.host_id }, name:lease.agent_name })
+  await $.session.start({ surface:'terminal', isInteractive:true, cwd:'/isolated' })
+  await clock.settle()
+  expect(restartRecoveries(sends).length).toBe(1)
+  expect((await resumeSpawn()).deny).toBeDefined()
+  expect(spawns.length).toBe(0)
+  // Paused dispatch resumes nothing.
+  await clock.advance(60000)
+  expect(restartRecoveries(sends).length).toBe(1)
+  paused = false
+  await clock.advance(60000)
+  expect(restartRecoveries(sends).length).toBe(2)
+  const resumed = await resumeSpawn()
+  expect(resumed.deny).toBeUndefined()
+  expect(resumed.agentId).toBe(lease.host_id)
+  expect(spawns.length).toBe(1)
+  // Resumed and listed: nothing more is sent.
+  await clock.advance(60000)
+  await clock.advance(60000)
+  expect(restartRecoveries(sends).length).toBe(2)
+})
+test('a restart recovery send that threw is never resent blind; a listed fork settles it', async ($, on) => {
+  const s = setup(on, { phase:'executing' })
+  const clock = mock.clock(on)
+  const lease = goneRestartLease(s)
+  const sends = []
+  let throwSend = true
+  on('session.send', (_, e) => {
+    sends.push(e)
+    if (throwSend) throw new Error('transport reset after write')
+    return { isDelivered:true }
+  })
+  await $.session.start({ surface:'terminal', isInteractive:true, cwd:'/isolated' })
+  await clock.settle()
+  expect(restartRecoveries(sends).length).toBe(1)
+  throwSend = false
+  await clock.advance(60000)
+  await clock.advance(60000)
+  expect(restartRecoveries(sends).length).toBe(1)
+  s.agents = [{ id:lease.host_id, type:'fork', status:'running', spawnedBy:'ciel-work', name:lease.agent_name }]
+  await clock.advance(60000)
+  s.agents = []
+  await clock.advance(60000)
+  expect(restartRecoveries(sends).length).toBe(1)
+})
+test('the pump leaves a same-launcher lease\'s failed restart recovery to the absent-fork path', async ($, on) => {
+  // owner_process 'own' (an earlier claude.exe of this launcher): absence
+  // settles it with one nudge, then salvage; the pump sends no recovery again.
+  const s = setup(on, { phase:'executing' })
+  const clock = mock.clock(on)
+  const lease = goneRestartLease(s)
+  lease.owner_process = 'own'
+  const sends = []
+  on('session.send', (_, e) => { sends.push(e); return { isDelivered:false, reason:'agent record not readable yet' } })
+  await $.session.start({ surface:'terminal', isInteractive:true, cwd:'/isolated' })
+  await clock.settle()
+  await clock.advance(60000)
+  await clock.advance(60000)
+  expect(restartRecoveries(sends).length).toBe(1)
+})
 test('ordinary native specialist agents are not forced through Work dispatch', async ($, on) => {
   const s = setup(on, {phase:'executing'})
   s.parallelStatus = () => ({version:1,policy:{enabled:true,paused:false},leases:{}})

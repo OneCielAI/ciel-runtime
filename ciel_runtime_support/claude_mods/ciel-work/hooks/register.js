@@ -2088,6 +2088,11 @@ function authorizeResume(leaseId, name, attempt = null) {
 // resetParallelHostState clears the map when starts advances. Both attempts are
 // recorded before their send, whether that send delivers, refuses or throws.
 // Normal turn.complete boundaries ignore exitAttempted.
+// `recovery` is false or the restart recovery send's outcome: sending,
+// delivered, uncertain (the send threw), failed (proven not to have resumed
+// the fork: an undelivered send or a refused resume spawn) or resumed. Only a
+// failed recovery of a gone launcher's lease is sent again
+// (restartRecoveryRetryable); `recoveryHost` is the exact fork it addressed.
 const parallelHostRetryAttempts = new Map()
 function hostRetryAttempt(leaseId) {
   const key = starts + ':' + leaseId
@@ -5679,6 +5684,10 @@ async function parallelPump($, trigger = 'host', resendTried = null, agents = nu
           state = await hostStatus($)
           if (lifecycle !== starts) return
         }
+        // A gone launcher's running fork whose restart recovery this start
+        // proved did not resume it is sent again, on its own lease and slot.
+        await parallelRetryRestartRecovery($, state, listed)
+        if (lifecycle !== starts) return
         // A fork released while this conversation had no router resumes on its
         // own lease before a new fork takes its slot (or its item).
         if (await parallelReviveOrphans($, state) > 0) {
@@ -6262,19 +6271,88 @@ async function parallelRecoverWorkers($, state = null) {
       await parallelEnsureExitContract($, state, lease, row, 'session.start terminal recovery', true)
       continue
     }
-    const name = lease.agent_name || lease.dispatch_name || ''
     const attempt = hostRetryAttempt(lease.id)
-    if (attempt.recovery) continue
-    attempt.recovery = true
-    authorizeResume(lease.id, name)
-    try {
-      const sent = await $.session.send({ to:{agentId:lease.host_id},
-        text:'Work recovery: continue approved Work item ' + lease.item_id + ' under lease ' + lease.id
-          + ', then report through work_parallel_report with the worker_token from your original assignment.' })
-      if (!sent?.isDelivered) parallelResuming.delete(lease.id)
-    } catch { parallelResuming.delete(lease.id) }
+    if (attempt.recovery && !restartRecoveryRetryable(lease, attempt)) continue
+    await sendRestartRecovery($, lease, attempt)
   }
   await parallelReviveOrphans($, state)
+}
+// A gone launcher's running lease has no other owner in this process: absence
+// never settles it (absentForkSettleable), so one failed recovery left it
+// running, holding its slot and fencing its item, until the next session.start.
+// Only a recovery proven not to have resumed the fork is sent again. A
+// delivered, pending or uncertain one never is (X2 criterion 6); the resume
+// spawn or the native list settles it. Other owners keep one attempt per
+// ticket: absence settles their fork (nudge, then salvage).
+function restartRecoveryRetryable(lease, attempt) {
+  return attempt.recovery === 'failed' && lease.owner_process === 'gone' && attempt.recoveryHost === lease.host_id
+}
+function noteRestartRecoveryFailure(lease, attempt, reason) {
+  const detail = 'lease ' + clipped(lease.id, 40) + ' (' + clipped(lease.item_id, 40) + '): ' + clipped(reason, 200)
+  // A repeated identical failure is shown once, so retries cannot flush the log.
+  if (attempt.recoveryReason === detail) return
+  attempt.recoveryReason = detail
+  rememberParallelFailure('restart-recovery', detail)
+}
+async function sendRestartRecovery($, lease, attempt) {
+  attempt.recovery = 'sending'
+  attempt.recoveryHost = lease.host_id
+  authorizeResume(lease.id, lease.agent_name || lease.dispatch_name || '')
+  let sent
+  try {
+    sent = await $.session.send({ to:{agentId:lease.host_id},
+      text:'Work recovery: continue approved Work item ' + lease.item_id + ' under lease ' + lease.id
+        + ', then report through work_parallel_report with the worker_token from your original assignment.' })
+  } catch (error) {
+    parallelResuming.delete(lease.id)
+    // It may have reached the fork: never resent blind.
+    if (attempt.recovery === 'sending') attempt.recovery = 'uncertain'
+    noteRestartRecoveryFailure(lease, attempt, 'send threw: ' + String(error?.message || error))
+    return false
+  }
+  if (sent?.isDelivered) {
+    if (attempt.recovery === 'sending') attempt.recovery = 'delivered'
+    return true
+  }
+  parallelResuming.delete(lease.id)
+  if (attempt.recovery === 'sending') attempt.recovery = 'failed'
+  noteRestartRecoveryFailure(lease, attempt, 'not delivered: ' + String(sent?.reason || 'no reason given'))
+  return false
+}
+// The deferred resume spawn a recovery send raised settles that send: the
+// fork started (resumed) or the spawn was refused (failed; a refused wake
+// leaves its agent parked). Only an open attempt for that exact fork.
+function noteRestartResumeSpawn(agentId, result) {
+  for (const attempt of parallelHostRetryAttempts.values()) {
+    if (attempt.recoveryHost !== agentId || !['sending', 'delivered', 'uncertain'].includes(attempt.recovery)) continue
+    if (result?.agentId) attempt.recovery = 'resumed'
+    else if (result?.deny) attempt.recovery = 'failed'
+  }
+}
+// The pump boundary for restart recovery this start already tried on a gone
+// launcher's lease. A fork the native list shows again is settled (other
+// paths own it now); a failed one is sent again on the same lease and fork.
+// An unreadable list sends nothing: the next boundary tries again.
+async function parallelRetryRestartRecovery($, state, listed) {
+  const open = Object.values(state?.leases || {}).filter(lease => lease.state === 'running' && lease.slot
+    && lease.host_id && lease.owner_process === 'gone'
+    && ['sending', 'delivered', 'uncertain', 'failed'].includes(parallelHostRetryAttempts.get(starts + ':' + lease.id)?.recovery))
+  if (!open.length) return 0
+  let rows
+  try { rows = (await listed.fresh()) || [] } catch { return 0 }
+  let sent = 0
+  for (const lease of open) {
+    const attempt = hostRetryAttempt(lease.id)
+    if (attempt.recoveryHost !== lease.host_id) continue
+    // Pending/running: the recovery resumed it. Ended: session.start's exit
+    // contract owns it, never a resend. Absent or idle: a failed send is retried.
+    const row = rows.find(agent => agent?.id === lease.host_id)
+    if (row && ['pending', 'running'].includes(row.status)) { attempt.recovery = 'resumed'; continue }
+    if (row && parallelTerminal.has(row.status)) continue
+    if (!restartRecoveryRetryable(lease, attempt)) continue
+    if (await sendRestartRecovery($, lease, attempt)) sent++
+  }
+  return sent
 }
 // A session-socket prompt arrives with a peer/unclassified origin and is read
 // by the model as plain text, so `/btw ...` never reaches Claude's native
@@ -6584,7 +6662,9 @@ async function guardNativeForkResume($, e, next) {
     try { agents = await listNativeAgents($) } catch { /* No positive duplicate evidence. */ }
     if (agents.some(agent => agent.id === id && ['pending', 'running'].includes(agent.status)))
       return { deny: 'This fork is already running or queued.' }
-    return await parallelAgentSpawn($, e, next)
+    const result = await parallelAgentSpawn($, e, next)
+    noteRestartResumeSpawn(id, result)
+    return result
   } finally { nativeForkResumesInFlight.delete(key) }
 }
 

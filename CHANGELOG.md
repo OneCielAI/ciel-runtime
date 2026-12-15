@@ -5,6 +5,19 @@ capability, followed by the complete commit ledger merged into each release.
 
 ## Unreleased
 
+### One gate checker per round; restart recovery retried
+
+- A gate checker that the host asked to correct its answer is no longer taken
+  for an ended actor while its next turn has not started. Claude Code lists it
+  "completed" in that gap; the side pump recorded `native_actor_ended`, the
+  router released the round and a second checker ran it beside the first
+  (Poseidon, two `Side gate-check 10f7c6367a57` rows).
+- A running Work fork whose launcher is gone (a host reboot) is sent its
+  restart recovery again by the Work pump when the first send was not
+  delivered or its resume was refused. Before, one failed send left the fork's
+  lease running and holding its slot until the next session start. A delivered
+  or uncertain recovery is never resent.
+
 ### CLI version in the status bar
 
 - Claude Code, Codex and AGY now show the running CLI's own version in their

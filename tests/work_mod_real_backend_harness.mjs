@@ -125,6 +125,9 @@ async function start(kind, { busy = false, interactive = true } = {}) {
         const exit = String(args.text || '').startsWith('Your native turn ended')
         if (exit && native.exitSendFault === 'undelivered') { native.exitSendFault = null; return { isDelivered: false } }
         if (exit && native.exitSendFault === 'throw') { native.exitSendFault = null; throw new Error('exit contract send threw (fixture)') }
+        // The engine does not deliver a restart recovery while this is set.
+        if (native.recoveryUndelivered && String(args.text || '').startsWith('Work recovery:'))
+          return { isDelivered: false, reason: 'agent record not readable (fixture)' }
         if (native.nestedOwnSend) {
           // CC 2.1.325 dispatches a plugin's $.session.send through SendMessage and
           // may reach another ciel-work module instance's session.send hook. The
@@ -1998,6 +2001,31 @@ try {
     out.nonceBy = Object.fromEntries(['work_parallel_status', 'host_attach', 'native_observation', 'reserve_next', 'reserve']
       .map(event => [event, { calls: nonced(event).length, withNonce: nonced(event).filter(row => row.nonce).length }]))
     out.nonceValues = [...new Set((native.nonceCalls || []).filter(row => row.nonce).map(row => row.nonce))].length
+  }
+
+  if (scenario === 'gone-recovery-retry') {
+    // A rebooted launcher's running worker (owner gone, unlisted here). The
+    // start's recovery is not delivered; a later pump sends it again on the same
+    // lease and fork, and a delivered one is never sent again (X2 criterion 6).
+    const gone = await rpc('seed_running_owned', { kind: 'gone' })
+    const sends = () => native.sends.filter(s => s.to?.agentId === gone.agent_id
+      && String(s.text || '').startsWith('Work recovery:')).length
+    native.recoveryUndelivered = true
+    await start('process')
+    const status = await rpc('tool', { tool: 'work_parallel_status',
+      args: { session_id: 'claude:S1', _host: { token: init.token, launch_nonce: await $.env.get('CIEL_WORK_HOST_PROCESS_NONCE') } } })
+    out.ownerProcess = status.leases[gone.lease_id]?.owner_process ?? null
+    out.afterStart = sends()
+    native.recoveryUndelivered = false
+    await turnComplete()
+    out.afterDelivered = sends()
+    await turnComplete()
+    await turnComplete()
+    out.afterMore = sends()
+    const inspected = await rpc('inspect')
+    const lease = inspected.leases[gone.lease_id] || {}
+    out.lease = { state: lease.state ?? null, slot: lease.slot ?? null, host_id: lease.host_id ?? null }
+    out.itemLeases = Object.values(inspected.leases).filter(row => row.item_id === gone.item_id).length
   }
 
   if (scenario === 'launch-owner-pane-unknown' || scenario === 'launch-owner-pane-other-live') {

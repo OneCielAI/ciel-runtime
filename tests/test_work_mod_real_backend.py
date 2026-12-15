@@ -2019,6 +2019,21 @@ class WorkModRealBackendTests(unittest.TestCase):
             self.assertEqual(row["calls"], row["withNonce"], event)
         self.assertEqual(1, result["nonceValues"])
 
+    def test_a_gone_owners_undelivered_restart_recovery_is_sent_again_by_the_pump_once(self):
+        # A rebooted launcher's running worker is owned by restart recovery alone
+        # (absence never settles a gone owner's fork). One undelivered start send
+        # left it running with its slot until the next session.start; a later
+        # pump now sends it again on the same lease, and a delivered send is
+        # never repeated (X2 criterion 6).
+        result = self.run_scenario("gone-recovery-retry")
+        self.assertIsNone(result.get("error"), result)
+        self.assertEqual("gone", result["ownerProcess"], result)
+        self.assertGreaterEqual(result["afterStart"], 1, result)
+        self.assertEqual(result["afterStart"] + 1, result["afterDelivered"], result)
+        self.assertEqual(result["afterDelivered"], result["afterMore"], result)
+        self.assertEqual({"state": "running", "slot": True, "host_id": "owner-gone-worker"}, result["lease"], result)
+        self.assertEqual(1, result["itemLeases"], result)
+
     def test_unknown_launch_owner_offers_the_pane_resolve_control_and_sends_only_the_request(self):
         # R2 B2 (mcp 9aeeb289, lead ruling on backend's pane gap): the automatic
         # absence of an attempt with no owner record is refused with the ruled
