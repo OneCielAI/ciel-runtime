@@ -1,0 +1,95 @@
+{
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\dispatch-race-e2e-6sdd0m91",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\theta-ci-1214",
+  "router_port": 56245,
+  "upstream_port": 56244,
+  "session_id": "claude:a0a28a1d-72fa-4df5-94e1-8e10d3dc3fa6",
+  "workspace_state": "C:\\Users\\djlov\\AppData\\Local\\Temp\\dispatch-race-e2e-6sdd0m91\\tmp\\cfg",
+  "n2_lease": {
+    "id": "9c912a3620624e10a42a10917aee82c8",
+    "state": "reserved",
+    "slot": true,
+    "host_id": null,
+    "priority": "P3"
+  },
+  "n2_leases_after": [],
+  "n3_lease": {
+    "id": "fa20118e4df7446c90ed20324118100d",
+    "state": "reserved",
+    "slot": true,
+    "priority": "P3"
+  },
+  "fork_prompts": [
+    "n3",
+    "n3",
+    "n3",
+    "n3"
+  ],
+  "checks": {
+    "n2_reserved_before_done": true,
+    "n2_no_fork_started": true,
+    "n2_reservation_released": true,
+    "control_n3_fork_started": true
+  },
+  "ok": true,
+  "events": [
+    {
+      "t": 13.7,
+      "kind": "launched",
+      "session_id": "claude:a0a28a1d-72fa-4df5-94e1-8e10d3dc3fa6"
+    },
+    {
+      "t": 18.8,
+      "kind": "seeded"
+    },
+    {
+      "t": 21.8,
+      "kind": "reached",
+      "label": "host reserved n2 with no fork yet"
+    },
+    {
+      "t": 21.8,
+      "kind": "n2_done_on_board"
+    },
+    {
+      "t": 61.9,
+      "kind": "reached",
+      "label": "n2 reservation gone after its delay"
+    },
+    {
+      "t": 71.9,
+      "kind": "control_seeded"
+    },
+    {
+      "t": 73.9,
+      "kind": "reached",
+      "label": "host reserved n3"
+    },
+    {
+      "t": 105.7,
+      "kind": "fork_request",
+      "item": "n3"
+    },
+    {
+      "t": 105.8,
+      "kind": "fork_request",
+      "item": "n3"
+    },
+    {
+      "t": 105.9,
+      "kind": "reached",
+      "label": "control fork request reached the stub"
+    },
+    {
+      "t": 106.4,
+      "kind": "fork_request",
+      "item": "n3"
+    },
+    {
+      "t": 106.5,
+      "kind": "fork_request",
+      "item": "n3"
+    }
+  ],
+  "guard_unchanged": false
+}

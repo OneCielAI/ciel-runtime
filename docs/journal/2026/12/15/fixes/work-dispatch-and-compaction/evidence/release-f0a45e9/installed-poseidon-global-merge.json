@@ -1,0 +1,32 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/register.js",
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/side-intake.js",
+      "ciel_runtime_support/cli_usage.py",
+      "ciel_runtime_support/prompt_compaction.py",
+      "ciel_runtime_support/recent_menu_text.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/upstream_retry.py",
+      "ciel_runtime_support/work_application.py",
+      "ciel_runtime_support/work_ctl.py",
+      "ciel_runtime_support/work_http_controller.py",
+      "ciel_runtime_support/work_operation_reconcile.py",
+      "ciel_runtime_support/work_parallel.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_parallel_menu.py",
+      "ciel_runtime_support/work_parallel_projection.py",
+      "ciel_runtime_support/work_parallel_schemas.py",
+      "ciel_runtime_support/work_settings_menu.py",
+      "ciel_runtime_support/work_web_ui.py",
+      "docs/CLI-Reference.md",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [],
+    "applied": true,
+    "restarted": false,
+    "backup": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\runtime-before-f0a45e9-9a64d77be8bb44e29fd2721b85258451"
+  }
+]

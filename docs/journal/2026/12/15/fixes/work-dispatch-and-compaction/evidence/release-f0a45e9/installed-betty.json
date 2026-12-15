@@ -1,0 +1,34 @@
+[
+  {
+    "target": "C:\\ProgramData\\aap-win\\sandboxes\\u42\\home\\betty-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "f0a45e95452ac6d9e27b1304fd8c8ecd9672b1d7",
+    "version": "0.2.51-theta.20261215-222545.f0a45e9",
+    "integrity_verified": true,
+    "backup": "C:\\ProgramData\\aap-win\\sandboxes\\u42\\home\\betty-ai\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-f0a45e9-1615353f3bbe44a283c4d2cdd562f343",
+    "checked": 677,
+    "changed": 20,
+    "changed_files": [
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/register.js",
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/side-intake.js",
+      "ciel_runtime_support/cli_usage.py",
+      "ciel_runtime_support/prompt_compaction.py",
+      "ciel_runtime_support/recent_menu_text.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/upstream_retry.py",
+      "ciel_runtime_support/work_application.py",
+      "ciel_runtime_support/work_ctl.py",
+      "ciel_runtime_support/work_http_controller.py",
+      "ciel_runtime_support/work_operation_reconcile.py",
+      "ciel_runtime_support/work_parallel.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_parallel_menu.py",
+      "ciel_runtime_support/work_parallel_projection.py",
+      "ciel_runtime_support/work_parallel_schemas.py",
+      "ciel_runtime_support/work_settings_menu.py",
+      "ciel_runtime_support/work_web_ui.py",
+      "docs/CLI-Reference.md",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]
