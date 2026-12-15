@@ -1,0 +1,20 @@
+[
+  {
+    "target": "E:\\aap\\u22\\home\\ganti-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "34070cd9e843126913ca329425315a756f731848",
+    "version": "0.2.51-theta.20261215-044605.34070cd",
+    "integrity_verified": true,
+    "backup": "E:\\aap\\u22\\home\\ganti-ai\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-34070cd-d1d4397973bb434eb8003e0fd247a797",
+    "checked": 675,
+    "changed": 6,
+    "changed_files": [
+      "CHANGELOG.md",
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/register.js",
+      "ciel_runtime_support/claude_mods/ciel-work/hooks/side-intake.js",
+      "ciel_runtime_support/claude_mods/ciel-work/tests/work.test.ts",
+      "ciel_runtime_support/runtime_constants.py",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]

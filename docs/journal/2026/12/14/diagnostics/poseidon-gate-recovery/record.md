@@ -68,3 +68,15 @@ Whether any reported case went through this path is not established; Celly's 15:
 ## Next evidence for a reported case
 
 The item id(s) the user saw not recover, the session, and the restart time; then that fork's transcript (look for "Work recovery: continue approved Work item") and the lease row in the workspace ledger.
+
+# Release
+
+- Linux parity on 34070cd (`git archive HEAD`): router 1765, runtime 464, channel 649, unit 1/3 1805, 2/3 1922, 3/3 2169, unit-real-backend 121 — all OK. Python 3.10: compileall, import smoke, pty race OK; unit 1/3 Ran 1778 with the two `setUpClass` node-missing errors only (container has no node; the GitHub runner does).
+- Push `6be0838..34070cd` to theta; [Publish to npm run 49463242686](https://github.com/OneCielAI/ciel-runtime/actions/runs/49463242686) success (10 jobs); registry theta `0.2.51-theta.20261215-044605.34070cd`.
+- `evidence/deploy-1214e.py` installed it to eight paths: npm-global, HOME runtime, Celly, Grant, Prody, Betty, Poseidon workspace `.npm-global`, and Poseidon's actual launcher path `AppData/Roaming/npm` (merged from its installed fb9f903). All eight installed-package smokes **54/54** (`evidence/release-34070cd/`), including `gate_checker_correction_not_an_end` and `gone_owner_recovery_retried`. No session or router restarted.
+- Three-way merge kept local-only changes: Poseidon workspace `work_parallel_workspace.py` (as before); HOME runtime `work_parallel.py`, `work_parallel_mcp.py`, `work_parallel_stranded.py` (written 20:02:05 local by another change, not this release; this release does not touch those files).
+
+# QA
+
+- Gate checker duplicate: cause reproduced and fixed; test fails on the old file and passes on the fix; released and installed. A running session picks it up when its ciel-work mod reloads (next launch).
+- Restart recovery: the reported regression was not reproduced in the evidence found (Poseidon had no running lease at its restart; Celly's 15:46 recovery messages were delivered). The gone-owner single-attempt gap is fixed and released. Not covered by a real claude.exe load; lease owner stays `gone` after a successful recovery (backend change not made).
