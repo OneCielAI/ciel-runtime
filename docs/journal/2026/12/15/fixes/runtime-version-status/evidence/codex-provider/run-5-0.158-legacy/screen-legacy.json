@@ -1,0 +1,10 @@
+{
+ "pid": 45520,
+ "pattern": "stub-model.*ws",
+ "found": true,
+ "answered": [],
+ "screens": [],
+ "hwnd": 16523656,
+ "match": "stub-model default · ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-e\\ws",
+ "screen": "\n  >_ OpenAI Codex (v0.158.0)\n     ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-e\\ws\n\n  Welcome back. Familiar territory or a fresh adventure?\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n› Ask Codex to do anything\n\n  stub-model default · ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-e\\ws\n  ← for agents · ? for shortcuts                                                               ⚠ 1 warning · f2 to view"
+}

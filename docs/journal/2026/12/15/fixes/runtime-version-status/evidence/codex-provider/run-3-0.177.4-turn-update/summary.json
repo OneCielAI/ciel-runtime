@@ -1,0 +1,43 @@
+{
+ "codex_version": "0.177.4",
+ "args": [
+  "-c",
+  "features.tui_extensions_statusline=true",
+  "-c",
+  "mcp_servers.ciel-runtime-statusline.command=\"C:\\\\Program Files\\\\Python311\\\\python.exe\"",
+  "-c",
+  "mcp_servers.ciel-runtime-statusline.args=[\"-I\", \"-u\", \"C:\\\\Users\\\\djlov\\\\AppData\\\\Local\\\\Temp\\\\ciel-codex-sl-e2e-c\\\\provider\\\\codex_runtime_statusline.py\"]",
+  "-c",
+  "tui.status_line_provider={ server = \"ciel-runtime-statusline\", tool = \"statusline\" }"
+ ],
+ "results": {
+  "start": {
+   "found": true,
+   "match": "ciel-runtime 0.2.51-theta.e2e.first",
+   "error": null,
+   "answered": []
+  },
+  "typed": {
+   "found": true,
+   "match": "ciel-runtime 0.2.51-theta.e2e.first",
+   "error": null,
+   "answered": []
+  },
+  "turn": {
+   "found": true,
+   "match": "Context 0% used",
+   "error": null,
+   "answered": []
+  },
+  "updated": {
+   "found": true,
+   "match": "ciel-runtime 0.2.51-theta.e2e.second",
+   "error": null,
+   "answered": []
+  }
+ },
+ "live_changed": [],
+ "stub_requests": [
+  "POST /v1/responses"
+ ]
+}

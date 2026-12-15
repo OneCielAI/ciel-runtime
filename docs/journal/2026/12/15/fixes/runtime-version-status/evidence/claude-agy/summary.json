@@ -1,0 +1,32 @@
+{
+ "results": [
+  {
+   "runtime": "claude",
+   "found": true,
+   "match": "ciel-runtime 0.2.51",
+   "error": null
+  },
+  {
+   "runtime": "agy",
+   "found": true,
+   "match": "ciel-runtime 0.2.51",
+   "error": null
+  }
+ ],
+ "live_profile_changed": [],
+ "live_profile_changed_keys": {},
+ "stub_requests": [
+  "POST /v1/messages",
+  "POST /v1/chat/completions",
+  "GET /v1/models",
+  "GET /v1/models",
+  "GET /v1/models",
+  "GET /v1/models",
+  "GET /v1/models",
+  "GET /v1/models",
+  "GET /v1/models",
+  "GET /v1/models",
+  "GET /v1/models",
+  "GET /v1/models"
+ ]
+}

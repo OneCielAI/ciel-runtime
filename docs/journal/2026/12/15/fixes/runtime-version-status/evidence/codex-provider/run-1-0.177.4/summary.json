@@ -1,0 +1,23 @@
+{
+ "codex_version": "0.177.4",
+ "args": [
+  "-c",
+  "features.tui_extensions_statusline=true",
+  "-c",
+  "mcp_servers.ciel-runtime-statusline.command=\"C:\\\\Program Files\\\\Python311\\\\python.exe\"",
+  "-c",
+  "mcp_servers.ciel-runtime-statusline.args=[\"-I\", \"-u\", \"C:\\\\Users\\\\djlov\\\\ciel-runtime\\\\.local\\\\tmp\\\\theta-ci-1214\\\\ciel_runtime_support\\\\codex_runtime_statusline.py\"]",
+  "-c",
+  "tui.status_line_provider={ server = \"ciel-runtime-statusline\", tool = \"statusline\" }"
+ ],
+ "results": {
+  "start": {
+   "found": true,
+   "match": "ciel-runtime 0.2.51",
+   "error": null,
+   "answered": []
+  }
+ },
+ "live_changed": [],
+ "stub_requests": []
+}

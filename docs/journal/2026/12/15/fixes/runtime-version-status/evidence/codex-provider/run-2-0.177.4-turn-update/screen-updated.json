@@ -1,0 +1,9 @@
+{
+ "pid": 67428,
+ "pattern": "ciel\\-runtime\\ 0\\.2\\.51\\-theta\\.e2e\\.second",
+ "found": false,
+ "answered": [],
+ "screens": [],
+ "hwnd": 11347934,
+ "screen": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-b\\ws\n\n\n› hello\n\n\n• stub reply\n\n  Worked for <1s • 2:00 AM\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n› Ask Codex to do anything\n\n  stub-model · ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-b\\ws · Context 0% used · ready · hello · ciel-runtime 0.2.51\n  ← for agents · ? for shortcuts                                                              ⚠ 2 warnings · f2 to view"
+}

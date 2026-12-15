@@ -479,12 +479,21 @@ def routed_model_label(session, providers):
     return f"{suffix} ({owner})"
 
 
-def cli_version_status_text(session):
-    # Claude Code sends its own version on stdin as "version" (statusline docs).
-    version = str(session.get("version") or "").strip()
-    if not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z.+_-]{0,39}", version):
+def ciel_runtime_version():
+    # The installed package's own VERSION (the publish stamps the full channel
+    # version into runtime_constants.py), read as text on every run so an
+    # in-place update shows without restarting the CLI.
+    try:
+        path = Path(__CIEL_RUNTIME_PACKAGE_ROOT__) / "ciel_runtime_support" / "runtime_constants.py"
+        match = re.search(r'^VERSION = "([0-9A-Za-z][0-9A-Za-z.+_-]{0,79})"$', path.read_text(encoding="utf-8"), re.M)
+    except OSError:
         return ""
-    return f"claude {version}"
+    return match.group(1) if match else ""
+
+
+def runtime_version_status_text():
+    version = ciel_runtime_version()
+    return f"ciel-runtime {version}" if version else ""
 
 
 def display_capacity(rpm):
@@ -508,7 +517,7 @@ def main():
     if not is_ciel_runtime_session(session):
         # 비런타임 세션(일반 claude): 상태줄 전체는 생략하고 [work] 보드 세그먼트만 표시
         work_only = (work_plan_status_text(session) or work_board_status_text(session))
-        version_only = cli_version_status_text(session)
+        version_only = runtime_version_status_text()
         if version_only:
             print(color(version_only))
         if work_only:
@@ -600,7 +609,7 @@ def main():
     if dir_name:
         left += f" {dir_name}"
     status_parts = []
-    version_text = cli_version_status_text(session)
+    version_text = runtime_version_status_text()
     if version_text:
         status_parts.append(color(version_text))
     gate_mode = "off" if cfg.get("sse_gate_enabled") is False else "on"

@@ -18,22 +18,26 @@ capability, followed by the complete commit ledger merged into each release.
   lease running and holding its slot until the next session start. A delivered
   or uncertain recovery is never resent.
 
-### CLI version in the status bar
+### Ciel Runtime version in the status bar
 
-- Claude Code, Codex and AGY now show the running CLI's own version in their
-  bottom status bar. Claude: `claude <version>` from the `version` field Claude
-  Code sends to the Ciel status line (also in a plain `claude` session). Codex:
-  the built-in `codex-version` item is appended to the status line items the
-  user already shows, or to Codex's defaults, for launches that open the Codex
-  TUI (interactive, `resume`, `fork`, and the `--remote` TUI); `exec` and other
-  subcommands, a `-c tui.status_line=…` on the command line, or a list that
-  already has the item are left alone. AGY: a
-  session-only `--settings` status line prints `agy <version>` below AGY's own
-  line; a `statusLine` command in the user's AGY settings still runs and keeps
-  its output; `--settings`, `--print` and subcommands are left alone.
-- Kimi, Grok, Muse and ZCode are unchanged: none offers a session-only way to put
-  a version in its status bar (details in
-  `docs/journal/2026/12/14/features/cli-version-status/record.md`).
+- Claude Code, Codex and AGY show the installed Ciel Runtime version,
+  `ciel-runtime <version>`, in their bottom status bar. The version is the one
+  the publish stamps into the installed package and is read again on every
+  refresh, so an in-place update shows without restarting the CLI. This
+  replaces the previous theta's CLI versions (`claude <version>`,
+  `codex-version`, `agy <version>`), which were not what was asked for.
+- Claude: the Ciel status line prints it (also in a plain `claude` session).
+- AGY: a session-only `--settings` status line prints it below AGY's own line;
+  a `statusLine` command in the user's AGY settings still runs and keeps its
+  output; `--settings`, `--print` and subcommands are left alone.
+- Codex 0.177.3 or later: Codex's footer cannot be appended to, so for an
+  interactive, `resume`, `fork` or `--remote` TUI launch a session-only MCP
+  status line provider (`ciel-runtime-statusline`) replaces it, showing the
+  model and reasoning level, working folder, context use, run state, thread
+  name and the Ciel Runtime version. Footer items it does not show (git branch,
+  rate limits, and similar) are not shown while it is selected. A provider the
+  user already selected is kept. Older Codex (0.158 is installed here) keeps
+  its own footer and gets no change.
 
 ### Long prefills and concurrent Work sessions
 

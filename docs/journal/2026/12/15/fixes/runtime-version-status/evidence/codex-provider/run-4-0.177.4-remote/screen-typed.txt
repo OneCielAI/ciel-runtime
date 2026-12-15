@@ -1,0 +1,30 @@
+
+  >_ OpenAI Codex (v0.177.4)
+     ~\AppData\Local\Temp\ciel-codex-sl-e2e-d\ws
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+› Ask Codex to do anything
+
+  stub-model · ~\AppData\Local\Temp\ciel-codex-sl-e2e-d\ws · Context 0% used · ready · ciel-runtime 0.2.51
+  ← for agents · ? for shortcuts

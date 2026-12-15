@@ -1,0 +1,10 @@
+{
+ "pid": 86216,
+ "pattern": "ciel-runtime 0\\.2\\.51",
+ "found": true,
+ "answered": [],
+ "screens": [],
+ "hwnd": 599640,
+ "match": "ciel-runtime 0.2.51",
+ "screen": " ▐▛███▛█   Claude Code v2.1.347\n▝▜██████▀  ciel-runtime-vllm-stub-model · API Usage Billing\n ▝▝   ▝▝   ~\\.claude\\jobs\\7e3fe3d7\\tmp\\runtime-version-e2e\\claude\\ws\n\n⚠ CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set, so dangerous rm commands can run without a prompt in bypass\n  permissions mode once managed settings and plugin hooks have loaded. If you didn't set it, check your shell profile.\n⚠ CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set. In bypass permissions mode, once managed settings and\n  plugin hooks have loaded, Claude in Chrome actions in any Chrome connected to your account can run without auto mode's\n  safety check, a permission prompt, or the Chrome extension's site permissions. If you didn't set it, check your shell\n  profile.\nw: Work 0/0 no goal [+]                                                                                             [-]\n\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n❯\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  [stub-model (vllm)] ws | ciel-runtime 0.2.51 | SSE gate on: open                                    ● high · /effort\n  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents                                          work: plan 0/0\n\n\n\n\n\n\n\n\n\n\n\n\n"
+}

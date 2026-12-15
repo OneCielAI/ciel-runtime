@@ -1,0 +1,36 @@
+{
+ "pid": 67428,
+ "pattern": "ciel\\-runtime\\ 0\\.2\\.51\\-theta\\.e2e\\.first",
+ "found": false,
+ "answered": [],
+ "screens": [],
+ "hwnd": 11347934,
+ "screen": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-b\\ws\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n› Ask Codex to do anything\n\n  stub-model · ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-b\\ws · Context 0% used · ready · ciel-runtime 0.2.51\n  ← for agents · ? for shortcuts                                                               ⚠ 1 warning · f2 to view",
+ "screens_after": [
+  {
+   "key": "h",
+   "screen": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-b\\ws\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n› h\n\n  stub-model · ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-b\\ws · Context 0% used · ready · ciel-runtime 0.2.51\n                                                                                               ⚠ 1 warning · f2 to view"
+  },
+  {
+   "key": "e",
+   "screen": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-b\\ws\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n› he\n\n  stub-model · ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-b\\ws · Context 0% used · ready · ciel-runtime 0.2.51\n                                                                                               ⚠ 1 warning · f2 to view"
+  },
+  {
+   "key": "l",
+   "screen": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-b\\ws\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n› hel\n\n  stub-model · ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-b\\ws · Context 0% used · ready · ciel-runtime 0.2.51\n                                                                                               ⚠ 1 warning · f2 to view"
+  },
+  {
+   "key": "l",
+   "screen": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-b\\ws\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n› hell\n\n  stub-model · ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-b\\ws · Context 0% used · ready · ciel-runtime 0.2.51\n                                                                                               ⚠ 1 warning · f2 to view"
+  },
+  {
+   "key": "o",
+   "screen": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-b\\ws\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n› hello\n\n  stub-model · ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-b\\ws · Context 0% used · ready · ciel-runtime 0.2.51\n                                                                                               ⚠ 1 warning · f2 to view"
+  },
+  {
+   "key": "enter",
+   "screen": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-b\\ws\n\n\n› hello\n\n\n• stub reply\n\n  Worked for <1s • 2:00 AM\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n› Ask Codex to do anything\n\n  stub-model · ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-b\\ws · Context 0% used · ready · hello · ciel-runtime 0.2.51\n  ← for agents · ? for shortcuts                                                              ⚠ 2 warnings · f2 to view"
+  }
+ ],
+ "screen_after": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-b\\ws\n\n\n› hello\n\n\n• stub reply\n\n  Worked for <1s • 2:00 AM\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n› Ask Codex to do anything\n\n  stub-model · ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-b\\ws · Context 0% used · ready · hello · ciel-runtime 0.2.51\n  ← for agents · ? for shortcuts                                                              ⚠ 2 warnings · f2 to view"
+}

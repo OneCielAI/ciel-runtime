@@ -1,0 +1,29 @@
+
+  >_ OpenAI Codex (v0.177.4)
+     ~\AppData\Local\Temp\ciel-codex-sl-e2e-f\ws
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+› hello
+
+  stub-model · ~\AppData\Local\Temp\ciel-codex-sl-e2e-f\ws · Context 0% used · ready ·
+  ciel-runtime 0.2.51-theta.e2e.first

@@ -118,21 +118,29 @@ class StatuslineTests(unittest.TestCase):
             self.routed_label({"id": "ciel-runtime-ollama-cloud-unknown-model"}, providers),
         )
 
-    def test_statusline_is_silent_for_native_claude_session(self):
-        self.assertEqual("", self.run_statusline())
+    def test_native_claude_session_still_names_the_ciel_statusline_package(self):
+        self.assertEqual(f"ciel-runtime {ciel_runtime.VERSION}", self.run_statusline())
 
     def test_statusline_outputs_for_ciel_runtime_session(self):
         out = self.run_statusline({"CIEL_RUNTIME_PROVIDER": "ollama-cloud", "CIEL_RUNTIME_MODEL_ALIAS": "ciel-runtime-test"})
 
         self.assertIn("[claude-sonnet-4-6]", out)
 
-    def run_statusline_session(self, session: dict) -> str:
+    def run_statusline_session(self, session: dict, *, ciel: bool = True, package_version: str | None = "0.2.51-theta.1.abc1234") -> str:
         with tempfile.TemporaryDirectory() as tmp:
+            # The installed script reads VERSION from its own package root.
+            root = Path(tmp) / "pkg"
+            (root / "ciel_runtime_support").mkdir(parents=True)
+            if package_version is not None:
+                (root / "ciel_runtime_support" / "runtime_constants.py").write_text(
+                    f'APP_NAME = "Ciel Runtime"\nVERSION = "{package_version}"\n', encoding="utf-8")
             script = Path(tmp) / "statusline.py"
-            script.write_text(ciel_runtime.STATUSLINE_SCRIPT, encoding="utf-8")
+            script.write_text(ciel_runtime.STATUSLINE_SCRIPT.replace(
+                repr(str(Path(ciel_runtime.__file__).resolve().parent)), repr(str(root))), encoding="utf-8")
             env = statusline_probe_env()
-            env.update({"CIEL_RUNTIME_CONFIG_DIR": tmp, "CIEL_RUNTIME_STATUSLINE_ANSI": "0",
-                        "CIEL_RUNTIME_PROVIDER": "ollama-cloud", "PYTHONIOENCODING": "cp1252"})
+            env.update({"CIEL_RUNTIME_CONFIG_DIR": tmp, "CIEL_RUNTIME_STATUSLINE_ANSI": "0", "PYTHONIOENCODING": "cp1252"})
+            if ciel:
+                env["CIEL_RUNTIME_PROVIDER"] = "ollama-cloud"
             proc = subprocess.run(
                 [sys.executable, str(script)],
                 input=json.dumps({"workspace": {"current_dir": str(Path(tmp) / "ws")}, **session}),
@@ -140,30 +148,20 @@ class StatuslineTests(unittest.TestCase):
             )
         return proc.stdout.strip()
 
-    def test_statusline_shows_the_claude_code_version_from_its_input(self):
-        out = self.run_statusline_session({"model": {"display_name": "m"}, "version": "2.1.339"})
-        self.assertEqual(["[m] ws", "claude 2.1.339"], out.split(" | ")[:2])
+    def test_statusline_shows_the_installed_ciel_runtime_version(self):
+        out = self.run_statusline_session({"model": {"display_name": "m"}, "version": "2.1.347"})
+        self.assertEqual(["[m] ws", "ciel-runtime 0.2.51-theta.1.abc1234"], out.split(" | ")[:2])
+        self.assertNotIn("2.1.347", out)
 
-    def test_a_plain_claude_session_shows_only_its_version(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            script = Path(tmp) / "statusline.py"
-            script.write_text(ciel_runtime.STATUSLINE_SCRIPT, encoding="utf-8")
-            env = statusline_probe_env()
-            env.update({"CIEL_RUNTIME_CONFIG_DIR": tmp, "CIEL_RUNTIME_STATUSLINE_ANSI": "0"})
-            proc = subprocess.run(
-                [sys.executable, str(script)],
-                input=json.dumps({"model": {"display_name": "Opus"}, "version": "2.1.347"}),
-                text=True, capture_output=True, env=env, check=True,
-            )
-        self.assertEqual("claude 2.1.347", proc.stdout.strip())
+    def test_a_plain_claude_session_shows_only_the_ciel_runtime_version(self):
+        out = self.run_statusline_session({"model": {"display_name": "Opus"}, "version": "2.1.347"}, ciel=False)
+        self.assertEqual("ciel-runtime 0.2.51-theta.1.abc1234", out)
 
-    def test_statusline_omits_a_missing_or_malformed_version(self):
-        for version in (None, "", "2.1 339", "x" * 41, {"v": 1}):
+    def test_statusline_omits_an_unreadable_or_malformed_runtime_version(self):
+        for version in (None, "0.2 51", "x" * 81):
             with self.subTest(version=version):
-                session = {"model": {"display_name": "m"}}
-                if version is not None:
-                    session["version"] = version
-                self.assertNotIn("claude ", self.run_statusline_session(session))
+                out = self.run_statusline_session({"model": {"display_name": "m"}}, package_version=version)
+                self.assertNotIn("ciel-runtime ", out)
 
     def test_statusline_shows_anthropic_cache_hit_write_and_uncached_tokens(self):
         with tempfile.TemporaryDirectory() as tmp:

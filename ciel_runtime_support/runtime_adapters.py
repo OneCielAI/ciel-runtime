@@ -8,7 +8,9 @@ from typing import Mapping
 
 from .architecture import LaunchSpec, RuntimeAdapter, RuntimeCommand
 from .registry import AdapterRegistry
-from .cli_version_status import agy_version_status_args, codex_version_status_args
+from .cli_version_status import agy_version_status_args
+from .codex_runtime_statusline_launch import codex_runtime_statusline_args
+from .npm_runtime import codex_current_version
 
 
 @dataclass(frozen=True)
@@ -77,7 +79,8 @@ class CodexRuntimeAdapter(CliRuntimeAdapter):
         # may receive only a launch-specific auto-compaction override.  Both
         # are model settings and must survive command materialization.
         argv.extend(str(value) for value in options.get("model_catalog_args", ()))
-        argv.extend(codex_version_status_args(list(spec.passthrough), self.environment, spec.cwd))
+        argv.extend(codex_runtime_statusline_args(list(spec.passthrough),
+                    codex_current_version(argv[0]), self.environment))
         for key in ("alternate_screen_args", "mcp_args", "model_alias_args"):
             argv.extend(str(value) for value in options.get(key, ()))
         argv.extend(spec.passthrough)

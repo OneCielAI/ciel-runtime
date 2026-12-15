@@ -1,0 +1,30 @@
+
+  >_ OpenAI Codex (v0.177.4)
+     ~\AppData\Local\Temp\ciel-codex-sl-e2e-f\ws
+
+
+› hello
+
+
+• stub reply
+
+  Worked for <1s • 2:10 AM
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+› Ask Codex to do anything
+
+  stub-model · ~\AppData\Local\Temp\ciel-codex-sl-e2e-f\ws · Context 0% used · ready · hello ·
+  ciel-runtime 0.2.51-theta.e2e.first
+  ← for agents · ? for shortcuts                                                               ⚠ 1 warning · f2 to view

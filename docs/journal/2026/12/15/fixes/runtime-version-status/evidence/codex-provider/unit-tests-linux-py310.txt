@@ -1,0 +1,24 @@
+test_cli_selection_is_not_overwritten (__main__.LaunchTests) ... ok
+test_existing_server_cli_registration_is_not_overwritten (__main__.LaunchTests) ... ok
+test_no_settings_on_unsupported_or_unknown_codex (__main__.LaunchTests) ... ok
+test_no_user_files_are_written (__main__.LaunchTests) ... ok
+test_only_tui_subcommands_and_remote_tui_are_supported (__main__.LaunchTests) ... ok
+test_selected_profile_and_system_selection_are_preserved (__main__.LaunchTests) ... ok
+test_supported_tui_gets_only_official_mcp_and_statusline_overrides (__main__.LaunchTests) ... ok
+test_unselected_profile_does_not_disable_provider (__main__.LaunchTests) ... ok
+test_user_selection_is_not_overwritten_and_default_is_not_a_custom_provider (__main__.LaunchTests) ... ok
+test_directory_home_abbreviation_does_not_abbreviate_an_unrelated_prefix (__main__.ProviderTests) ... ok
+test_full_installed_version_is_read_again_after_replacement (__main__.ProviderTests) ... ok
+test_initialize_negotiation_and_ping (__main__.ProviderTests) ... ok
+test_jsonrpc_errors_and_notifications (__main__.ProviderTests) ... ok
+test_labels_stay_below_official_leaf_and_tree_limits (__main__.ProviderTests) ... ok
+test_missing_optional_data_does_not_invent_values (__main__.ProviderTests) ... ok
+test_official_metadata_entrypoint_and_resource_envelope (__main__.ProviderTests) ... ok
+test_real_stdio_process_handles_multiple_messages_and_utf8 (__main__.ProviderTests) ... ok
+test_serve_flushes_one_line_per_request (__main__.ProviderTests) ... ok
+test_snapshot_changes_are_per_read_not_cached (__main__.ProviderTests) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 0.057s
+
+OK

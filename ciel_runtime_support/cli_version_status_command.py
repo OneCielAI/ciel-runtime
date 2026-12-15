@@ -1,4 +1,4 @@
-"""AGY statusLine command: print the CLI version AGY sends on stdin.
+"""AGY statusLine command: print the installed Ciel Runtime version.
 
 usage: python cli_version_status_command.py agy [--then <base64 user command>]
 
@@ -9,21 +9,24 @@ when there is one, runs first with the same stdin and its output is kept.
 from __future__ import annotations
 
 import base64
-import json
 import re
 import subprocess
 import sys
+from pathlib import Path
 
-_VERSION = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+_-]{0,39}")
 
-
-def version_line(label: str, payload: object) -> str:
-    version = str(payload.get("version") or "").strip() if isinstance(payload, dict) else ""
-    return f"{label} {version}" if _VERSION.fullmatch(version) else ""
+def version_line() -> str:
+    # The publisher stamps VERSION with the full channel version. Read from
+    # this command's package, never from the CLI's stdin or another install.
+    try:
+        text = Path(__file__).with_name("runtime_constants.py").read_text(encoding="utf-8")
+        match = re.search(r'^VERSION = "([0-9A-Za-z][0-9A-Za-z.+_-]{0,79})"$', text, re.M)
+    except OSError:
+        return ""
+    return f"ciel-runtime {match.group(1)}" if match else ""
 
 
 def main(argv: list[str]) -> int:
-    label = argv[1] if len(argv) > 1 and re.fullmatch(r"[a-z]{1,16}", argv[1]) else "cli"
     raw = sys.stdin.buffer.read()
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -38,11 +41,7 @@ def main(argv: list[str]) -> int:
                 print(own)
         except Exception:
             pass
-    try:
-        payload = json.loads(raw.decode("utf-8") or "{}")
-    except (UnicodeError, ValueError):
-        payload = {}
-    line = version_line(label, payload)
+    line = version_line()
     if line:
         print(line)
     return 0

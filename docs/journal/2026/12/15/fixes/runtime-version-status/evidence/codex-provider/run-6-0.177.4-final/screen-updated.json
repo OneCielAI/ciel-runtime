@@ -1,0 +1,10 @@
+{
+ "pid": 81864,
+ "pattern": "ciel\\-runtime\\ 0\\.2\\.51\\-theta\\.e2e\\.second",
+ "found": true,
+ "answered": [],
+ "screens": [],
+ "hwnd": 17441328,
+ "match": "ciel-runtime 0.2.51-theta.e2e.second",
+ "screen": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-f\\ws\n\n\n› hello\n\n\n• stub reply\n\n  Worked for <1s • 2:10 AM\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n› Ask Codex to do anything\n\n  stub-model · ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-f\\ws · Context 0% used · ready · hello ·\n  ciel-runtime 0.2.51-theta.e2e.second\n  ← for agents · ? for shortcuts                                                               ⚠ 1 warning · f2 to view"
+}

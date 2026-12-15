@@ -17,8 +17,6 @@ from ciel_runtime_support.protocols.openai_responses import (
     _CODEX_0150_APPLY_PATCH_LARK,
 )
 
-# A launch that opens the Codex TUI appends the built-in version item to Codex's defaults.
-CODEX_DEFAULT_STATUS_LINE = 'tui.status_line=["model-with-reasoning", "current-dir", "thread-name", "codex-version"]'
 
 
 class FakeSSEHandler:
@@ -795,7 +793,18 @@ class CodexRuntimeTests(unittest.TestCase):
 
         self.assertEqual(0, rc)
         prelaunch.assert_called_once_with(["resume"], skip_menu=True, force_menu=False)
-        self.assertEqual(["codex", "--yolo", "-c", CODEX_DEFAULT_STATUS_LINE, "-c", "mcp_servers.duckduckgo.enabled=false", "-c", "mcp_servers.web_fetch.enabled=false", "resume"], captured["cmd"])
+        # The version probe is real here; ignore only the provider's own session overrides.
+        cmd = captured["cmd"]
+        clean = []
+        i = 0
+        while i < len(cmd):
+            if cmd[i] == "-c" and i + 1 < len(cmd) and cmd[i + 1].startswith((
+                "features.tui_extensions_statusline=", "mcp_servers.ciel-runtime-statusline.", "tui.status_line_provider=")):
+                i += 2
+            else:
+                clean.append(cmd[i])
+                i += 1
+        self.assertEqual(["codex", "--yolo", "-c", "mcp_servers.duckduckgo.enabled=false", "-c", "mcp_servers.web_fetch.enabled=false", "resume"], clean)
         self.assertTrue(captured["wake_for_llm_delivery"])
 
     def test_launch_codex_builds_command_with_router_provider(self):

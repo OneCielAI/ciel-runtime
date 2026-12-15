@@ -1,0 +1,14 @@
+{
+ "codex_version": "0.158.0",
+ "args": [],
+ "results": {
+  "legacy": {
+   "found": true,
+   "match": "stub-model default \u00b7 ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-e\\ws",
+   "error": null,
+   "answered": []
+  }
+ },
+ "live_changed": [],
+ "stub_requests": []
+}

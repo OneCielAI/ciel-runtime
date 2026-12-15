@@ -1,0 +1,28 @@
+{
+ "results": [
+  {
+   "runtime": "codex",
+   "found": true,
+   "match": "ciel-runtime 0.2.51",
+   "error": null
+  },
+  {
+   "runtime": "codex-remote",
+   "found": true,
+   "match": "ciel-runtime 0.2.51",
+   "error": null
+  }
+ ],
+ "live_profile_changed": [],
+ "live_profile_changed_keys": {},
+ "stub_requests": [
+  "GET /v1/models",
+  "GET /v1/models",
+  "GET /v1/models",
+  "GET /v1/models",
+  "GET /v1/models",
+  "GET /v1/models",
+  "GET /v1/models",
+  "GET /v1/models"
+ ]
+}

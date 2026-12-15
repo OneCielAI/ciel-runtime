@@ -1,0 +1,10 @@
+{
+ "pid": 72776,
+ "pattern": "ciel-runtime 0\\.2\\.51",
+ "found": true,
+ "answered": [],
+ "screens": [],
+ "hwnd": 20455368,
+ "match": "ciel-runtime 0.2.51",
+ "screen": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\.claude\\jobs\\7e3fe3d7\\tmp\\runtime-version-e2e-codex\\codex-remote\\ws\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n› Ask Codex to do anything\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  stub-model (vLLM) medium · ~\\.claude\\jobs\\7e3fe3d7\\tmp\\runtime-version-e2e-codex\\codex-remote\\ws · ready ·\n  ciel-runtime 0.2.51\n  ← for agents · ? for shortcuts                                                               ⚠ 1 warning · f2 to view"
+}

@@ -1,0 +1,21 @@
+{
+ "pid": 87936,
+ "pattern": "ciel-runtime \\d+\\.\\d+\\.\\d+\\S*",
+ "found": true,
+ "answered": [],
+ "screens": [],
+ "hwnd": 532422,
+ "match": "ciel-runtime 0.2.51",
+ "screen": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-d\\ws\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n› Ask Codex to do anything\n\n  stub-model · ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-d\\ws · Context 0% used · ready · ciel-runtime 0.2.51\n  ← for agents · ? for shortcuts                                                               ⚠ 1 warning · f2 to view",
+ "screens_after": [
+  {
+   "key": "f2",
+   "screen": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-d\\ws\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  Warnings · 1 of 1 · Startup\n\n  Project-local config, hooks, and exec policies are disabled in the following folders until the project is trusted,\n  but skills still load.\n      1. C:\\Users\\djlov\\.codex\n         To load project-local config, hooks, and exec policies, add c:\\ as a trusted project in C:\n  \\Users\\djlov\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-d\\codex-home\\config.toml.\n\n\n\n\n  k keep & next · esc dismiss & close · ctrl+o copy"
+  },
+  {
+   "key": "esc",
+   "screen": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-d\\ws\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n› Ask Codex to do anything\n\n  stub-model · ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-d\\ws · Context 0% used · ready · ciel-runtime 0.2.51\n  ← for agents · ? for shortcuts"
+  }
+ ],
+ "screen_after": "\n  >_ OpenAI Codex (v0.177.4)\n     ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-d\\ws\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n› Ask Codex to do anything\n\n  stub-model · ~\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-d\\ws · Context 0% used · ready · ciel-runtime 0.2.51\n  ← for agents · ? for shortcuts"
+}

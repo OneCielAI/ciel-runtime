@@ -1,0 +1,30 @@
+
+  >_ OpenAI Codex (v0.177.4)
+     ~\AppData\Local\Temp\ciel-codex-sl-e2e-b\ws
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  Warnings · 1 of 2 · Startup
+
+  Project-local config, hooks, and exec policies are disabled in the following folders until the project is trusted,
+  but skills still load.
+      1. C:\Users\djlov\.codex
+         To load project-local config, hooks, and exec policies, add c:\ as a trusted project in C:
+  \Users\djlov\AppData\Local\Temp\ciel-codex-sl-e2e-b\codex-home\config.toml.
+
+
+
+
+  k keep & next · esc dismiss & close · ctrl+o copy · ←/→ warning

@@ -1,0 +1,10 @@
+WARNING: proceeding, even though we could not create PATH aliases: Cannot create Codex helper binaries because CODEX_HOME resolves to "C:\\Users\\djlov\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-d\\codex-home" under the system temporary directory "C:\\Users\\djlov\\AppData\\Local\\Temp\\ciel-codex-sl-e2e-d\\". Set CODEX_HOME to an existing writable directory outside the system temporary directory.
+2026-12-15T08:05:00.497172Z ERROR codex_app_server: Project-local config, hooks, and exec policies are disabled in the following folders until the project is trusted, but skills still load.
+    1. C:\Users\djlov\.codex
+       To load project-local config, hooks, and exec policies, add c:\ as a trusted project in C:\Users\djlov\AppData\Local\Temp\ciel-codex-sl-e2e-d\codex-home\config.toml.
+
+codex app-server (WebSockets)
+  listening on: ws://127.0.0.1:64339
+  readyz: http://127.0.0.1:64339/readyz
+  healthz: http://127.0.0.1:64339/healthz
+  note: binds localhost only (use SSH port-forwarding for remote access)

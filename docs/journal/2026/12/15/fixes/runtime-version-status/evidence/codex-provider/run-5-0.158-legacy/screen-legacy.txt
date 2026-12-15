@@ -1,0 +1,30 @@
+
+  >_ OpenAI Codex (v0.158.0)
+     ~\AppData\Local\Temp\ciel-codex-sl-e2e-e\ws
+
+  Welcome back. Familiar territory or a fresh adventure?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+› Ask Codex to do anything
+
+  stub-model default · ~\AppData\Local\Temp\ciel-codex-sl-e2e-e\ws
+  ← for agents · ? for shortcuts                                                               ⚠ 1 warning · f2 to view

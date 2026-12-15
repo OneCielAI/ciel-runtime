@@ -1,17 +1,6 @@
-"""Show the running CLI's own version in its bottom status bar.
-
-Each CLI is configured through its documented interface only:
-
-- Codex: the built-in ``codex-version`` status-line item (``tui.status_line``),
-  appended to the items the user already shows (or to Codex's defaults).
-- AGY: a session-only ``--settings`` ``statusLine`` command that prints the
-  ``version`` field AGY sends on stdin, stacked under AGY's built-in line.
-
-Claude Code's line is the Ciel statusline script (``statusline_script.py``).
-"""
+"""Session-only AGY status line displaying the installed Ciel Runtime version."""
 from __future__ import annotations
 
-import ast
 import base64
 import json
 import os
@@ -20,98 +9,10 @@ import re
 import shlex
 import subprocess
 import sys
-from typing import Callable, Mapping
 
 from .agy_cli import AGY_SUBCOMMAND_NAMES, agy_passthrough_first_non_option_arg
-from .codex_cli import codex_passthrough_first_non_option_arg
-from .codex_config import codex_config_override_keys
 
-CODEX_STATUS_LINE_KEY = "tui.status_line"
-# `codex --help` 0.177.4: no subcommand, resume and fork open the interactive TUI.
-CODEX_TUI_COMMANDS = ("", "resume", "fork")
-CODEX_VERSION_ITEM = "codex-version"
-# DEFAULT_STATUS_LINE_ITEMS in codex-rs/tui (rust-v0.158.0 and rust-v0.177.4).
-CODEX_DEFAULT_STATUS_LINE_ITEMS = ("model-with-reasoning", "current-dir", "thread-name")
 AGY_STATUS_COMMAND = Path(__file__).with_name("cli_version_status_command.py")
-
-
-def _status_line_items(text: str) -> list[str] | None:
-    """``tui.status_line`` from one config.toml; string arrays only, Python 3.10 safe."""
-    table = ""
-    found: list[str] | None = None
-    lines = iter(text.splitlines())
-    for line in lines:
-        header = re.fullmatch(r"\s*\[\s*([^\[\]]+?)\s*\]\s*(?:#.*)?", line)
-        if header:
-            table = header[1].replace('"', "").replace("'", "").replace(" ", "")
-            continue
-        match = re.match(r"\s*(tui\.status_line|status_line)\s*=\s*(.*)$", line)
-        if not match or (match[1] == "status_line") != (table == "tui") or (table not in ("", "tui")):
-            continue
-        raw = match[2]
-        while raw.count("[") > raw.count("]"):
-            extra = next(lines, None)
-            if extra is None:
-                break
-            raw += "\n" + extra
-        raw = re.sub(r"#[^\n\"']*", "", raw)
-        try:
-            value = ast.literal_eval(raw.strip())
-        except (ValueError, SyntaxError):
-            continue
-        if isinstance(value, list) and all(isinstance(item, str) for item in value):
-            found = list(value)
-    return found
-
-
-def _codex_config_candidates(env: Mapping[str, str], cwd: Path) -> list[Path]:
-    """Highest precedence first: project ``.codex`` nearest cwd, then CODEX_HOME."""
-    configured_home = str(env.get("CODEX_HOME") or "").strip()
-    default_home = Path.home() / ".codex"
-    home_config = Path(configured_home or default_home).expanduser() / "config.toml"
-    candidates: list[Path] = []
-    for parent in (cwd, *cwd.parents):
-        path = parent / ".codex" / "config.toml"
-        try:
-            same_as_home = path.resolve() == home_config.resolve()
-            # CODEX_HOME isolates; never pull the default ~/.codex back in.
-            same_as_default = bool(configured_home) and path.resolve() == (default_home / "config.toml").resolve()
-        except OSError:
-            continue
-        if not same_as_home and not same_as_default:
-            candidates.append(path)
-    candidates.append(home_config)
-    return candidates
-
-
-def codex_version_status_args(
-    passthrough: list[str], env: Mapping[str, str] | None = None, cwd: Path | None = None,
-    read_text: Callable[[Path], str] = lambda path: path.read_text(encoding="utf-8"),
-    *, tui_command: str | None = None,
-) -> list[str]:
-    """``-c tui.status_line=[..., "codex-version"]`` for a launch that opens the Codex TUI.
-
-    ``tui_command`` is the subcommand of a launch whose TUI is opened elsewhere
-    (the app-server feeds a ``--remote`` TUI); by default the passthrough's own
-    subcommand decides: none, ``resume`` and ``fork`` open the TUI.
-    """
-    args = [str(arg) for arg in passthrough]
-    command = tui_command if tui_command is not None else codex_passthrough_first_non_option_arg(args)
-    if command not in CODEX_TUI_COMMANDS or CODEX_STATUS_LINE_KEY in codex_config_override_keys(args):
-        return []
-    environment = os.environ if env is None else env
-    items: list[str] | None = None
-    for path in _codex_config_candidates(environment, (cwd or Path.cwd()).resolve()):
-        try:
-            items = _status_line_items(read_text(path))
-        except (OSError, UnicodeError):
-            continue
-        if items is not None:
-            break
-    items = list(CODEX_DEFAULT_STATUS_LINE_ITEMS) if items is None else items
-    if CODEX_VERSION_ITEM in items:
-        return []
-    return ["-c", f"{CODEX_STATUS_LINE_KEY}={json.dumps([*items, CODEX_VERSION_ITEM])}"]
 
 
 def _windows_short_path(path: str) -> str:
