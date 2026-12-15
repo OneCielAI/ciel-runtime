@@ -1,0 +1,66 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "CHANGELOG.md",
+      "ciel_runtime_support/cli_version_status.py",
+      "ciel_runtime_support/cli_version_status_command.py",
+      "ciel_runtime_support/codex_runtime_statusline.py",
+      "ciel_runtime_support/codex_runtime_statusline_launch.py",
+      "ciel_runtime_support/runtime_adapters.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/runtime_launch.py",
+      "ciel_runtime_support/statusline_script.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [],
+    "applied": true,
+    "restarted": false,
+    "backup": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\runtime-before-7623312-c0df27ae392d426db31f0e2b3cc639b5"
+  },
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "writes": [
+      "CHANGELOG.md",
+      "ciel_runtime_support/cli_version_status.py",
+      "ciel_runtime_support/cli_version_status_command.py",
+      "ciel_runtime_support/codex_runtime_statusline.py",
+      "ciel_runtime_support/codex_runtime_statusline_launch.py",
+      "ciel_runtime_support/runtime_adapters.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/runtime_launch.py",
+      "ciel_runtime_support/statusline_script.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [
+      "ciel_runtime_support/work_parallel.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_parallel_stranded.py"
+    ],
+    "applied": true,
+    "restarted": false,
+    "backup": "C:\\Users\\djlov\\.local\\share\\runtime-before-7623312-89fb0b76b4fa4e3f8ffc1cc7d49792c2"
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "CHANGELOG.md",
+      "ciel_runtime_support/cli_version_status.py",
+      "ciel_runtime_support/cli_version_status_command.py",
+      "ciel_runtime_support/codex_runtime_statusline.py",
+      "ciel_runtime_support/codex_runtime_statusline_launch.py",
+      "ciel_runtime_support/runtime_adapters.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/runtime_launch.py",
+      "ciel_runtime_support/statusline_script.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [],
+    "applied": true,
+    "restarted": false,
+    "backup": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-7623312-ffbf1543874a412a935d8637bb35bf1d"
+  }
+]
