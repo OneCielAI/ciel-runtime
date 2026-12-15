@@ -516,12 +516,13 @@ def main():
         session = {}
     if not is_ciel_runtime_session(session):
         # 비런타임 세션(일반 claude): 상태줄 전체는 생략하고 [work] 보드 세그먼트만 표시
+        # The [work] board keeps its rows; the version follows on its own line.
         work_only = (work_plan_status_text(session) or work_board_status_text(session))
         version_only = runtime_version_status_text()
-        if version_only:
-            print(color(version_only))
         if work_only:
             print(work_only)
+        if version_only:
+            print(color(version_only))
         return
     cfg = load_json(CONFIG_PATH, {})
     providers = cfg.get("providers") if isinstance(cfg.get("providers"), dict) else {}

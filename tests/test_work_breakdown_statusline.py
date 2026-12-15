@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 import os
 from pathlib import Path
 import subprocess
@@ -30,7 +31,31 @@ class BreakdownStatuslineTests(unittest.TestCase):
         result = subprocess.run([sys.executable, str(script)], input=json.dumps(payload), env=env,
             capture_output=True, text=True, encoding="utf-8", timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
-        return result.stdout
+        return self.without_version(result.stdout)
+
+    @staticmethod
+    def without_version(out):
+        """These tests check the [work] rows; the plain-session line ends with the runtime version."""
+        rows = out.splitlines()
+        if rows and re.sub(r"\x1b\[[0-9;]*m", "", rows[-1]).startswith("ciel-runtime "):
+            rows = rows[:-1]
+        return "".join(row + "\n" for row in rows)
+
+    def test_plain_session_ends_with_the_runtime_version_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            (directory / "config.json").write_text("{}", encoding="utf-8")
+            script = directory / "statusline.py"
+            script.write_text(STATUSLINE_SCRIPT, encoding="utf-8")
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("CIEL_RUNTIME_", "CIEL_CODE_", "CLAUDE", "ANTHROPIC", "CODEX", "OPENAI"))}
+            env.update(CIEL_RUNTIME_CONFIG_DIR=tmp, CIEL_RUNTIME_WORKSPACE_STATE_DIR=tmp, CIEL_RUNTIME_STATUSLINE_ANSI="0",
+                       CIEL_CODE_CONFIG_DIR=str(directory / "ciel-code"))
+            self.write_board(tmp, {"items": [{"id": "n1", "title": "Run smoke", "status": "running"}], "activeItem": "n1"})
+            out = subprocess.run([sys.executable, str(script)], input=json.dumps({"session_id": "s1"}), env=env,
+                                 capture_output=True, text=True, encoding="utf-8", timeout=10).stdout.splitlines()
+            from ciel_runtime_support.runtime_constants import VERSION
+            self.assertEqual(out[-1], "ciel-runtime " + VERSION)
+            self.assertTrue(out[0].startswith("[work]"), out)
 
     def test_resumed_session_uses_durable_canonical_board(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -299,8 +324,8 @@ class BreakdownStatuslineTests(unittest.TestCase):
             env = {k: v for k, v in os.environ.items() if not k.startswith(("CIEL_RUNTIME_", "CIEL_CODE_", "CLAUDE", "ANTHROPIC", "CODEX", "OPENAI"))}
             env.update(CIEL_RUNTIME_WORK_VIEW="expanded", CIEL_RUNTIME_CONFIG_DIR=tmp, CIEL_RUNTIME_WORKSPACE_STATE_DIR=tmp, CIEL_CODE_CONFIG_DIR=str(directory / "ciel-code"))
             (directory / "config.json").write_text("{}", encoding="utf-8")
-            out = subprocess.run([sys.executable, str(script)], input=json.dumps({"session_id": "s1"}), env=env,
-                                 capture_output=True, text=True, encoding="utf-8", timeout=10).stdout
+            out = self.without_version(subprocess.run([sys.executable, str(script)], input=json.dumps({"session_id": "s1"}), env=env,
+                                 capture_output=True, text=True, encoding="utf-8", timeout=10).stdout)
             self.assertIn(ESC + "[1;97;41m[!] BLOCKED" + ESC + "[0m Admission check · " + ESC + "[1;31mdeploy approval" + ESC + "[0m", out)
             self.assertIn(ESC + "[1;38;5;220m◷" + ESC + "[0m Reserve UI save · " + ESC + "[1;38;5;220mwaiting: n201", out)
             self.assertIn(ESC + "[1;97;41m[!] 2 BLOCKED" + ESC + "[0m", out.splitlines()[0])
