@@ -1,0 +1,54 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "ciel_runtime.py",
+      "ciel_runtime_support/architecture.py",
+      "ciel_runtime_support/compatibility_probe.py",
+      "ciel_runtime_support/providers/opencode.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [],
+    "applied": true,
+    "restarted": false,
+    "backup": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\runtime-before-992ee7b-b4aa15d97cff4f72a71fab730a706b26"
+  },
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "writes": [
+      "ciel_runtime.py",
+      "ciel_runtime_support/architecture.py",
+      "ciel_runtime_support/compatibility_probe.py",
+      "ciel_runtime_support/providers/opencode.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [
+      "ciel_runtime_support/work_parallel.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_parallel_stranded.py"
+    ],
+    "applied": true,
+    "restarted": false,
+    "backup": "C:\\Users\\djlov\\.local\\share\\runtime-before-992ee7b-ea6a5eb8d3d24ecabd41ef338d43bde1"
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "ciel_runtime.py",
+      "ciel_runtime_support/architecture.py",
+      "ciel_runtime_support/compatibility_probe.py",
+      "ciel_runtime_support/providers/opencode.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [],
+    "applied": true,
+    "restarted": false,
+    "backup": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-992ee7b-3115f95184564715a71ab55ea4a24e59"
+  }
+]

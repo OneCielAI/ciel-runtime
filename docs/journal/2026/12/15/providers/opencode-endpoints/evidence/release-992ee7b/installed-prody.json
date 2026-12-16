@@ -1,0 +1,20 @@
+[
+  {
+    "target": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "992ee7b4025401f6ad489f96ecc1715864c5c681",
+    "version": "0.2.51-theta.20261216-031826.992ee7b",
+    "integrity_verified": true,
+    "backup": "C:\\ProgramData\\aap-win\\sandboxes\\u41\\home\\prody-ai\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-992ee7b-dfcb33182a27411188eb52b8bed20375",
+    "checked": 677,
+    "changed": 6,
+    "changed_files": [
+      "ciel_runtime.py",
+      "ciel_runtime_support/architecture.py",
+      "ciel_runtime_support/compatibility_probe.py",
+      "ciel_runtime_support/providers/opencode.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]

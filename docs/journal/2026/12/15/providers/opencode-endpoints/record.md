@@ -32,6 +32,11 @@ Official https://opencode.ai/docs/console/models/ and https://opencode.ai/docs/c
 - Linux Python 3.11 Publish matrix on the final design: router 1779, runtime 483, channel 649, unit 1801/1927/2189, real-backend 121 — all exit 0 ([summary](evidence/linux-parity-py311.txt)). The rejected first design's run is kept ([failed run](evidence/linux-parity-py311-first-design-failed.txt)).
 - The endpoint-probe label still prints the standard suffix, e.g. `Anthropic Messages (/v1/messages)`, followed by the actual family URL; the URL is the one probed.
 
-# Status
+# Release and installed verification
 
-Publication and install pending. No live session restart.
+- Source/published gitHead `992ee7b4025401f6ad489f96ecc1715864c5c681` pushed to theta.
+- [Publish 49706305309](https://github.com/OneCielAI/ciel-runtime/actions/runs/49706305309): all ten jobs succeeded, including Python-minimum, all test groups, quality and publish.
+- Published version `0.2.51-theta.20261216-031826.992ee7b`; registry gitHead checked against the exact commit before install.
+- Installed to eight paths: local runtime HOME, local npm global, Celly, Grant, Prody, Betty, Poseidon workspace and Poseidon global. Each changed six package files. Existing local-only overlays retained by three-way merge on the five overlay-bearing targets; three remaining targets used the verified installer.
+- All eight installed smoke runs passed 67/67, including the exact family URLs for all three protocols in both plans and native/probe family bases. [Summary](evidence/release-992ee7b/summary.json), [CI](evidence/release-992ee7b/publish-ci.json), [package](evidence/release-992ee7b/published-theta.json).
+- Implementation, isolated actual-app QA, publication and installed-code verification complete. No live session/process restart; already-running processes are not claimed to have reloaded new routing code.

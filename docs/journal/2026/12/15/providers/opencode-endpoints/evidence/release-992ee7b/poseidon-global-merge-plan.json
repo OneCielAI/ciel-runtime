@@ -1,0 +1,17 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "ciel_runtime.py",
+      "ciel_runtime_support/architecture.py",
+      "ciel_runtime_support/compatibility_probe.py",
+      "ciel_runtime_support/providers/opencode.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [],
+    "applied": false,
+    "restarted": false
+  }
+]
