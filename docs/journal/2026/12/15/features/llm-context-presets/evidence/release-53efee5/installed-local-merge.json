@@ -1,0 +1,57 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "ciel_runtime_support/channel_mcp_tools.py",
+      "ciel_runtime_support/llm_presentation_data.py",
+      "ciel_runtime_support/llm_presets.py",
+      "ciel_runtime_support/provider_context.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/slash_command_assets.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [],
+    "applied": true,
+    "restarted": false,
+    "backup": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\runtime-before-53efee5-f02e8f3ea09a4f9982e91f64eff6dd67"
+  },
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "writes": [
+      "ciel_runtime_support/channel_mcp_tools.py",
+      "ciel_runtime_support/llm_presentation_data.py",
+      "ciel_runtime_support/llm_presets.py",
+      "ciel_runtime_support/provider_context.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/slash_command_assets.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [
+      "ciel_runtime_support/work_parallel.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_parallel_stranded.py"
+    ],
+    "applied": true,
+    "restarted": false,
+    "backup": "C:\\Users\\djlov\\.local\\share\\runtime-before-53efee5-e989d27080d846aaaab670ad99c07661"
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "ciel_runtime_support/channel_mcp_tools.py",
+      "ciel_runtime_support/llm_presentation_data.py",
+      "ciel_runtime_support/llm_presets.py",
+      "ciel_runtime_support/provider_context.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/slash_command_assets.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [],
+    "applied": true,
+    "restarted": false,
+    "backup": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-53efee5-2f759f0775f3472c8f09a9afe1f48bd6"
+  }
+]

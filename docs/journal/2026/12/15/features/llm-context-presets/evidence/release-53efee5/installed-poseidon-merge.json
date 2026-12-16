@@ -1,0 +1,21 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\craftanything\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "ciel_runtime_support/channel_mcp_tools.py",
+      "ciel_runtime_support/llm_presentation_data.py",
+      "ciel_runtime_support/llm_presets.py",
+      "ciel_runtime_support/provider_context.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/slash_command_assets.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [
+      "ciel_runtime_support/work_parallel_workspace.py"
+    ],
+    "applied": true,
+    "restarted": false,
+    "backup": "C:\\Users\\djlov\\craftanything\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-53efee5-03eee4bcbe324149b13050cc5c454af8"
+  }
+]

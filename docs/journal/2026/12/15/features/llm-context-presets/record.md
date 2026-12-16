@@ -25,6 +25,13 @@ User requested context choices near 600K and 800K aligned to multiples of eight.
 - Real router in isolation (TEMP config, placeholder key, refused loopback upstream, inherited env removed): REST `/ca/config/llm` listed 512K → 640K → 768K → 1M. In the web dashboard (Playwright), selecting and applying 640K saved `context_window` 655,360 and reserve 16,384; applying 768K saved 786,432 and reserve 16,384 for a 1,050,000-token model. The router answered `window 768K; reserve 16K`. The test router was stopped after its command line was confirmed. [640K screenshot](evidence/web-preset-640k-applied.png), [768K screenshot with list](evidence/web-preset-768k-applied.png), [REST before](evidence/config-llm-before.json), [REST after](evidence/config-llm-after-768k.json), [driver](evidence/llm-presets-router.py).
 - Max output stays 8,192 after either preset, the same as the existing 512K/1M presets do on this provider.
 
-# Status
+- Linux Python 3.11 Publish matrix on the 640K/768K code: router 1779, runtime 483, channel 649, unit 2014/1733/2177, real-backend 121 — all exit 0. An earlier run of the unpublished 600K/800K draft was stopped and discarded.
 
-Linux Publish matrix, publication and installed verification pending.
+# Release and installed verification
+
+- Commit and published gitHead `53efee5c300c4836c30595ea5daacf4a9466451c`, pushed to theta.
+- [Publish 49727438890](https://github.com/OneCielAI/ciel-runtime/actions/runs/49727438890): all ten jobs succeeded, including Python-minimum, every test group, quality and publish.
+- Published version `0.2.51-theta.20261216-055126.53efee5`; registry gitHead checked against the exact commit before install.
+- Installed to eight paths: local runtime HOME, local npm global, Celly, Grant, Prody, Betty, Poseidon workspace and Poseidon global. Each changed seven package files; local-only overlays retained by three-way merge on the five overlay-bearing targets.
+- All eight installed smoke runs passed 69/69, including preset order 512K → 640K → 768K → 1M, the 640k/768k aliases, inference, required context and an applied 768K preset writing 786,432 with a 16,384 reserve. [Summary](evidence/release-53efee5/summary.json), [CI](evidence/release-53efee5/publish-ci.json), [package](evidence/release-53efee5/published-theta.json).
+- No running session or router was restarted; already-running processes show the new choices after they reload.

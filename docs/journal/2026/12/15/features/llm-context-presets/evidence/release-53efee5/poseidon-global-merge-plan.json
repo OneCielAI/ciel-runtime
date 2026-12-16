@@ -1,0 +1,18 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "ciel_runtime_support/channel_mcp_tools.py",
+      "ciel_runtime_support/llm_presentation_data.py",
+      "ciel_runtime_support/llm_presets.py",
+      "ciel_runtime_support/provider_context.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/slash_command_assets.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [],
+    "applied": false,
+    "restarted": false
+  }
+]

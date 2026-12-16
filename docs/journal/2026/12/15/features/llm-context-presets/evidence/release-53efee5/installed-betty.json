@@ -1,0 +1,21 @@
+[
+  {
+    "target": "C:\\ProgramData\\aap-win\\sandboxes\\u42\\home\\betty-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "commit": "53efee5c300c4836c30595ea5daacf4a9466451c",
+    "version": "0.2.51-theta.20261216-055126.53efee5",
+    "integrity_verified": true,
+    "backup": "C:\\ProgramData\\aap-win\\sandboxes\\u42\\home\\betty-ai\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-53efee5-9ff90eaee0454b88b18a3183996fcd43",
+    "checked": 677,
+    "changed": 7,
+    "changed_files": [
+      "ciel_runtime_support/channel_mcp_tools.py",
+      "ciel_runtime_support/llm_presentation_data.py",
+      "ciel_runtime_support/llm_presets.py",
+      "ciel_runtime_support/provider_context.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "ciel_runtime_support/slash_command_assets.py",
+      "package.json"
+    ],
+    "restarted": false
+  }
+]
