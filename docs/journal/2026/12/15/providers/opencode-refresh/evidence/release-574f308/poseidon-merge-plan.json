@@ -1,0 +1,19 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\craftanything\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "ciel_runtime_support/config_migrations.py",
+      "ciel_runtime_support/providers/opencode.py",
+      "ciel_runtime_support/providers/opencode_catalog.py",
+      "ciel_runtime_support/providers/opencode_go.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [
+      "ciel_runtime_support/work_parallel_workspace.py"
+    ],
+    "applied": false,
+    "restarted": false
+  }
+]

@@ -41,6 +41,15 @@ Update both OpenCode provider catalogs and model capabilities/limits from curren
 - Ruff and `git diff --check` clean.
 - Real application E2E (Linux container, isolated HOME/config, fake key, outbound HTTPS mapped to a loopback stub serving the new fixture, all non-loopback sockets blocked; [driver](evidence/opencode-1215-e2e.py)): `ciel_runtime.py cli models`, `cli model`, then `serve` with Anthropic Messages client requests for 7 models (5 new + Step-5 + Gemini translated route). All 16 routes returned STUB_OK (stream and non-stream, Gemini tool_use→tool_result two-turn). Saved `max_model_len` equals the official context for each (1,050,000 / 1,000,000 / 262,144 / 1,000,000 / 1,048,576 / 1,000,000 / 1,048,576); input limit saved for GPT-6.3 Astra (922,000) and Step-5; explicit output 32000 kept; wire output never exceeds the card ceiling; Step-5 sends the configured `medium` effort; HOME unchanged. [CLI screens](evidence/linux-cli/cli-screens.txt), [full capture](evidence/linux-cli/model-card-e2e.json), [transport map](evidence/linux-cli/transport-map.log).
 
+# Release and installed QA
+
+- Source commit `6c13c62`; evidence follow-up / published gitHead `574f3084b3442f347b544268a3a8ed50bc4c23ed` pushed to theta.
+- [Publish run 49689530605](https://github.com/OneCielAI/ciel-runtime/actions/runs/49689530605): all 10 jobs successful, including Python-minimum, router, runtime, channel, three unit shards, real-backend, quality and publish.
+- Published version: `0.2.51-theta.20261216-012321.574f308`. Registry gitHead checked against the exact commit before installation.
+- Installed to eight paths: local runtime HOME, local npm global, Celly, Grant, Prody, Betty, Poseidon workspace and Poseidon global. Existing local-only changes retained by three-way merge on the five overlay-bearing paths; the remaining three used the verified installer. Each install changed six package files. No session/process restart.
+- All eight installed-code smoke runs passed 65/65 checks, including the new catalog counts, exact limits, retired-model routing and additive migration presence. [Deployment summary](evidence/release-574f308/summary.json), [CI](evidence/release-574f308/publish-ci.json), [published package](evidence/release-574f308/published-theta.json).
+- Source/isolated-app QA and installed-code QA complete. Already-running processes were not restarted, so this does not claim that they reloaded the new catalog in memory.
+
 # Boundaries
 
 Catalog availability does not prove account or region access. No real key, paid generation, account setting change or running-session restart.

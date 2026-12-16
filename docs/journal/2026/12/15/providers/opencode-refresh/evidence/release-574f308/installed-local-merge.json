@@ -1,0 +1,54 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "ciel_runtime_support/config_migrations.py",
+      "ciel_runtime_support/providers/opencode.py",
+      "ciel_runtime_support/providers/opencode_catalog.py",
+      "ciel_runtime_support/providers/opencode_go.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [],
+    "applied": true,
+    "restarted": false,
+    "backup": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\runtime-before-574f308-b115fc9d2cba4b3092224650149ff731"
+  },
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "writes": [
+      "ciel_runtime_support/config_migrations.py",
+      "ciel_runtime_support/providers/opencode.py",
+      "ciel_runtime_support/providers/opencode_catalog.py",
+      "ciel_runtime_support/providers/opencode_go.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [
+      "ciel_runtime_support/work_parallel.py",
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_parallel_stranded.py"
+    ],
+    "applied": true,
+    "restarted": false,
+    "backup": "C:\\Users\\djlov\\.local\\share\\runtime-before-574f308-700130b75d934ff386284a7fbda86624"
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "writes": [
+      "ciel_runtime_support/config_migrations.py",
+      "ciel_runtime_support/providers/opencode.py",
+      "ciel_runtime_support/providers/opencode_catalog.py",
+      "ciel_runtime_support/providers/opencode_go.py",
+      "ciel_runtime_support/runtime_constants.py",
+      "package.json"
+    ],
+    "conflicts": [],
+    "kept_local_only": [],
+    "applied": true,
+    "restarted": false,
+    "backup": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\runtime-before-574f308-13db04ab33b948beab6d1e30c2648793"
+  }
+]
