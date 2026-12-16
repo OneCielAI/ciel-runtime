@@ -1,0 +1,18 @@
+Unauthenticated POST {} with User-Agent catalog-check, 2026-12-16 UTC, no key, no model.
+400 = route exists and validated the body; 404 would mean missing route.
+
+400 https://opencode.ai/inference/anthropic/v1/messages        invalid_request_error: `model` must be a non-empty string
+400 https://opencode.ai/inference/openai/v1/chat/completions   invalid_request_error: `model` must be a non-empty string
+400 https://opencode.ai/inference/openai/v1/responses          invalid_request_error: `model` must be a non-empty string
+400 https://opencode.ai/inference/v1/messages                  invalid_request_error: `model` must be a non-empty string
+400 https://opencode.ai/inference/v1/chat/completions          invalid_request_error: `model` must be a non-empty string
+400 https://opencode.ai/inference/v1/responses                 invalid_request_error: `model` must be a non-empty string
+400 https://opencode.ai/inference/go/anthropic/v1/messages     MissingSessionID
+400 https://opencode.ai/inference/go/openai/v1/chat/completions MissingSessionID
+400 https://opencode.ai/inference/go/openai/v1/responses       MissingSessionID
+400 https://opencode.ai/inference/go/v1/messages               MissingSessionID
+400 https://opencode.ai/inference/go/v1/chat/completions       MissingSessionID
+400 https://opencode.ai/inference/go/v1/responses              MissingSessionID
+
+Both documented API-family paths and the earlier short paths are live routes on both plans today.
+This does not prove authenticated generation; no real key or paid request was used.

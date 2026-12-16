@@ -1,0 +1,99 @@
+{
+  "success": true,
+  "scratch": "/tmp/opencode-1215-e2e-i2qq0mr7",
+  "fixture_sha256": "f1ba8931a6851762692fbe38a15bdcc3b8f07bc40b069f6f3fafa6c0c3ae1c0a",
+  "commands": [
+    {
+      "args": [
+        "test",
+        "30",
+        "quick"
+      ],
+      "provider": "opencode",
+      "model": "claude-haiku-5-5",
+      "exit": 0,
+      "stdout": "Testing provider: opencode\nTest mode: quick\nMode: opencode-native\nClaude API URL: https://opencode.ai/inference/anthropic/v1/messages\nIP family: ipv4\nIPv4 connectivity: FAIL (connect:RuntimeError)\nIPv6 connectivity: FAIL (connect:RuntimeError)\nModel: claude-haiku-5-5\nEndpoint probes:\n- Anthropic Messages (/v1/messages): available (https://opencode.ai/inference/anthropic/v1/messages)\n- OpenAI Chat (/v1/chat/completions): available (https://opencode.ai/inference/openai/v1/chat/completions)\nText response: running\nText response: OK\nStop reason: end_turn\nContent blocks: text\nTokens: in=4, out=2\nCompatibility: OK\nNote: quick mode checked text only; run `ciel-runtime test 120 smoke` for tool_use or `ciel-runtime test 180 full` for tool_result.\n",
+      "stderr": "",
+      "upstream_posts": [
+        "/inference/anthropic/v1/messages",
+        "/inference/openai/v1/chat/completions",
+        "/inference/anthropic/v1/messages"
+      ]
+    },
+    {
+      "args": [
+        "test",
+        "30",
+        "quick"
+      ],
+      "provider": "opencode",
+      "model": "kimi-k3",
+      "exit": 0,
+      "stdout": "Testing provider: opencode\nTest mode: quick\nMode: ciel-runtime-router\nClaude API URL: http://127.0.0.1:35181/v1/messages\nUpstream base URL: https://opencode.ai/inference\nIP family: ipv4\nIPv4 connectivity: FAIL (connect:RuntimeError)\nIPv6 connectivity: FAIL (connect:RuntimeError)\nModel: ciel-runtime-opencode-kimi-k3\nEndpoint probes:\n- Anthropic Messages (/v1/messages): available (https://opencode.ai/inference/anthropic/v1/messages)\n- OpenAI Chat (/v1/chat/completions): available (https://opencode.ai/inference/openai/v1/chat/completions)\nText response: running\nText response: OK\nStop reason: end_turn\nContent blocks: text\nTokens: in=4, out=2\nCompatibility: OK\nNote: quick mode checked text only; run `ciel-runtime test 120 smoke` for tool_use or `ciel-runtime test 180 full` for tool_result.\n",
+      "stderr": "",
+      "upstream_posts": [
+        "/inference/anthropic/v1/messages",
+        "/inference/openai/v1/chat/completions",
+        "/inference/openai/v1/chat/completions"
+      ]
+    },
+    {
+      "args": [
+        "test",
+        "30",
+        "quick"
+      ],
+      "provider": "opencode-go",
+      "model": "kimi-k3",
+      "exit": 0,
+      "stdout": "Testing provider: opencode-go\nTest mode: quick\nMode: ciel-runtime-router\nClaude API URL: http://127.0.0.1:52793/v1/messages\nUpstream base URL: https://opencode.ai/inference/go\nIP family: ipv4\nIPv4 connectivity: FAIL (connect:RuntimeError)\nIPv6 connectivity: FAIL (connect:RuntimeError)\nModel: ciel-runtime-opencode-go-kimi-k3\nEndpoint probes:\n- Anthropic Messages (/v1/messages): available (https://opencode.ai/inference/go/anthropic/v1/messages)\n- OpenAI Chat (/v1/chat/completions): available (https://opencode.ai/inference/go/openai/v1/chat/completions)\nText response: running\nText response: OK\nStop reason: end_turn\nContent blocks: text\nTokens: in=4, out=2\nCompatibility: OK\nNote: quick mode checked text only; run `ciel-runtime test 120 smoke` for tool_use or `ciel-runtime test 180 full` for tool_result.\n",
+      "stderr": "",
+      "upstream_posts": [
+        "/inference/go/anthropic/v1/messages",
+        "/inference/go/openai/v1/chat/completions",
+        "/inference/go/openai/v1/chat/completions"
+      ]
+    }
+  ],
+  "routes": [],
+  "cards": [],
+  "home_unchanged": true,
+  "stub_requests": [
+    {
+      "method": "POST",
+      "path": "/inference/anthropic/v1/messages"
+    },
+    {
+      "method": "POST",
+      "path": "/inference/openai/v1/chat/completions"
+    },
+    {
+      "method": "POST",
+      "path": "/inference/anthropic/v1/messages"
+    },
+    {
+      "method": "POST",
+      "path": "/inference/anthropic/v1/messages"
+    },
+    {
+      "method": "POST",
+      "path": "/inference/openai/v1/chat/completions"
+    },
+    {
+      "method": "POST",
+      "path": "/inference/openai/v1/chat/completions"
+    },
+    {
+      "method": "POST",
+      "path": "/inference/go/anthropic/v1/messages"
+    },
+    {
+      "method": "POST",
+      "path": "/inference/go/openai/v1/chat/completions"
+    },
+    {
+      "method": "POST",
+      "path": "/inference/go/openai/v1/chat/completions"
+    }
+  ]
+}

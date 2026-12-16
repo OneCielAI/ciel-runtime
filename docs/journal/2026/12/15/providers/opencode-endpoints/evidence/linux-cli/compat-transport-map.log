@@ -1,0 +1,9 @@
+https://opencode.ai/inference/anthropic/v1/messages -> http://127.0.0.1:46557/inference/anthropic/v1/messages
+https://opencode.ai/inference/openai/v1/chat/completions -> http://127.0.0.1:46557/inference/openai/v1/chat/completions
+https://opencode.ai/inference/anthropic/v1/messages -> http://127.0.0.1:46557/inference/anthropic/v1/messages
+https://opencode.ai/inference/anthropic/v1/messages -> http://127.0.0.1:46557/inference/anthropic/v1/messages
+https://opencode.ai/inference/openai/v1/chat/completions -> http://127.0.0.1:46557/inference/openai/v1/chat/completions
+https://opencode.ai/inference/openai/v1/chat/completions -> http://127.0.0.1:46557/inference/openai/v1/chat/completions
+https://opencode.ai/inference/go/anthropic/v1/messages -> http://127.0.0.1:46557/inference/go/anthropic/v1/messages
+https://opencode.ai/inference/go/openai/v1/chat/completions -> http://127.0.0.1:46557/inference/go/openai/v1/chat/completions
+https://opencode.ai/inference/go/openai/v1/chat/completions -> http://127.0.0.1:46557/inference/go/openai/v1/chat/completions

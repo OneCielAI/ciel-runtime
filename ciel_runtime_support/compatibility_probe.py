@@ -153,10 +153,7 @@ class CompatibilityApiKeyProbeBuilder:
                     config,
                     stream=False,
                 )
-                url = self.routing.join_url(
-                    self.routing.request_base(provider, config),
-                    "/v1/chat/completions",
-                )
+                url = self.routing.endpoint(provider, config, "openai_chat")
                 return url, probe_body, headers
             if endpoint_kind != "anthropic-messages":
                 raise CompatibilityApiKeyProbeError(

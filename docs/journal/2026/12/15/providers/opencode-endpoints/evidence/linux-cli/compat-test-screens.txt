@@ -1,0 +1,35 @@
+$ ciel_runtime.py test 30 quick   # provider=opencode model=claude-haiku-5-5 exit=0
+Mode: opencode-native
+Claude API URL: https://opencode.ai/inference/anthropic/v1/messages
+Model: claude-haiku-5-5
+Endpoint probes:
+- Anthropic Messages (/v1/messages): available (https://opencode.ai/inference/anthropic/v1/messages)
+- OpenAI Chat (/v1/chat/completions): available (https://opencode.ai/inference/openai/v1/chat/completions)
+Text response: running
+Text response: OK
+Compatibility: OK
+upstream POST paths: /inference/anthropic/v1/messages, /inference/openai/v1/chat/completions
+
+$ ciel_runtime.py test 30 quick   # provider=opencode model=kimi-k3 exit=0
+Mode: ciel-runtime-router
+Claude API URL: http://127.0.0.1:35181/v1/messages
+Model: ciel-runtime-opencode-kimi-k3
+Endpoint probes:
+- Anthropic Messages (/v1/messages): available (https://opencode.ai/inference/anthropic/v1/messages)
+- OpenAI Chat (/v1/chat/completions): available (https://opencode.ai/inference/openai/v1/chat/completions)
+Text response: running
+Text response: OK
+Compatibility: OK
+upstream POST paths: /inference/anthropic/v1/messages, /inference/openai/v1/chat/completions
+
+$ ciel_runtime.py test 30 quick   # provider=opencode-go model=kimi-k3 exit=0
+Mode: ciel-runtime-router
+Claude API URL: http://127.0.0.1:52793/v1/messages
+Model: ciel-runtime-opencode-go-kimi-k3
+Endpoint probes:
+- Anthropic Messages (/v1/messages): available (https://opencode.ai/inference/go/anthropic/v1/messages)
+- OpenAI Chat (/v1/chat/completions): available (https://opencode.ai/inference/go/openai/v1/chat/completions)
+Text response: running
+Text response: OK
+Compatibility: OK
+upstream POST paths: /inference/go/anthropic/v1/messages, /inference/go/openai/v1/chat/completions

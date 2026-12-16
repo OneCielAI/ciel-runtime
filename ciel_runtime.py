@@ -1647,7 +1647,7 @@ def endpoint_route_exists(url: str, headers: dict[str, str], timeout: float=1.5)
 def provider_endpoint_probe_policy() -> ProviderEndpointProbePolicy:
     return ProviderEndpointProbePolicy(
         projection=ProviderEndpointProbeProjection(
-            upstream_base=provider_upstream_request_base,
+            upstream_base=lambda p, c: configured_provider_adapter(p, c).probe_openai_base_url(provider_contract_config(p, c)).rstrip("/"),
             native_base=native_anthropic_base_url,
             join_url=join_url,
         ),

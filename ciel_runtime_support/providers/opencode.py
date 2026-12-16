@@ -161,6 +161,33 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
         )
     )
 
+    def anthropic_base_url(self, config: ProviderConfig) -> str:
+        return self.operation_base_url("anthropic_messages", config)
+
+    def probe_openai_base_url(self, config: ProviderConfig) -> str:
+        return self.operation_base_url("openai_chat", config)
+
+    def operation_base_url(self, operation: str, config: ProviderConfig) -> str:
+        if operation == "chat":
+            operation = self.select_protocol("anthropic_messages", config)
+        family = {"anthropic_messages": "anthropic", "openai_chat": "openai", "openai_responses": "openai"}.get(operation)
+        root = (config.base_url or self.default_base_url()).rstrip("/")
+        return root + "/" + family if family else root
+
+    def resolve_endpoint(self, operation: str, config: ProviderConfig) -> str:
+        """Own OpenCode's API-family endpoints for both Console and Go.
+
+        The family prefix (/anthropic or /openai) lives in operation_base_url
+        under the configured plan root (/inference or /inference/go), so
+        helpers that join the standard /v1/... suffix to the per-family base
+        reach the same documented URLs. Catalog-supplied URLs are never
+        executed; protocol selection stays model/card specific, including
+        explicit endpoint overrides and translated text.
+        """
+        if operation == "chat":
+            operation = self.select_protocol("anthropic_messages", config)
+        return super().resolve_endpoint(operation, config)
+
     def legacy_model_protocols(self) -> Mapping[str, MessageProtocol]:
         from .opencode_catalog import OPENCODE_ZEN_LEGACY_MODEL_PROTOCOLS
 

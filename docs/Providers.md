@@ -254,6 +254,13 @@ OpenCode의 유료 서비스는 두 가지이고, ciel-runtime은 각각을 별�
   동일 번역을 가정하지 않으며 명시 endpoint override를 우선한다. Google native wire
   자체의 구현을 뜻하지 않는다.
 - Anthropic Messages, OpenAI Chat, OpenAI Responses 엔드포인트를 지원.
+  OpenCode provider가 API 계열별 base(`operation_base_url`)를 직접 소유한다. 모델의 프로토콜
+  (카드 `recommended_api` → 명시 endpoint override 우선)에 따라 plan 루트
+  (`/inference` 또는 `/inference/go`, custom URL이면 그 URL) 뒤에 공식 문서 경로를 붙인다:
+  Messages `/anthropic/v1/messages`, Chat `/openai/v1/chat/completions`,
+  Responses `/openai/v1/responses`(compact는 `/compact` 추가). 모델 목록은 `/v1/models`.
+  생성 요청뿐 아니라 호환성 테스트의 native 요청·API 키 확인·endpoint probe도 같은
+  경로를 쓴다. 카탈로그가 주는 `base_url`은 실행 주소로 쓰지 않는다.
 - IPv6 preferred 기본값 (`default_provider_ip_family()` 반환 `"ipv6-preferred"`).
 - 엔드포인트 별칭:
   - `messages` / `anthropic` → `anthropic-messages`

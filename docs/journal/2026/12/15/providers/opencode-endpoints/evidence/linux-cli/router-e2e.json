@@ -1,0 +1,3002 @@
+{
+  "success": true,
+  "scratch": "/tmp/opencode-1215-e2e-957fb06h",
+  "fixture_sha256": "f1ba8931a6851762692fbe38a15bdcc3b8f07bc40b069f6f3fafa6c0c3ae1c0a",
+  "commands": [
+    {
+      "args": [
+        "models",
+        "opencode"
+      ],
+      "exit": 0,
+      "stdout": "opencode: 99 models\nciel-runtime-opencode-amazon-ergo-1.0\tamazon-ergo-1.0\nciel-runtime-opencode-beam-free\tbeam-free\nciel-runtime-opencode-big-pickle\tbig-pickle\nciel-runtime-opencode-claude-fable-5\tclaude-fable-5\nciel-runtime-opencode-claude-fable-5-1\tclaude-fable-5-1\nciel-runtime-opencode-claude-fable-5-2\tclaude-fable-5-2\nciel-runtime-opencode-claude-haiku-4-5\tclaude-haiku-4-5\nciel-runtime-opencode-claude-haiku-5-5\tclaude-haiku-5-5\nciel-runtime-opencode-claude-opus-4-5\tclaude-opus-4-5\nciel-runtime-opencode-claude-opus-4-6\tclaude-opus-4-6\nciel-runtime-opencode-claude-opus-4-7\tclaude-opus-4-7\nciel-runtime-opencode-claude-opus-4-8\tclaude-opus-4-8\nciel-runtime-opencode-claude-opus-5\tclaude-opus-5\nciel-runtime-opencode-claude-opus-5-5\tclaude-opus-5-5\nciel-runtime-opencode-claude-sonnet-4-5\tclaude-sonnet-4-5\nciel-runtime-opencode-claude-sonnet-4-6\tclaude-sonnet-4-6\nciel-runtime-opencode-claude-sonnet-5\tclaude-sonnet-5\nciel-runtime-opencode-claude-sonnet-5-5\tclaude-sonnet-5-5\nciel-runtime-opencode-deepseek-v4-pro\tdeepseek-v4-pro\nciel-runtime-opencode-deepseek-v4.1-flash\tdeepseek-v4.1-flash\nciel-runtime-opencode-deepseek-v4.1-flash-fast\tdeepseek-v4.1-flash-fast\nciel-runtime-opencode-deepseek-v4.1-flash-free\tdeepseek-v4.1-flash-free\nciel-runtime-opencode-deepseek-v4.1-flash-ultra-fast\tdeepseek-v4.1-flash-ultra-fast\nciel-runtime-opencode-flint-40b-free\tflint-40b-free\nciel-runtime-opencode-flint-v1.1-free\tflint-v1.1-free\nciel-runtime-opencode-gemini-3.5-flash\tgemini-3.5-flash\nciel-runtime-opencode-gemini-3.5-flash-lite\tgemini-3.5-flash-lite\nciel-runtime-opencode-gemini-3.6-flash\tgemini-3.6-flash\nciel-runtime-opencode-gemini-3.7-flash\tgemini-3.7-flash\nciel-runtime-opencode-gemini-3.8-flash\tgemini-3.8-flash\nciel-runtime-opencode-gemini-4-argon\tgemini-4-argon\nciel-runtime-opencode-gemini-4-carbon\tgemini-4-carbon\nciel-runtime-opencode-gemini-4-hydrogen\tgemini-4-hydrogen\nciel-runtime-opencode-gemini-4-neon\tgemini-4-neon\nciel-runtime-opencode-glm-5\tglm-5\nciel-runtime-opencode-glm-5.1\tglm-5.1\nciel-runtime-opencode-glm-5.2\tglm-5.2\nciel-runtime-opencode-glm-5.3\tglm-5.3\nciel-runtime-opencode-glm-5.3-flash\tglm-5.3-flash\nciel-runtime-opencode-glm-5.3-flash-free\tglm-5.3-flash-free\nciel-runtime-opencode-gpt-5\tgpt-5\nciel-runtime-opencode-gpt-5-codex\tgpt-5-codex\nciel-runtime-opencode-gpt-5-nano\tgpt-5-nano\nciel-runtime-opencode-gpt-5.1\tgpt-5.1\nciel-runtime-opencode-gpt-5.1-codex\tgpt-5.1-codex\nciel-runtime-opencode-gpt-5.1-codex-max\tgpt-5.1-codex-max\nciel-runtime-opencode-gpt-5.1-codex-mini\tgpt-5.1-codex-mini\nciel-runtime-opencode-gpt-5.2\tgpt-5.2\nciel-runtime-opencode-gpt-5.2-codex\tgpt-5.2-codex\nciel-runtime-opencode-gpt-5.3-codex\tgpt-5.3-codex\nciel-runtime-opencode-gpt-5.3-codex-spark\tgpt-5.3-codex-spark\nciel-runtime-opencode-gpt-5.4\tgpt-5.4\nciel-runtime-opencode-gpt-5.4-mini\tgpt-5.4-mini\nciel-runtime-opencode-gpt-5.4-nano\tgpt-5.4-nano\nciel-runtime-opencode-gpt-5.4-pro\tgpt-5.4-pro\nciel-runtime-opencode-gpt-5.5\tgpt-5.5\nciel-runtime-opencode-gpt-5.5-pro\tgpt-5.5-pro\nciel-runtime-opencode-gpt-5.6-luna\tgpt-5.6-luna\nciel-runtime-opencode-gpt-5.6-sol\tgpt-5.6-sol\nciel-runtime-opencode-gpt-5.6-terra\tgpt-5.6-terra\nciel-runtime-opencode-gpt-6-astra\tgpt-6-astra\nciel-runtime-opencode-gpt-6-luna\tgpt-6-luna\nciel-runtime-opencode-gpt-6-sol\tgpt-6-sol\nciel-runtime-opencode-gpt-6.1-sol\tgpt-6.1-sol\nciel-runtime-opencode-gpt-6.2-astra\tgpt-6.2-astra\nciel-runtime-opencode-gpt-6.2-sol\tgpt-6.2-sol\nciel-runtime-opencode-gpt-6.3-astra\tgpt-6.3-astra\nciel-runtime-opencode-grok-4.5\tgrok-4.5\nciel-runtime-opencode-grok-4.6\tgrok-4.6\nciel-runtime-opencode-grok-4.7\tgrok-4.7\nciel-runtime-opencode-grok-build-0.1\tgrok-build-0.1\nciel-runtime-opencode-hy4-flash-free\thy4-flash-free\nciel-runtime-opencode-iceman-free\ticeman-free\nciel-runtime-opencode-inkling-2-small-free\tinkling-2-small-free\nciel-runtime-opencode-kimi-k2.5\tkimi-k2.5\nciel-runtime-opencode-kimi-k2.6\tkimi-k2.6\nciel-runtime-opencode-kimi-k2.7-code\tkimi-k2.7-code\nciel-runtime-opencode-kimi-k3\tkimi-k3\nciel-runtime-opencode-kimi-k3.1-pro\tkimi-k3.1-pro\nciel-runtime-opencode-longcat-2.5-free\tlongcat-2.5-free\nciel-runtime-opencode-mimo-v2.6-flash-free\tmimo-v2.6-flash-free\nciel-runtime-opencode-minimax-m2.5\tminimax-m2.5\nciel-runtime-opencode-minimax-m2.7\tminimax-m2.7\nciel-runtime-opencode-minimax-m3\tminimax-m3\nciel-runtime-opencode-minimax-m3.1-flash-free\tminimax-m3.1-flash-free\nciel-runtime-opencode-mistral-large-4\tmistral-large-4\nciel-runtime-opencode-muse-ember-1.0\tmuse-ember-1.0\nciel-runtime-opencode-muse-ember-1.1-free\tmuse-ember-1.1-free\nciel-runtime-opencode-muse-spark-1.2\tmuse-spark-1.2\nciel-runtime-opencode-muse-spark-1.3\tmuse-spark-1.3\nciel-runtime-opencode-muse-wonder-1.0\tmuse-wonder-1.0\nciel-runtime-opencode-nemotron-3.5-lightning-free\tnemotron-3.5-lightning-free\nciel-runtime-opencode-nemotron-3.5-super-vl-free\tnemotron-3.5-super-vl-free\nciel-runtime-opencode-qwen3.5-plus\tqwen3.5-plus\nciel-runtime-opencode-qwen3.6-plus\tqwen3.6-plus\nciel-runtime-opencode-qwen3.8-flash\tqwen3.8-flash\nciel-runtime-opencode-qwen3.8-max\tqwen3.8-max\nciel-runtime-opencode-qwen3.8-omni-flash\tqwen3.8-omni-flash\nciel-runtime-opencode-subq-savant-1.4-free\tsubq-savant-1.4-free\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "model",
+        "gpt-6.3-astra"
+      ],
+      "exit": 0,
+      "stdout": "Model for opencode set to gpt-6.3-astra.\nClaude Code alias: ciel-runtime-opencode-gpt-6.3-astra\nModel context size from provider specs: 1,050,000 tokens. OpenCode catalog limits applied for gpt-6.3-astra.\nStart a new session after changing models to avoid context-cache re-prefill overhead.\nModel context size: 1,050,000 (1,050,000 tokens).\nProvider/model defaults retained. Optional recommended LLM preset: Ultra context 1M.\nAuto timeout: 300000ms for context 64K.\nstream_idle_timeout_ms: 300000\nGateway model cache cleared. Run /model to refresh if needed.\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "models",
+        "opencode"
+      ],
+      "exit": 0,
+      "stdout": "opencode: 99 models\nciel-runtime-opencode-amazon-ergo-1.0\tamazon-ergo-1.0\nciel-runtime-opencode-beam-free\tbeam-free\nciel-runtime-opencode-big-pickle\tbig-pickle\nciel-runtime-opencode-claude-fable-5\tclaude-fable-5\nciel-runtime-opencode-claude-fable-5-1\tclaude-fable-5-1\nciel-runtime-opencode-claude-fable-5-2\tclaude-fable-5-2\nciel-runtime-opencode-claude-haiku-4-5\tclaude-haiku-4-5\nciel-runtime-opencode-claude-haiku-5-5\tclaude-haiku-5-5\nciel-runtime-opencode-claude-opus-4-5\tclaude-opus-4-5\nciel-runtime-opencode-claude-opus-4-6\tclaude-opus-4-6\nciel-runtime-opencode-claude-opus-4-7\tclaude-opus-4-7\nciel-runtime-opencode-claude-opus-4-8\tclaude-opus-4-8\nciel-runtime-opencode-claude-opus-5\tclaude-opus-5\nciel-runtime-opencode-claude-opus-5-5\tclaude-opus-5-5\nciel-runtime-opencode-claude-sonnet-4-5\tclaude-sonnet-4-5\nciel-runtime-opencode-claude-sonnet-4-6\tclaude-sonnet-4-6\nciel-runtime-opencode-claude-sonnet-5\tclaude-sonnet-5\nciel-runtime-opencode-claude-sonnet-5-5\tclaude-sonnet-5-5\nciel-runtime-opencode-deepseek-v4-pro\tdeepseek-v4-pro\nciel-runtime-opencode-deepseek-v4.1-flash\tdeepseek-v4.1-flash\nciel-runtime-opencode-deepseek-v4.1-flash-fast\tdeepseek-v4.1-flash-fast\nciel-runtime-opencode-deepseek-v4.1-flash-free\tdeepseek-v4.1-flash-free\nciel-runtime-opencode-deepseek-v4.1-flash-ultra-fast\tdeepseek-v4.1-flash-ultra-fast\nciel-runtime-opencode-flint-40b-free\tflint-40b-free\nciel-runtime-opencode-flint-v1.1-free\tflint-v1.1-free\nciel-runtime-opencode-gemini-3.5-flash\tgemini-3.5-flash\nciel-runtime-opencode-gemini-3.5-flash-lite\tgemini-3.5-flash-lite\nciel-runtime-opencode-gemini-3.6-flash\tgemini-3.6-flash\nciel-runtime-opencode-gemini-3.7-flash\tgemini-3.7-flash\nciel-runtime-opencode-gemini-3.8-flash\tgemini-3.8-flash\nciel-runtime-opencode-gemini-4-argon\tgemini-4-argon\nciel-runtime-opencode-gemini-4-carbon\tgemini-4-carbon\nciel-runtime-opencode-gemini-4-hydrogen\tgemini-4-hydrogen\nciel-runtime-opencode-gemini-4-neon\tgemini-4-neon\nciel-runtime-opencode-glm-5\tglm-5\nciel-runtime-opencode-glm-5.1\tglm-5.1\nciel-runtime-opencode-glm-5.2\tglm-5.2\nciel-runtime-opencode-glm-5.3\tglm-5.3\nciel-runtime-opencode-glm-5.3-flash\tglm-5.3-flash\nciel-runtime-opencode-glm-5.3-flash-free\tglm-5.3-flash-free\nciel-runtime-opencode-gpt-5\tgpt-5\nciel-runtime-opencode-gpt-5-codex\tgpt-5-codex\nciel-runtime-opencode-gpt-5-nano\tgpt-5-nano\nciel-runtime-opencode-gpt-5.1\tgpt-5.1\nciel-runtime-opencode-gpt-5.1-codex\tgpt-5.1-codex\nciel-runtime-opencode-gpt-5.1-codex-max\tgpt-5.1-codex-max\nciel-runtime-opencode-gpt-5.1-codex-mini\tgpt-5.1-codex-mini\nciel-runtime-opencode-gpt-5.2\tgpt-5.2\nciel-runtime-opencode-gpt-5.2-codex\tgpt-5.2-codex\nciel-runtime-opencode-gpt-5.3-codex\tgpt-5.3-codex\nciel-runtime-opencode-gpt-5.3-codex-spark\tgpt-5.3-codex-spark\nciel-runtime-opencode-gpt-5.4\tgpt-5.4\nciel-runtime-opencode-gpt-5.4-mini\tgpt-5.4-mini\nciel-runtime-opencode-gpt-5.4-nano\tgpt-5.4-nano\nciel-runtime-opencode-gpt-5.4-pro\tgpt-5.4-pro\nciel-runtime-opencode-gpt-5.5\tgpt-5.5\nciel-runtime-opencode-gpt-5.5-pro\tgpt-5.5-pro\nciel-runtime-opencode-gpt-5.6-luna\tgpt-5.6-luna\nciel-runtime-opencode-gpt-5.6-sol\tgpt-5.6-sol\nciel-runtime-opencode-gpt-5.6-terra\tgpt-5.6-terra\nciel-runtime-opencode-gpt-6-astra\tgpt-6-astra\nciel-runtime-opencode-gpt-6-luna\tgpt-6-luna\nciel-runtime-opencode-gpt-6-sol\tgpt-6-sol\nciel-runtime-opencode-gpt-6.1-sol\tgpt-6.1-sol\nciel-runtime-opencode-gpt-6.2-astra\tgpt-6.2-astra\nciel-runtime-opencode-gpt-6.2-sol\tgpt-6.2-sol\nciel-runtime-opencode-gpt-6.3-astra\tgpt-6.3-astra\nciel-runtime-opencode-grok-4.5\tgrok-4.5\nciel-runtime-opencode-grok-4.6\tgrok-4.6\nciel-runtime-opencode-grok-4.7\tgrok-4.7\nciel-runtime-opencode-grok-build-0.1\tgrok-build-0.1\nciel-runtime-opencode-hy4-flash-free\thy4-flash-free\nciel-runtime-opencode-iceman-free\ticeman-free\nciel-runtime-opencode-inkling-2-small-free\tinkling-2-small-free\nciel-runtime-opencode-kimi-k2.5\tkimi-k2.5\nciel-runtime-opencode-kimi-k2.6\tkimi-k2.6\nciel-runtime-opencode-kimi-k2.7-code\tkimi-k2.7-code\nciel-runtime-opencode-kimi-k3\tkimi-k3\nciel-runtime-opencode-kimi-k3.1-pro\tkimi-k3.1-pro\nciel-runtime-opencode-longcat-2.5-free\tlongcat-2.5-free\nciel-runtime-opencode-mimo-v2.6-flash-free\tmimo-v2.6-flash-free\nciel-runtime-opencode-minimax-m2.5\tminimax-m2.5\nciel-runtime-opencode-minimax-m2.7\tminimax-m2.7\nciel-runtime-opencode-minimax-m3\tminimax-m3\nciel-runtime-opencode-minimax-m3.1-flash-free\tminimax-m3.1-flash-free\nciel-runtime-opencode-mistral-large-4\tmistral-large-4\nciel-runtime-opencode-muse-ember-1.0\tmuse-ember-1.0\nciel-runtime-opencode-muse-ember-1.1-free\tmuse-ember-1.1-free\nciel-runtime-opencode-muse-spark-1.2\tmuse-spark-1.2\nciel-runtime-opencode-muse-spark-1.3\tmuse-spark-1.3\nciel-runtime-opencode-muse-wonder-1.0\tmuse-wonder-1.0\nciel-runtime-opencode-nemotron-3.5-lightning-free\tnemotron-3.5-lightning-free\nciel-runtime-opencode-nemotron-3.5-super-vl-free\tnemotron-3.5-super-vl-free\nciel-runtime-opencode-qwen3.5-plus\tqwen3.5-plus\nciel-runtime-opencode-qwen3.6-plus\tqwen3.6-plus\nciel-runtime-opencode-qwen3.8-flash\tqwen3.8-flash\nciel-runtime-opencode-qwen3.8-max\tqwen3.8-max\nciel-runtime-opencode-qwen3.8-omni-flash\tqwen3.8-omni-flash\nciel-runtime-opencode-subq-savant-1.4-free\tsubq-savant-1.4-free\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "model",
+        "qwen3.8-omni-flash"
+      ],
+      "exit": 0,
+      "stdout": "Model for opencode set to qwen3.8-omni-flash.\nClaude Code alias: ciel-runtime-opencode-qwen3.8-omni-flash\nModel context size from provider specs: 1,000,000 tokens. OpenCode catalog limits applied for qwen3.8-omni-flash.\nStart a new session after changing models to avoid context-cache re-prefill overhead.\nModel context size: 1,000,000 (1,000,000 tokens).\nProvider/model defaults retained. Optional recommended LLM preset: Ultra context 1M.\nAuto timeout: 300000ms for context 64K.\nstream_idle_timeout_ms: 300000\nGateway model cache cleared. Run /model to refresh if needed.\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "models",
+        "opencode"
+      ],
+      "exit": 0,
+      "stdout": "opencode: 99 models\nciel-runtime-opencode-amazon-ergo-1.0\tamazon-ergo-1.0\nciel-runtime-opencode-beam-free\tbeam-free\nciel-runtime-opencode-big-pickle\tbig-pickle\nciel-runtime-opencode-claude-fable-5\tclaude-fable-5\nciel-runtime-opencode-claude-fable-5-1\tclaude-fable-5-1\nciel-runtime-opencode-claude-fable-5-2\tclaude-fable-5-2\nciel-runtime-opencode-claude-haiku-4-5\tclaude-haiku-4-5\nciel-runtime-opencode-claude-haiku-5-5\tclaude-haiku-5-5\nciel-runtime-opencode-claude-opus-4-5\tclaude-opus-4-5\nciel-runtime-opencode-claude-opus-4-6\tclaude-opus-4-6\nciel-runtime-opencode-claude-opus-4-7\tclaude-opus-4-7\nciel-runtime-opencode-claude-opus-4-8\tclaude-opus-4-8\nciel-runtime-opencode-claude-opus-5\tclaude-opus-5\nciel-runtime-opencode-claude-opus-5-5\tclaude-opus-5-5\nciel-runtime-opencode-claude-sonnet-4-5\tclaude-sonnet-4-5\nciel-runtime-opencode-claude-sonnet-4-6\tclaude-sonnet-4-6\nciel-runtime-opencode-claude-sonnet-5\tclaude-sonnet-5\nciel-runtime-opencode-claude-sonnet-5-5\tclaude-sonnet-5-5\nciel-runtime-opencode-deepseek-v4-pro\tdeepseek-v4-pro\nciel-runtime-opencode-deepseek-v4.1-flash\tdeepseek-v4.1-flash\nciel-runtime-opencode-deepseek-v4.1-flash-fast\tdeepseek-v4.1-flash-fast\nciel-runtime-opencode-deepseek-v4.1-flash-free\tdeepseek-v4.1-flash-free\nciel-runtime-opencode-deepseek-v4.1-flash-ultra-fast\tdeepseek-v4.1-flash-ultra-fast\nciel-runtime-opencode-flint-40b-free\tflint-40b-free\nciel-runtime-opencode-flint-v1.1-free\tflint-v1.1-free\nciel-runtime-opencode-gemini-3.5-flash\tgemini-3.5-flash\nciel-runtime-opencode-gemini-3.5-flash-lite\tgemini-3.5-flash-lite\nciel-runtime-opencode-gemini-3.6-flash\tgemini-3.6-flash\nciel-runtime-opencode-gemini-3.7-flash\tgemini-3.7-flash\nciel-runtime-opencode-gemini-3.8-flash\tgemini-3.8-flash\nciel-runtime-opencode-gemini-4-argon\tgemini-4-argon\nciel-runtime-opencode-gemini-4-carbon\tgemini-4-carbon\nciel-runtime-opencode-gemini-4-hydrogen\tgemini-4-hydrogen\nciel-runtime-opencode-gemini-4-neon\tgemini-4-neon\nciel-runtime-opencode-glm-5\tglm-5\nciel-runtime-opencode-glm-5.1\tglm-5.1\nciel-runtime-opencode-glm-5.2\tglm-5.2\nciel-runtime-opencode-glm-5.3\tglm-5.3\nciel-runtime-opencode-glm-5.3-flash\tglm-5.3-flash\nciel-runtime-opencode-glm-5.3-flash-free\tglm-5.3-flash-free\nciel-runtime-opencode-gpt-5\tgpt-5\nciel-runtime-opencode-gpt-5-codex\tgpt-5-codex\nciel-runtime-opencode-gpt-5-nano\tgpt-5-nano\nciel-runtime-opencode-gpt-5.1\tgpt-5.1\nciel-runtime-opencode-gpt-5.1-codex\tgpt-5.1-codex\nciel-runtime-opencode-gpt-5.1-codex-max\tgpt-5.1-codex-max\nciel-runtime-opencode-gpt-5.1-codex-mini\tgpt-5.1-codex-mini\nciel-runtime-opencode-gpt-5.2\tgpt-5.2\nciel-runtime-opencode-gpt-5.2-codex\tgpt-5.2-codex\nciel-runtime-opencode-gpt-5.3-codex\tgpt-5.3-codex\nciel-runtime-opencode-gpt-5.3-codex-spark\tgpt-5.3-codex-spark\nciel-runtime-opencode-gpt-5.4\tgpt-5.4\nciel-runtime-opencode-gpt-5.4-mini\tgpt-5.4-mini\nciel-runtime-opencode-gpt-5.4-nano\tgpt-5.4-nano\nciel-runtime-opencode-gpt-5.4-pro\tgpt-5.4-pro\nciel-runtime-opencode-gpt-5.5\tgpt-5.5\nciel-runtime-opencode-gpt-5.5-pro\tgpt-5.5-pro\nciel-runtime-opencode-gpt-5.6-luna\tgpt-5.6-luna\nciel-runtime-opencode-gpt-5.6-sol\tgpt-5.6-sol\nciel-runtime-opencode-gpt-5.6-terra\tgpt-5.6-terra\nciel-runtime-opencode-gpt-6-astra\tgpt-6-astra\nciel-runtime-opencode-gpt-6-luna\tgpt-6-luna\nciel-runtime-opencode-gpt-6-sol\tgpt-6-sol\nciel-runtime-opencode-gpt-6.1-sol\tgpt-6.1-sol\nciel-runtime-opencode-gpt-6.2-astra\tgpt-6.2-astra\nciel-runtime-opencode-gpt-6.2-sol\tgpt-6.2-sol\nciel-runtime-opencode-gpt-6.3-astra\tgpt-6.3-astra\nciel-runtime-opencode-grok-4.5\tgrok-4.5\nciel-runtime-opencode-grok-4.6\tgrok-4.6\nciel-runtime-opencode-grok-4.7\tgrok-4.7\nciel-runtime-opencode-grok-build-0.1\tgrok-build-0.1\nciel-runtime-opencode-hy4-flash-free\thy4-flash-free\nciel-runtime-opencode-iceman-free\ticeman-free\nciel-runtime-opencode-inkling-2-small-free\tinkling-2-small-free\nciel-runtime-opencode-kimi-k2.5\tkimi-k2.5\nciel-runtime-opencode-kimi-k2.6\tkimi-k2.6\nciel-runtime-opencode-kimi-k2.7-code\tkimi-k2.7-code\nciel-runtime-opencode-kimi-k3\tkimi-k3\nciel-runtime-opencode-kimi-k3.1-pro\tkimi-k3.1-pro\nciel-runtime-opencode-longcat-2.5-free\tlongcat-2.5-free\nciel-runtime-opencode-mimo-v2.6-flash-free\tmimo-v2.6-flash-free\nciel-runtime-opencode-minimax-m2.5\tminimax-m2.5\nciel-runtime-opencode-minimax-m2.7\tminimax-m2.7\nciel-runtime-opencode-minimax-m3\tminimax-m3\nciel-runtime-opencode-minimax-m3.1-flash-free\tminimax-m3.1-flash-free\nciel-runtime-opencode-mistral-large-4\tmistral-large-4\nciel-runtime-opencode-muse-ember-1.0\tmuse-ember-1.0\nciel-runtime-opencode-muse-ember-1.1-free\tmuse-ember-1.1-free\nciel-runtime-opencode-muse-spark-1.2\tmuse-spark-1.2\nciel-runtime-opencode-muse-spark-1.3\tmuse-spark-1.3\nciel-runtime-opencode-muse-wonder-1.0\tmuse-wonder-1.0\nciel-runtime-opencode-nemotron-3.5-lightning-free\tnemotron-3.5-lightning-free\nciel-runtime-opencode-nemotron-3.5-super-vl-free\tnemotron-3.5-super-vl-free\nciel-runtime-opencode-qwen3.5-plus\tqwen3.5-plus\nciel-runtime-opencode-qwen3.6-plus\tqwen3.6-plus\nciel-runtime-opencode-qwen3.8-flash\tqwen3.8-flash\nciel-runtime-opencode-qwen3.8-max\tqwen3.8-max\nciel-runtime-opencode-qwen3.8-omni-flash\tqwen3.8-omni-flash\nciel-runtime-opencode-subq-savant-1.4-free\tsubq-savant-1.4-free\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "model",
+        "flint-v1.1-free"
+      ],
+      "exit": 0,
+      "stdout": "Model for opencode set to flint-v1.1-free.\nClaude Code alias: ciel-runtime-opencode-flint-v1.1-free\nModel context size from provider specs: 262,144 tokens. OpenCode catalog limits applied for flint-v1.1-free.\nStart a new session after changing models to avoid context-cache re-prefill overhead.\nModel context size: 256K (262,144 tokens).\nProvider/model defaults retained. Optional recommended LLM preset: Long context 256K.\nAuto timeout: 300000ms for context 64K.\nstream_idle_timeout_ms: 300000\nGateway model cache cleared. Run /model to refresh if needed.\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "models",
+        "opencode-go"
+      ],
+      "exit": 0,
+      "stdout": "opencode-go: 40 models\nciel-runtime-opencode-go-beam-contributor\tbeam-contributor\nciel-runtime-opencode-go-beam-free\tbeam-free\nciel-runtime-opencode-go-claude-haiku-5-5\tclaude-haiku-5-5\nciel-runtime-opencode-go-deepseek-v4-pro\tdeepseek-v4-pro\nciel-runtime-opencode-go-deepseek-v4.1-flash\tdeepseek-v4.1-flash\nciel-runtime-opencode-go-deepseek-v4.1-flash-fast\tdeepseek-v4.1-flash-fast\nciel-runtime-opencode-go-gemini-4-argon\tgemini-4-argon\nciel-runtime-opencode-go-glm-5.2\tglm-5.2\nciel-runtime-opencode-go-glm-5.3\tglm-5.3\nciel-runtime-opencode-go-glm-5.3-flash\tglm-5.3-flash\nciel-runtime-opencode-go-glm-5.4\tglm-5.4\nciel-runtime-opencode-go-gpt-5.6-luna\tgpt-5.6-luna\nciel-runtime-opencode-go-gpt-6-luna\tgpt-6-luna\nciel-runtime-opencode-go-grok-4.7\tgrok-4.7\nciel-runtime-opencode-go-hy3\thy3\nciel-runtime-opencode-go-hy4\thy4\nciel-runtime-opencode-go-hy4-flash\thy4-flash\nciel-runtime-opencode-go-hy4-preview\thy4-preview\nciel-runtime-opencode-go-iceman-contributor-free\ticeman-contributor-free\nciel-runtime-opencode-go-kimi-k2.7-code\tkimi-k2.7-code\nciel-runtime-opencode-go-kimi-k3\tkimi-k3\nciel-runtime-opencode-go-kimi-k3.1-pro\tkimi-k3.1-pro\nciel-runtime-opencode-go-longcat-2.0\tlongcat-2.0\nciel-runtime-opencode-go-longcat-2.5\tlongcat-2.5\nciel-runtime-opencode-go-longcat-2.5-free\tlongcat-2.5-free\nciel-runtime-opencode-go-mimo-v2.6-flash\tmimo-v2.6-flash\nciel-runtime-opencode-go-mimo-v2.6-pro\tmimo-v2.6-pro\nciel-runtime-opencode-go-minimax-m3\tminimax-m3\nciel-runtime-opencode-go-minimax-m3.1-flash\tminimax-m3.1-flash\nciel-runtime-opencode-go-minimax-m4\tminimax-m4\nciel-runtime-opencode-go-muse-ember-1.1-free\tmuse-ember-1.1-free\nciel-runtime-opencode-go-muse-spark-1.2-contributor\tmuse-spark-1.2-contributor\nciel-runtime-opencode-go-muse-spark-1.3-contributor\tmuse-spark-1.3-contributor\nciel-runtime-opencode-go-qwen3.7-plus\tqwen3.7-plus\nciel-runtime-opencode-go-qwen3.8-flash\tqwen3.8-flash\nciel-runtime-opencode-go-qwen3.8-max\tqwen3.8-max\nciel-runtime-opencode-go-qwen4-max\tqwen4-max\nciel-runtime-opencode-go-step-5\tstep-5\nciel-runtime-opencode-go-step-5-preview\tstep-5-preview\nciel-runtime-opencode-go-subq-savant-1.4-free\tsubq-savant-1.4-free\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "model",
+        "deepseek-v4.1-flash-fast"
+      ],
+      "exit": 0,
+      "stdout": "Model for opencode-go set to deepseek-v4.1-flash-fast.\nClaude Code alias: ciel-runtime-opencode-go-deepseek-v4.1-flash-fast\nModel context size from provider specs: 1,000,000 tokens. OpenCode catalog limits applied for deepseek-v4.1-flash-fast.\nStart a new session after changing models to avoid context-cache re-prefill overhead.\nModel context size: 1,000,000 (1,000,000 tokens).\nProvider/model defaults retained. Optional recommended LLM preset: Ultra context 1M.\nAuto timeout: 300000ms for context 64K.\nstream_idle_timeout_ms: 300000\nGateway model cache cleared. Run /model to refresh if needed.\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "models",
+        "opencode-go"
+      ],
+      "exit": 0,
+      "stdout": "opencode-go: 40 models\nciel-runtime-opencode-go-beam-contributor\tbeam-contributor\nciel-runtime-opencode-go-beam-free\tbeam-free\nciel-runtime-opencode-go-claude-haiku-5-5\tclaude-haiku-5-5\nciel-runtime-opencode-go-deepseek-v4-pro\tdeepseek-v4-pro\nciel-runtime-opencode-go-deepseek-v4.1-flash\tdeepseek-v4.1-flash\nciel-runtime-opencode-go-deepseek-v4.1-flash-fast\tdeepseek-v4.1-flash-fast\nciel-runtime-opencode-go-gemini-4-argon\tgemini-4-argon\nciel-runtime-opencode-go-glm-5.2\tglm-5.2\nciel-runtime-opencode-go-glm-5.3\tglm-5.3\nciel-runtime-opencode-go-glm-5.3-flash\tglm-5.3-flash\nciel-runtime-opencode-go-glm-5.4\tglm-5.4\nciel-runtime-opencode-go-gpt-5.6-luna\tgpt-5.6-luna\nciel-runtime-opencode-go-gpt-6-luna\tgpt-6-luna\nciel-runtime-opencode-go-grok-4.7\tgrok-4.7\nciel-runtime-opencode-go-hy3\thy3\nciel-runtime-opencode-go-hy4\thy4\nciel-runtime-opencode-go-hy4-flash\thy4-flash\nciel-runtime-opencode-go-hy4-preview\thy4-preview\nciel-runtime-opencode-go-iceman-contributor-free\ticeman-contributor-free\nciel-runtime-opencode-go-kimi-k2.7-code\tkimi-k2.7-code\nciel-runtime-opencode-go-kimi-k3\tkimi-k3\nciel-runtime-opencode-go-kimi-k3.1-pro\tkimi-k3.1-pro\nciel-runtime-opencode-go-longcat-2.0\tlongcat-2.0\nciel-runtime-opencode-go-longcat-2.5\tlongcat-2.5\nciel-runtime-opencode-go-longcat-2.5-free\tlongcat-2.5-free\nciel-runtime-opencode-go-mimo-v2.6-flash\tmimo-v2.6-flash\nciel-runtime-opencode-go-mimo-v2.6-pro\tmimo-v2.6-pro\nciel-runtime-opencode-go-minimax-m3\tminimax-m3\nciel-runtime-opencode-go-minimax-m3.1-flash\tminimax-m3.1-flash\nciel-runtime-opencode-go-minimax-m4\tminimax-m4\nciel-runtime-opencode-go-muse-ember-1.1-free\tmuse-ember-1.1-free\nciel-runtime-opencode-go-muse-spark-1.2-contributor\tmuse-spark-1.2-contributor\nciel-runtime-opencode-go-muse-spark-1.3-contributor\tmuse-spark-1.3-contributor\nciel-runtime-opencode-go-qwen3.7-plus\tqwen3.7-plus\nciel-runtime-opencode-go-qwen3.8-flash\tqwen3.8-flash\nciel-runtime-opencode-go-qwen3.8-max\tqwen3.8-max\nciel-runtime-opencode-go-qwen4-max\tqwen4-max\nciel-runtime-opencode-go-step-5\tstep-5\nciel-runtime-opencode-go-step-5-preview\tstep-5-preview\nciel-runtime-opencode-go-subq-savant-1.4-free\tsubq-savant-1.4-free\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "model",
+        "muse-ember-1.1-free"
+      ],
+      "exit": 0,
+      "stdout": "Model for opencode-go set to muse-ember-1.1-free.\nClaude Code alias: ciel-runtime-opencode-go-muse-ember-1.1-free\nModel context size from provider specs: 1,048,576 tokens. OpenCode catalog limits applied for muse-ember-1.1-free.\nStart a new session after changing models to avoid context-cache re-prefill overhead.\nModel context size: 1M (1,048,576 tokens).\nProvider/model defaults retained. Optional recommended LLM preset: Ultra context 1M.\nAuto timeout: 300000ms for context 64K.\nstream_idle_timeout_ms: 300000\nGateway model cache cleared. Run /model to refresh if needed.\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "models",
+        "opencode-go"
+      ],
+      "exit": 0,
+      "stdout": "opencode-go: 40 models\nciel-runtime-opencode-go-beam-contributor\tbeam-contributor\nciel-runtime-opencode-go-beam-free\tbeam-free\nciel-runtime-opencode-go-claude-haiku-5-5\tclaude-haiku-5-5\nciel-runtime-opencode-go-deepseek-v4-pro\tdeepseek-v4-pro\nciel-runtime-opencode-go-deepseek-v4.1-flash\tdeepseek-v4.1-flash\nciel-runtime-opencode-go-deepseek-v4.1-flash-fast\tdeepseek-v4.1-flash-fast\nciel-runtime-opencode-go-gemini-4-argon\tgemini-4-argon\nciel-runtime-opencode-go-glm-5.2\tglm-5.2\nciel-runtime-opencode-go-glm-5.3\tglm-5.3\nciel-runtime-opencode-go-glm-5.3-flash\tglm-5.3-flash\nciel-runtime-opencode-go-glm-5.4\tglm-5.4\nciel-runtime-opencode-go-gpt-5.6-luna\tgpt-5.6-luna\nciel-runtime-opencode-go-gpt-6-luna\tgpt-6-luna\nciel-runtime-opencode-go-grok-4.7\tgrok-4.7\nciel-runtime-opencode-go-hy3\thy3\nciel-runtime-opencode-go-hy4\thy4\nciel-runtime-opencode-go-hy4-flash\thy4-flash\nciel-runtime-opencode-go-hy4-preview\thy4-preview\nciel-runtime-opencode-go-iceman-contributor-free\ticeman-contributor-free\nciel-runtime-opencode-go-kimi-k2.7-code\tkimi-k2.7-code\nciel-runtime-opencode-go-kimi-k3\tkimi-k3\nciel-runtime-opencode-go-kimi-k3.1-pro\tkimi-k3.1-pro\nciel-runtime-opencode-go-longcat-2.0\tlongcat-2.0\nciel-runtime-opencode-go-longcat-2.5\tlongcat-2.5\nciel-runtime-opencode-go-longcat-2.5-free\tlongcat-2.5-free\nciel-runtime-opencode-go-mimo-v2.6-flash\tmimo-v2.6-flash\nciel-runtime-opencode-go-mimo-v2.6-pro\tmimo-v2.6-pro\nciel-runtime-opencode-go-minimax-m3\tminimax-m3\nciel-runtime-opencode-go-minimax-m3.1-flash\tminimax-m3.1-flash\nciel-runtime-opencode-go-minimax-m4\tminimax-m4\nciel-runtime-opencode-go-muse-ember-1.1-free\tmuse-ember-1.1-free\nciel-runtime-opencode-go-muse-spark-1.2-contributor\tmuse-spark-1.2-contributor\nciel-runtime-opencode-go-muse-spark-1.3-contributor\tmuse-spark-1.3-contributor\nciel-runtime-opencode-go-qwen3.7-plus\tqwen3.7-plus\nciel-runtime-opencode-go-qwen3.8-flash\tqwen3.8-flash\nciel-runtime-opencode-go-qwen3.8-max\tqwen3.8-max\nciel-runtime-opencode-go-qwen4-max\tqwen4-max\nciel-runtime-opencode-go-step-5\tstep-5\nciel-runtime-opencode-go-step-5-preview\tstep-5-preview\nciel-runtime-opencode-go-subq-savant-1.4-free\tsubq-savant-1.4-free\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "model",
+        "step-5"
+      ],
+      "exit": 0,
+      "stdout": "Model for opencode-go set to step-5.\nClaude Code alias: ciel-runtime-opencode-go-step-5\nModel context size from provider specs: 1,000,000 tokens. OpenCode catalog limits applied for step-5.\nStart a new session after changing models to avoid context-cache re-prefill overhead.\nModel context size: 1,000,000 (1,000,000 tokens).\nProvider/model defaults retained. Optional recommended LLM preset: Ultra context 1M.\nAuto timeout: 300000ms for context 64K.\nstream_idle_timeout_ms: 300000\nGateway model cache cleared. Run /model to refresh if needed.\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "models",
+        "opencode"
+      ],
+      "exit": 0,
+      "stdout": "opencode: 99 models\nciel-runtime-opencode-amazon-ergo-1.0\tamazon-ergo-1.0\nciel-runtime-opencode-beam-free\tbeam-free\nciel-runtime-opencode-big-pickle\tbig-pickle\nciel-runtime-opencode-claude-fable-5\tclaude-fable-5\nciel-runtime-opencode-claude-fable-5-1\tclaude-fable-5-1\nciel-runtime-opencode-claude-fable-5-2\tclaude-fable-5-2\nciel-runtime-opencode-claude-haiku-4-5\tclaude-haiku-4-5\nciel-runtime-opencode-claude-haiku-5-5\tclaude-haiku-5-5\nciel-runtime-opencode-claude-opus-4-5\tclaude-opus-4-5\nciel-runtime-opencode-claude-opus-4-6\tclaude-opus-4-6\nciel-runtime-opencode-claude-opus-4-7\tclaude-opus-4-7\nciel-runtime-opencode-claude-opus-4-8\tclaude-opus-4-8\nciel-runtime-opencode-claude-opus-5\tclaude-opus-5\nciel-runtime-opencode-claude-opus-5-5\tclaude-opus-5-5\nciel-runtime-opencode-claude-sonnet-4-5\tclaude-sonnet-4-5\nciel-runtime-opencode-claude-sonnet-4-6\tclaude-sonnet-4-6\nciel-runtime-opencode-claude-sonnet-5\tclaude-sonnet-5\nciel-runtime-opencode-claude-sonnet-5-5\tclaude-sonnet-5-5\nciel-runtime-opencode-deepseek-v4-pro\tdeepseek-v4-pro\nciel-runtime-opencode-deepseek-v4.1-flash\tdeepseek-v4.1-flash\nciel-runtime-opencode-deepseek-v4.1-flash-fast\tdeepseek-v4.1-flash-fast\nciel-runtime-opencode-deepseek-v4.1-flash-free\tdeepseek-v4.1-flash-free\nciel-runtime-opencode-deepseek-v4.1-flash-ultra-fast\tdeepseek-v4.1-flash-ultra-fast\nciel-runtime-opencode-flint-40b-free\tflint-40b-free\nciel-runtime-opencode-flint-v1.1-free\tflint-v1.1-free\nciel-runtime-opencode-gemini-3.5-flash\tgemini-3.5-flash\nciel-runtime-opencode-gemini-3.5-flash-lite\tgemini-3.5-flash-lite\nciel-runtime-opencode-gemini-3.6-flash\tgemini-3.6-flash\nciel-runtime-opencode-gemini-3.7-flash\tgemini-3.7-flash\nciel-runtime-opencode-gemini-3.8-flash\tgemini-3.8-flash\nciel-runtime-opencode-gemini-4-argon\tgemini-4-argon\nciel-runtime-opencode-gemini-4-carbon\tgemini-4-carbon\nciel-runtime-opencode-gemini-4-hydrogen\tgemini-4-hydrogen\nciel-runtime-opencode-gemini-4-neon\tgemini-4-neon\nciel-runtime-opencode-glm-5\tglm-5\nciel-runtime-opencode-glm-5.1\tglm-5.1\nciel-runtime-opencode-glm-5.2\tglm-5.2\nciel-runtime-opencode-glm-5.3\tglm-5.3\nciel-runtime-opencode-glm-5.3-flash\tglm-5.3-flash\nciel-runtime-opencode-glm-5.3-flash-free\tglm-5.3-flash-free\nciel-runtime-opencode-gpt-5\tgpt-5\nciel-runtime-opencode-gpt-5-codex\tgpt-5-codex\nciel-runtime-opencode-gpt-5-nano\tgpt-5-nano\nciel-runtime-opencode-gpt-5.1\tgpt-5.1\nciel-runtime-opencode-gpt-5.1-codex\tgpt-5.1-codex\nciel-runtime-opencode-gpt-5.1-codex-max\tgpt-5.1-codex-max\nciel-runtime-opencode-gpt-5.1-codex-mini\tgpt-5.1-codex-mini\nciel-runtime-opencode-gpt-5.2\tgpt-5.2\nciel-runtime-opencode-gpt-5.2-codex\tgpt-5.2-codex\nciel-runtime-opencode-gpt-5.3-codex\tgpt-5.3-codex\nciel-runtime-opencode-gpt-5.3-codex-spark\tgpt-5.3-codex-spark\nciel-runtime-opencode-gpt-5.4\tgpt-5.4\nciel-runtime-opencode-gpt-5.4-mini\tgpt-5.4-mini\nciel-runtime-opencode-gpt-5.4-nano\tgpt-5.4-nano\nciel-runtime-opencode-gpt-5.4-pro\tgpt-5.4-pro\nciel-runtime-opencode-gpt-5.5\tgpt-5.5\nciel-runtime-opencode-gpt-5.5-pro\tgpt-5.5-pro\nciel-runtime-opencode-gpt-5.6-luna\tgpt-5.6-luna\nciel-runtime-opencode-gpt-5.6-sol\tgpt-5.6-sol\nciel-runtime-opencode-gpt-5.6-terra\tgpt-5.6-terra\nciel-runtime-opencode-gpt-6-astra\tgpt-6-astra\nciel-runtime-opencode-gpt-6-luna\tgpt-6-luna\nciel-runtime-opencode-gpt-6-sol\tgpt-6-sol\nciel-runtime-opencode-gpt-6.1-sol\tgpt-6.1-sol\nciel-runtime-opencode-gpt-6.2-astra\tgpt-6.2-astra\nciel-runtime-opencode-gpt-6.2-sol\tgpt-6.2-sol\nciel-runtime-opencode-gpt-6.3-astra\tgpt-6.3-astra\nciel-runtime-opencode-grok-4.5\tgrok-4.5\nciel-runtime-opencode-grok-4.6\tgrok-4.6\nciel-runtime-opencode-grok-4.7\tgrok-4.7\nciel-runtime-opencode-grok-build-0.1\tgrok-build-0.1\nciel-runtime-opencode-hy4-flash-free\thy4-flash-free\nciel-runtime-opencode-iceman-free\ticeman-free\nciel-runtime-opencode-inkling-2-small-free\tinkling-2-small-free\nciel-runtime-opencode-kimi-k2.5\tkimi-k2.5\nciel-runtime-opencode-kimi-k2.6\tkimi-k2.6\nciel-runtime-opencode-kimi-k2.7-code\tkimi-k2.7-code\nciel-runtime-opencode-kimi-k3\tkimi-k3\nciel-runtime-opencode-kimi-k3.1-pro\tkimi-k3.1-pro\nciel-runtime-opencode-longcat-2.5-free\tlongcat-2.5-free\nciel-runtime-opencode-mimo-v2.6-flash-free\tmimo-v2.6-flash-free\nciel-runtime-opencode-minimax-m2.5\tminimax-m2.5\nciel-runtime-opencode-minimax-m2.7\tminimax-m2.7\nciel-runtime-opencode-minimax-m3\tminimax-m3\nciel-runtime-opencode-minimax-m3.1-flash-free\tminimax-m3.1-flash-free\nciel-runtime-opencode-mistral-large-4\tmistral-large-4\nciel-runtime-opencode-muse-ember-1.0\tmuse-ember-1.0\nciel-runtime-opencode-muse-ember-1.1-free\tmuse-ember-1.1-free\nciel-runtime-opencode-muse-spark-1.2\tmuse-spark-1.2\nciel-runtime-opencode-muse-spark-1.3\tmuse-spark-1.3\nciel-runtime-opencode-muse-wonder-1.0\tmuse-wonder-1.0\nciel-runtime-opencode-nemotron-3.5-lightning-free\tnemotron-3.5-lightning-free\nciel-runtime-opencode-nemotron-3.5-super-vl-free\tnemotron-3.5-super-vl-free\nciel-runtime-opencode-qwen3.5-plus\tqwen3.5-plus\nciel-runtime-opencode-qwen3.6-plus\tqwen3.6-plus\nciel-runtime-opencode-qwen3.8-flash\tqwen3.8-flash\nciel-runtime-opencode-qwen3.8-max\tqwen3.8-max\nciel-runtime-opencode-qwen3.8-omni-flash\tqwen3.8-omni-flash\nciel-runtime-opencode-subq-savant-1.4-free\tsubq-savant-1.4-free\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "model",
+        "gemini-4-neon"
+      ],
+      "exit": 0,
+      "stdout": "Model for opencode set to gemini-4-neon.\nClaude Code alias: ciel-runtime-opencode-gemini-4-neon\nModel context size from provider specs: 1,048,576 tokens. OpenCode catalog limits applied for gemini-4-neon.\nStart a new session after changing models to avoid context-cache re-prefill overhead.\nModel context size: 1M (1,048,576 tokens).\nProvider/model defaults retained. Optional recommended LLM preset: Ultra context 1M.\nAuto timeout: 300000ms for context 64K.\nstream_idle_timeout_ms: 300000\nGateway model cache cleared. Run /model to refresh if needed.\n",
+      "stderr": ""
+    }
+  ],
+  "routes": [
+    {
+      "model": "gpt-6.3-astra",
+      "stream": false,
+      "endpoint": "/inference/openai/v1/responses",
+      "wire_output": 128000,
+      "catalog_output": 128000,
+      "explicit_output": 32000,
+      "reply": "{\"id\": \"msg_fixture\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"gpt-6.3-astra\", \"content\": [{\"type\": \"text\", \"text\": \"STUB_OK\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 4, \"output_tokens\": 2, \"output_tokens_details\": {\"thinking_tokens\": 0}}}"
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "stream": true,
+      "endpoint": "/inference/openai/v1/responses",
+      "wire_output": 128000,
+      "catalog_output": 128000,
+      "explicit_output": 32000,
+      "reply": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_fixture\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"gpt-6.3-astra\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":0,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"STUB_OK\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"input_tokens\":4,\"output_tokens\":2,\"output_tokens_details\":{\"thinking_tokens\":0}}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+    },
+    {
+      "model": "qwen3.8-omni-flash",
+      "stream": false,
+      "endpoint": "/inference/openai/v1/chat/completions",
+      "wire_output": 32000,
+      "catalog_output": 131072,
+      "explicit_output": 32000,
+      "reply": "{\"id\": \"msg_ollama_1797388839893\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"qwen3.8-omni-flash\", \"content\": [{\"type\": \"text\", \"text\": \"STUB_OK\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 4, \"output_tokens\": 2}}"
+    },
+    {
+      "model": "qwen3.8-omni-flash",
+      "stream": true,
+      "endpoint": "/inference/openai/v1/chat/completions",
+      "wire_output": 32000,
+      "catalog_output": 131072,
+      "explicit_output": 32000,
+      "reply": "event: message_start\ndata: {\"type\": \"message_start\", \"message\": {\"id\": \"msg_ciel_runtime_1797388839926\", \"type\": \"message\", \"role\": \"assistant\", \"content\": [], \"model\": \"qwen3.8-omni-flash\", \"stop_reason\": null, \"stop_sequence\": null, \"usage\": {\"input_tokens\": 300, \"output_tokens\": 0}}}\n\nevent: content_block_start\ndata: {\"type\": \"content_block_start\", \"index\": 0, \"content_block\": {\"type\": \"text\", \"text\": \"\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"text_delta\", \"text\": \"STUB_OK\"}}\n\nevent: content_block_stop\ndata: {\"type\": \"content_block_stop\", \"index\": 0}\n\nevent: message_delta\ndata: {\"type\": \"message_delta\", \"delta\": {\"stop_reason\": \"end_turn\", \"stop_sequence\": null}, \"usage\": {\"input_tokens\": 4, \"output_tokens\": 2}}\n\nevent: message_stop\ndata: {\"type\": \"message_stop\"}\n\n"
+    },
+    {
+      "model": "flint-v1.1-free",
+      "stream": false,
+      "endpoint": "/inference/openai/v1/chat/completions",
+      "wire_output": 32000,
+      "catalog_output": 262144,
+      "explicit_output": 32000,
+      "reply": "{\"id\": \"msg_ollama_1797388843540\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"flint-v1.1-free\", \"content\": [{\"type\": \"text\", \"text\": \"STUB_OK\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 4, \"output_tokens\": 2}}"
+    },
+    {
+      "model": "flint-v1.1-free",
+      "stream": true,
+      "endpoint": "/inference/openai/v1/chat/completions",
+      "wire_output": 32000,
+      "catalog_output": 262144,
+      "explicit_output": 32000,
+      "reply": "event: message_start\ndata: {\"type\": \"message_start\", \"message\": {\"id\": \"msg_ciel_runtime_1797388843564\", \"type\": \"message\", \"role\": \"assistant\", \"content\": [], \"model\": \"flint-v1.1-free\", \"stop_reason\": null, \"stop_sequence\": null, \"usage\": {\"input_tokens\": 299, \"output_tokens\": 0}}}\n\nevent: content_block_start\ndata: {\"type\": \"content_block_start\", \"index\": 0, \"content_block\": {\"type\": \"text\", \"text\": \"\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"text_delta\", \"text\": \"STUB_OK\"}}\n\nevent: content_block_stop\ndata: {\"type\": \"content_block_stop\", \"index\": 0}\n\nevent: message_delta\ndata: {\"type\": \"message_delta\", \"delta\": {\"stop_reason\": \"end_turn\", \"stop_sequence\": null}, \"usage\": {\"input_tokens\": 4, \"output_tokens\": 2}}\n\nevent: message_stop\ndata: {\"type\": \"message_stop\"}\n\n"
+    },
+    {
+      "model": "deepseek-v4.1-flash-fast",
+      "stream": false,
+      "endpoint": "/inference/go/openai/v1/chat/completions",
+      "wire_output": 32000,
+      "catalog_output": 384000,
+      "explicit_output": 32000,
+      "reply": "{\"id\": \"msg_ollama_1797388846304\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"deepseek-v4.1-flash-fast\", \"content\": [{\"type\": \"text\", \"text\": \"STUB_OK\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 4, \"output_tokens\": 2}}"
+    },
+    {
+      "model": "deepseek-v4.1-flash-fast",
+      "stream": true,
+      "endpoint": "/inference/go/openai/v1/chat/completions",
+      "wire_output": 32000,
+      "catalog_output": 384000,
+      "explicit_output": 32000,
+      "reply": "event: message_start\ndata: {\"type\": \"message_start\", \"message\": {\"id\": \"msg_ciel_runtime_1797388846317\", \"type\": \"message\", \"role\": \"assistant\", \"content\": [], \"model\": \"deepseek-v4.1-flash-fast\", \"stop_reason\": null, \"stop_sequence\": null, \"usage\": {\"input_tokens\": 302, \"output_tokens\": 0}}}\n\nevent: content_block_start\ndata: {\"type\": \"content_block_start\", \"index\": 0, \"content_block\": {\"type\": \"text\", \"text\": \"\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"text_delta\", \"text\": \"STUB_OK\"}}\n\nevent: content_block_stop\ndata: {\"type\": \"content_block_stop\", \"index\": 0}\n\nevent: message_delta\ndata: {\"type\": \"message_delta\", \"delta\": {\"stop_reason\": \"end_turn\", \"stop_sequence\": null}, \"usage\": {\"input_tokens\": 4, \"output_tokens\": 2}}\n\nevent: message_stop\ndata: {\"type\": \"message_stop\"}\n\n"
+    },
+    {
+      "model": "muse-ember-1.1-free",
+      "stream": false,
+      "endpoint": "/inference/go/openai/v1/responses",
+      "wire_output": 270000,
+      "catalog_output": 270000,
+      "explicit_output": 32000,
+      "reply": "{\"id\": \"msg_fixture\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"muse-ember-1.1-free\", \"content\": [{\"type\": \"text\", \"text\": \"STUB_OK\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 4, \"output_tokens\": 2, \"output_tokens_details\": {\"thinking_tokens\": 0}}}"
+    },
+    {
+      "model": "muse-ember-1.1-free",
+      "stream": true,
+      "endpoint": "/inference/go/openai/v1/responses",
+      "wire_output": 270000,
+      "catalog_output": 270000,
+      "explicit_output": 32000,
+      "reply": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_fixture\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"muse-ember-1.1-free\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":0,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"STUB_OK\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"input_tokens\":4,\"output_tokens\":2,\"output_tokens_details\":{\"thinking_tokens\":0}}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+    },
+    {
+      "model": "step-5",
+      "stream": false,
+      "endpoint": "/inference/go/openai/v1/chat/completions",
+      "wire_output": 32000,
+      "catalog_output": 65536,
+      "explicit_output": 32000,
+      "reply": "{\"id\": \"msg_ollama_1797388852245\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"step-5\", \"content\": [{\"type\": \"text\", \"text\": \"STUB_OK\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 4, \"output_tokens\": 2}}"
+    },
+    {
+      "model": "step-5",
+      "stream": true,
+      "endpoint": "/inference/go/openai/v1/chat/completions",
+      "wire_output": 32000,
+      "catalog_output": 65536,
+      "explicit_output": 32000,
+      "reply": "event: message_start\ndata: {\"type\": \"message_start\", \"message\": {\"id\": \"msg_ciel_runtime_1797388852261\", \"type\": \"message\", \"role\": \"assistant\", \"content\": [], \"model\": \"step-5\", \"stop_reason\": null, \"stop_sequence\": null, \"usage\": {\"input_tokens\": 305, \"output_tokens\": 0}}}\n\nevent: content_block_start\ndata: {\"type\": \"content_block_start\", \"index\": 0, \"content_block\": {\"type\": \"text\", \"text\": \"\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"text_delta\", \"text\": \"STUB_OK\"}}\n\nevent: content_block_stop\ndata: {\"type\": \"content_block_stop\", \"index\": 0}\n\nevent: message_delta\ndata: {\"type\": \"message_delta\", \"delta\": {\"stop_reason\": \"end_turn\", \"stop_sequence\": null}, \"usage\": {\"input_tokens\": 4, \"output_tokens\": 2}}\n\nevent: message_stop\ndata: {\"type\": \"message_stop\"}\n\n"
+    },
+    {
+      "model": "gemini-4-neon",
+      "stream": false,
+      "endpoint": "/inference/anthropic/v1/messages",
+      "wire_output": 65536,
+      "catalog_output": 65536,
+      "explicit_output": 32000,
+      "reply": "{\"id\": \"msg_fixture\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"gemini-4-neon\", \"content\": [{\"type\": \"text\", \"text\": \"STUB_OK\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 4, \"output_tokens\": 2}}"
+    },
+    {
+      "model": "gemini-4-neon",
+      "stream": true,
+      "endpoint": "/inference/anthropic/v1/messages",
+      "wire_output": 65536,
+      "catalog_output": 65536,
+      "explicit_output": 32000,
+      "reply": "event: message_start\ndata: {\"type\": \"message_start\", \"message\": {\"id\": \"msg_fixture\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"gemini-4-neon\", \"content\": [], \"stop_reason\": null, \"stop_sequence\": null, \"usage\": {\"input_tokens\": 4, \"output_tokens\": 0}}}\n\nevent: content_block_start\ndata: {\"type\": \"content_block_start\", \"index\": 0, \"content_block\": {\"type\": \"text\", \"text\": \"\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"text_delta\", \"text\": \"STUB_OK\"}}\n\nevent: content_block_stop\ndata: {\"type\": \"content_block_stop\", \"index\": 0}\n\nevent: message_delta\ndata: {\"type\": \"message_delta\", \"delta\": {\"stop_reason\": \"end_turn\", \"stop_sequence\": null}, \"usage\": {\"output_tokens\": 2}}\n\nevent: message_stop\ndata: {\"type\": \"message_stop\"}\n\n"
+    },
+    {
+      "model": "gemini-4-neon",
+      "stream": false,
+      "tool_two_turn": true,
+      "endpoint": "/inference/anthropic/v1/messages",
+      "first_reply": "{\"id\": \"msg_fixture\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"gemini-4-neon\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_fixture\", \"name\": \"echo_fixture\", \"input\": {\"value\": \"E2E_TOOL_CALL\"}}], \"stop_reason\": \"tool_use\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 4, \"output_tokens\": 2}}",
+      "final_reply": "{\"id\": \"msg_fixture\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"gemini-4-neon\", \"content\": [{\"type\": \"text\", \"text\": \"STUB_OK\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 4, \"output_tokens\": 2}}"
+    },
+    {
+      "model": "gemini-4-neon",
+      "stream": true,
+      "tool_two_turn": true,
+      "endpoint": "/inference/anthropic/v1/messages",
+      "first_reply": "event: message_start\ndata: {\"type\": \"message_start\", \"message\": {\"id\": \"msg_fixture\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"gemini-4-neon\", \"content\": [], \"stop_reason\": null, \"stop_sequence\": null, \"usage\": {\"input_tokens\": 4, \"output_tokens\": 0}}}\n\nevent: content_block_start\ndata: {\"type\": \"content_block_start\", \"index\": 0, \"content_block\": {\"type\": \"tool_use\", \"id\": \"toolu_fixture\", \"name\": \"echo_fixture\", \"input\": {}}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"input_json_delta\", \"partial_json\": \"{\\\"value\\\":\\\"E2E_TOOL_CALL\\\"}\"}}\n\nevent: content_block_stop\ndata: {\"type\": \"content_block_stop\", \"index\": 0}\n\nevent: message_delta\ndata: {\"type\": \"message_delta\", \"delta\": {\"stop_reason\": \"tool_use\", \"stop_sequence\": null}, \"usage\": {\"output_tokens\": 2}}\n\nevent: message_stop\ndata: {\"type\": \"message_stop\"}\n\n",
+      "final_reply": "event: message_start\ndata: {\"type\": \"message_start\", \"message\": {\"id\": \"msg_fixture\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"gemini-4-neon\", \"content\": [], \"stop_reason\": null, \"stop_sequence\": null, \"usage\": {\"input_tokens\": 4, \"output_tokens\": 0}}}\n\nevent: content_block_start\ndata: {\"type\": \"content_block_start\", \"index\": 0, \"content_block\": {\"type\": \"text\", \"text\": \"\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"text_delta\", \"text\": \"STUB_OK\"}}\n\nevent: content_block_stop\ndata: {\"type\": \"content_block_stop\", \"index\": 0}\n\nevent: message_delta\ndata: {\"type\": \"message_delta\", \"delta\": {\"stop_reason\": \"end_turn\", \"stop_sequence\": null}, \"usage\": {\"output_tokens\": 2}}\n\nevent: message_stop\ndata: {\"type\": \"message_stop\"}\n\n"
+    }
+  ],
+  "cards": [
+    {
+      "model": "gpt-6.3-astra",
+      "saved": {
+        "advisor_model": "",
+        "api_key": "fixture-no-real-key",
+        "base_url": "https://opencode.ai/inference",
+        "catalog_max_output_tokens": 128000,
+        "claude_code_supported_capabilities": [
+          "effort",
+          "xhigh_effort",
+          "max_effort",
+          "thinking"
+        ],
+        "codex_model_catalog": {
+          "ciel_reasoning_efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "ciel_template_slugs": [
+            "gpt-6.3-astra"
+          ],
+          "input_modalities": [
+            "text",
+            "image"
+          ]
+        },
+        "context_reserve_tokens": 8192,
+        "context_window": 65536,
+        "current_model": "gpt-6.3-astra",
+        "custom_models": [
+          "big-pickle",
+          "mimo-v2.6-flash-free",
+          "deepseek-v4.1-flash-free",
+          "glm-5.3-flash-free",
+          "claude-fable-5",
+          "claude-fable-5-1",
+          "claude-haiku-4-5",
+          "claude-haiku-5-5",
+          "claude-opus-4-5",
+          "claude-opus-4-6",
+          "claude-opus-4-7",
+          "claude-opus-4-8",
+          "claude-opus-5",
+          "claude-opus-5-5",
+          "claude-sonnet-4-5",
+          "claude-sonnet-4-6",
+          "claude-sonnet-5",
+          "claude-sonnet-5-5",
+          "deepseek-v4.1-flash",
+          "deepseek-v4-pro",
+          "gemini-3.5-flash",
+          "gemini-3.5-flash-lite",
+          "gemini-3.6-flash",
+          "gemini-3.7-flash",
+          "gemini-3.8-flash",
+          "gemini-4-argon",
+          "glm-5",
+          "glm-5.1",
+          "glm-5.2",
+          "glm-5.3",
+          "glm-5.3-flash",
+          "gpt-5",
+          "gpt-5-codex",
+          "gpt-5-nano",
+          "gpt-5.1",
+          "gpt-5.1-codex",
+          "gpt-5.1-codex-max",
+          "gpt-5.1-codex-mini",
+          "gpt-5.2",
+          "gpt-5.2-codex",
+          "gpt-5.3-codex",
+          "gpt-5.3-codex-spark",
+          "gpt-5.4",
+          "gpt-5.4-mini",
+          "gpt-5.4-nano",
+          "gpt-5.4-pro",
+          "gpt-5.5",
+          "gpt-5.5-pro",
+          "gpt-5.6-luna",
+          "gpt-5.6-sol",
+          "gpt-6-astra",
+          "gpt-6-sol",
+          "gpt-6.1-sol",
+          "gpt-6-luna",
+          "gpt-5.6-terra",
+          "grok-4.5",
+          "grok-4.6",
+          "grok-4.7",
+          "grok-build-0.1",
+          "kimi-k2.5",
+          "kimi-k2.6",
+          "kimi-k2.7-code",
+          "kimi-k3",
+          "minimax-m2.5",
+          "minimax-m2.7",
+          "minimax-m3",
+          "muse-spark-1.2",
+          "muse-spark-1.3",
+          "muse-wonder-1.0",
+          "mistral-large-4",
+          "qwen3.5-plus",
+          "qwen3.6-plus",
+          "qwen3.8-flash",
+          "qwen3.8-max",
+          "longcat-2.5-free",
+          "iceman-free",
+          "inkling-2-small-free",
+          "beam-free",
+          "flint-40b-free",
+          "nemotron-3.5-super-vl-free",
+          "nemotron-3.5-lightning-free",
+          "muse-ember-1.0",
+          "claude-fable-5-2",
+          "minimax-m3.1-flash-free",
+          "gemini-4-carbon",
+          "gemini-4-hydrogen",
+          "hy4-flash-free",
+          "gpt-6.2-sol",
+          "gpt-6.2-astra",
+          "gemini-4-neon",
+          "kimi-k3.1-pro",
+          "subq-savant-1.4-free",
+          "deepseek-v4.1-flash-ultra-fast",
+          "amazon-ergo-1.0",
+          "qwen3.8-omni-flash",
+          "muse-ember-1.1-free",
+          "flint-v1.1-free",
+          "gpt-6.3-astra",
+          "deepseek-v4.1-flash-fast"
+        ],
+        "haiku_model": "claude-haiku-4-5",
+        "ip_family": "ipv4",
+        "max_model_len": 1050000,
+        "max_output_tokens": 32000,
+        "model_endpoints": {},
+        "native_compat": true,
+        "opencode_catalog_card": {
+          "api": {
+            "responses": {
+              "capabilities": {
+                "tools": {
+                  "async": true,
+                  "choice": [
+                    "auto",
+                    "none",
+                    "required",
+                    "tool"
+                  ],
+                  "freeform": [
+                    "text",
+                    "lark",
+                    "regex"
+                  ],
+                  "search": true,
+                  "strict": true,
+                  "updates": [
+                    "add",
+                    "remove",
+                    "replace"
+                  ]
+                }
+              }
+            }
+          },
+          "capabilities": {
+            "batch": true,
+            "cache": {
+              "implicit": true
+            },
+            "effort_updates": true,
+            "reasoning": {
+              "effort": [
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ],
+              "supported": true
+            },
+            "service_tier": [
+              "priority"
+            ],
+            "structured_output": true,
+            "system_updates": true,
+            "temperature": false,
+            "tools": {
+              "supported": true
+            },
+            "top_k": false,
+            "top_p": false
+          },
+          "max_input_tokens": 922000,
+          "max_model_len": 1050000,
+          "max_output_tokens": 128000,
+          "modalities": {
+            "input": [
+              "text",
+              "image/jpeg",
+              "image/png",
+              "image/gif",
+              "image/webp",
+              "application/pdf",
+              "audio/wav",
+              "audio/mpeg",
+              "audio/mp4",
+              "audio/webm",
+              "audio/ogg",
+              "audio/pcm"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "name": "GPT-6.3 Astra",
+          "recommended_api": "responses",
+          "type": "chat"
+        },
+        "opencode_catalog_max_input_tokens": 922000,
+        "opencode_catalog_model": "gpt-6.3-astra",
+        "opencode_catalog_protocol": "openai_responses",
+        "output_tokens_explicit": true,
+        "preflight_prompt_compaction": false,
+        "request_timeout_ms": 300000,
+        "responses_custom_tools_as_functions": true,
+        "stream_enabled": true,
+        "stream_idle_timeout_ms": 300000,
+        "stream_word_chunking": false,
+        "subagent_model": "claude-sonnet-4-6",
+        "supports_vision": true,
+        "temperature": 0.4,
+        "top_k": 20,
+        "top_p": 0.8
+      },
+      "router_card": {
+        "provider": "opencode",
+        "upstream_model": "gpt-6.3-astra",
+        "opencode_endpoint": "openai-responses",
+        "router_supported": true,
+        "opencode_native_api": "responses",
+        "opencode_provider_translated": false,
+        "capabilities": {
+          "batch": true,
+          "cache": {
+            "implicit": true
+          },
+          "effort_updates": true,
+          "reasoning": {
+            "effort": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "supported": true
+          },
+          "service_tier": [
+            "priority"
+          ],
+          "structured_output": true,
+          "system_updates": true,
+          "temperature": false,
+          "tools": {
+            "supported": true,
+            "async": true,
+            "choice": [
+              "auto",
+              "none",
+              "required",
+              "tool"
+            ],
+            "freeform": [
+              "text",
+              "lark",
+              "regex"
+            ],
+            "search": true,
+            "strict": true,
+            "updates": [
+              "add",
+              "remove",
+              "replace"
+            ]
+          },
+          "top_k": false,
+          "top_p": false
+        },
+        "modalities": {
+          "input": [
+            "text",
+            "image/jpeg",
+            "image/png",
+            "image/gif",
+            "image/webp",
+            "application/pdf",
+            "audio/wav",
+            "audio/mpeg",
+            "audio/mp4",
+            "audio/webm",
+            "audio/ogg",
+            "audio/pcm"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      }
+    },
+    {
+      "model": "qwen3.8-omni-flash",
+      "saved": {
+        "advisor_model": "",
+        "api_key": "fixture-no-real-key",
+        "base_url": "https://opencode.ai/inference",
+        "catalog_max_output_tokens": 131072,
+        "claude_code_supported_capabilities": [
+          "effort",
+          "xhigh_effort",
+          "thinking"
+        ],
+        "codex_model_catalog": {
+          "ciel_reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "xhigh"
+          ],
+          "ciel_template_slugs": [
+            "qwen3.8-omni-flash"
+          ],
+          "default_reasoning_level": "xhigh",
+          "input_modalities": [
+            "text",
+            "image"
+          ]
+        },
+        "context_reserve_tokens": 8192,
+        "context_window": 65536,
+        "current_model": "qwen3.8-omni-flash",
+        "custom_models": [
+          "big-pickle",
+          "mimo-v2.6-flash-free",
+          "deepseek-v4.1-flash-free",
+          "glm-5.3-flash-free",
+          "claude-fable-5",
+          "claude-fable-5-1",
+          "claude-haiku-4-5",
+          "claude-haiku-5-5",
+          "claude-opus-4-5",
+          "claude-opus-4-6",
+          "claude-opus-4-7",
+          "claude-opus-4-8",
+          "claude-opus-5",
+          "claude-opus-5-5",
+          "claude-sonnet-4-5",
+          "claude-sonnet-4-6",
+          "claude-sonnet-5",
+          "claude-sonnet-5-5",
+          "deepseek-v4.1-flash",
+          "deepseek-v4-pro",
+          "gemini-3.5-flash",
+          "gemini-3.5-flash-lite",
+          "gemini-3.6-flash",
+          "gemini-3.7-flash",
+          "gemini-3.8-flash",
+          "gemini-4-argon",
+          "glm-5",
+          "glm-5.1",
+          "glm-5.2",
+          "glm-5.3",
+          "glm-5.3-flash",
+          "gpt-5",
+          "gpt-5-codex",
+          "gpt-5-nano",
+          "gpt-5.1",
+          "gpt-5.1-codex",
+          "gpt-5.1-codex-max",
+          "gpt-5.1-codex-mini",
+          "gpt-5.2",
+          "gpt-5.2-codex",
+          "gpt-5.3-codex",
+          "gpt-5.3-codex-spark",
+          "gpt-5.4",
+          "gpt-5.4-mini",
+          "gpt-5.4-nano",
+          "gpt-5.4-pro",
+          "gpt-5.5",
+          "gpt-5.5-pro",
+          "gpt-5.6-luna",
+          "gpt-5.6-sol",
+          "gpt-6-astra",
+          "gpt-6-sol",
+          "gpt-6.1-sol",
+          "gpt-6-luna",
+          "gpt-5.6-terra",
+          "grok-4.5",
+          "grok-4.6",
+          "grok-4.7",
+          "grok-build-0.1",
+          "kimi-k2.5",
+          "kimi-k2.6",
+          "kimi-k2.7-code",
+          "kimi-k3",
+          "minimax-m2.5",
+          "minimax-m2.7",
+          "minimax-m3",
+          "muse-spark-1.2",
+          "muse-spark-1.3",
+          "muse-wonder-1.0",
+          "mistral-large-4",
+          "qwen3.5-plus",
+          "qwen3.6-plus",
+          "qwen3.8-flash",
+          "qwen3.8-max",
+          "longcat-2.5-free",
+          "iceman-free",
+          "inkling-2-small-free",
+          "beam-free",
+          "flint-40b-free",
+          "nemotron-3.5-super-vl-free",
+          "nemotron-3.5-lightning-free",
+          "muse-ember-1.0",
+          "claude-fable-5-2",
+          "minimax-m3.1-flash-free",
+          "gemini-4-carbon",
+          "gemini-4-hydrogen",
+          "hy4-flash-free",
+          "gpt-6.2-sol",
+          "gpt-6.2-astra",
+          "gemini-4-neon",
+          "kimi-k3.1-pro",
+          "subq-savant-1.4-free",
+          "deepseek-v4.1-flash-ultra-fast",
+          "amazon-ergo-1.0",
+          "qwen3.8-omni-flash",
+          "muse-ember-1.1-free",
+          "flint-v1.1-free",
+          "gpt-6.3-astra",
+          "deepseek-v4.1-flash-fast"
+        ],
+        "haiku_model": "claude-haiku-4-5",
+        "ip_family": "ipv4",
+        "max_model_len": 1000000,
+        "max_output_tokens": 32000,
+        "model_endpoints": {},
+        "native_compat": true,
+        "opencode_catalog_card": {
+          "api": {
+            "chat-completions": {
+              "capabilities": {
+                "tools": {
+                  "async": false,
+                  "choice": [
+                    "auto",
+                    "none",
+                    "tool"
+                  ],
+                  "updates": []
+                }
+              },
+              "compatibility": {
+                "reasoning_field": "reasoning_content"
+              }
+            }
+          },
+          "capabilities": {
+            "cache": {
+              "implicit": {
+                "min_tokens": 1024
+              }
+            },
+            "effort_updates": false,
+            "reasoning": {
+              "budget": {},
+              "default": {
+                "type": "effort",
+                "value": "xhigh"
+              },
+              "effort": [
+                "none",
+                "low",
+                "medium",
+                "xhigh"
+              ],
+              "supported": true
+            },
+            "stream_usage": true,
+            "structured_output": true,
+            "system_updates": false,
+            "temperature": true,
+            "tools": {
+              "supported": true
+            },
+            "top_k": true,
+            "top_p": true
+          },
+          "max_model_len": 1000000,
+          "max_output_tokens": 131072,
+          "modalities": {
+            "input": [
+              "text",
+              "image/bmp",
+              "image/jpeg",
+              "image/png",
+              "image/tiff",
+              "image/webp",
+              "image/heic",
+              "audio/amr",
+              "audio/wav",
+              "audio/3gpp",
+              "audio/aac",
+              "audio/mpeg",
+              "video/mp4",
+              "video/x-msvideo",
+              "video/x-matroska",
+              "video/quicktime",
+              "video/x-flv",
+              "video/x-ms-wmv"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "name": "Qwen3.8 Omni Flash",
+          "recommended_api": "chat-completions",
+          "type": "chat"
+        },
+        "opencode_catalog_model": "qwen3.8-omni-flash",
+        "opencode_catalog_protocol": "openai_chat",
+        "output_tokens_explicit": true,
+        "preflight_prompt_compaction": false,
+        "request_timeout_ms": 300000,
+        "responses_custom_tools_as_functions": true,
+        "stream_enabled": true,
+        "stream_idle_timeout_ms": 300000,
+        "stream_word_chunking": false,
+        "subagent_model": "claude-sonnet-4-6",
+        "supports_vision": true,
+        "temperature": 0.4,
+        "top_k": 20,
+        "top_p": 0.8
+      },
+      "router_card": {
+        "provider": "opencode",
+        "upstream_model": "qwen3.8-omni-flash",
+        "opencode_endpoint": "openai-chat",
+        "router_supported": true,
+        "opencode_native_api": "chat-completions",
+        "opencode_provider_translated": false,
+        "capabilities": {
+          "cache": {
+            "implicit": {
+              "min_tokens": 1024
+            }
+          },
+          "effort_updates": false,
+          "reasoning": {
+            "budget": {},
+            "default": {
+              "type": "effort",
+              "value": "xhigh"
+            },
+            "effort": [
+              "none",
+              "low",
+              "medium",
+              "xhigh"
+            ],
+            "supported": true
+          },
+          "stream_usage": true,
+          "structured_output": true,
+          "system_updates": false,
+          "temperature": true,
+          "tools": {
+            "supported": true,
+            "async": false,
+            "choice": [
+              "auto",
+              "none",
+              "tool"
+            ],
+            "updates": []
+          },
+          "top_k": true,
+          "top_p": true
+        },
+        "modalities": {
+          "input": [
+            "text",
+            "image/bmp",
+            "image/jpeg",
+            "image/png",
+            "image/tiff",
+            "image/webp",
+            "image/heic",
+            "audio/amr",
+            "audio/wav",
+            "audio/3gpp",
+            "audio/aac",
+            "audio/mpeg",
+            "video/mp4",
+            "video/x-msvideo",
+            "video/x-matroska",
+            "video/quicktime",
+            "video/x-flv",
+            "video/x-ms-wmv"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      }
+    },
+    {
+      "model": "flint-v1.1-free",
+      "saved": {
+        "advisor_model": "",
+        "api_key": "fixture-no-real-key",
+        "base_url": "https://opencode.ai/inference",
+        "catalog_max_output_tokens": 262144,
+        "claude_code_supported_capabilities": [
+          "thinking"
+        ],
+        "codex_model_catalog": {
+          "ciel_template_slugs": [
+            "flint-v1.1-free"
+          ],
+          "default_reasoning_level": null,
+          "input_modalities": [
+            "text"
+          ],
+          "supported_reasoning_levels": []
+        },
+        "context_reserve_tokens": 8192,
+        "context_window": 65536,
+        "current_model": "flint-v1.1-free",
+        "custom_models": [
+          "big-pickle",
+          "mimo-v2.6-flash-free",
+          "deepseek-v4.1-flash-free",
+          "glm-5.3-flash-free",
+          "claude-fable-5",
+          "claude-fable-5-1",
+          "claude-haiku-4-5",
+          "claude-haiku-5-5",
+          "claude-opus-4-5",
+          "claude-opus-4-6",
+          "claude-opus-4-7",
+          "claude-opus-4-8",
+          "claude-opus-5",
+          "claude-opus-5-5",
+          "claude-sonnet-4-5",
+          "claude-sonnet-4-6",
+          "claude-sonnet-5",
+          "claude-sonnet-5-5",
+          "deepseek-v4.1-flash",
+          "deepseek-v4-pro",
+          "gemini-3.5-flash",
+          "gemini-3.5-flash-lite",
+          "gemini-3.6-flash",
+          "gemini-3.7-flash",
+          "gemini-3.8-flash",
+          "gemini-4-argon",
+          "glm-5",
+          "glm-5.1",
+          "glm-5.2",
+          "glm-5.3",
+          "glm-5.3-flash",
+          "gpt-5",
+          "gpt-5-codex",
+          "gpt-5-nano",
+          "gpt-5.1",
+          "gpt-5.1-codex",
+          "gpt-5.1-codex-max",
+          "gpt-5.1-codex-mini",
+          "gpt-5.2",
+          "gpt-5.2-codex",
+          "gpt-5.3-codex",
+          "gpt-5.3-codex-spark",
+          "gpt-5.4",
+          "gpt-5.4-mini",
+          "gpt-5.4-nano",
+          "gpt-5.4-pro",
+          "gpt-5.5",
+          "gpt-5.5-pro",
+          "gpt-5.6-luna",
+          "gpt-5.6-sol",
+          "gpt-6-astra",
+          "gpt-6-sol",
+          "gpt-6.1-sol",
+          "gpt-6-luna",
+          "gpt-5.6-terra",
+          "grok-4.5",
+          "grok-4.6",
+          "grok-4.7",
+          "grok-build-0.1",
+          "kimi-k2.5",
+          "kimi-k2.6",
+          "kimi-k2.7-code",
+          "kimi-k3",
+          "minimax-m2.5",
+          "minimax-m2.7",
+          "minimax-m3",
+          "muse-spark-1.2",
+          "muse-spark-1.3",
+          "muse-wonder-1.0",
+          "mistral-large-4",
+          "qwen3.5-plus",
+          "qwen3.6-plus",
+          "qwen3.8-flash",
+          "qwen3.8-max",
+          "longcat-2.5-free",
+          "iceman-free",
+          "inkling-2-small-free",
+          "beam-free",
+          "flint-40b-free",
+          "nemotron-3.5-super-vl-free",
+          "nemotron-3.5-lightning-free",
+          "muse-ember-1.0",
+          "claude-fable-5-2",
+          "minimax-m3.1-flash-free",
+          "gemini-4-carbon",
+          "gemini-4-hydrogen",
+          "hy4-flash-free",
+          "gpt-6.2-sol",
+          "gpt-6.2-astra",
+          "gemini-4-neon",
+          "kimi-k3.1-pro",
+          "subq-savant-1.4-free",
+          "deepseek-v4.1-flash-ultra-fast",
+          "amazon-ergo-1.0",
+          "qwen3.8-omni-flash",
+          "muse-ember-1.1-free",
+          "flint-v1.1-free",
+          "gpt-6.3-astra",
+          "deepseek-v4.1-flash-fast"
+        ],
+        "haiku_model": "claude-haiku-4-5",
+        "ip_family": "ipv4",
+        "max_model_len": 262144,
+        "max_output_tokens": 32000,
+        "model_endpoints": {},
+        "native_compat": true,
+        "opencode_catalog_card": {
+          "api": {
+            "chat-completions": {
+              "capabilities": {
+                "tools": {
+                  "async": false,
+                  "choice": [
+                    "auto",
+                    "none",
+                    "required",
+                    "tool"
+                  ],
+                  "updates": []
+                }
+              },
+              "compatibility": {
+                "reasoning_field": "reasoning_content"
+              }
+            }
+          },
+          "capabilities": {
+            "effort_updates": false,
+            "reasoning": {
+              "supported": true
+            },
+            "system_updates": false,
+            "temperature": true,
+            "tools": {
+              "supported": true
+            },
+            "top_k": true,
+            "top_p": true
+          },
+          "max_model_len": 262144,
+          "max_output_tokens": 262144,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "name": "Flint 1.1 Free",
+          "recommended_api": "chat-completions",
+          "type": "chat"
+        },
+        "opencode_catalog_model": "flint-v1.1-free",
+        "opencode_catalog_protocol": "openai_chat",
+        "output_tokens_explicit": true,
+        "preflight_prompt_compaction": false,
+        "request_timeout_ms": 300000,
+        "responses_custom_tools_as_functions": true,
+        "stream_enabled": true,
+        "stream_idle_timeout_ms": 300000,
+        "stream_word_chunking": false,
+        "subagent_model": "claude-sonnet-4-6",
+        "supports_vision": false,
+        "temperature": 0.4,
+        "top_k": 20,
+        "top_p": 0.8
+      },
+      "router_card": {
+        "provider": "opencode",
+        "upstream_model": "flint-v1.1-free",
+        "opencode_endpoint": "openai-chat",
+        "router_supported": true,
+        "opencode_native_api": "chat-completions",
+        "opencode_provider_translated": false,
+        "capabilities": {
+          "effort_updates": false,
+          "reasoning": {
+            "supported": true
+          },
+          "system_updates": false,
+          "temperature": true,
+          "tools": {
+            "supported": true,
+            "async": false,
+            "choice": [
+              "auto",
+              "none",
+              "required",
+              "tool"
+            ],
+            "updates": []
+          },
+          "top_k": true,
+          "top_p": true
+        },
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      }
+    },
+    {
+      "model": "deepseek-v4.1-flash-fast",
+      "saved": {
+        "advisor_model": "",
+        "api_key": "fixture-no-real-key",
+        "base_url": "https://opencode.ai/inference/go",
+        "catalog_max_output_tokens": 384000,
+        "claude_code_supported_capabilities": [
+          "effort",
+          "max_effort",
+          "thinking"
+        ],
+        "codex_model_catalog": {
+          "ciel_reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
+          "ciel_template_slugs": [
+            "deepseek-v4.1-flash-fast"
+          ],
+          "input_modalities": [
+            "text",
+            "image"
+          ]
+        },
+        "context_reserve_tokens": 8192,
+        "context_window": 65536,
+        "current_model": "deepseek-v4.1-flash-fast",
+        "custom_models": [
+          "deepseek-v4.1-flash",
+          "deepseek-v4-pro",
+          "glm-5.2",
+          "glm-5.3",
+          "grok-4.7",
+          "muse-spark-1.2-contributor",
+          "muse-spark-1.3-contributor",
+          "glm-5.3-flash",
+          "gpt-5.6-luna",
+          "gpt-6-luna",
+          "claude-haiku-5-5",
+          "hy3",
+          "hy4-preview",
+          "kimi-k2.7-code",
+          "kimi-k3",
+          "mimo-v2.6-flash",
+          "mimo-v2.6-pro",
+          "minimax-m3",
+          "minimax-m3.1-flash",
+          "longcat-2.0",
+          "step-5-preview",
+          "beam-free",
+          "qwen3.8-max",
+          "qwen3.8-flash",
+          "qwen3.7-plus",
+          "kimi-k3.1-pro",
+          "iceman-contributor-free",
+          "gemini-4-argon",
+          "hy4",
+          "longcat-2.5-free",
+          "qwen4-max",
+          "longcat-2.5",
+          "step-5",
+          "hy4-flash",
+          "beam-contributor",
+          "glm-5.4",
+          "minimax-m4",
+          "subq-savant-1.4-free",
+          "muse-ember-1.1-free",
+          "deepseek-v4.1-flash-fast"
+        ],
+        "haiku_model": "qwen3.5-plus",
+        "ip_family": "ipv4",
+        "max_model_len": 1000000,
+        "max_output_tokens": 32000,
+        "model_endpoints": {},
+        "native_compat": true,
+        "opencode_catalog_card": {
+          "api": {
+            "chat-completions": {
+              "capabilities": {
+                "tools": {
+                  "async": false,
+                  "choice": [
+                    "auto",
+                    "none",
+                    "required",
+                    "tool"
+                  ],
+                  "updates": []
+                }
+              },
+              "compatibility": {
+                "reasoning_field": "reasoning_content"
+              }
+            }
+          },
+          "capabilities": {
+            "cache": {
+              "implicit": true
+            },
+            "effort_updates": false,
+            "reasoning": {
+              "effort": [
+                "low",
+                "high",
+                "max"
+              ],
+              "supported": true,
+              "toggle": true
+            },
+            "structured_output": true,
+            "system_updates": true,
+            "temperature": true,
+            "tools": {
+              "supported": true
+            },
+            "top_k": true,
+            "top_p": true
+          },
+          "max_model_len": 1000000,
+          "max_output_tokens": 384000,
+          "modalities": {
+            "input": [
+              "text",
+              "image/jpeg",
+              "image/png",
+              "image/gif",
+              "image/webp"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "name": "DeepSeek V4.1 Flash 1214 Fast",
+          "recommended_api": "chat-completions",
+          "type": "chat"
+        },
+        "opencode_catalog_model": "deepseek-v4.1-flash-fast",
+        "opencode_catalog_protocol": "openai_chat",
+        "output_tokens_explicit": true,
+        "preflight_prompt_compaction": false,
+        "request_timeout_ms": 300000,
+        "responses_custom_tools_as_functions": true,
+        "stream_enabled": true,
+        "stream_idle_timeout_ms": 300000,
+        "stream_word_chunking": false,
+        "subagent_model": "qwen3.6-plus",
+        "supports_vision": true,
+        "temperature": 0.4,
+        "top_k": 20,
+        "top_p": 0.8
+      },
+      "router_card": {
+        "provider": "opencode-go",
+        "upstream_model": "deepseek-v4.1-flash-fast",
+        "opencode_endpoint": "openai-chat",
+        "router_supported": true,
+        "opencode_native_api": "chat-completions",
+        "opencode_provider_translated": false,
+        "capabilities": {
+          "cache": {
+            "implicit": true
+          },
+          "effort_updates": false,
+          "reasoning": {
+            "effort": [
+              "low",
+              "high",
+              "max"
+            ],
+            "supported": true,
+            "toggle": true
+          },
+          "structured_output": true,
+          "system_updates": true,
+          "temperature": true,
+          "tools": {
+            "supported": true,
+            "async": false,
+            "choice": [
+              "auto",
+              "none",
+              "required",
+              "tool"
+            ],
+            "updates": []
+          },
+          "top_k": true,
+          "top_p": true
+        },
+        "modalities": {
+          "input": [
+            "text",
+            "image/jpeg",
+            "image/png",
+            "image/gif",
+            "image/webp"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      }
+    },
+    {
+      "model": "muse-ember-1.1-free",
+      "saved": {
+        "advisor_model": "",
+        "api_key": "fixture-no-real-key",
+        "base_url": "https://opencode.ai/inference/go",
+        "catalog_max_output_tokens": 270000,
+        "claude_code_supported_capabilities": [
+          "effort",
+          "xhigh_effort",
+          "max_effort",
+          "thinking"
+        ],
+        "codex_model_catalog": {
+          "ciel_reasoning_efforts": [
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "ciel_template_slugs": [
+            "muse-ember-1.1-free"
+          ],
+          "input_modalities": [
+            "text",
+            "image"
+          ]
+        },
+        "context_reserve_tokens": 8192,
+        "context_window": 65536,
+        "current_model": "muse-ember-1.1-free",
+        "custom_models": [
+          "deepseek-v4.1-flash",
+          "deepseek-v4-pro",
+          "glm-5.2",
+          "glm-5.3",
+          "grok-4.7",
+          "muse-spark-1.2-contributor",
+          "muse-spark-1.3-contributor",
+          "glm-5.3-flash",
+          "gpt-5.6-luna",
+          "gpt-6-luna",
+          "claude-haiku-5-5",
+          "hy3",
+          "hy4-preview",
+          "kimi-k2.7-code",
+          "kimi-k3",
+          "mimo-v2.6-flash",
+          "mimo-v2.6-pro",
+          "minimax-m3",
+          "minimax-m3.1-flash",
+          "longcat-2.0",
+          "step-5-preview",
+          "beam-free",
+          "qwen3.8-max",
+          "qwen3.8-flash",
+          "qwen3.7-plus",
+          "kimi-k3.1-pro",
+          "iceman-contributor-free",
+          "gemini-4-argon",
+          "hy4",
+          "longcat-2.5-free",
+          "qwen4-max",
+          "longcat-2.5",
+          "step-5",
+          "hy4-flash",
+          "beam-contributor",
+          "glm-5.4",
+          "minimax-m4",
+          "subq-savant-1.4-free",
+          "muse-ember-1.1-free",
+          "deepseek-v4.1-flash-fast"
+        ],
+        "haiku_model": "qwen3.5-plus",
+        "ip_family": "ipv4",
+        "max_model_len": 1048576,
+        "max_output_tokens": 32000,
+        "model_endpoints": {},
+        "native_compat": true,
+        "opencode_catalog_card": {
+          "api": {
+            "responses": {
+              "capabilities": {
+                "tools": {
+                  "async": false,
+                  "updates": []
+                }
+              }
+            }
+          },
+          "capabilities": {
+            "effort_updates": false,
+            "reasoning": {
+              "effort": [
+                "minimal",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ],
+              "supported": true
+            },
+            "structured_output": true,
+            "system_updates": false,
+            "temperature": true,
+            "tools": {
+              "supported": true
+            },
+            "top_k": false,
+            "top_p": true
+          },
+          "max_model_len": 1048576,
+          "max_output_tokens": 270000,
+          "modalities": {
+            "input": [
+              "text",
+              "image/jpeg",
+              "image/png",
+              "image/gif",
+              "image/webp",
+              "video/mp4",
+              "application/pdf"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "name": "Muse Ember 1.1 Free",
+          "recommended_api": "responses",
+          "type": "chat"
+        },
+        "opencode_catalog_model": "muse-ember-1.1-free",
+        "opencode_catalog_protocol": "openai_responses",
+        "output_tokens_explicit": true,
+        "preflight_prompt_compaction": false,
+        "request_timeout_ms": 300000,
+        "responses_custom_tools_as_functions": true,
+        "stream_enabled": true,
+        "stream_idle_timeout_ms": 300000,
+        "stream_word_chunking": false,
+        "subagent_model": "qwen3.6-plus",
+        "supports_vision": true,
+        "temperature": 0.4,
+        "top_k": 20,
+        "top_p": 0.8
+      },
+      "router_card": {
+        "provider": "opencode-go",
+        "upstream_model": "muse-ember-1.1-free",
+        "opencode_endpoint": "openai-responses",
+        "router_supported": true,
+        "opencode_native_api": "responses",
+        "opencode_provider_translated": false,
+        "capabilities": {
+          "effort_updates": false,
+          "reasoning": {
+            "effort": [
+              "minimal",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "supported": true
+          },
+          "structured_output": true,
+          "system_updates": false,
+          "temperature": true,
+          "tools": {
+            "supported": true,
+            "async": false,
+            "updates": []
+          },
+          "top_k": false,
+          "top_p": true
+        },
+        "modalities": {
+          "input": [
+            "text",
+            "image/jpeg",
+            "image/png",
+            "image/gif",
+            "image/webp",
+            "video/mp4",
+            "application/pdf"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      }
+    },
+    {
+      "model": "step-5",
+      "saved": {
+        "advisor_model": "",
+        "api_key": "fixture-no-real-key",
+        "base_url": "https://opencode.ai/inference/go",
+        "catalog_max_output_tokens": 65536,
+        "claude_code_supported_capabilities": [
+          "effort",
+          "xhigh_effort",
+          "max_effort",
+          "thinking"
+        ],
+        "codex_model_catalog": {
+          "ciel_reasoning_efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "ciel_template_slugs": [
+            "step-5"
+          ],
+          "input_modalities": [
+            "text",
+            "image"
+          ]
+        },
+        "context_reserve_tokens": 8192,
+        "context_window": 65536,
+        "current_model": "step-5",
+        "custom_models": [
+          "deepseek-v4.1-flash",
+          "deepseek-v4-pro",
+          "glm-5.2",
+          "glm-5.3",
+          "grok-4.7",
+          "muse-spark-1.2-contributor",
+          "muse-spark-1.3-contributor",
+          "glm-5.3-flash",
+          "gpt-5.6-luna",
+          "gpt-6-luna",
+          "claude-haiku-5-5",
+          "hy3",
+          "hy4-preview",
+          "kimi-k2.7-code",
+          "kimi-k3",
+          "mimo-v2.6-flash",
+          "mimo-v2.6-pro",
+          "minimax-m3",
+          "minimax-m3.1-flash",
+          "longcat-2.0",
+          "step-5-preview",
+          "beam-free",
+          "qwen3.8-max",
+          "qwen3.8-flash",
+          "qwen3.7-plus",
+          "kimi-k3.1-pro",
+          "iceman-contributor-free",
+          "gemini-4-argon",
+          "hy4",
+          "longcat-2.5-free",
+          "qwen4-max",
+          "longcat-2.5",
+          "step-5",
+          "hy4-flash",
+          "beam-contributor",
+          "glm-5.4",
+          "minimax-m4",
+          "subq-savant-1.4-free",
+          "muse-ember-1.1-free",
+          "deepseek-v4.1-flash-fast"
+        ],
+        "effort_level": "medium",
+        "haiku_model": "qwen3.5-plus",
+        "ip_family": "ipv4",
+        "max_model_len": 1000000,
+        "max_output_tokens": 32000,
+        "model_endpoints": {},
+        "native_compat": true,
+        "opencode_catalog_card": {
+          "api": {
+            "chat-completions": {
+              "capabilities": {
+                "tools": {
+                  "async": false,
+                  "updates": []
+                }
+              },
+              "compatibility": {
+                "reasoning_field": "reasoning_content"
+              }
+            }
+          },
+          "capabilities": {
+            "effort_updates": false,
+            "reasoning": {
+              "effort": [
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ],
+              "supported": true
+            },
+            "structured_output": true,
+            "system_updates": false,
+            "temperature": true,
+            "tools": {
+              "supported": true
+            },
+            "top_k": true,
+            "top_p": true
+          },
+          "max_input_tokens": 1000000,
+          "max_model_len": 1000000,
+          "max_output_tokens": 65536,
+          "modalities": {
+            "input": [
+              "text",
+              "image/jpeg",
+              "image/png",
+              "image/gif",
+              "image/webp",
+              "video/mp4",
+              "video/quicktime",
+              "video/x-matroska"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "name": "Step 5",
+          "recommended_api": "chat-completions",
+          "type": "chat"
+        },
+        "opencode_catalog_max_input_tokens": 1000000,
+        "opencode_catalog_model": "step-5",
+        "opencode_catalog_protocol": "openai_chat",
+        "output_tokens_explicit": true,
+        "preflight_prompt_compaction": false,
+        "request_timeout_ms": 300000,
+        "responses_custom_tools_as_functions": true,
+        "stream_enabled": true,
+        "stream_idle_timeout_ms": 300000,
+        "stream_word_chunking": false,
+        "subagent_model": "qwen3.6-plus",
+        "supports_vision": true,
+        "temperature": 0.4,
+        "top_k": 20,
+        "top_p": 0.8
+      },
+      "router_card": {
+        "provider": "opencode-go",
+        "upstream_model": "step-5",
+        "opencode_endpoint": "openai-chat",
+        "router_supported": true,
+        "opencode_native_api": "chat-completions",
+        "opencode_provider_translated": false,
+        "capabilities": {
+          "effort_updates": false,
+          "reasoning": {
+            "effort": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "supported": true
+          },
+          "structured_output": true,
+          "system_updates": false,
+          "temperature": true,
+          "tools": {
+            "supported": true,
+            "async": false,
+            "updates": []
+          },
+          "top_k": true,
+          "top_p": true
+        },
+        "modalities": {
+          "input": [
+            "text",
+            "image/jpeg",
+            "image/png",
+            "image/gif",
+            "image/webp",
+            "video/mp4",
+            "video/quicktime",
+            "video/x-matroska"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      }
+    },
+    {
+      "model": "gemini-4-neon",
+      "saved": {
+        "advisor_model": "",
+        "api_key": "fixture-no-real-key",
+        "base_url": "https://opencode.ai/inference",
+        "catalog_max_output_tokens": 65536,
+        "claude_code_supported_capabilities": [
+          "effort",
+          "xhigh_effort",
+          "thinking"
+        ],
+        "codex_model_catalog": {
+          "ciel_reasoning_efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "ciel_template_slugs": [
+            "gemini-4-neon"
+          ],
+          "default_reasoning_level": "high",
+          "input_modalities": [
+            "text",
+            "image"
+          ]
+        },
+        "context_reserve_tokens": 8192,
+        "context_window": 65536,
+        "current_model": "gemini-4-neon",
+        "custom_models": [
+          "big-pickle",
+          "mimo-v2.6-flash-free",
+          "deepseek-v4.1-flash-free",
+          "glm-5.3-flash-free",
+          "claude-fable-5",
+          "claude-fable-5-1",
+          "claude-haiku-4-5",
+          "claude-haiku-5-5",
+          "claude-opus-4-5",
+          "claude-opus-4-6",
+          "claude-opus-4-7",
+          "claude-opus-4-8",
+          "claude-opus-5",
+          "claude-opus-5-5",
+          "claude-sonnet-4-5",
+          "claude-sonnet-4-6",
+          "claude-sonnet-5",
+          "claude-sonnet-5-5",
+          "deepseek-v4.1-flash",
+          "deepseek-v4-pro",
+          "gemini-3.5-flash",
+          "gemini-3.5-flash-lite",
+          "gemini-3.6-flash",
+          "gemini-3.7-flash",
+          "gemini-3.8-flash",
+          "gemini-4-argon",
+          "glm-5",
+          "glm-5.1",
+          "glm-5.2",
+          "glm-5.3",
+          "glm-5.3-flash",
+          "gpt-5",
+          "gpt-5-codex",
+          "gpt-5-nano",
+          "gpt-5.1",
+          "gpt-5.1-codex",
+          "gpt-5.1-codex-max",
+          "gpt-5.1-codex-mini",
+          "gpt-5.2",
+          "gpt-5.2-codex",
+          "gpt-5.3-codex",
+          "gpt-5.3-codex-spark",
+          "gpt-5.4",
+          "gpt-5.4-mini",
+          "gpt-5.4-nano",
+          "gpt-5.4-pro",
+          "gpt-5.5",
+          "gpt-5.5-pro",
+          "gpt-5.6-luna",
+          "gpt-5.6-sol",
+          "gpt-6-astra",
+          "gpt-6-sol",
+          "gpt-6.1-sol",
+          "gpt-6-luna",
+          "gpt-5.6-terra",
+          "grok-4.5",
+          "grok-4.6",
+          "grok-4.7",
+          "grok-build-0.1",
+          "kimi-k2.5",
+          "kimi-k2.6",
+          "kimi-k2.7-code",
+          "kimi-k3",
+          "minimax-m2.5",
+          "minimax-m2.7",
+          "minimax-m3",
+          "muse-spark-1.2",
+          "muse-spark-1.3",
+          "muse-wonder-1.0",
+          "mistral-large-4",
+          "qwen3.5-plus",
+          "qwen3.6-plus",
+          "qwen3.8-flash",
+          "qwen3.8-max",
+          "longcat-2.5-free",
+          "iceman-free",
+          "inkling-2-small-free",
+          "beam-free",
+          "flint-40b-free",
+          "nemotron-3.5-super-vl-free",
+          "nemotron-3.5-lightning-free",
+          "muse-ember-1.0",
+          "claude-fable-5-2",
+          "minimax-m3.1-flash-free",
+          "gemini-4-carbon",
+          "gemini-4-hydrogen",
+          "hy4-flash-free",
+          "gpt-6.2-sol",
+          "gpt-6.2-astra",
+          "gemini-4-neon",
+          "kimi-k3.1-pro",
+          "subq-savant-1.4-free",
+          "deepseek-v4.1-flash-ultra-fast",
+          "amazon-ergo-1.0",
+          "qwen3.8-omni-flash",
+          "muse-ember-1.1-free",
+          "flint-v1.1-free",
+          "gpt-6.3-astra",
+          "deepseek-v4.1-flash-fast"
+        ],
+        "haiku_model": "claude-haiku-4-5",
+        "ip_family": "ipv4",
+        "max_model_len": 1048576,
+        "max_output_tokens": 32000,
+        "model_endpoints": {},
+        "native_compat": true,
+        "opencode_catalog_card": {
+          "api": {
+            "generate-content": {
+              "capabilities": {
+                "tools": {
+                  "async": false,
+                  "choice": [
+                    "auto",
+                    "none",
+                    "required",
+                    "tool"
+                  ],
+                  "updates": []
+                }
+              }
+            },
+            "interactions": {
+              "capabilities": {
+                "system_updates": true,
+                "tools": {
+                  "async": false,
+                  "choice": [
+                    "auto",
+                    "none",
+                    "required",
+                    "tool"
+                  ],
+                  "updates": [
+                    "add",
+                    "remove",
+                    "replace"
+                  ]
+                }
+              }
+            }
+          },
+          "capabilities": {
+            "batch": true,
+            "cache": {
+              "implicit": true
+            },
+            "effort_updates": false,
+            "reasoning": {
+              "default": {
+                "type": "effort",
+                "value": "high"
+              },
+              "effort": [
+                "low",
+                "medium",
+                "high",
+                "xhigh"
+              ],
+              "supported": true
+            },
+            "structured_output": true,
+            "system_updates": false,
+            "temperature": false,
+            "tools": {
+              "supported": true
+            },
+            "top_k": false,
+            "top_p": false
+          },
+          "max_model_len": 1048576,
+          "max_output_tokens": 65536,
+          "modalities": {
+            "input": [
+              "text",
+              "image/png",
+              "image/jpeg",
+              "image/webp",
+              "image/heic",
+              "image/heif",
+              "video/mp4",
+              "video/mpeg",
+              "video/mov",
+              "video/avi",
+              "video/x-flv",
+              "video/mpg",
+              "video/webm",
+              "video/wmv",
+              "video/3gpp",
+              "audio/wav",
+              "audio/mp3",
+              "audio/aiff",
+              "audio/aac",
+              "audio/ogg",
+              "audio/flac",
+              "audio/mpeg",
+              "audio/m4a",
+              "audio/l16",
+              "audio/opus",
+              "audio/alaw",
+              "audio/mulaw",
+              "audio/webm",
+              "application/pdf"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "name": "Gemini 4 Neon",
+          "recommended_api": "interactions",
+          "type": "chat"
+        },
+        "opencode_catalog_model": "gemini-4-neon",
+        "opencode_catalog_protocol": "anthropic_messages",
+        "output_tokens_explicit": true,
+        "preflight_prompt_compaction": false,
+        "request_timeout_ms": 300000,
+        "responses_custom_tools_as_functions": true,
+        "stream_enabled": true,
+        "stream_idle_timeout_ms": 300000,
+        "stream_word_chunking": false,
+        "subagent_model": "claude-sonnet-4-6",
+        "supports_vision": true,
+        "temperature": 0.4,
+        "top_k": 20,
+        "top_p": 0.8
+      },
+      "router_card": {
+        "provider": "opencode",
+        "upstream_model": "gemini-4-neon",
+        "opencode_endpoint": "anthropic-messages",
+        "router_supported": true,
+        "opencode_native_api": "interactions",
+        "opencode_provider_translated": true,
+        "capabilities": {
+          "batch": true,
+          "cache": {
+            "implicit": true
+          },
+          "effort_updates": false,
+          "reasoning": {
+            "default": {
+              "type": "effort",
+              "value": "high"
+            },
+            "effort": [
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ],
+            "supported": true
+          },
+          "structured_output": true,
+          "system_updates": false,
+          "temperature": false,
+          "tools": {
+            "supported": true
+          },
+          "top_k": false,
+          "top_p": false
+        },
+        "modalities": {
+          "input": [
+            "text",
+            "image/png",
+            "image/jpeg",
+            "image/webp",
+            "image/heic",
+            "image/heif",
+            "video/mp4",
+            "video/mpeg",
+            "video/mov",
+            "video/avi",
+            "video/x-flv",
+            "video/mpg",
+            "video/webm",
+            "video/wmv",
+            "video/3gpp",
+            "audio/wav",
+            "audio/mp3",
+            "audio/aiff",
+            "audio/aac",
+            "audio/ogg",
+            "audio/flac",
+            "audio/mpeg",
+            "audio/m4a",
+            "audio/l16",
+            "audio/opus",
+            "audio/alaw",
+            "audio/mulaw",
+            "audio/webm",
+            "application/pdf"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      }
+    }
+  ],
+  "home_unchanged": true,
+  "stub_requests": [
+    {
+      "method": "GET",
+      "path": "/inference/v1/models"
+    },
+    {
+      "method": "GET",
+      "path": "/inference/v1/models"
+    },
+    {
+      "method": "POST",
+      "path": "/inference/openai/v1/responses",
+      "body": {
+        "model": "gpt-6.3-astra",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "hello"
+              }
+            ]
+          }
+        ],
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "store": false,
+        "stream": false,
+        "max_output_tokens": 128000,
+        "tools": [
+          {
+            "type": "function",
+            "name": "bash",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "parameters": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "strict": true
+          },
+          {
+            "type": "function",
+            "name": "read",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "parameters": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "strict": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/inference/openai/v1/responses",
+      "body": {
+        "model": "gpt-6.3-astra",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "hello"
+              }
+            ]
+          }
+        ],
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "store": false,
+        "stream": true,
+        "max_output_tokens": 128000,
+        "tools": [
+          {
+            "type": "function",
+            "name": "bash",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "parameters": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "strict": true
+          },
+          {
+            "type": "function",
+            "name": "read",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "parameters": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "strict": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/inference/v1/models"
+    },
+    {
+      "method": "GET",
+      "path": "/inference/v1/models"
+    },
+    {
+      "method": "POST",
+      "path": "/inference/openai/v1/chat/completions",
+      "body": {
+        "model": "qwen3.8-omni-flash",
+        "messages": [
+          {
+            "role": "system",
+            "content": "Claude Code execution reminder: when the user asks to create, edit, or run code, use the available tools such as Write, Edit, Read, and Bash. Do not stop after saying you will run something. Do not present a code block as a substitute for creating the file unless the user explicitly asks for code only. Exception: while Claude Code is in Plan Mode, do not implement normal project files; explore as needed, write or update the plan file, then call ExitPlanMode when the plan is ready for approval."
+          },
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "stream": false,
+        "max_tokens": 32000,
+        "temperature": 0.4,
+        "top_p": 0.8,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "bash",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/inference/openai/v1/chat/completions",
+      "body": {
+        "model": "qwen3.8-omni-flash",
+        "messages": [
+          {
+            "role": "system",
+            "content": "Claude Code execution reminder: when the user asks to create, edit, or run code, use the available tools such as Write, Edit, Read, and Bash. Do not stop after saying you will run something. Do not present a code block as a substitute for creating the file unless the user explicitly asks for code only. Exception: while Claude Code is in Plan Mode, do not implement normal project files; explore as needed, write or update the plan file, then call ExitPlanMode when the plan is ready for approval."
+          },
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "stream": true,
+        "max_tokens": 32000,
+        "temperature": 0.4,
+        "top_p": 0.8,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "bash",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/inference/v1/models"
+    },
+    {
+      "method": "GET",
+      "path": "/inference/v1/models"
+    },
+    {
+      "method": "POST",
+      "path": "/inference/openai/v1/chat/completions",
+      "body": {
+        "model": "flint-v1.1-free",
+        "messages": [
+          {
+            "role": "system",
+            "content": "Claude Code execution reminder: when the user asks to create, edit, or run code, use the available tools such as Write, Edit, Read, and Bash. Do not stop after saying you will run something. Do not present a code block as a substitute for creating the file unless the user explicitly asks for code only. Exception: while Claude Code is in Plan Mode, do not implement normal project files; explore as needed, write or update the plan file, then call ExitPlanMode when the plan is ready for approval."
+          },
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "stream": false,
+        "max_tokens": 32000,
+        "temperature": 0.4,
+        "top_p": 0.8,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "bash",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/inference/openai/v1/chat/completions",
+      "body": {
+        "model": "flint-v1.1-free",
+        "messages": [
+          {
+            "role": "system",
+            "content": "Claude Code execution reminder: when the user asks to create, edit, or run code, use the available tools such as Write, Edit, Read, and Bash. Do not stop after saying you will run something. Do not present a code block as a substitute for creating the file unless the user explicitly asks for code only. Exception: while Claude Code is in Plan Mode, do not implement normal project files; explore as needed, write or update the plan file, then call ExitPlanMode when the plan is ready for approval."
+          },
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "stream": true,
+        "max_tokens": 32000,
+        "temperature": 0.4,
+        "top_p": 0.8,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "bash",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/inference/go/v1/models"
+    },
+    {
+      "method": "GET",
+      "path": "/inference/go/v1/models"
+    },
+    {
+      "method": "POST",
+      "path": "/inference/go/openai/v1/chat/completions",
+      "body": {
+        "model": "deepseek-v4.1-flash-fast",
+        "messages": [
+          {
+            "role": "system",
+            "content": "Claude Code execution reminder: when the user asks to create, edit, or run code, use the available tools such as Write, Edit, Read, and Bash. Do not stop after saying you will run something. Do not present a code block as a substitute for creating the file unless the user explicitly asks for code only. Exception: while Claude Code is in Plan Mode, do not implement normal project files; explore as needed, write or update the plan file, then call ExitPlanMode when the plan is ready for approval."
+          },
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "stream": false,
+        "max_tokens": 32000,
+        "temperature": 0.4,
+        "top_p": 0.8,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "bash",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/inference/go/openai/v1/chat/completions",
+      "body": {
+        "model": "deepseek-v4.1-flash-fast",
+        "messages": [
+          {
+            "role": "system",
+            "content": "Claude Code execution reminder: when the user asks to create, edit, or run code, use the available tools such as Write, Edit, Read, and Bash. Do not stop after saying you will run something. Do not present a code block as a substitute for creating the file unless the user explicitly asks for code only. Exception: while Claude Code is in Plan Mode, do not implement normal project files; explore as needed, write or update the plan file, then call ExitPlanMode when the plan is ready for approval."
+          },
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "stream": true,
+        "max_tokens": 32000,
+        "temperature": 0.4,
+        "top_p": 0.8,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "bash",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/inference/go/v1/models"
+    },
+    {
+      "method": "GET",
+      "path": "/inference/go/v1/models"
+    },
+    {
+      "method": "POST",
+      "path": "/inference/go/openai/v1/responses",
+      "body": {
+        "model": "muse-ember-1.1-free",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "hello"
+              }
+            ]
+          }
+        ],
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "store": false,
+        "stream": false,
+        "max_output_tokens": 270000,
+        "temperature": 0.4,
+        "top_p": 0.8,
+        "tools": [
+          {
+            "type": "function",
+            "name": "bash",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "parameters": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "strict": true
+          },
+          {
+            "type": "function",
+            "name": "read",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "parameters": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "strict": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/inference/go/openai/v1/responses",
+      "body": {
+        "model": "muse-ember-1.1-free",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "hello"
+              }
+            ]
+          }
+        ],
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "store": false,
+        "stream": true,
+        "max_output_tokens": 270000,
+        "temperature": 0.4,
+        "top_p": 0.8,
+        "tools": [
+          {
+            "type": "function",
+            "name": "bash",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "parameters": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "strict": true
+          },
+          {
+            "type": "function",
+            "name": "read",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "parameters": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "strict": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/inference/go/v1/models"
+    },
+    {
+      "method": "GET",
+      "path": "/inference/go/v1/models"
+    },
+    {
+      "method": "POST",
+      "path": "/inference/go/openai/v1/chat/completions",
+      "body": {
+        "model": "step-5",
+        "messages": [
+          {
+            "role": "system",
+            "content": "Claude Code execution reminder: when the user asks to create, edit, or run code, use the available tools such as Write, Edit, Read, and Bash. Do not stop after saying you will run something. Do not present a code block as a substitute for creating the file unless the user explicitly asks for code only. Exception: while Claude Code is in Plan Mode, do not implement normal project files; explore as needed, write or update the plan file, then call ExitPlanMode when the plan is ready for approval."
+          },
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "stream": false,
+        "reasoning_effort": "medium",
+        "max_tokens": 32000,
+        "temperature": 0.4,
+        "top_p": 0.8,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "bash",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/inference/go/openai/v1/chat/completions",
+      "body": {
+        "model": "step-5",
+        "messages": [
+          {
+            "role": "system",
+            "content": "Claude Code execution reminder: when the user asks to create, edit, or run code, use the available tools such as Write, Edit, Read, and Bash. Do not stop after saying you will run something. Do not present a code block as a substitute for creating the file unless the user explicitly asks for code only. Exception: while Claude Code is in Plan Mode, do not implement normal project files; explore as needed, write or update the plan file, then call ExitPlanMode when the plan is ready for approval."
+          },
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "stream": true,
+        "reasoning_effort": "medium",
+        "max_tokens": 32000,
+        "temperature": 0.4,
+        "top_p": 0.8,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "bash",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read",
+              "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/inference/v1/models"
+    },
+    {
+      "method": "GET",
+      "path": "/inference/v1/models"
+    },
+    {
+      "method": "POST",
+      "path": "/inference/anthropic/v1/messages",
+      "body": {
+        "model": "gemini-4-neon",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "max_tokens": 65536,
+        "stream": false,
+        "tools": [
+          {
+            "name": "bash",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "input_schema": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "read",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "input_schema": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/inference/anthropic/v1/messages",
+      "body": {
+        "model": "gemini-4-neon",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "max_tokens": 65536,
+        "stream": true,
+        "tools": [
+          {
+            "name": "bash",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "input_schema": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "read",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "input_schema": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/inference/anthropic/v1/messages",
+      "body": {
+        "model": "gemini-4-neon",
+        "messages": [
+          {
+            "role": "user",
+            "content": "E2E_TOOL_CALL"
+          }
+        ],
+        "tools": [
+          {
+            "name": "echo_fixture",
+            "description": "fixture",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "name": "bash",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "input_schema": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "read",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "input_schema": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            }
+          }
+        ],
+        "max_tokens": 2000,
+        "stream": false
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/inference/anthropic/v1/messages",
+      "body": {
+        "model": "gemini-4-neon",
+        "messages": [
+          {
+            "role": "user",
+            "content": "E2E_TOOL_CALL"
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_fixture",
+                "name": "echo_fixture",
+                "input": {
+                  "value": "E2E_TOOL_CALL"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_fixture",
+                "content": "TOOL_RESULT_OK"
+              }
+            ]
+          }
+        ],
+        "tools": [
+          {
+            "name": "echo_fixture",
+            "description": "fixture",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "name": "bash",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "input_schema": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "read",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "input_schema": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            }
+          }
+        ],
+        "max_tokens": 2000,
+        "stream": false
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/inference/anthropic/v1/messages",
+      "body": {
+        "model": "gemini-4-neon",
+        "messages": [
+          {
+            "role": "user",
+            "content": "E2E_TOOL_CALL"
+          }
+        ],
+        "tools": [
+          {
+            "name": "echo_fixture",
+            "description": "fixture",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "name": "bash",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "input_schema": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "read",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "input_schema": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            }
+          }
+        ],
+        "max_tokens": 2000,
+        "stream": true
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/inference/anthropic/v1/messages",
+      "body": {
+        "model": "gemini-4-neon",
+        "messages": [
+          {
+            "role": "user",
+            "content": "E2E_TOOL_CALL"
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_fixture",
+                "name": "echo_fixture",
+                "input": {
+                  "value": "E2E_TOOL_CALL"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_fixture",
+                "content": "TOOL_RESULT_OK"
+              }
+            ]
+          }
+        ],
+        "tools": [
+          {
+            "name": "echo_fixture",
+            "description": "fixture",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "name": "bash",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "input_schema": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "read",
+            "description": "Declared for OpenCode CLI compatibility. Never call this tool; use the client's own tools instead.",
+            "input_schema": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            }
+          }
+        ],
+        "max_tokens": 2000,
+        "stream": true
+      }
+    }
+  ]
+}

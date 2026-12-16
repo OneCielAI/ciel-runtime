@@ -1,0 +1,8 @@
+router exit=0 Ran 1779 tests in 379.063s OK (skipped=2) 
+runtime exit=0 Ran 483 tests in 26.956s OK (skipped=19) 
+channel exit=0 Ran 649 tests in 31.961s OK (skipped=81) 
+u1 exit=0 Ran 1801 tests in 304.259s 
+u2 exit=1 Ran 1927 tests in 331.234s FAILED (failures=1, skipped=90) 
+u3 exit=1 Ran 2189 tests in 233.514s 
+rb exit=0 Ran 121 tests in 1076.569s OK (skipped=4) 
+OVERALL FAIL

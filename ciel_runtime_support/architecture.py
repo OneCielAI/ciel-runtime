@@ -342,6 +342,12 @@ class ProviderAdapter(ABC):
         del config
         return self.default_base_url()
 
+    def probe_openai_base_url(self, config: ProviderConfig) -> str:
+        """Base for the standard Chat endpoint existence probe."""
+
+        del config
+        return self.default_base_url()
+
     def operation_base_url(self, operation: str, config: ProviderConfig) -> str:
         """Return the base URL for one wire operation.
 
