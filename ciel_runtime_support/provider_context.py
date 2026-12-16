@@ -199,6 +199,10 @@ def infer_context_preset(
             return "reasoning"
     if context >= 1_000_000:
         return "million-context-1m"
+    if context >= 786432:
+        return "long-context-768k"
+    if context >= 655360:
+        return "long-context-640k"
     if context >= 524288:
         return "long-context-512k"
     if context >= 307200:
@@ -252,6 +256,10 @@ def recommended_preset(family: str, capacity: int | None) -> str:
     if family == "million-context":
         return "million-context-1m"
     if family == "long-context":
+        if capacity and capacity >= 786432:
+            return "long-context-768k"
+        if capacity and capacity >= 655360:
+            return "long-context-640k"
         if capacity and capacity >= 524288:
             return "long-context-512k"
         if capacity and capacity >= 307200:
@@ -281,6 +289,8 @@ def required_context_for_preset(preset_id: str, policy: ProviderContextPolicy) -
             return 262144
         return 131072 if profile == "ollama" else 65536
     return {
+        "long-context-768k": 786432,
+        "long-context-640k": 655360,
         "long-context-512k": 524288,
         "long-context-300k": 307200,
         "long-context-256k": 262144,

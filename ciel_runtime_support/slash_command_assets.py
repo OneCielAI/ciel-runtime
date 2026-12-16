@@ -84,7 +84,7 @@ CIEL_RUNTIME_LIVE_LLM_OPTIONS
 Value: $0
 Arguments: $ARGUMENTS
 
-Use one compact ciel-runtime live LLM preset control. With no argument, show the current slider. Use `left` or `right` to move one preset, `restore` to return to captured options, or a preset id/alias such as `coding`, `300k`, `512k`, or `1m`.
+Use one compact ciel-runtime live LLM preset control. With no argument, show the current slider. Use `left` or `right` to move one preset, `restore` to return to captured options, or a preset id/alias such as `coding`, `300k`, `512k`, `640k`, `768k`, or `1m`.
 """
 
 
@@ -98,7 +98,7 @@ CIEL_RUNTIME_LIVE_LLM_OPTIONS
 Value: $0
 Arguments: $ARGUMENTS
 
-Show or change the live ciel-runtime LLM preset for this routed session. With no argument, show status and the compact preset slider. Use `left` or `right` to move one preset, `restore` to return to captured options, or a preset id/alias such as `coding`, `300k`, `512k`, or `1m`.
+Show or change the live ciel-runtime LLM preset for this routed session. With no argument, show status and the compact preset slider. Use `left` or `right` to move one preset, `restore` to return to captured options, or a preset id/alias such as `coding`, `300k`, `512k`, `640k`, `768k`, or `1m`.
 """
 
 

@@ -234,7 +234,7 @@ def _session_tool_schemas() -> list[dict[str, Any]]:
                         "type": "string",
                         "description": (
                             "Preset id or alias when action is apply, for example balanced, long-context-256k, "
-                            "long-context-300k, long-context-512k, or million-context-1m."
+                            "long-context-300k, long-context-512k, long-context-640k, long-context-768k, or million-context-1m."
                         ),
                     },
                 },

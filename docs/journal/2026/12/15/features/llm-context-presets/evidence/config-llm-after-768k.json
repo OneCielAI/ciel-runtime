@@ -1,0 +1,233 @@
+{
+  "ok": true,
+  "messages": [],
+  "provider": "opencode",
+  "provider_label": "OpenCode Console",
+  "model": "gpt-6.3-astra",
+  "alias": "ciel-runtime-opencode-gpt-6.3-astra",
+  "advisor_model": "",
+  "preset": "long-context-768k",
+  "context": "model max 1,050,000; window 768K; reserve 16K",
+  "timeout": "긴 스트림 10분; 600000ms; idle 300000ms",
+  "options": [
+    {
+      "label": "라우터 외부 디버그 접근            [꺼짐]",
+      "key": "router_debug_external_access",
+      "value": "false"
+    },
+    {
+      "label": "이벤트 메시지 미리보기             [0]",
+      "key": "router_debug_message_preview_chars",
+      "value": "0"
+    },
+    {
+      "label": "Claude 피드백 초안            [꺼짐 (기본값)]",
+      "key": "claude_feedback_drafts",
+      "value": "false"
+    },
+    {
+      "label": "도구 차단 목록 (라우팅)           [default]",
+      "key": "blocked_tools",
+      "value": "default"
+    },
+    {
+      "label": "Claude Code 워크플로         [꺼짐]",
+      "key": "workflows_enabled",
+      "value": "false"
+    },
+    {
+      "label": "Claude Code ultracode    [꺼짐]",
+      "key": "ultracode_enabled",
+      "value": "false"
+    },
+    {
+      "label": "Claude Code 지원 기능        [auto/none]",
+      "key": "claude_code_supported_capabilities",
+      "value": ""
+    },
+    {
+      "label": "Context window           [786432]",
+      "key": "context_window",
+      "value": "786432"
+    },
+    {
+      "label": "Context reserve          [16384]",
+      "key": "context_reserve_tokens",
+      "value": "16384"
+    },
+    {
+      "label": "Max output tokens        [8192]",
+      "key": "max_output_tokens",
+      "value": "8192"
+    },
+    {
+      "label": "Query string             [empty]",
+      "key": "force_query_string",
+      "value": ""
+    },
+    {
+      "label": "Tool choice              [auto (on)]",
+      "key": "supports_tool_choice",
+      "value": "auto"
+    },
+    {
+      "label": "Timeout ms               [600000]",
+      "key": "request_timeout_ms",
+      "value": "600000"
+    },
+    {
+      "label": "RPM limiter              [off]",
+      "key": "rate_limit_enabled",
+      "value": "false"
+    },
+    {
+      "label": "Rate limit RPM           [0 (off)]",
+      "key": "rate_limit_rpm",
+      "value": ""
+    },
+    {
+      "label": "Rate limit status        [off]",
+      "key": "rate_limit_status",
+      "value": "false"
+    },
+    {
+      "label": "Native compatibility     [True]",
+      "key": "native_compat",
+      "value": "True"
+    },
+    {
+      "label": "Stream                   [on]",
+      "key": "stream_enabled",
+      "value": "true"
+    },
+    {
+      "label": "Stream idle timeout ms   [300000]",
+      "key": "stream_idle_timeout_ms",
+      "value": "300000"
+    },
+    {
+      "label": "Stream word chunking     [off]",
+      "key": "stream_word_chunking",
+      "value": "false"
+    },
+    {
+      "label": "IP family                [ipv4]",
+      "key": "ip_family",
+      "value": "ipv4"
+    }
+  ],
+  "presets": [
+    {
+      "label": "  균형형 Claude Code       4K 출력, 안정적인 코딩/채팅 기본값",
+      "value": "balanced"
+    },
+    {
+      "label": "  코딩 결정형              편집, 스크립트, 코드 리뷰용 낮은 무작위성",
+      "value": "coding"
+    },
+    {
+      "label": "  빠른 짧은 작업           짧은 출력과 짧은 타임아웃",
+      "value": "fast"
+    },
+    {
+      "label": "  긴 컨텍스트 65K          65K 컨텍스트 목표, 4K 출력 여유",
+      "value": "long-context-65k"
+    },
+    {
+      "label": "  긴 컨텍스트 128K         64K-128K 컨텍스트 목표, 4K-8K 출력 여유",
+      "value": "long-context-128k"
+    },
+    {
+      "label": "  긴 컨텍스트 256K         256K 컨텍스트 목표, 8K 출력 여유",
+      "value": "long-context-256k"
+    },
+    {
+      "label": "  긴 컨텍스트 300K         300K 컨텍스트 목표, 8K 출력 여유",
+      "value": "long-context-300k"
+    },
+    {
+      "label": "  긴 컨텍스트 512K         512K 컨텍스트 목표, 8K 출력 여유",
+      "value": "long-context-512k"
+    },
+    {
+      "label": "  긴 컨텍스트 640K         640K(655,360) 컨텍스트 목표, 16K 예약",
+      "value": "long-context-640k"
+    },
+    {
+      "label": "* 긴 컨텍스트 768K         768K(786,432) 컨텍스트 목표, 16K 예약",
+      "value": "long-context-768k"
+    },
+    {
+      "label": "  초장문 컨텍스트 1M       고용량 모델용 1M 컨텍스트 목표",
+      "value": "million-context-1m"
+    },
+    {
+      "label": "  긴 출력/리포트           요약과 리포트용 8K 출력",
+      "value": "large-output"
+    },
+    {
+      "label": "  추론 모델                추론 친화 샘플링",
+      "value": "reasoning"
+    },
+    {
+      "label": "  소설가                   문체, 서사, 장면 전개를 위한 창작 설정",
+      "value": "novelist"
+    },
+    {
+      "label": "  인문연구자               해석, 근거 정리, 긴 문헌 맥락",
+      "value": "humanities-researcher"
+    },
+    {
+      "label": "  수학자                   낮은 무작위성과 단계적 증명/유도",
+      "value": "mathematician"
+    },
+    {
+      "label": "  제품 설계자              요구사항, 구조, 트레이드오프, 구현 계획",
+      "value": "product-architect"
+    },
+    {
+      "label": "  교사/튜터                쉬운 설명, 예제, 단계별 학습",
+      "value": "teacher"
+    }
+  ],
+  "contexts": [
+    {
+      "label": "  컴팩트/빠름               32K  out    4K  작은 컨텍스트, 빠르고 가벼움",
+      "value": "context-compact"
+    },
+    {
+      "label": "  균형형                   128K  out    4K  일반 코딩 세션의 권장 기본값",
+      "value": "context-balanced"
+    },
+    {
+      "label": "  대형 프로젝트            256K  out    8K  파일/히스토리를 더 많이 사용, 큰 작업에 안정적",
+      "value": "context-project"
+    },
+    {
+      "label": "  모델 최대 컨텍스트     1,050,000  out    8K  선택한 모델의 최대 컨텍스트 사용",
+      "value": "context-full"
+    }
+  ],
+  "timeouts": [
+    {
+      "label": "  빠른 재시도 2분         120000 ms  멈춘 provider를 빨리 감지",
+      "value": "timeout-fast"
+    },
+    {
+      "label": "  표준 5분                300000 ms  일반 클라우드 코딩용 균형값",
+      "value": "timeout-standard"
+    },
+    {
+      "label": "* 긴 스트림 10분          600000 ms  큰 편집 또는 느린 스트리밍 응답",
+      "value": "timeout-long"
+    },
+    {
+      "label": "  깊은 작업 20분         1200000 ms  긴 추론, 리포트, 큰 컨텍스트",
+      "value": "timeout-deep"
+    },
+    {
+      "label": "  장시간 60분            3600000 ms  매우 긴 hosted/model-server 작업",
+      "value": "timeout-marathon"
+    }
+  ]
+}
