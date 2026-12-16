@@ -1,8 +1,8 @@
-"""Official OpenCode Console and Go chat metadata captured on 2026-12-07.
+"""Official OpenCode Console and Go chat metadata captured on 2026-12-15.
 
 Sources: public, unauthenticated https://opencode.ai/inference/v1/models and
-https://opencode.ai/inference/go/v1/models. Console has 111 rows (84 chat), Go
-has 36 rows (30 chat). Only exact ``type == "chat"`` entries are choices.
+https://opencode.ai/inference/go/v1/models. Console has 129 rows (85 chat), Go
+has 38 rows (32 chat). Only exact ``type == "chat"`` entries are choices.
 Names, limits, modalities, raw capabilities and ``recommended_api`` are preserved
 verbatim, along with per-API capabilities and compatibility. Execution metadata
 (``base_url``, ``sdk``, ``path``) is excluded; model-name-derived limits are never
@@ -11,7 +11,8 @@ test fixture.
 
 Live discovery is authoritative for availability. Legacy 2026-11-15 protocol
 maps preserve routing for stored/custom models absent from today's catalogs and
-freeze the input to the historical 2026-11-15 configuration migration.
+freeze the input to the historical 2026-11-15 configuration migration. Routes
+for chat models dropped after that freeze live in the separate retired maps.
 """
 
 # Union Alpha's historical published limits (https://models.dev/api.json).
@@ -43,7 +44,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
         "api": {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
-                "capabilities": {"tools": {"updates": []}},
+                "capabilities": {"tools": {"updates": [], "async": False}},
             }
         },
         "recommended_api": "chat-completions",
@@ -85,14 +86,19 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
                 "capabilities": {
-                    "tools": {"strict": True, "choice": ["auto"], "updates": []}
+                    "tools": {
+                        "strict": True,
+                        "choice": ["auto"],
+                        "updates": [],
+                        "async": False,
+                    }
                 },
             }
         },
         "recommended_api": "chat-completions",
     },
     "deepseek-v4.1-flash-free": {
-        "name": "DeepSeek V4.1 Flash Free",
+        "name": "DeepSeek V4.1 Flash 1214 Free",
         "type": "chat",
         "limit": {"context": 200000, "output": 32000},
         "modalities": {
@@ -120,6 +126,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 },
             }
@@ -170,6 +177,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "search": True,
                         "updates": ["add", "remove", "replace"],
+                        "async": True,
                     }
                 }
             }
@@ -220,6 +228,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none"],
                         "search": True,
                         "updates": ["add", "remove", "replace"],
+                        "async": True,
                     }
                 }
             }
@@ -267,6 +276,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "search": True,
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -319,6 +329,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "search": True,
                         "updates": ["add", "remove", "replace"],
+                        "async": True,
                     }
                 }
             }
@@ -370,6 +381,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "search": True,
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -421,6 +433,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "search": True,
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -471,6 +484,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "search": True,
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -522,6 +536,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "search": True,
                         "updates": ["add", "remove", "replace"],
+                        "async": True,
                     }
                 }
             }
@@ -573,6 +588,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "search": True,
                         "updates": ["add", "remove", "replace"],
+                        "async": True,
                     }
                 }
             }
@@ -624,6 +640,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none"],
                         "search": True,
                         "updates": ["add", "remove", "replace"],
+                        "async": True,
                     }
                 }
             }
@@ -675,6 +692,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "search": True,
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -725,6 +743,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "search": True,
                         "updates": [],
+                        "async": True,
                     }
                 }
             }
@@ -775,6 +794,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none"],
                         "search": True,
                         "updates": ["add", "remove", "replace"],
+                        "async": True,
                     }
                 }
             }
@@ -782,7 +802,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
         "recommended_api": "messages",
     },
     "deepseek-v4.1-flash": {
-        "name": "DeepSeek V4.1 Flash 1017",
+        "name": "DeepSeek V4.1 Flash 1214",
         "type": "chat",
         "limit": {"context": 1000000, "output": 384000},
         "modalities": {
@@ -811,6 +831,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 },
             }
@@ -840,6 +861,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 },
             }
@@ -903,6 +925,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             },
@@ -911,6 +934,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             },
@@ -976,6 +1000,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             },
@@ -984,6 +1009,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             },
@@ -1048,6 +1074,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             },
@@ -1056,6 +1083,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             },
@@ -1116,6 +1144,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             },
@@ -1124,6 +1153,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             },
@@ -1186,6 +1216,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             },
@@ -1194,6 +1225,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             },
@@ -1256,6 +1288,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             },
@@ -1265,6 +1298,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": ["add", "remove", "replace"],
+                        "async": False,
                     },
                 }
             },
@@ -1290,7 +1324,9 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
         "api": {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
-                "capabilities": {"tools": {"choice": ["auto"], "updates": []}},
+                "capabilities": {
+                    "tools": {"choice": ["auto"], "updates": [], "async": False}
+                },
             }
         },
         "recommended_api": "chat-completions",
@@ -1324,7 +1360,9 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
         "api": {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
-                "capabilities": {"tools": {"choice": ["auto"], "updates": []}},
+                "capabilities": {
+                    "tools": {"choice": ["auto"], "updates": [], "async": False}
+                },
             }
         },
         "recommended_api": "chat-completions",
@@ -1360,6 +1398,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "freeform": ["text", "lark", "regex"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -1392,44 +1431,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "freeform": ["text", "lark", "regex"],
                         "updates": [],
-                    }
-                }
-            }
-        },
-        "recommended_api": "responses",
-    },
-    "gpt-5-nano": {
-        "name": "GPT-5 Nano",
-        "type": "chat",
-        "limit": {"context": 400000, "input": 272000, "output": 128000},
-        "modalities": {
-            "input": ["text", "image/jpeg", "image/png", "image/gif", "image/webp"],
-            "output": ["text"],
-        },
-        "capabilities": {
-            "tools": {"supported": True},
-            "reasoning": {
-                "supported": True,
-                "effort": ["minimal", "low", "medium", "high"],
-            },
-            "cache": {"implicit": True},
-            "structured_output": True,
-            "temperature": False,
-            "top_p": False,
-            "top_k": False,
-            "system_updates": True,
-            "effort_updates": False,
-            "service_tier": ["flex"],
-            "batch": True,
-        },
-        "api": {
-            "responses": {
-                "capabilities": {
-                    "tools": {
-                        "strict": True,
-                        "choice": ["auto", "none", "required", "tool"],
-                        "freeform": ["text", "lark", "regex"],
-                        "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -1467,6 +1469,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "freeform": ["text", "lark", "regex"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -1499,6 +1502,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "freeform": ["text", "lark", "regex"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -1534,6 +1538,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "freeform": ["text", "lark", "regex"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -1566,6 +1571,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "freeform": ["text", "lark", "regex"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -1603,6 +1609,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "freeform": ["text", "lark", "regex"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -1645,6 +1652,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "freeform": ["text", "lark", "regex"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -1687,6 +1695,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "freeform": ["text", "lark", "regex"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -1711,7 +1720,9 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
             "system_updates": True,
             "effort_updates": False,
         },
-        "api": {"responses": {"capabilities": {"tools": {"updates": []}}}},
+        "api": {
+            "responses": {"capabilities": {"tools": {"updates": [], "async": False}}}
+        },
         "recommended_api": "responses",
     },
     "gpt-5.4": {
@@ -1753,6 +1764,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "search": True,
                         "freeform": ["text", "lark", "regex"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -1798,6 +1810,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "search": True,
                         "freeform": ["text", "lark", "regex"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -1842,6 +1855,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "freeform": ["text", "lark", "regex"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -1883,6 +1897,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "search": True,
                         "freeform": ["text", "lark", "regex"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -1928,6 +1943,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "search": True,
                         "freeform": ["text", "lark", "regex"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -1970,6 +1986,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "search": True,
                         "freeform": ["text", "lark", "regex"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -2016,6 +2033,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "search": True,
                         "freeform": ["text", "lark", "regex"],
                         "updates": ["add", "remove", "replace"],
+                        "async": False,
                     }
                 }
             }
@@ -2062,6 +2080,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "search": True,
                         "freeform": ["text", "lark", "regex"],
                         "updates": ["add", "remove", "replace"],
+                        "async": False,
                     }
                 }
             }
@@ -2108,6 +2127,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "search": True,
                         "freeform": ["text", "lark", "regex"],
                         "updates": ["add", "remove", "replace"],
+                        "async": True,
                     }
                 }
             }
@@ -2154,6 +2174,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "search": True,
                         "freeform": ["text", "lark", "regex"],
                         "updates": ["add", "remove", "replace"],
+                        "async": True,
                     }
                 }
             }
@@ -2200,6 +2221,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "search": True,
                         "freeform": ["text", "lark", "regex"],
                         "updates": ["add", "remove", "replace"],
+                        "async": True,
                     }
                 }
             }
@@ -2246,6 +2268,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "search": True,
                         "freeform": ["text", "lark", "regex"],
                         "updates": ["add", "remove", "replace"],
+                        "async": True,
                     }
                 }
             }
@@ -2292,6 +2315,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "search": True,
                         "freeform": ["text", "lark", "regex"],
                         "updates": ["add", "remove", "replace"],
+                        "async": False,
                     }
                 }
             }
@@ -2323,6 +2347,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -2357,6 +2382,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -2392,6 +2418,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -2422,6 +2449,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -2477,6 +2505,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "strict": True,
                         "choice": ["auto", "none", "required"],
                         "updates": ["add"],
+                        "async": False,
                     }
                 },
             }
@@ -2500,7 +2529,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
         "api": {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
-                "capabilities": {"tools": {"updates": []}},
+                "capabilities": {"tools": {"updates": [], "async": False}},
             }
         },
         "recommended_api": "chat-completions",
@@ -2522,7 +2551,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
         "api": {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
-                "capabilities": {"tools": {"updates": []}},
+                "capabilities": {"tools": {"updates": [], "async": False}},
             }
         },
         "recommended_api": "chat-completions",
@@ -2558,7 +2587,9 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
         "api": {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
-                "capabilities": {"tools": {"choice": ["auto"], "updates": []}},
+                "capabilities": {
+                    "tools": {"choice": ["auto"], "updates": [], "async": False}
+                },
             }
         },
         "recommended_api": "chat-completions",
@@ -2594,7 +2625,9 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
             "system_updates": True,
             "effort_updates": False,
         },
-        "api": {"responses": {"capabilities": {"tools": {"updates": []}}}},
+        "api": {
+            "responses": {"capabilities": {"tools": {"updates": [], "async": False}}}
+        },
         "recommended_api": "responses",
     },
     "muse-spark-1.3": {
@@ -2629,7 +2662,9 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
             "system_updates": True,
             "effort_updates": False,
         },
-        "api": {"responses": {"capabilities": {"tools": {"updates": []}}}},
+        "api": {
+            "responses": {"capabilities": {"tools": {"updates": [], "async": False}}}
+        },
         "recommended_api": "responses",
     },
     "muse-wonder-1.0": {
@@ -2664,7 +2699,9 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
             "system_updates": True,
             "effort_updates": False,
         },
-        "api": {"responses": {"capabilities": {"tools": {"updates": []}}}},
+        "api": {
+            "responses": {"capabilities": {"tools": {"updates": [], "async": False}}}
+        },
         "recommended_api": "responses",
     },
     "mistral-large-4": {
@@ -2693,6 +2730,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "strict": True,
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -2733,7 +2771,11 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
         "api": {
             "messages": {
                 "capabilities": {
-                    "tools": {"choice": ["auto", "none", "tool"], "updates": []}
+                    "tools": {
+                        "choice": ["auto", "none", "tool"],
+                        "updates": [],
+                        "async": False,
+                    }
                 }
             }
         },
@@ -2774,7 +2816,11 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
         "api": {
             "messages": {
                 "capabilities": {
-                    "tools": {"choice": ["auto", "none", "tool"], "updates": []}
+                    "tools": {
+                        "choice": ["auto", "none", "tool"],
+                        "updates": [],
+                        "async": False,
+                    }
                 }
             }
         },
@@ -2821,7 +2867,11 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
         "api": {
             "messages": {
                 "capabilities": {
-                    "tools": {"choice": ["auto", "none", "tool"], "updates": []}
+                    "tools": {
+                        "choice": ["auto", "none", "tool"],
+                        "updates": [],
+                        "async": False,
+                    }
                 }
             }
         },
@@ -2862,7 +2912,11 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
                 "capabilities": {
-                    "tools": {"choice": ["auto", "none", "tool"], "updates": []}
+                    "tools": {
+                        "choice": ["auto", "none", "tool"],
+                        "updates": [],
+                        "async": False,
+                    }
                 },
             }
         },
@@ -2879,31 +2933,9 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
             "system_updates": False,
             "effort_updates": False,
         },
-        "api": {"chat-completions": {"capabilities": {"tools": {"updates": []}}}},
-        "recommended_api": "chat-completions",
-    },
-    "flint-40b-free": {
-        "name": "Flint 40B Free",
-        "type": "chat",
-        "limit": {"context": 262144, "output": 65536},
-        "modalities": {"input": ["text"], "output": ["text"]},
-        "capabilities": {
-            "tools": {"supported": True},
-            "reasoning": {
-                "supported": True,
-                "effort": ["low", "medium", "high", "xhigh", "max"],
-            },
-            "structured_output": True,
-            "temperature": True,
-            "top_p": True,
-            "top_k": True,
-            "system_updates": False,
-            "effort_updates": False,
-        },
         "api": {
             "chat-completions": {
-                "compatibility": {"reasoning_field": "reasoning_content"},
-                "capabilities": {"tools": {"updates": []}},
+                "capabilities": {"tools": {"updates": [], "async": False}}
             }
         },
         "recommended_api": "chat-completions",
@@ -2931,7 +2963,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
         "api": {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
-                "capabilities": {"tools": {"updates": []}},
+                "capabilities": {"tools": {"updates": [], "async": False}},
             }
         },
         "recommended_api": "chat-completions",
@@ -2954,7 +2986,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
         "api": {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
-                "capabilities": {"tools": {"updates": []}},
+                "capabilities": {"tools": {"updates": [], "async": False}},
             }
         },
         "recommended_api": "chat-completions",
@@ -2988,7 +3020,9 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
             "system_updates": False,
             "effort_updates": False,
         },
-        "api": {"responses": {"capabilities": {"tools": {"updates": []}}}},
+        "api": {
+            "responses": {"capabilities": {"tools": {"updates": [], "async": False}}}
+        },
         "recommended_api": "responses",
     },
     "claude-fable-5-2": {
@@ -3036,6 +3070,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "choice": ["auto", "none"],
                         "search": True,
                         "updates": ["add", "remove", "replace"],
+                        "async": True,
                     }
                 }
             }
@@ -3098,6 +3133,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             },
@@ -3107,6 +3143,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": ["add", "remove", "replace"],
+                        "async": False,
                     },
                 }
             },
@@ -3173,6 +3210,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             },
@@ -3182,6 +3220,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": ["add", "remove", "replace"],
+                        "async": False,
                     },
                 }
             },
@@ -3205,7 +3244,11 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
             "system_updates": False,
             "effort_updates": False,
         },
-        "api": {"chat-completions": {"capabilities": {"tools": {"updates": []}}}},
+        "api": {
+            "chat-completions": {
+                "capabilities": {"tools": {"updates": [], "async": False}}
+            }
+        },
         "recommended_api": "chat-completions",
     },
     "gpt-6.2-sol": {
@@ -3248,6 +3291,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "search": True,
                         "freeform": ["text", "lark", "regex"],
                         "updates": ["add", "remove", "replace"],
+                        "async": True,
                     }
                 }
             }
@@ -3294,6 +3338,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "search": True,
                         "freeform": ["text", "lark", "regex"],
                         "updates": ["add", "remove", "replace"],
+                        "async": True,
                     }
                 }
             }
@@ -3360,6 +3405,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             },
@@ -3369,6 +3415,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": ["add", "remove", "replace"],
+                        "async": False,
                     },
                 }
             },
@@ -3423,31 +3470,9 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                         "strict": True,
                         "choice": ["auto", "none", "required"],
                         "updates": [],
+                        "async": False,
                     }
                 },
-            }
-        },
-        "recommended_api": "chat-completions",
-    },
-    "seaglass-alpha-free": {
-        "name": "Seaglass Alpha Free",
-        "type": "chat",
-        "limit": {"context": 1048576, "output": 131072},
-        "modalities": {"input": ["text"], "output": ["text"]},
-        "capabilities": {
-            "tools": {"supported": True},
-            "reasoning": {
-                "supported": True,
-                "effort": ["minimal", "low", "medium", "high", "xhigh", "max"],
-            },
-            "temperature": True,
-            "system_updates": False,
-            "effort_updates": False,
-        },
-        "api": {
-            "chat-completions": {
-                "compatibility": {"reasoning_field": "reasoning_content"},
-                "capabilities": {"tools": {"updates": []}},
             }
         },
         "recommended_api": "chat-completions",
@@ -3483,32 +3508,15 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
         },
         "api": {
             "responses": {
-                "capabilities": {"tools": {"choice": ["auto", "none"], "updates": []}}
+                "capabilities": {
+                    "tools": {"choice": ["auto", "none"], "updates": [], "async": False}
+                }
             }
         },
         "recommended_api": "responses",
     },
-    "tinsel-alpha-free": {
-        "name": "Tinsel Alpha Free",
-        "type": "chat",
-        "limit": {"context": 1048576, "output": 524288},
-        "modalities": {
-            "input": ["text", "image", "video", "audio", "application/pdf"],
-            "output": ["text"],
-        },
-        "capabilities": {
-            "tools": {"supported": True},
-            "reasoning": {"supported": True, "effort": ["max"]},
-            "structured_output": True,
-            "temperature": True,
-            "system_updates": False,
-            "effort_updates": False,
-        },
-        "api": {"responses": {"capabilities": {"tools": {"updates": []}}}},
-        "recommended_api": "responses",
-    },
     "deepseek-v4.1-flash-ultra-fast": {
-        "name": "DeepSeek V4.1 Flash Ultra Fast",
+        "name": "DeepSeek V4.1 Flash 1214 Ultra Fast",
         "type": "chat",
         "limit": {"context": 1000000, "output": 384000},
         "modalities": {
@@ -3537,6 +3545,7 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 },
             }
@@ -3562,14 +3571,228 @@ OPENCODE_CONSOLE_MODEL_METADATA = {
             "system_updates": False,
             "effort_updates": False,
         },
-        "api": {"chat-completions": {"capabilities": {"tools": {"updates": []}}}},
+        "api": {
+            "chat-completions": {
+                "capabilities": {"tools": {"updates": [], "async": False}}
+            }
+        },
+        "recommended_api": "chat-completions",
+    },
+    "qwen3.8-omni-flash": {
+        "name": "Qwen3.8 Omni Flash",
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 131072},
+        "modalities": {
+            "input": [
+                "text",
+                "image/bmp",
+                "image/jpeg",
+                "image/png",
+                "image/tiff",
+                "image/webp",
+                "image/heic",
+                "audio/amr",
+                "audio/wav",
+                "audio/3gpp",
+                "audio/aac",
+                "audio/mpeg",
+                "video/mp4",
+                "video/x-msvideo",
+                "video/x-matroska",
+                "video/quicktime",
+                "video/x-flv",
+                "video/x-ms-wmv",
+            ],
+            "output": ["text"],
+        },
+        "capabilities": {
+            "tools": {"supported": True},
+            "reasoning": {
+                "supported": True,
+                "default": {"type": "effort", "value": "xhigh"},
+                "effort": ["none", "low", "medium", "xhigh"],
+                "budget": {},
+            },
+            "cache": {"implicit": {"min_tokens": 1024}},
+            "structured_output": True,
+            "temperature": True,
+            "top_p": True,
+            "top_k": True,
+            "system_updates": False,
+            "effort_updates": False,
+            "stream_usage": True,
+        },
+        "api": {
+            "chat-completions": {
+                "compatibility": {"reasoning_field": "reasoning_content"},
+                "capabilities": {
+                    "tools": {
+                        "choice": ["auto", "none", "tool"],
+                        "updates": [],
+                        "async": False,
+                    }
+                },
+            }
+        },
+        "recommended_api": "chat-completions",
+    },
+    "muse-ember-1.1-free": {
+        "name": "Muse Ember 1.1 Free",
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 270000},
+        "modalities": {
+            "input": [
+                "text",
+                "image/jpeg",
+                "image/png",
+                "image/gif",
+                "image/webp",
+                "video/mp4",
+                "application/pdf",
+            ],
+            "output": ["text"],
+        },
+        "capabilities": {
+            "tools": {"supported": True},
+            "reasoning": {
+                "supported": True,
+                "effort": ["minimal", "low", "medium", "high", "xhigh", "max"],
+            },
+            "structured_output": True,
+            "temperature": True,
+            "top_p": True,
+            "top_k": False,
+            "system_updates": False,
+            "effort_updates": False,
+        },
+        "api": {
+            "responses": {"capabilities": {"tools": {"updates": [], "async": False}}}
+        },
+        "recommended_api": "responses",
+    },
+    "flint-v1.1-free": {
+        "name": "Flint 1.1 Free",
+        "type": "chat",
+        "limit": {"context": 262144, "output": 262144},
+        "modalities": {"input": ["text"], "output": ["text"]},
+        "capabilities": {
+            "tools": {"supported": True},
+            "reasoning": {"supported": True},
+            "temperature": True,
+            "top_p": True,
+            "top_k": True,
+            "system_updates": False,
+            "effort_updates": False,
+        },
+        "api": {
+            "chat-completions": {
+                "compatibility": {"reasoning_field": "reasoning_content"},
+                "capabilities": {
+                    "tools": {
+                        "choice": ["auto", "none", "required", "tool"],
+                        "updates": [],
+                        "async": False,
+                    }
+                },
+            }
+        },
+        "recommended_api": "chat-completions",
+    },
+    "gpt-6.3-astra": {
+        "name": "GPT-6.3 Astra",
+        "type": "chat",
+        "limit": {"context": 1050000, "input": 922000, "output": 128000},
+        "modalities": {
+            "input": [
+                "text",
+                "image/jpeg",
+                "image/png",
+                "image/gif",
+                "image/webp",
+                "application/pdf",
+                "audio/wav",
+                "audio/mpeg",
+                "audio/mp4",
+                "audio/webm",
+                "audio/ogg",
+                "audio/pcm",
+            ],
+            "output": ["text"],
+        },
+        "capabilities": {
+            "tools": {"supported": True},
+            "reasoning": {
+                "supported": True,
+                "effort": ["low", "medium", "high", "xhigh", "max"],
+            },
+            "cache": {"implicit": True},
+            "structured_output": True,
+            "temperature": False,
+            "top_p": False,
+            "top_k": False,
+            "system_updates": True,
+            "effort_updates": True,
+            "service_tier": ["priority"],
+            "batch": True,
+        },
+        "api": {
+            "responses": {
+                "capabilities": {
+                    "tools": {
+                        "strict": True,
+                        "choice": ["auto", "none", "required", "tool"],
+                        "search": True,
+                        "freeform": ["text", "lark", "regex"],
+                        "updates": ["add", "remove", "replace"],
+                        "async": True,
+                    }
+                }
+            }
+        },
+        "recommended_api": "responses",
+    },
+    "deepseek-v4.1-flash-fast": {
+        "name": "DeepSeek V4.1 Flash 1214 Fast",
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 384000},
+        "modalities": {
+            "input": ["text", "image/jpeg", "image/png", "image/gif", "image/webp"],
+            "output": ["text"],
+        },
+        "capabilities": {
+            "tools": {"supported": True},
+            "reasoning": {
+                "supported": True,
+                "toggle": True,
+                "effort": ["low", "high", "max"],
+            },
+            "cache": {"implicit": True},
+            "structured_output": True,
+            "temperature": True,
+            "top_p": True,
+            "top_k": True,
+            "system_updates": True,
+            "effort_updates": False,
+        },
+        "api": {
+            "chat-completions": {
+                "compatibility": {"reasoning_field": "reasoning_content"},
+                "capabilities": {
+                    "tools": {
+                        "choice": ["auto", "none", "required", "tool"],
+                        "updates": [],
+                        "async": False,
+                    }
+                },
+            }
+        },
         "recommended_api": "chat-completions",
     },
 }
 
 OPENCODE_GO_MODEL_METADATA = {
     "deepseek-v4.1-flash": {
-        "name": "DeepSeek V4.1 Flash 1017",
+        "name": "DeepSeek V4.1 Flash 1214",
         "type": "chat",
         "limit": {"context": 1000000, "output": 384000},
         "modalities": {
@@ -3593,6 +3816,7 @@ OPENCODE_GO_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 },
             }
@@ -3621,6 +3845,7 @@ OPENCODE_GO_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 },
             }
@@ -3645,7 +3870,9 @@ OPENCODE_GO_MODEL_METADATA = {
         "api": {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
-                "capabilities": {"tools": {"choice": ["auto"], "updates": []}},
+                "capabilities": {
+                    "tools": {"choice": ["auto"], "updates": [], "async": False}
+                },
             }
         },
         "recommended_api": "chat-completions",
@@ -3677,6 +3904,7 @@ OPENCODE_GO_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             }
@@ -3714,7 +3942,9 @@ OPENCODE_GO_MODEL_METADATA = {
             "system_updates": True,
             "effort_updates": False,
         },
-        "api": {"responses": {"capabilities": {"tools": {"updates": []}}}},
+        "api": {
+            "responses": {"capabilities": {"tools": {"updates": [], "async": False}}}
+        },
         "recommended_api": "responses",
     },
     "muse-spark-1.3-contributor": {
@@ -3748,7 +3978,9 @@ OPENCODE_GO_MODEL_METADATA = {
             "system_updates": True,
             "effort_updates": False,
         },
-        "api": {"responses": {"capabilities": {"tools": {"updates": []}}}},
+        "api": {
+            "responses": {"capabilities": {"tools": {"updates": [], "async": False}}}
+        },
         "recommended_api": "responses",
     },
     "glm-5.3-flash": {
@@ -3779,7 +4011,9 @@ OPENCODE_GO_MODEL_METADATA = {
         "api": {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
-                "capabilities": {"tools": {"choice": ["auto"], "updates": []}},
+                "capabilities": {
+                    "tools": {"choice": ["auto"], "updates": [], "async": False}
+                },
             }
         },
         "recommended_api": "chat-completions",
@@ -3821,6 +4055,7 @@ OPENCODE_GO_MODEL_METADATA = {
                         "search": True,
                         "freeform": ["text", "lark", "regex"],
                         "updates": ["add", "remove", "replace"],
+                        "async": False,
                     }
                 }
             }
@@ -3864,6 +4099,7 @@ OPENCODE_GO_MODEL_METADATA = {
                         "search": True,
                         "freeform": ["text", "lark", "regex"],
                         "updates": ["add", "remove", "replace"],
+                        "async": True,
                     }
                 }
             }
@@ -3907,6 +4143,7 @@ OPENCODE_GO_MODEL_METADATA = {
                         "choice": ["auto", "none", "required", "tool"],
                         "search": True,
                         "updates": ["add", "remove", "replace"],
+                        "async": True,
                     }
                 }
             }
@@ -3957,6 +4194,7 @@ OPENCODE_GO_MODEL_METADATA = {
                         "strict": True,
                         "choice": ["auto", "none", "required"],
                         "updates": ["add"],
+                        "async": False,
                     }
                 },
             }
@@ -4000,7 +4238,12 @@ OPENCODE_GO_MODEL_METADATA = {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
                 "capabilities": {
-                    "tools": {"strict": True, "choice": ["auto"], "updates": []}
+                    "tools": {
+                        "strict": True,
+                        "choice": ["auto"],
+                        "updates": [],
+                        "async": False,
+                    }
                 },
             }
         },
@@ -4043,7 +4286,12 @@ OPENCODE_GO_MODEL_METADATA = {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
                 "capabilities": {
-                    "tools": {"strict": True, "choice": ["auto"], "updates": []}
+                    "tools": {
+                        "strict": True,
+                        "choice": ["auto"],
+                        "updates": [],
+                        "async": False,
+                    }
                 },
             }
         },
@@ -4077,7 +4325,11 @@ OPENCODE_GO_MODEL_METADATA = {
             "effort_updates": False,
         },
         "api": {
-            "messages": {"capabilities": {"tools": {"choice": ["auto"], "updates": []}}}
+            "messages": {
+                "capabilities": {
+                    "tools": {"choice": ["auto"], "updates": [], "async": False}
+                }
+            }
         },
         "recommended_api": "messages",
     },
@@ -4114,7 +4366,9 @@ OPENCODE_GO_MODEL_METADATA = {
         "api": {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
-                "capabilities": {"tools": {"choice": ["auto"], "updates": []}},
+                "capabilities": {
+                    "tools": {"choice": ["auto"], "updates": [], "async": False}
+                },
             }
         },
         "recommended_api": "chat-completions",
@@ -4159,7 +4413,11 @@ OPENCODE_GO_MODEL_METADATA = {
         "api": {
             "messages": {
                 "capabilities": {
-                    "tools": {"choice": ["auto", "none", "tool"], "updates": []}
+                    "tools": {
+                        "choice": ["auto", "none", "tool"],
+                        "updates": [],
+                        "async": False,
+                    }
                 }
             }
         },
@@ -4205,7 +4463,11 @@ OPENCODE_GO_MODEL_METADATA = {
         "api": {
             "messages": {
                 "capabilities": {
-                    "tools": {"choice": ["auto", "none", "tool"], "updates": []}
+                    "tools": {
+                        "choice": ["auto", "none", "tool"],
+                        "updates": [],
+                        "async": False,
+                    }
                 }
             }
         },
@@ -4245,7 +4507,11 @@ OPENCODE_GO_MODEL_METADATA = {
         "api": {
             "messages": {
                 "capabilities": {
-                    "tools": {"choice": ["auto", "none", "tool"], "updates": []}
+                    "tools": {
+                        "choice": ["auto", "none", "tool"],
+                        "updates": [],
+                        "async": False,
+                    }
                 }
             }
         },
@@ -4299,6 +4565,7 @@ OPENCODE_GO_MODEL_METADATA = {
                         "strict": True,
                         "choice": ["auto", "none", "required"],
                         "updates": [],
+                        "async": False,
                     }
                 },
             }
@@ -4319,7 +4586,7 @@ OPENCODE_GO_MODEL_METADATA = {
         "api": {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_details"},
-                "capabilities": {"tools": {"updates": []}},
+                "capabilities": {"tools": {"updates": [], "async": False}},
             }
         },
         "recommended_api": "chat-completions",
@@ -4379,6 +4646,7 @@ OPENCODE_GO_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 }
             },
@@ -4388,6 +4656,7 @@ OPENCODE_GO_MODEL_METADATA = {
                     "tools": {
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": ["add", "remove", "replace"],
+                        "async": False,
                     },
                 }
             },
@@ -4414,7 +4683,7 @@ OPENCODE_GO_MODEL_METADATA = {
         "api": {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
-                "capabilities": {"tools": {"updates": []}},
+                "capabilities": {"tools": {"updates": [], "async": False}},
             }
         },
         "recommended_api": "chat-completions",
@@ -4460,7 +4729,11 @@ OPENCODE_GO_MODEL_METADATA = {
         "api": {
             "messages": {
                 "capabilities": {
-                    "tools": {"choice": ["auto", "none", "tool"], "updates": []}
+                    "tools": {
+                        "choice": ["auto", "none", "tool"],
+                        "updates": [],
+                        "async": False,
+                    }
                 }
             }
         },
@@ -4486,7 +4759,7 @@ OPENCODE_GO_MODEL_METADATA = {
         "api": {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
-                "capabilities": {"tools": {"updates": []}},
+                "capabilities": {"tools": {"updates": [], "async": False}},
             }
         },
         "recommended_api": "chat-completions",
@@ -4510,14 +4783,21 @@ OPENCODE_GO_MODEL_METADATA = {
         },
         "capabilities": {
             "tools": {"supported": True},
-            "reasoning": {"supported": True},
+            "reasoning": {
+                "supported": True,
+                "effort": ["low", "medium", "high", "xhigh", "max"],
+            },
+            "structured_output": True,
+            "temperature": True,
+            "top_p": True,
+            "top_k": True,
             "system_updates": False,
             "effort_updates": False,
         },
         "api": {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
-                "capabilities": {"tools": {"updates": []}},
+                "capabilities": {"tools": {"updates": [], "async": False}},
             }
         },
         "recommended_api": "chat-completions",
@@ -4544,7 +4824,7 @@ OPENCODE_GO_MODEL_METADATA = {
         "api": {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
-                "capabilities": {"tools": {"updates": []}},
+                "capabilities": {"tools": {"updates": [], "async": False}},
             }
         },
         "recommended_api": "chat-completions",
@@ -4575,6 +4855,7 @@ OPENCODE_GO_MODEL_METADATA = {
                         "strict": True,
                         "choice": ["auto", "none", "required", "tool"],
                         "updates": [],
+                        "async": False,
                     }
                 },
             }
@@ -4603,7 +4884,9 @@ OPENCODE_GO_MODEL_METADATA = {
         "api": {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
-                "capabilities": {"tools": {"choice": ["auto"], "updates": []}},
+                "capabilities": {
+                    "tools": {"choice": ["auto"], "updates": [], "async": False}
+                },
             }
         },
         "recommended_api": "chat-completions",
@@ -4613,7 +4896,17 @@ OPENCODE_GO_MODEL_METADATA = {
         "type": "chat",
         "limit": {"context": 1000000, "output": 262144},
         "modalities": {
-            "input": ["text", "image/jpeg", "image/png", "image/gif", "image/webp"],
+            "input": [
+                "text",
+                "image/jpeg",
+                "image/png",
+                "image/gif",
+                "image/webp",
+                "video/mp4",
+                "video/x-msvideo",
+                "video/quicktime",
+                "video/x-matroska",
+            ],
             "output": ["text"],
         },
         "capabilities": {
@@ -4633,12 +4926,14 @@ OPENCODE_GO_MODEL_METADATA = {
         "api": {
             "chat-completions": {
                 "compatibility": {"reasoning_field": "reasoning_content"},
-                "capabilities": {"tools": {"choice": ["auto"], "updates": []}},
+                "capabilities": {
+                    "tools": {"choice": ["auto"], "updates": [], "async": False}
+                },
             },
             "messages": {
                 "capabilities": {
                     "system_updates": True,
-                    "tools": {"choice": ["auto"], "updates": []},
+                    "tools": {"choice": ["auto"], "updates": [], "async": False},
                 }
             },
         },
@@ -4675,10 +4970,83 @@ OPENCODE_GO_MODEL_METADATA = {
         },
         "api": {
             "responses": {
-                "capabilities": {"tools": {"choice": ["auto", "none"], "updates": []}}
+                "capabilities": {
+                    "tools": {"choice": ["auto", "none"], "updates": [], "async": False}
+                }
             }
         },
         "recommended_api": "responses",
+    },
+    "muse-ember-1.1-free": {
+        "name": "Muse Ember 1.1 Free",
+        "type": "chat",
+        "limit": {"context": 1048576, "output": 270000},
+        "modalities": {
+            "input": [
+                "text",
+                "image/jpeg",
+                "image/png",
+                "image/gif",
+                "image/webp",
+                "video/mp4",
+                "application/pdf",
+            ],
+            "output": ["text"],
+        },
+        "capabilities": {
+            "tools": {"supported": True},
+            "reasoning": {
+                "supported": True,
+                "effort": ["minimal", "low", "medium", "high", "xhigh", "max"],
+            },
+            "structured_output": True,
+            "temperature": True,
+            "top_p": True,
+            "top_k": False,
+            "system_updates": False,
+            "effort_updates": False,
+        },
+        "api": {
+            "responses": {"capabilities": {"tools": {"updates": [], "async": False}}}
+        },
+        "recommended_api": "responses",
+    },
+    "deepseek-v4.1-flash-fast": {
+        "name": "DeepSeek V4.1 Flash 1214 Fast",
+        "type": "chat",
+        "limit": {"context": 1000000, "output": 384000},
+        "modalities": {
+            "input": ["text", "image/jpeg", "image/png", "image/gif", "image/webp"],
+            "output": ["text"],
+        },
+        "capabilities": {
+            "tools": {"supported": True},
+            "reasoning": {
+                "supported": True,
+                "toggle": True,
+                "effort": ["low", "high", "max"],
+            },
+            "cache": {"implicit": True},
+            "structured_output": True,
+            "temperature": True,
+            "top_p": True,
+            "top_k": True,
+            "system_updates": True,
+            "effort_updates": False,
+        },
+        "api": {
+            "chat-completions": {
+                "compatibility": {"reasoning_field": "reasoning_content"},
+                "capabilities": {
+                    "tools": {
+                        "choice": ["auto", "none", "required", "tool"],
+                        "updates": [],
+                        "async": False,
+                    }
+                },
+            }
+        },
+        "recommended_api": "chat-completions",
     },
 }
 
@@ -4817,3 +5185,11 @@ OPENCODE_GO_LEGACY_MODEL_PROTOCOLS = {
     "hy4": "openai_chat",
     "longcat-2.5-free": "openai_chat",
 }
+
+# Routes retired after the frozen historical migration catalog. These are not
+# current choices and must not alter the 2026-11-15 migration input above.
+OPENCODE_ZEN_RETIRED_MODEL_PROTOCOLS = {
+    "seaglass-alpha-free": "openai_chat",
+    "tinsel-alpha-free": "openai_responses",
+}
+OPENCODE_GO_RETIRED_MODEL_PROTOCOLS = {}

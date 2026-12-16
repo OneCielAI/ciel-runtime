@@ -43,7 +43,7 @@ class OpenCodeModelCardTests(unittest.TestCase):
             return SimpleNamespace(returncode=0, stdout=json.dumps({'models':[{'slug':'gpt-5.2','default_reasoning_level':'medium','supported_reasoning_levels':[{'effort':'medium'}],'input_modalities':['text']}]}))
         with tempfile.TemporaryDirectory() as root:
             service=CodexModelCatalogService(Path(root),run,lambda *_args:None)
-            for model in ('minimax-m4','step-5','deepseek-v4-pro'):
+            for model in ('minimax-m4','step-5','mimo-v2.6-pro','deepseek-v4-pro'):
                 updates,_=adapter.catalog_model_configuration(self.config(adapter,model),{})
                 spec=CodexModelCatalogSpec(alias='fixture-'+model,provider_label='OpenCode Go',context_window=1000000,model=model,metadata=updates['codex_model_catalog'])
                 path=service.write('fixture-codex',spec,{})
@@ -54,6 +54,12 @@ class OpenCodeModelCardTests(unittest.TestCase):
                     self.assertEqual(['low','medium','high','xhigh','max'],[r['effort'] for r in card['supported_reasoning_levels']])
                     self.assertIn('image',card['input_modalities'])
                 elif model=='step-5':
+                    # The 2026-12-15 card publishes its own effort list.
+                    self.assertEqual(['low','medium','high','xhigh','max'],[r['effort'] for r in card['supported_reasoning_levels']])
+                    self.assertIn(card['default_reasoning_level'],['low','medium','high','xhigh','max'])
+                    self.assertIn('image',card['input_modalities'])
+                elif model=='mimo-v2.6-pro':
+                    # Reasoning without an effort list never inherits template tiers.
                     self.assertEqual([],card['supported_reasoning_levels'])
                     self.assertIsNone(card['default_reasoning_level'])
                 else:
@@ -119,7 +125,7 @@ class OpenCodeModelCardTests(unittest.TestCase):
 
     def test_glm_step_and_kimi_have_their_own_exact_tiers(self):
         adapter = OpenCodeGoProviderAdapter()
-        for model, tiers in (('glm-5.4',['low','high','max']),('qwen4-max',['low','high','xhigh']),('step-5',[]),('kimi-k3.1-pro',['low','high','max'])):
+        for model, tiers in (('glm-5.4',['low','high','max']),('qwen4-max',['low','high','xhigh']),('step-5',['low','medium','high','xhigh','max']),('kimi-k3.1-pro',['low','high','max'])):
             config = self.config(adapter, model)
             caps = model_capabilities(adapter.model_card(config))
             self.assertEqual(tiers, reasoning_efforts(caps))
@@ -127,7 +133,13 @@ class OpenCodeModelCardTests(unittest.TestCase):
         step = adapter.normalize_request_options_for_protocol(self.config(adapter, 'step-5'), {'model':'step-5','temperature':0.7}, 'openai_chat')
         self.assertEqual(0.7, step['temperature'])
         updates, _ = adapter.catalog_model_configuration(self.config(adapter, 'step-5'), {})
-        self.assertEqual([], updates['codex_model_catalog']['supported_reasoning_levels'])
+        self.assertEqual(['low','medium','high','xhigh','max'], updates['codex_model_catalog']['ciel_reasoning_efforts'])
+        self.assertNotIn('supported_reasoning_levels', updates['codex_model_catalog'])
+        self.assertEqual(['effort','xhigh_effort','max_effort','thinking'], updates['claude_code_supported_capabilities'])
+        # A published reasoning block without an effort list stays tierless.
+        mimo, _ = adapter.catalog_model_configuration(self.config(adapter, 'mimo-v2.6-pro'), {})
+        self.assertEqual([], mimo['codex_model_catalog']['supported_reasoning_levels'])
+        self.assertIsNone(mimo['codex_model_catalog']['default_reasoning_level'])
         glm = adapter.normalize_request_options_for_protocol(self.config(adapter, 'glm-5.4'), {'model':'glm-5.4','tool_choice':'required'}, 'openai_chat')
         choices = model_capabilities(adapter.model_card(self.config(adapter,'glm-5.4')),'openai_chat').get('tools',{}).get('choice',[])
         if choices == ['auto']:

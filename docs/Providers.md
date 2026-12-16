@@ -197,7 +197,7 @@ Anthropic thinking 객체나 문서로 확인되지 않은 GLM-5.2 effort 문자
 ## OpenCode (Console / Go)
 
 OpenCode의 유료 서비스는 두 가지이고, ciel-runtime은 각각을 별도 provider로 둔다
-(공식 문서 https://opencode.ai/docs/zen/ , https://opencode.ai/docs/go/ , 모델 카탈로그 2026-12-07 확인).
+(공식 문서 https://opencode.ai/docs/zen/ , https://opencode.ai/docs/go/ , 모델 카탈로그 2026-12-15 확인).
 
 | provider | 서비스 | 과금 | 기본 URL | 기본 모델 |
 |----------|--------|------|----------|-----------|
@@ -209,10 +209,26 @@ OpenCode의 유료 서비스는 두 가지이고, ciel-runtime은 각각을 별�
   직접 지정한 주소는 바꾸지 않는다.
 - 모델 목록과 모델별 프로토콜은 공식 live catalog(`/inference/v1/models`,
   `/inference/go/v1/models`)의 `api`·`recommended_api`를 따른다(`providers/opencode_catalog.py`).
-  2026-12-07 snapshot: Console 전체111행 중 chat84개, Go 전체36행 중 chat30개.
-  decision·embedding·image 등 명시적 비-chat 항목은 선택 목록에서 제외한다.
-  새 모델에는 Console의 GPT-6.2 Sol/Astra·Kimi K3.1 Pro·SubQ Savant 1.4 Free,
-  Go의 GLM-5.4·MiniMax M4·Qwen4 Max·Step-5·Hy4 Flash 등이 포함된다.
+  2026-12-15 snapshot: Console 전체129행 중 chat85개, Go 전체38행 중 chat32개.
+  decision·embedding·image·video·speech·transcription 등 명시적 비-chat 항목은
+  선택 목록에서 제외한다. 12-15에 추가된 chat 모델과 공식 context/출력 한도:
+
+  | plan | model | context | input | output | 권장 API |
+  |------|-------|---------|-------|--------|----------|
+  | Console | `gpt-6.3-astra` | 1,050,000 | 922,000 | 128,000 | responses |
+  | Console | `qwen3.8-omni-flash` | 1,000,000 | - | 131,072 | chat |
+  | Console·Go | `deepseek-v4.1-flash-fast` | 1,000,000 | - | 384,000 | chat |
+  | Console·Go | `muse-ember-1.1-free` | 1,048,576 | - | 270,000 | responses |
+  | Console | `flint-v1.1-free` | 262,144 | - | 262,144 | chat |
+
+  Console catalog에서 `gpt-5-nano`·`flint-40b-free`·`seaglass-alpha-free`·
+  `tinsel-alpha-free`가 빠졌다. 저장된 선택은 지우지 않고 과거 프로토콜로 계속
+  라우팅한다. 기존 모델의 context/input/output 한도는 12-07과 같다. Go Step-5는
+  low~max effort·sampling을 새로 공표했고, MiniMax M4는 video 입력 modalities가
+  추가됐다(런타임 media 변환 지원을 뜻하지 않는다). 문서 표에만 있고 live catalog에
+  없는 `kimi-k2.5`·`kimi-k2.6`·`tidepool-alpha-free`·`gpt-5-nano`는 한도를
+  추정하지 않으며, SubQ Savant 1.4 Free는 문서의 Chat 표기 대신 catalog의
+  responses 권장을 따른다.
 - `limit.context/input/output`를 모델별 metadata와 확인된 출력 상한으로 반영한다.
   최대 출력 한도와 사용자가 지정한 실제 출력값은 별개이며 명시 출력값을 덮어쓰지 않는다.
   같은 모델도 plan별 프로토콜·한도가 다를 수 있다. endpoint override가 최우선이다.
@@ -223,9 +239,10 @@ OpenCode의 유료 서비스는 두 가지이고, ciel-runtime은 각각을 별�
   입력 modalities를 보존한다. 모델 전환 시 파생된 capability도 갱신한다.
   명시적으로 미지원인 sampling만 wire에서 제외하고, 미기재 값은 추정하지 않는다.
   예: MiniMax M4는 sampling3종 미지원·default max, GLM-5.4는 low/high/max,
-  Step-5는 effort 목록이 미기재다. 카드의 audio/video/PDF는 런타임 변환 지원과 별개다.
+  Step-5는 low/medium/high/xhigh/max다. 카드의 audio/video/PDF는 런타임 변환 지원과 별개다.
 - 기존 `20261115` 마이그레이션의 퇴역 모델 처리 범위는 당시 snapshot으로 고정한다.
-  새 `opencode_chat_catalog_additive_20261207`은 새 모델만 중복 없이 추가하며,
+  `opencode_chat_catalog_additive_20261207`·`opencode_chat_catalog_additive_20261215`는
+  새 모델만 중복 없이 추가하며,
   저장된 현재 모델·사용자 모델·URL·endpoint override·키를 변경하지 않는다.
   live 목록에 없다는 이유만으로 과거 저장 모델을 삭제하지 않으며, 그 모델의 과거
   프로토콜도 보존한다. 따라서 오프라인/사용자 모델을 합친 메뉴 수는 snapshot 수와 다르다.

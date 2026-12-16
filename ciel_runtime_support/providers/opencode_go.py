@@ -45,6 +45,11 @@ class OpenCodeGoProviderAdapter(OpenCodeProviderAdapter):
 
         return OPENCODE_GO_LEGACY_MODEL_PROTOCOLS
 
+    def retired_model_protocols(self) -> Mapping[str, MessageProtocol]:
+        from .opencode_catalog import OPENCODE_GO_RETIRED_MODEL_PROTOCOLS
+
+        return OPENCODE_GO_RETIRED_MODEL_PROTOCOLS
+
     def documented_model_metadata(self):
         from .opencode_catalog import OPENCODE_GO_MODEL_METADATA
 

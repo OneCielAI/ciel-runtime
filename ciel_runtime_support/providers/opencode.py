@@ -166,6 +166,13 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
 
         return OPENCODE_ZEN_LEGACY_MODEL_PROTOCOLS
 
+    def retired_model_protocols(self) -> Mapping[str, MessageProtocol]:
+        # Models later snapshots dropped; the frozen 2026-11-15 legacy map
+        # stays the historical migration's input and is not extended.
+        from .opencode_catalog import OPENCODE_ZEN_RETIRED_MODEL_PROTOCOLS
+
+        return OPENCODE_ZEN_RETIRED_MODEL_PROTOCOLS
+
     def documented_model_metadata(self) -> Mapping[str, Mapping[str, Any]]:
         from .opencode_catalog import OPENCODE_ZEN_MODEL_METADATA
 
@@ -677,6 +684,9 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
         documented = self.documented_model_protocols().get(normalized)
         if documented is not None:
             return documented
+        retired = self.retired_model_protocols().get(normalized)
+        if retired is not None:
+            return retired
         legacy = self.legacy_model_protocols().get(normalized)
         if legacy is not None:
             return legacy

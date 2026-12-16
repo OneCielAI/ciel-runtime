@@ -951,32 +951,44 @@ def apply_config_migrations(cfg: dict[str, Any], *, policy: ConfigMigrationPolic
                 pcfg["current_model"] = default_model
         migrations[marker] = True
 
-    marker = "opencode_chat_catalog_additive_20261207"
-    if not migrations.get(marker):
-        from .providers.opencode_catalog import (
-            OPENCODE_GO_MODEL_PROTOCOLS,
-            OPENCODE_ZEN_MODEL_PROTOCOLS,
+    # Each OpenCode catalog refresh only appends the snapshot's new chat models:
+    # saved current/custom models, URLs, endpoint overrides and keys stay as
+    # they are, and a model the live catalog dropped is never removed here.
+    for marker in (
+        "opencode_chat_catalog_additive_20261207",
+        "opencode_chat_catalog_additive_20261215",
+    ):
+        if not migrations.get(marker):
+            _append_opencode_catalog_models(cfg, normalize_model_id)
+            migrations[marker] = True
+
+
+def _append_opencode_catalog_models(
+    cfg: dict[str, Any], normalize_model_id: Callable[..., Any]
+) -> None:
+    from .providers.opencode_catalog import (
+        OPENCODE_GO_MODEL_PROTOCOLS,
+        OPENCODE_ZEN_MODEL_PROTOCOLS,
+    )
+    providers = cfg.get("providers") if isinstance(cfg.get("providers"), dict) else {}
+    for provider_name, catalog in (
+        ("opencode", OPENCODE_ZEN_MODEL_PROTOCOLS),
+        ("opencode-go", OPENCODE_GO_MODEL_PROTOCOLS),
+    ):
+        pcfg = providers.get(provider_name)
+        if not isinstance(pcfg, dict):
+            continue
+        custom = pcfg.get("custom_models")
+        if custom is None:
+            custom = []
+            pcfg["custom_models"] = custom
+        if not isinstance(custom, list):
+            continue
+        known = {normalize_model_id(provider_name, str(model)) for model in custom}
+        custom.extend(
+            model for model in catalog
+            if normalize_model_id(provider_name, model) not in known
         )
-        providers = cfg.get("providers") if isinstance(cfg.get("providers"), dict) else {}
-        for provider_name, catalog in (
-            ("opencode", OPENCODE_ZEN_MODEL_PROTOCOLS),
-            ("opencode-go", OPENCODE_GO_MODEL_PROTOCOLS),
-        ):
-            pcfg = providers.get(provider_name)
-            if not isinstance(pcfg, dict):
-                continue
-            custom = pcfg.get("custom_models")
-            if custom is None:
-                custom = []
-                pcfg["custom_models"] = custom
-            if not isinstance(custom, list):
-                continue
-            known = {normalize_model_id(provider_name, str(model)) for model in custom}
-            custom.extend(
-                model for model in catalog
-                if normalize_model_id(provider_name, model) not in known
-            )
-        migrations[marker] = True
 
 
 __all__ = ["ConfigMigrationPolicy", "apply_config_migrations"]

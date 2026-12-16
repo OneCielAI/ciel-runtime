@@ -1,0 +1,105 @@
+$ ciel_runtime.py cli models opencode   (exit 0)
+ciel-runtime-opencode-deepseek-v4.1-flash-fast	deepseek-v4.1-flash-fast
+ciel-runtime-opencode-flint-v1.1-free	flint-v1.1-free
+ciel-runtime-opencode-gemini-4-neon	gemini-4-neon
+ciel-runtime-opencode-gpt-6.3-astra	gpt-6.3-astra
+ciel-runtime-opencode-muse-ember-1.1-free	muse-ember-1.1-free
+ciel-runtime-opencode-qwen3.8-omni-flash	qwen3.8-omni-flash
+  ... 100 lines total
+
+$ ciel_runtime.py cli model gpt-6.3-astra   (exit 0)
+Model context size from provider specs: 1,050,000 tokens. OpenCode catalog limits applied for gpt-6.3-astra.
+Start a new session after changing models to avoid context-cache re-prefill overhead.
+Model context size: 1,050,000 (1,050,000 tokens).
+Provider/model defaults retained. Optional recommended LLM preset: Ultra context 1M.
+Auto timeout: 300000ms for context 64K.
+
+$ ciel_runtime.py cli models opencode   (exit 0)
+ciel-runtime-opencode-deepseek-v4.1-flash-fast	deepseek-v4.1-flash-fast
+ciel-runtime-opencode-flint-v1.1-free	flint-v1.1-free
+ciel-runtime-opencode-gemini-4-neon	gemini-4-neon
+ciel-runtime-opencode-gpt-6.3-astra	gpt-6.3-astra
+ciel-runtime-opencode-muse-ember-1.1-free	muse-ember-1.1-free
+ciel-runtime-opencode-qwen3.8-omni-flash	qwen3.8-omni-flash
+  ... 100 lines total
+
+$ ciel_runtime.py cli model qwen3.8-omni-flash   (exit 0)
+Model context size from provider specs: 1,000,000 tokens. OpenCode catalog limits applied for qwen3.8-omni-flash.
+Start a new session after changing models to avoid context-cache re-prefill overhead.
+Model context size: 1,000,000 (1,000,000 tokens).
+Provider/model defaults retained. Optional recommended LLM preset: Ultra context 1M.
+Auto timeout: 300000ms for context 64K.
+
+$ ciel_runtime.py cli models opencode   (exit 0)
+ciel-runtime-opencode-deepseek-v4.1-flash-fast	deepseek-v4.1-flash-fast
+ciel-runtime-opencode-flint-v1.1-free	flint-v1.1-free
+ciel-runtime-opencode-gemini-4-neon	gemini-4-neon
+ciel-runtime-opencode-gpt-6.3-astra	gpt-6.3-astra
+ciel-runtime-opencode-muse-ember-1.1-free	muse-ember-1.1-free
+ciel-runtime-opencode-qwen3.8-omni-flash	qwen3.8-omni-flash
+  ... 100 lines total
+
+$ ciel_runtime.py cli model flint-v1.1-free   (exit 0)
+Model context size from provider specs: 262,144 tokens. OpenCode catalog limits applied for flint-v1.1-free.
+Start a new session after changing models to avoid context-cache re-prefill overhead.
+Model context size: 256K (262,144 tokens).
+Provider/model defaults retained. Optional recommended LLM preset: Long context 256K.
+Auto timeout: 300000ms for context 64K.
+
+$ ciel_runtime.py cli models opencode-go   (exit 0)
+ciel-runtime-opencode-go-deepseek-v4.1-flash-fast	deepseek-v4.1-flash-fast
+ciel-runtime-opencode-go-muse-ember-1.1-free	muse-ember-1.1-free
+ciel-runtime-opencode-go-step-5	step-5
+ciel-runtime-opencode-go-step-5-preview	step-5-preview
+  ... 41 lines total
+
+$ ciel_runtime.py cli model deepseek-v4.1-flash-fast   (exit 0)
+Model context size from provider specs: 1,000,000 tokens. OpenCode catalog limits applied for deepseek-v4.1-flash-fast.
+Start a new session after changing models to avoid context-cache re-prefill overhead.
+Model context size: 1,000,000 (1,000,000 tokens).
+Provider/model defaults retained. Optional recommended LLM preset: Ultra context 1M.
+Auto timeout: 300000ms for context 64K.
+
+$ ciel_runtime.py cli models opencode-go   (exit 0)
+ciel-runtime-opencode-go-deepseek-v4.1-flash-fast	deepseek-v4.1-flash-fast
+ciel-runtime-opencode-go-muse-ember-1.1-free	muse-ember-1.1-free
+ciel-runtime-opencode-go-step-5	step-5
+ciel-runtime-opencode-go-step-5-preview	step-5-preview
+  ... 41 lines total
+
+$ ciel_runtime.py cli model muse-ember-1.1-free   (exit 0)
+Model context size from provider specs: 1,048,576 tokens. OpenCode catalog limits applied for muse-ember-1.1-free.
+Start a new session after changing models to avoid context-cache re-prefill overhead.
+Model context size: 1M (1,048,576 tokens).
+Provider/model defaults retained. Optional recommended LLM preset: Ultra context 1M.
+Auto timeout: 300000ms for context 64K.
+
+$ ciel_runtime.py cli models opencode-go   (exit 0)
+ciel-runtime-opencode-go-deepseek-v4.1-flash-fast	deepseek-v4.1-flash-fast
+ciel-runtime-opencode-go-muse-ember-1.1-free	muse-ember-1.1-free
+ciel-runtime-opencode-go-step-5	step-5
+ciel-runtime-opencode-go-step-5-preview	step-5-preview
+  ... 41 lines total
+
+$ ciel_runtime.py cli model step-5   (exit 0)
+Model context size from provider specs: 1,000,000 tokens. OpenCode catalog limits applied for step-5.
+Start a new session after changing models to avoid context-cache re-prefill overhead.
+Model context size: 1,000,000 (1,000,000 tokens).
+Provider/model defaults retained. Optional recommended LLM preset: Ultra context 1M.
+Auto timeout: 300000ms for context 64K.
+
+$ ciel_runtime.py cli models opencode   (exit 0)
+ciel-runtime-opencode-deepseek-v4.1-flash-fast	deepseek-v4.1-flash-fast
+ciel-runtime-opencode-flint-v1.1-free	flint-v1.1-free
+ciel-runtime-opencode-gemini-4-neon	gemini-4-neon
+ciel-runtime-opencode-gpt-6.3-astra	gpt-6.3-astra
+ciel-runtime-opencode-muse-ember-1.1-free	muse-ember-1.1-free
+ciel-runtime-opencode-qwen3.8-omni-flash	qwen3.8-omni-flash
+  ... 100 lines total
+
+$ ciel_runtime.py cli model gemini-4-neon   (exit 0)
+Model context size from provider specs: 1,048,576 tokens. OpenCode catalog limits applied for gemini-4-neon.
+Start a new session after changing models to avoid context-cache re-prefill overhead.
+Model context size: 1M (1,048,576 tokens).
+Provider/model defaults retained. Optional recommended LLM preset: Ultra context 1M.
+Auto timeout: 300000ms for context 64K.
