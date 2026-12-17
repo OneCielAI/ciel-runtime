@@ -1953,10 +1953,15 @@ const scenarios = {
     $.session.repo = async () => null
     $.session.root = async () => '/repo'
     $.agent.spawn = async () => ({ deny: 'Subagent spawn denied by fixture' })
+    const notices = []
+    $.session.append = async args => { notices.push(args.message.content[0].text); return {uuid:'notice-fixture'} }
     await handlers['session.start']($, { isInteractive: false }, next(undefined))
-    const run = await handlers['tool.call']($, { tool: 'mcp__ciel-runtime-router__work_parallel_run',
+    const invoke = () => handlers['tool.call']($, { tool: 'mcp__ciel-runtime-router__work_parallel_run',
       item_id: 'n227', priority: 'P1', role: 'worker', expected_version: 11 }, next({}))
-    return { run: JSON.parse(run.result), calls }
+    const run = await invoke()
+    if (process.argv[3] === 'repeat') await invoke()
+    await startSettled($)
+    return { run: JSON.parse(run.result), calls, notices }
   },
   // Mirrors Kobi 2026-11-04: work_parallel_run returned a name, but the model
   // called Agent without it. The gate must name that exact omission, and the

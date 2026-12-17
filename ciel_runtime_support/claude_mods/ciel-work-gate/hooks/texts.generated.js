@@ -19,6 +19,7 @@ export const TEXTS = {
  "mod_instructions_execute_root": "줄을 선 목표는 work_execute의 root_id로 그 목표만 승인합니다(활성 목표는 바뀌지 않고, 승인된 단계는 큐 순서대로 포크에 배정됩니다).",
  "mod_mcp_recovered": "Ciel Work MCP connection recovered after native reconnect",
  "mod_mcp_recovery_exhausted": "Ciel Work MCP recovery exhausted after 2 reconnect attempts; /mcp reconnect ciel-runtime-router",
+ "mod_native_spawn_failed": "Work 포크 시작 실패: item={item}, lease={lease}. 네이티브 호스트 응답: {reason}. 예약이나 재예약은 실제 포크 시작 증거가 아닙니다. 이 원인을 먼저 확인하고 같은 호출을 반복하거나 시작 지연 중 예약을 고장으로 간주해 메인이 대신 구현하지 마십시오. 사용자 중단·권한 거절은 우회하지 마십시오. 지원되는 복구를 진행하고 실제 native agent 생성 여부를 확인하십시오. 이는 업무 범위나 설정 변경 승인이 아닙니다.",
  "mod_notice": "Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off: ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)",
  "mod_owner_live": "Another live Work host owns this launch attempt; waiting for that host.",
  "mod_owner_unknown": "Owner of this launch attempt is unknown; resolve it from the Work pane.",

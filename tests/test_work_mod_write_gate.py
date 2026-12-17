@@ -1646,6 +1646,14 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual([call["event"] for call in result["calls"]], ["reserve", "release"])
         self.assertEqual(result["calls"][1]["lease_id"], "L9")
 
+    def test_native_spawn_failure_reaches_main_once_with_exact_cause(self):
+        result = self.run_scenario('parallel-direct-spawn-denied-releases', 'repeat')
+        self.assertEqual(1, len(result['notices']), result)
+        self.assertIn('Subagent spawn denied by fixture', result['notices'][0])
+        self.assertIn('item=n227, lease=L9', result['notices'][0])
+        self.assertIn('사용자 중단·권한 거절은 우회하지', result['notices'][0])
+        self.assertEqual('spawn_denied', result['run']['dispatch'])
+
     def test_missing_work_agent_name_is_not_a_native_spawn_veto(self):
         result = self.run_scenario("parallel-missing-agent-name")
         self.assertEqual(result["dispatch"]["dispatch"], "spawn_denied")

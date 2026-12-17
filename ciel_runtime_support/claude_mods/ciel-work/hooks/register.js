@@ -2040,6 +2040,17 @@ async function recoveryRollBack($, attempt) {
   return recoveryComplete($, attempt, 'failed', {
     rollback_receipt_digest:'0'.repeat(64), operation_digest:'1'.repeat(64) })
 }
+const nativeSpawnFailureNotices = new Map()
+function noticeNativeSpawnFailure($, scope, request, reason) {
+  const key = scope + ':' + request.item_id
+  const cause = clipped(String(reason || ''), 500)
+  if (nativeSpawnFailureNotices.get(key) === cause) return
+  nativeSpawnFailureNotices.set(key, cause)
+  const text = T('mod_native_spawn_failed', {item:request.item_id, lease:request.lease_id, reason:cause})
+  void hostNoticeToMain($, text, 'native-spawn:' + key, text)
+    .then(ok => { if (!ok && nativeSpawnFailureNotices.get(key) === cause) nativeSpawnFailureNotices.delete(key) })
+    .catch(() => { if (nativeSpawnFailureNotices.get(key) === cause) nativeSpawnFailureNotices.delete(key) })
+}
 const parallelFailures = []
 function rememberParallelFailure(stage, detail) {
   parallelFailures.push({ at: new Date().toISOString(), stage, detail: clipped(detail, 500) })
@@ -3934,6 +3945,7 @@ async function parallelLaunchReserved($, key, request, r, scope, canLaunch = nul
       reworkLaunches.delete(request.lease_id)
     }
     rememberParallelFailure('native-spawn', spawned.deny)
+    noticeNativeSpawnFailure($, scope, request, spawned.deny)
     // A rework intent is already durably committed. Keep its replacement
     // reservation for a later host retry; releasing it would discard the
     // person's explicit rework decision. A first-run reservation is released.
@@ -3953,6 +3965,7 @@ async function parallelLaunchReserved($, key, request, r, scope, canLaunch = nul
         : 'No worker started and the reservation was released; the Work item stays queued. Read /work-mode parallel, then call work_parallel_run again when ready.' }) }
   }
   if (!spawned?.agentId) return null
+  nativeSpawnFailureNotices.delete(scope + ':' + request.item_id)
   // Ownership starts when native spawn succeeds, before durable bind. If bind
   // fails and the fork exits in that crash window, its task notification must
   // still never leak into main; hydration reconciles it later by durable name.

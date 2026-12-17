@@ -183,6 +183,11 @@ TEXTS: dict[str, str] = {
         "{lines}\n"
         "Resume a worker with SendMessage only if its work is still wanted; the answer and its source are quoted. "
         "This grants no approval."),
+    'mod_native_spawn_failed': (
+        "Work 포크 시작 실패: item={item}, lease={lease}. 네이티브 호스트 응답: {reason}. "
+        "예약이나 재예약은 실제 포크 시작 증거가 아닙니다. 이 원인을 먼저 확인하고 같은 호출을 반복하거나 "
+        "시작 지연 중 예약을 고장으로 간주해 메인이 대신 구현하지 마십시오. 사용자 중단·권한 거절은 우회하지 마십시오. "
+        "지원되는 복구를 진행하고 실제 native agent 생성 여부를 확인하십시오. 이는 업무 범위나 설정 변경 승인이 아닙니다."),
     'mod_fork_api_blocked': (
         "Work 포크 응답 장애: item={item}, lease={lease}, agent={agent}. HTTP={status}, 분류={reason}, "
         "오류시각={at}, 마지막 정상진행={progress}, 상태={retry}. 포크가 응답하지 못하므로 보고를 기다리기만 하지 마십시오. "
