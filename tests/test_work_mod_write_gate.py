@@ -1551,6 +1551,26 @@ class WorkModWriteGateTests(unittest.TestCase):
                     self.assertFalse(result['reserved'], result)
                     self.assertEqual(0, result['registryCount'], result)
 
+    def test_reload_before_reserve_reply_fences_old_result_and_reconciles_exact_native(self):
+        for mode in ('late', 'late-commit', 'present', 'foreign', 'unknown'):
+            with self.subTest(mode=mode):
+                row = self.run_scenario('parallel-reserve-reload-before-reply', mode)
+                self.assertEqual(0, row['spawns'], row)
+                self.assertEqual('reconciling', json.loads(row['result']['result'])['dispatch'], row)
+                if mode in ('foreign', 'unknown'):
+                    self.assertFalse(row['released'], row)
+                    self.assertEqual(1, row['rows'], row)
+                elif mode == 'present':
+                    self.assertFalse(row['released'], row)
+                    self.assertEqual('existing', row['lease']['host_id'], row)
+                    self.assertEqual(0, row['rows'], row)
+                else:
+                    self.assertTrue(row['released'], row)
+                    self.assertIsNone(row['lease'], row)
+                    self.assertEqual(0, row['rows'], row)
+                if mode == 'late-commit':
+                    self.assertEqual({'released': False, 'rows': 1}, row['early'], row)
+
     def test_delayed_launch_state_write_failure_releases_without_starting(self):
         for mode in ('state-write-fails', 'state-write-contended'):
             with self.subTest(mode=mode):

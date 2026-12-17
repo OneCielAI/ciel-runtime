@@ -16,7 +16,7 @@ export type PromptPending = { key: string; generation: string; ref?: string; sta
   outcome?: 'queued' | 'failed' | 'uncertain'; settledAt?: number }
 // Private host-held delayed launch: original capability-bearing JSON, not a
 // model-facing view. Default session lifetime only (never transcript storage).
-export type DelayedLaunch = { key: string; scope: string; owner: string; lease_id: string; item_id: string;
+export type DelayedLaunch = { key: string; scope: string; owner: string; phase?: 'reserving' | 'recovering'; lease_id: string; item_id: string;
   priority: string; start_at: number; preemptible: boolean; request: string; reservation: string }
 declare module 'claude-code' {
   // legacyWakes: old-router side-wake attempt ids already claimed in this

@@ -3603,6 +3603,10 @@ async function parallelDirectSpawn($, key, request) {
   const observed = { fork: true, dispatch_name: key, workspace_repo: repo?.root }
   // R2 B2: a reservation's exact owner is this process's attachment.
   const reserveHost = event === 'rework_dispatch' ? observed : await hostProcess($, observed)
+  const intent = event === 'rework_dispatch' ? null : { key, scope, owner:delayedLaunchOwner,
+    phase:'reserving', lease_id:'', item_id:request.item_id || '', priority:'', start_at:Date.now(),
+    preemptible:false, request:'', reservation:'' }
+  if (intent) await writeDelayedLaunch($, intent)
   let r
   try {
     r = await withDelayedLaunchLock(async () => {
@@ -3622,6 +3626,7 @@ async function parallelDirectSpawn($, key, request) {
     })
   }
   catch (error) {
+    if (intent && RESERVE_REFUSED.test(String(error?.message || error))) await writeDelayedLaunch($, intent, true)
     // The idle pump can reserve this exact item between main's initial read
     // and its explicit reserve (Poseidon n301, 2026-12-11). A capacity refusal
     // is not evidence that dispatch failed: return the current assignment,
@@ -3646,7 +3651,11 @@ async function parallelDirectSpawn($, key, request) {
   // and starts only then. The request stays pending meanwhile, so neither the
   // lost-reserve sweep nor another rework pass takes its reservation.
   const delayMs = forkStartDelayMs(r)
-  if (delayMs > 0) return scheduleDelayedLaunch($, key, request, r, scope, delayMs)
+  if (delayMs > 0) return scheduleDelayedLaunch($, key, request, r, scope, delayMs, intent)
+  if (intent && !await writeDelayedLaunch($, intent, true)) {
+    parallelPending.delete(key)
+    return { result:JSON.stringify({ dispatch:'reconciling', item_id:request.item_id, lease_id:request.lease_id }) }
+  }
   return parallelLaunchReserved($, key, request, r, scope)
 }
 // A started fork's priority start delay (work_fork_start_delay on the router).
@@ -3661,8 +3670,7 @@ async function writeDelayedLaunch($, row, remove = false, previousOwner = null) 
   for (let attempt = 0; attempt < 32; attempt++) {
     const held = await $.state.get(DELAYED_LAUNCH_STATE)
     const rows = Array.isArray(held.value) ? held.value : []
-    const match = value => value.key === row.key && value.lease_id === row.lease_id && value.start_at === row.start_at
-      && value.owner === (previousOwner || row.owner)
+    const match = value => value.key === row.key && value.owner === (previousOwner || row.owner)
     if ((remove || previousOwner) && !rows.some(match)) return false
     const nextRows = rows.filter(value => remove ? !match(value) : value.key !== row.key)
     if (!remove) nextRows.push(row)
@@ -3671,7 +3679,7 @@ async function writeDelayedLaunch($, row, remove = false, previousOwner = null) 
   }
   throw new Error('Delayed launch state remained contended')
 }
-async function restoreDelayedLaunches($, scope, state) {
+async function restoreDelayedLaunches($, scope, state, adopt = false) {
   for (const [key, entry] of delayedLaunches) if (entry.scope !== scope) {
     try { entry.timer?.cancel() } catch {}
     delayedLaunches.delete(key)
@@ -3680,8 +3688,34 @@ async function restoreDelayedLaunches($, scope, state) {
   const held = await $.state.get(DELAYED_LAUNCH_STATE)
   for (const row of Array.isArray(held.value) ? held.value : []) {
     if (row.scope !== scope || delayedLaunches.has(row.key)) continue
+    if (row.phase) {
+      if (row.phase === 'reserving' && (row.owner === delayedLaunchOwner || !adopt)) continue
+      if (row.phase === 'recovering' && row.owner !== delayedLaunchOwner && !adopt) continue
+      const recovered = { ...row, phase:'recovering', owner:delayedLaunchOwner }
+      if (!await writeDelayedLaunch($, recovered, false, row.owner)) continue
+      // The previous instance cannot launch from its late reserve reply now.
+      // Read again: hydrate's snapshot may predate the reservation commit.
+      const fresh = await hostStatus($)
+      const lease = Object.values(fresh?.leases || {}).find(value => value.dispatch_name === row.key)
+      if (!lease || lease.owner_process !== 'own') continue
+      if (lease.host_id || lease.state !== 'reserved' || lease.slot !== true) {
+        await writeDelayedLaunch($, recovered, true)
+        continue
+      }
+      const agents = await listNativeAgents($)
+      const present = agents.find(agent => agent.name === row.key)
+      if (present) await parallelEvent($, {event:'bind',lease_id:lease.id}, {host_id:present.id,agent_name:row.key})
+      else await parallelEvent($, {event:'release',lease_id:lease.id},
+        {proof:'This host reloaded before retaining the reserve reply for ' + row.key + '; no native agent has that exact name'})
+      await writeDelayedLaunch($, recovered, true)
+      continue
+    }
+    if (row.owner !== delayedLaunchOwner && !adopt) continue
     const lease = state?.leases?.[row.lease_id]
-    if (!lease || lease.state !== 'reserved' || lease.host_id || !lease.slot || !ownLeaseProcess(lease)) {
+    // A status snapshot may predate an in-flight reserve's delayed-state write.
+    // Absence is not authority to delete its original capability or due time.
+    if (!lease) continue
+    if (lease.state !== 'reserved' || lease.host_id || !lease.slot || !ownLeaseProcess(lease)) {
       await writeDelayedLaunch($, row, true)
       continue
     }
@@ -3712,13 +3746,18 @@ function forkStartDelayMs(r) {
   const seconds = Number(r?.start_delay_seconds)
   return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, DELAYED_START_MAX_MS) : 0
 }
-async function scheduleDelayedLaunch($, key, request, r, scope, delayMs) {
+async function scheduleDelayedLaunch($, key, request, r, scope, delayMs, intent = null) {
   const startAt = Date.now() + delayMs
   const priority = r.effective_priority === 'P0' ? 'P0' : String(r.priority || request.priority || '')
   const row = { key, scope, owner:delayedLaunchOwner, lease_id:request.lease_id, item_id:request.item_id,
     priority, start_at:startAt, preemptible:request.role !== 'resume' && priority !== 'P0',
     request:JSON.stringify(request), reservation:JSON.stringify(r) }
-  try { await writeDelayedLaunch($, row) }
+  try {
+    if (!await writeDelayedLaunch($, row, false, intent?.owner || null)) {
+      parallelPending.delete(key)
+      return { result:JSON.stringify({ dispatch:'reconciling', item_id:request.item_id, lease_id:request.lease_id }) }
+    }
+  }
   catch (error) {
     // No native launch or timer has been issued. Do not strand the slot when
     // the engine cannot retain its capability for reload recovery.
@@ -4088,7 +4127,7 @@ async function parallelHydrate($) {
   // before the status read, so that read stays current for the pump.
   try { await observeForkCompanion($) } catch { /* Display only. */ }
   const state = await hostStatus($)
-  await restoreDelayedLaunches($, scope, state)
+  await restoreDelayedLaunches($, scope, state, true)
   for (const lease of Object.values(state.leases)) {
     if (lease.state === 'done' || !lease.host_id) continue
     // Its notifications never reach main, whichever process runs it.
@@ -5091,6 +5130,9 @@ async function parallelPump($, trigger = 'host', resendTried = null, agents = nu
         // stands for this first read (KOBE hotfix 2026-11-18).
         let state = hostStateCurrent(initial) ? initial : await hostStatus($)
         initial = null
+        if (lifecycle !== starts) return
+        await restoreDelayedLaunches($, await sessionId($), state)
+        if (!hostStateCurrent(state)) state = await hostStatus($)
         if (lifecycle !== starts) return
         // A decided saga is finished from its journal first: an approve whose
         // stage failed completes even while dispatch is paused. A rework that

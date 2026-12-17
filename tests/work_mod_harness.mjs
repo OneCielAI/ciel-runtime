@@ -1780,7 +1780,7 @@ const scenarios = {
     if (mode === 'state-write-fails' || mode === 'state-write-contended') {
       const set = $.state.set
       $.state.set = async (ref, value, options) => {
-        if (ref.key !== 'delayedLaunches') return set(ref, value, options)
+        if (ref.key !== 'delayedLaunches' || value.some(row => row.phase === 'reserving')) return set(ref, value, options)
         if (mode === 'state-write-contended') return {isSet:false,version:1}
         throw new Error('fixture state unavailable')
       }
@@ -1827,6 +1827,52 @@ const scenarios = {
     return { mode, run: JSON.parse(run.result), before, beforeDue, delayedTimers: delayed.length, spawns, calls,
       reserved:parallel.leases.L9?.state === 'reserved', registryCount:registry.value?.length || 0,
       spawned: state.spawned || null }
+  },
+  async 'parallel-reserve-reload-before-reply'() {
+    const mode = process.argv[3] || 'late'
+    const calls = [], timers = [], spawned = []
+    let release, committed = false, released = false
+    const gate = new Promise(resolve => { release = resolve })
+    const parallel = {version:11, policy:{enabled:true,paused:false},leases:{}}
+    const {$} = host(async (tool,args) => {
+      if (tool === 'work_parallel_status') return text(parallel)
+      if (tool === 'work_parallel_event') {
+        calls.push(args.event + ':' + (args.lease_id || ''))
+        if (args.event === 'reserve') {
+          committed = true
+          if (mode !== 'late-commit') parallel.leases.L1 = {id:'L1',item_id:'n1',role:'worker',state:'reserved',slot:true,
+            owner_process:mode === 'foreign' ? 'other_live' : mode === 'unknown' ? 'unknown' : 'own',
+            dispatch_name:args._host.dispatch_name,workspace_path:'/repo/tree'}
+          await gate
+          return text({lease_id:'L1',item_id:'n1',priority:'P3',start_delay_seconds:300,worker_token:'old-capability'})
+        }
+        if (args.event === 'release') { delete parallel.leases.L1; released = true; return text({released:true}) }
+        if (args.event === 'bind') { parallel.leases.L1.state='running';parallel.leases.L1.host_id='existing';return text({}) }
+        if (args.event === 'reserve_next') return {isError:true,...text('no eligible candidate')}
+      }
+      return text(snapshot())
+    })
+    $.session.repo=async()=>({root:'/repo'});$.session.root=async()=>'/repo'
+    $.clock.after=(delay,callback)=>{timers.push({delay,callback});return{cancel(){}}}
+    $.agent.spawn=async args=>{spawned.push(args);return{agentId:'unexpected'}}
+    await handlers['session.start']($,{isInteractive:false},next(undefined))
+    const pending = handlers['tool.call']($,{tool:'mcp__ciel-runtime-router__work_parallel_run',item_id:'n1',priority:'P3',role:'worker'},next({}))
+    while (!committed) await sleep(1)
+    const oldRow = (await $.state.get({plugin:'ciel-work',key:'delayedLaunches'})).value[0]
+    if (mode === 'present') $.agent.list=async()=>[{id:'existing',name:oldRow.key,status:'running'}]
+    const reload=await keyInstance('reserve-pending')
+    await reload.handlers['session.start']($,{isInteractive:false},next(undefined));await startSettled($)
+    const early = {released,rows:(await $.state.get({plugin:'ciel-work',key:'delayedLaunches'})).value.length}
+    if (mode === 'late-commit') {
+      parallel.leases.L1={id:'L1',item_id:'n1',role:'worker',state:'reserved',slot:true,owner_process:'own',dispatch_name:oldRow.key,workspace_path:'/repo/tree'}
+      await reload.handlers['turn.complete']($,{},next(undefined));await startSettled($)
+    }
+    release()
+    const result=await pending
+    await startSettled($)
+    for(const timer of timers.filter(row=>row.delay===300000)) await timer.callback()
+    return {mode,calls,early,released,spawns:spawned.length,result,lease:parallel.leases.L1||null,
+      rows:(await $.state.get({plugin:'ciel-work',key:'delayedLaunches'})).value.length}
   },
   async 'parallel-delayed-slot-preempted'() {
     // User 2026-12-11: a later higher priority takes the slot of a lower-priority
