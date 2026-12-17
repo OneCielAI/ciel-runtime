@@ -137,12 +137,13 @@ class ClaudeEnvironmentPolicyTests(unittest.TestCase):
         # looser than that, so the configured trigger wins.
         self.assertEqual(62, configured.compaction_snapshot("x", {}).auto_compact_percent)
 
-    def test_native_projection_only_sets_marker_key_and_chrome_floor_off(self):
+    def test_native_projection_sets_only_common_defaults_and_key(self):
         projection = self._projection(native=True, key="secret")
         self.assertEqual(
             {
                 "CIEL_RUNTIME_PROVIDER": "anthropic",
                 "ANTHROPIC_API_KEY": "secret",
+                "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": "0",
                 "CLAUDE_CHROME_CLASSIFIER_FLOOR": "0",
                 # docs/journal/2026/11/13/features/claude-bg-shell-reap-env/requirement.md
                 "CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP": "1",
@@ -164,6 +165,16 @@ class ClaudeEnvironmentPolicyTests(unittest.TestCase):
         self.assertEqual("1", env["CLAUDE_CODE_SUBAGENT_MODEL_FORCE"])
         # Shared R2 B2 value: the launcher process that built this env.
         self.assertEqual(str(os.getpid()), env["CIEL_RUNTIME_WORK_LAUNCHER_PID"])
+
+    def test_experimental_betas_enabled_on_native_router_and_direct_paths(self):
+        route = SimpleNamespace(direct=True, endpoint="http://gateway", api_key="fixture-key")
+        for native, data_path in ((True, None), (False, None), (False, route)):
+            for workflow in (False, True):
+                with self.subTest(native=native, direct=bool(data_path), workflow=workflow):
+                    projection = self._projection(native=native, key="")
+                    env = projection.build({"provider": "anthropic" if native else "test",
+                                            "workflows_enabled": workflow}, data_path)
+                    self.assertEqual("0", env["CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS"])
 
     def test_feedback_drafts_default_off_and_explicit_on_on_every_path(self):
         route = SimpleNamespace(direct=True, endpoint="http://gateway", api_key="fixture-key")
@@ -435,7 +446,6 @@ class ClaudeEnvironmentPolicyTests(unittest.TestCase):
                 capability_string=lambda _provider, _config, _model: "tools",
                 current_upstream_model=lambda _provider, _config: "upstream",
                 resolve_requested_model=lambda _provider, _config, model: model,
-                workflows_enabled=lambda _provider, _config: False,
                 router_auth_token=lambda _provider, _config: "token",
                 context_limit=lambda _provider, _config: 4096,
             ),

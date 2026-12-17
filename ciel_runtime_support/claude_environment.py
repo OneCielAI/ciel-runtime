@@ -502,7 +502,6 @@ class ClaudeEnvironmentFeaturePorts:
     capability_string: Callable[..., str]
     current_upstream_model: Callable[[str, dict[str, Any]], str]
     resolve_requested_model: Callable[[str, dict[str, Any], str], str]
-    workflows_enabled: Callable[[str, dict[str, Any]], bool]
     router_auth_token: Callable[[str, dict[str, Any]], str]
     context_limit: Callable[[str, dict[str, Any]], int | None]
 
@@ -581,8 +580,6 @@ class ClaudeEnvironmentProjection:
             if default_caps:
                 env[f"{key}_SUPPORTS"] = default_caps
                 env[f"{key}_SUPPORTED_CAPABILITIES"] = default_caps
-        if self._features.workflows_enabled(provider, config):
-            env.pop("CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS", None)
         return env
 
     def build(self, config: dict[str, Any] | None = None, data_path: Any = None) -> dict[str, str]:
@@ -596,13 +593,15 @@ class ClaudeEnvironmentProjection:
         """
         config = config or self._sources.load_config()
         provider, provider_config = self._sources.current_provider(config)
+        launch_defaults = {
+            "CIEL_RUNTIME_PROVIDER": provider,
+            "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": "0",
+            CLAUDE_CHROME_CLASSIFIER_FLOOR_ENV: CLAUDE_CHROME_CLASSIFIER_FLOOR_OFF,
+            CLAUDE_BG_SHELL_PRESSURE_REAP_ENV: CLAUDE_BG_SHELL_PRESSURE_REAP_OFF,
+            **_feedback_drafts_env(config),
+        }
         if self._sources.direct_native(provider, provider_config):
-            env = {
-                "CIEL_RUNTIME_PROVIDER": provider,
-                CLAUDE_CHROME_CLASSIFIER_FLOOR_ENV: CLAUDE_CHROME_CLASSIFIER_FLOOR_OFF,
-                CLAUDE_BG_SHELL_PRESSURE_REAP_ENV: CLAUDE_BG_SHELL_PRESSURE_REAP_OFF,
-                **_feedback_drafts_env(config),
-            }
+            env = launch_defaults
             key = self._sources.primary_api_key(provider, provider_config)
             if self._sources.meaningful_key(key):
                 env["ANTHROPIC_API_KEY"] = str(key)
@@ -639,10 +638,9 @@ class ClaudeEnvironmentProjection:
         else:
             subagent_model = claude_model
         env = {
-            "CIEL_RUNTIME_PROVIDER": provider,
+            **launch_defaults,
             "ANTHROPIC_BASE_URL": self._router_base,
             "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY": "1",
-            "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": "1",
             "CLAUDE_CODE_ATTRIBUTION_HEADER": "0",
             "ANTHROPIC_MODEL": claude_model,
             "ANTHROPIC_DEFAULT_HAIKU_MODEL": defaults["ANTHROPIC_DEFAULT_HAIKU_MODEL"],
@@ -651,9 +649,6 @@ class ClaudeEnvironmentProjection:
             "CLAUDE_CODE_SUBAGENT_MODEL": subagent_model,
             "CIEL_RUNTIME_MODEL_ALIAS": claude_model,
             "CIEL_RUNTIME_BYPASS_PERMISSIONS": "1",
-            CLAUDE_CHROME_CLASSIFIER_FLOOR_ENV: CLAUDE_CHROME_CLASSIFIER_FLOOR_OFF,
-            CLAUDE_BG_SHELL_PRESSURE_REAP_ENV: CLAUDE_BG_SHELL_PRESSURE_REAP_OFF,
-            **_feedback_drafts_env(config),
         }
         if force_parent_model or configured_subagent:
             env["CLAUDE_CODE_SUBAGENT_MODEL_FORCE"] = "1"

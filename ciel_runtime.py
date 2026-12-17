@@ -3717,7 +3717,7 @@ def claude_environment_projection() -> ClaudeEnvironmentProjection:
         claude_limit_policy(),
         claude_model_alias_policy(),
         ClaudeEnvironmentSourcePorts(load_config, get_current_provider, direct_native_anthropic_enabled, provider_primary_api_key, meaningful_key, current_alias),
-        ClaudeEnvironmentFeaturePorts(claude_code_capability_string, current_upstream_model_id, resolve_requested_model, claude_code_workflows_enabled,
+        ClaudeEnvironmentFeaturePorts(claude_code_capability_string, current_upstream_model_id, resolve_requested_model,
                                       claude_code_router_auth_token, context_limit_for_status),
     )
 
@@ -3725,12 +3725,11 @@ def env_vars(cfg: dict[str, Any] | None = None, data_path: Any = None) -> dict[s
     """Build the environment overrides ciel-runtime adds when spawning `claude`.
 
     Claude Native mode contract: when the selected provider is native
-    Anthropic, ciel-runtime MUST NOT inject anything that would alter Claude
-    Code's default model selection, backend URL, advisor flow, output-token
-    cap, auto-compact window, or any other Claude-Code-visible behavior.
-    Its only overrides are an optional ``ANTHROPIC_API_KEY`` (OAuth wins),
-    ``CLAUDE_CHROME_CLASSIFIER_FLOOR=0``, ``CLAUDE_CODE_SEND_FEEDBACK`` (0/1) and
-    ``CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP=1`` (claude_environment.py).
+    Anthropic, ciel-runtime leaves Claude Code's default model selection,
+    backend URL, advisor flow, output-token cap, and auto-compact window alone.
+    Its overrides are an optional ``ANTHROPIC_API_KEY`` (OAuth wins),
+    ``CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=0``, ``CLAUDE_CHROME_CLASSIFIER_FLOOR=0``,
+    ``CLAUDE_CODE_SEND_FEEDBACK`` (0/1), and ``CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP=1``.
     ``CIEL_RUNTIME_PROVIDER=anthropic`` marks ciel-runtime's own helpers only.
     """
     return claude_environment_projection().build(cfg, data_path)

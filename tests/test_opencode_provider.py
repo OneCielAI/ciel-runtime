@@ -616,7 +616,7 @@ class OpenCodeProviderTests(unittest.TestCase):
 
         env = ciel_runtime.env_vars(cfg)
 
-        self.assertNotIn("CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS", env)
+        self.assertEqual("0", env["CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS"])
         self.assertEqual(env["ANTHROPIC_MODEL"], env["ANTHROPIC_CUSTOM_MODEL_OPTION"])
         caps = env["ANTHROPIC_CUSTOM_MODEL_OPTION_SUPPORTED_CAPABILITIES"].split(",")
         self.assertIn("effort", caps)

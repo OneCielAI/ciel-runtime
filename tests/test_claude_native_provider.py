@@ -182,6 +182,7 @@ class NativeEnvContractTests(unittest.TestCase):
         # user explicitly chose Claude Native to revert to Anthropic defaults.
         env = ciel_runtime.env_vars(self._cfg())
         self.assertEqual("anthropic", env.get("CIEL_RUNTIME_PROVIDER"))
+        self.assertEqual("0", env["CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS"])
         for forbidden in (
             "ANTHROPIC_BASE_URL",
             "ANTHROPIC_MODEL",
