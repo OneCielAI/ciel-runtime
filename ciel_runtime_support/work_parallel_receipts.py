@@ -84,6 +84,27 @@ def _bounded_strings(value, name, *, limit=MAX_ARRAY, chars=MAX_TEXT):
     require(type(value) is list and len(value) <= limit and all(text(item, chars) for item in value), name)
 
 
+def normalize_worker_handoff(detail):
+    """Accept prose reports without claiming unobserved Git or completion facts."""
+    body = copy.deepcopy(detail)
+    for field in ("done", "remaining", "blockers"):
+        value = body.get(field)
+        if value is None:
+            body[field] = []
+        elif isinstance(value, str):
+            body[field] = [value] if value else []
+    workspace = body.get("workspace")
+    if isinstance(workspace, str):
+        # A supplied path is useful evidence, not a verified clean Git snapshot.
+        # Keep it verbatim as a note instead of manufacturing branch/head/dirty.
+        if workspace and isinstance(body.get("blockers"), list):
+            body["blockers"].append(workspace)
+        body["workspace"] = None
+    else:
+        body.setdefault("workspace", None)
+    return body
+
+
 def _workspace(value, *, optional=False):
     if optional and value is None:
         return

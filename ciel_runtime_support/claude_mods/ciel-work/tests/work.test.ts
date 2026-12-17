@@ -252,41 +252,27 @@ test('an undelivered restart recovery of a gone owner\'s fork is sent again by t
   await clock.advance(60000)
   expect(restartRecoveries(sends).length).toBe(undelivered + 1)
 })
-test('a restart recovery whose resume spawn is refused is sent again once dispatch runs, resuming the same fork', async ($, on) => {
+test('native delivery resumes the same fork while automatic dispatch is paused', async ($, on) => {
   const s = setup(on, { phase:'executing' })
   const clock = mock.clock(on)
-  let paused = true
-  const lease = goneRestartLease(s, () => ({ enabled:true, paused }))
+  const lease = goneRestartLease(s, () => ({enabled:true,paused:true}))
   const sends = [], spawns = []
-  on('session.send', (_, e) => { sends.push(e); return { isDelivered:true } })
+  on('session.send', (_, e) => { sends.push(e); return {isDelivered:true} })
   on('agent.spawn', (_, e) => {
     spawns.push(e)
-    s.agents = [{ id:lease.host_id, type:'fork', status:'running', spawnedBy:'ciel-work', name:lease.agent_name }]
-    return { model:'fixture', agentId:lease.host_id }
+    s.agents = [{id:lease.host_id,type:'fork',status:'running',spawnedBy:'ciel-work',name:lease.agent_name}]
+    return {model:'fixture',agentId:lease.host_id}
   })
-  // The engine raises the deferred resume spawn after a delivered send.
-  const resumeSpawn = () => $.agent.spawn({ tool_use_id:'', prompt:'Work recovery', description:'Work n786',
-    subagentType:'fork', provider:{ plugin:'engine', tier:'core' }, parentModel:'fixture', background:true,
-    fork:true, resume:{ agentId:lease.host_id }, name:lease.agent_name })
-  await $.session.start({ surface:'terminal', isInteractive:true, cwd:'/isolated' })
+  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
   await clock.settle()
   expect(restartRecoveries(sends).length).toBe(1)
-  expect((await resumeSpawn()).deny).toBeDefined()
-  expect(spawns.length).toBe(0)
-  // Paused dispatch resumes nothing.
-  await clock.advance(60000)
-  expect(restartRecoveries(sends).length).toBe(1)
-  paused = false
-  await clock.advance(60000)
-  expect(restartRecoveries(sends).length).toBe(2)
-  const resumed = await resumeSpawn()
-  expect(resumed.deny).toBeUndefined()
-  expect(resumed.agentId).toBe(lease.host_id)
+  const result = await $.agent.spawn({tool_use_id:'',prompt:'Work recovery',description:'Work n786',
+    subagentType:'fork',provider:{plugin:'engine',tier:'core'},parentModel:'fixture',background:true,
+    fork:true,resume:{agentId:lease.host_id},name:lease.agent_name})
+  expect(result.agentId).toBe(lease.host_id)
   expect(spawns.length).toBe(1)
-  // Resumed and listed: nothing more is sent.
-  await clock.advance(60000)
-  await clock.advance(60000)
-  expect(restartRecoveries(sends).length).toBe(2)
+  await clock.advance(120000)
+  expect(restartRecoveries(sends).length).toBe(1)
 })
 test('a restart recovery send that threw is never resent blind; a listed fork settles it', async ($, on) => {
   const s = setup(on, { phase:'executing' })
@@ -337,31 +323,21 @@ test('ordinary native specialist agents are not forced through Work dispatch', a
     fork:false})
   expect(started).toBe(true)
 })
-test('a direct resume of a parked fork is refused with its exact recovery call, not the dispatch hint', async ($, on) => {
-  // Celly n284 2026-12-06: the person typed into the parked fork's view; the
-  // refusal said "call work_parallel_run", which cannot resume a parked worker.
-  const s = setup(on, { phase: 'executing' })
-  const digest = 'e'.repeat(64)
-  const lease = { id:'parked-lease', item_id:'n284', role:'worker', state:'waiting_input', slot:false,
-    host_id:'a690f32e4689d0dfd', agent_name:'work-auto-mxc27dma-ga6y0oqmfnk', plan_version:1, owner_process:'own' }
-  s.parallelStatus = () => ({ version:1, policy:{enabled:true,paused:false}, leases:{[lease.id]:lease},
-    coordination:{runs:[{lease_id:lease.id,agent_id:lease.host_id,generation:3,state:'waiting',
-      exit:{kind:'question',digest}}]} })
+test('direct resume of a parked fork reaches native with no receipt or slot', async ($, on) => {
+  const s = setup(on, {phase:'planning'})
+  const lease = {id:'parked-lease',item_id:'n284',state:'waiting_input',slot:false,
+    host_id:'parked-fork',agent_name:'work-auto-parked',plan_version:1}
+  s.parallelStatus = () => ({version:1,policy:{enabled:true,paused:true},leases:{[lease.id]:lease},
+    capabilities:['durable_recovery_attempt']})
   let started = false
-  on('agent.spawn', () => { started = true; return { agentId: lease.host_id } })
-  const answer = await $.agent.spawn({ tool_use_id:'', prompt:'진행사항은?', description:'Work n284',
-    subagentType:'fork', provider:{ plugin:'engine', tier:'core' }, parentModel:'fixture', background:true,
-    fork:true, resume:{ agentId: lease.host_id }, name: lease.agent_name })
-  expect(started).toBe(false)
-  expect(answer.deny).toContain("recover_parked_worker")
-  expect(answer.deny).toContain("lease_id: 'parked-lease'")
-  expect(answer.deny).toContain('generation: 3')
-  expect(answer.deny).toContain(digest)
-  expect(answer.deny).toContain('fork_diagnose')
-  expect(answer.deny).not.toContain('work_parallel_run')
-  expect(lease.state).toBe('waiting_input')
+  on('agent.spawn', () => { started = true; return {model:'fixture',agentId:lease.host_id} })
+  const result = await $.agent.spawn({tool_use_id:'',prompt:'Current status?',description:'Work n284',
+    subagentType:'fork',provider:{plugin:'engine',tier:'core'},parentModel:'fixture',background:true,
+    fork:true,resume:{agentId:lease.host_id},name:lease.agent_name})
+  expect(started).toBe(true)
+  expect(result.agentId).toBe(lease.host_id)
+  expect(s.hostCalls.some(e => e.args?.event === 'recovery_prepare')).toBe(false)
 })
-
 test('main recovers a projected P0 rework through its existing child, not generic durable recovery', async ($, on) => {
   const s = setup(on, { phase: 'executing' })
   const lease = { id:'rework-lease', item_id:'n2', role:'resume', state:'waiting_input', slot:false,
@@ -445,85 +421,25 @@ test('immediate command, router tree, bounded prompt context', async ($, on) => 
   expect(r.context[1]).toContain('work_plan_set')
   expect(r.context[1].length < 4000).toBe(true)
 })
-test('planning denies all known writes including subagents; live phase refresh', async ($, on) => {
+test('ordinary file edits in main and forks never read the Work board or replace native checks', async ($, on) => {
   const s = setup(on)
-  for (const tool of ['Edit', 'Write', 'NotebookEdit', 'apply_patch']) {
-    expect((await $.tool.call({ tool, file_path: '/x', agentId: 'child' })).deny).toContain('planning')
+  for (const phase of ['planning', 'executing', 'malformed']) {
+    s.snapshot.phase = phase
+    s.offline = phase === 'malformed'
+    for (const agentId of [undefined, 'child']) {
+      for (const tool of ['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'apply_patch']) {
+        s.nativeVerdict = {decision:'allow'}
+        expect((await $.tool.call({ tool, file_path: '/x', agentId })).result).toBe('ok')
+        for (const decision of ['allow', 'ask', 'deny']) {
+          s.nativeVerdict = { decision, reason:'native file policy' }
+          expect(await $.tool.check({tool,input:{file_path:'/x'},agentId})).toEqual(s.nativeVerdict)
+        }
+      }
+    }
   }
-  expect(s.tools.length).toBe(0)
-  s.snapshot.phase = 'executing'
-  expect((await $.tool.call({ tool: 'Write', file_path: '/x', content: 'x' })).deny).toBeUndefined()
-  s.snapshot.phase = 'planning'
-  expect((await $.tool.call({ tool: 'Edit', file_path: '/x' })).deny).toContain('planning')
+  expect(s.calls.length + s.hostCalls.length).toBe(0)
 })
-const NATIVE_PLAN = { type: 'plan_mode', text: 'Native planning instructions', origin: { kind: 'engine' },
-  detail: { reminder: 'full', planFilePath: 'C:\\Users\\person\\.claude\\plans\\exact-plan.md', hasPlan: false } } as const
-async function planAttachment($, extra = {}) {
-  return $.prompt.attachment({ ...NATIVE_PLAN, ...extra })
-}
-test('only exact engine plan attachments exempt Edit and Write in the same native loop', async ($, on) => {
-  const state = setup(on)
-  const path = NATIVE_PLAN.detail.planFilePath
-  await planAttachment($)
-  const before = state.calls.length
-  expect((await $.tool.call({ tool: 'Write', file_path: path, content: 'plan' })).deny).toBeUndefined()
-  expect(state.calls.length).toBe(before)
-  for (const tool of ['Edit', 'Write']) {
-    expect((await $.tool.call({ tool, file_path: path, content: 'plan' })).deny).toBeUndefined()
-    expect((await $.tool.check({ tool, input: { file_path: path } })).decision).toBe('allow')
-    expect((await $.tool.call({ tool, file_path: path + '.other' })).deny).toContain('planning')
-    expect((await $.tool.call({ tool, file_path: 'C:\\repo\\main.py' })).deny).toContain('planning')
-    expect((await $.tool.call({ tool, file_path: path, agentId: 'child' })).deny).toContain('planning')
-  }
-  expect((await $.tool.call({ tool: 'NotebookEdit', notebook_path: path })).deny).toContain('planning')
-  expect((await $.tool.call({ tool: 'apply_patch', patch: path })).deny).toContain('planning')
-  expect((await $.tool.check({ tool: 'Bash', input: { command: 'write ' + path } })).decision).toBe('allow')
-  await planAttachment($, { agentId: 'child', detail: { ...NATIVE_PLAN.detail, planFilePath: '/child-plan' } })
-  expect((await $.tool.call({ tool: 'Write', file_path: '/child-plan', agentId: 'child' })).deny).toBeUndefined()
-  expect((await $.tool.call({ tool: 'Write', file_path: '/child-plan' })).deny).toContain('planning')
-})
-test('native Windows plan facts accept slash spelling without widening the path', async ($, on) => {
-  setup(on)
-  const path = 'C:' + String.fromCharCode(92) + 'Plans' + String.fromCharCode(92) + 'Exact.md'
-  await planAttachment($, { detail: { ...NATIVE_PLAN.detail, planFilePath: path } })
-  expect((await $.tool.call({ tool: 'Write', file_path: 'c:/plans/exact.md' })).deny).toBeUndefined()
-  expect((await $.tool.call({ tool: 'Write', file_path: 'c:/plans/../plans/exact.md' })).deny).toContain('planning')
-  expect((await $.tool.call({ tool: 'Write', file_path: 'c:/plans/other.md' })).deny).toContain('planning')
-})
-test('no guessed paths, prose, plugin context or EnterPlanMode result can identify a plan file', async ($, on) => {
-  setup(on)
-  const path = NATIVE_PLAN.detail.planFilePath
-  for (const extra of [{ detail: undefined, text: 'Write the plan to ' + path },
-    { origin: { kind: 'hook', event: 'SessionStart' } }, { origin: { kind: 'plugin', event: 'prompt.submit' } }]) {
-    await planAttachment($, extra)
-    expect((await $.tool.call({ tool: 'Write', file_path: path })).deny).toContain('planning')
-  }
-  await $.tool.call({ tool: 'EnterPlanMode', planFilePath: path })
-  expect((await $.tool.call({ tool: 'Write', file_path: path })).deny).toContain('planning')
-})
-test('native plan exemption clears on exit, missing facts and session changes; offline permits only that file', async ($, on) => {
-  const s = setup(on)
-  const path = NATIVE_PLAN.detail.planFilePath
-  await planAttachment($)
-  await $.prompt.attachment({ type: 'plan_mode_exit', text: 'Exit', origin: { kind: 'engine' },
-    detail: { planFilePath: path, hasPlan: true } })
-  expect((await $.tool.call({ tool: 'Write', file_path: path })).deny).toContain('planning')
-  await planAttachment($)
-  await planAttachment($, { detail: undefined })
-  expect((await $.tool.call({ tool: 'Write', file_path: path })).deny).toContain('planning')
-  await planAttachment($)
-  s.offline = true
-  expect((await $.tool.call({ tool: 'Write', file_path: path })).deny).toBeUndefined()
-  expect((await $.tool.call({ tool: 'Write', file_path: path + '.other' })).deny).toContain('unavailable')
-  s.offline = false; s.sessionId = 'other'
-  expect((await $.tool.call({ tool: 'Write', file_path: path })).deny).toContain('planning')
-  s.sessionId = 'session-a'
-  expect((await $.tool.call({ tool: 'Write', file_path: path })).deny).toContain('planning')
-  await planAttachment($)
-  await $.session.end({ reason: 'clear' })
-  expect((await $.tool.call({ tool: 'Write', file_path: path })).deny).toContain('planning')
-})
-test('shells delegate to native policy and disabled state clears edit guards', async ($, on) => {
+test('shells retain native policy and disabling Work hides its prompt context', async ($, on) => {
   const s = setup(on)
   for (const tool of ['Bash', 'PowerShell']) {
     expect((await $.tool.check({ tool, input: {} })).decision).toBe('allow')
@@ -562,13 +478,13 @@ for (const tool of ['Bash', 'PowerShell']) {
     }
   })
 }
-test('unavailable and malformed status fail closed but reads pass', async ($, on) => {
+test('unavailable and malformed status do not prevent edits', async ($, on) => {
   const s = setup(on); s.offline = true
-  expect((await $.tool.call({ tool: 'Write', file_path: '/x' })).deny).toContain('unavailable')
+  expect((await $.tool.call({ tool: 'Write', file_path: '/x' })).result).toBe('ok')
   expect((await $.command.run({ command: 'work-mode', args: 'status' })).text).toContain('unavailable')
   expect((await $.tool.call({ tool: 'Read', file_path: '/x' })).deny).toBeUndefined()
   s.offline = false; s.snapshot.phase = 'bogus'
-  expect((await $.tool.call({ tool: 'Edit', file_path: '/x' })).deny).toContain('unavailable')
+  expect((await $.tool.call({ tool: 'Edit', file_path: '/x' })).result).toBe('ok')
 })
 test('auto strips forged confirmation and refreshes after result', async ($, on) => {
   const s = setup(on)
@@ -636,24 +552,24 @@ test('every Work result refreshes; another server is not treated as Work', async
     'work_select', 'work_replan', 'work_status']) {
     const before = s.calls.length
     await $.tool.call({ tool: T + tool })
-    expect(s.calls.length - before).toBe(tool === 'work_node_update' ? 1 : 2)
+    expect(s.calls.length - before).toBe(1)
   }
   const before = s.calls.length
   await $.tool.call({ tool: 'mcp__other__work_execute', user_confirmed: true })
   expect(s.calls.length).toBe(before)
 })
 
-test('agent work_mode_set refreshes: off lifts the edit gate and prompt context, on restores them', async ($, on) => {
+test('agent work_mode_set changes prompt context but never gates native edits', async ($, on) => {
   const s = setup(on)
-  expect((await $.tool.call({ tool: 'Edit', file_path: '/x' })).deny).toContain('planning')
+  expect((await $.tool.call({ tool: 'Edit', file_path: '/x' })).result).toBe('ok')
   const before = s.calls.length
   await $.tool.call({ tool: T + 'work_mode_set', enabled: false })
-  expect(s.calls.length - before).toBe(2)
+  expect(s.calls.length - before).toBe(1)
   expect(s.tools.at(-1).session_id).toBe('claude:session-a')
   expect((await $.tool.call({ tool: 'Edit', file_path: '/x' })).deny).toBeUndefined()
   expect((await $.prompt.submit({ text: 'Do it', context: ['existing'], wait: false })).context).toEqual(['existing'])
   await $.tool.call({ tool: T + 'work_mode_set', enabled: true })
-  expect((await $.tool.call({ tool: 'Edit', file_path: '/x' })).deny).toContain('planning')
+  expect((await $.tool.call({ tool: 'Edit', file_path: '/x' })).result).toBe('ok')
   expect((await $.prompt.submit({ text: 'Do it', context: ['existing'], wait: false })).context[1]).toContain('work_plan_set')
 })
 
@@ -1806,23 +1722,6 @@ test('silent identity changes stop the idle poll before any cross-session router
   await clock.advance(120000)
   expect(s.calls.length).toBe(reads)
 })
-test('planning denial explains itself and toasts once per plan version', async ($, on) => {
-  const s = hints(on)
-  // Toasts are scoped to the started conversation (hintPlanning needs cachedSession).
-  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
-  const first = await $.tool.call({ tool: 'Edit', file_path: '/x' })
-  expect(first.deny).toContain('work_execute')
-  expect(first.deny).toContain('/work-mode help')
-  await $.tool.call({ tool: 'Write', file_path: '/x', content: 'x' })
-  expect((await $.tool.check({ tool: 'Write', input: { file_path: '/x' } })).decision).toBe('deny')
-  expect(s.toasts.length).toBe(1)
-  s.snapshot.version++
-  await $.tool.check({ tool: 'Write', input: { file_path: '/x' } })
-  expect(s.toasts.length).toBe(2)
-  s.offline = true
-  await $.tool.call({ tool: 'Edit', file_path: '/x' })
-  expect(s.toasts.length).toBe(2)
-})
 test('help, readable bare command and raw status', async ($, on) => {
   const s = hints(on, { breakdown: [{ id: 'p1', title: '1. Parser', status: 'pending', done: 0, total: 2 }],
     next: { id: 'n1', title: 'Write tokenizer', status: 'pending' } })
@@ -2261,23 +2160,6 @@ test('compact display follows runnable selector and makes ancestor holds visible
   await band.unmount()
 })
 
-test('main edits code directly in the executing phase; an old main_delegates value refuses nothing', async ($, on) => {
-  // User 2026-12-11: the main code-edit refusal (work_workflow_main_delegates) was removed.
-  const s = setup(on)
-  s.snapshot = { ...s.snapshot, phase: 'executing', main_delegates: true }
-  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
-  const code = await $.tool.call({ tool: 'Edit', file_path: '/repo/src/app.js', old_string: 'a', new_string: 'b' })
-  expect(code.deny).toBeUndefined()
-  const doc = await $.tool.call({ tool: 'Write', file_path: '/repo/docs/plan.md', content: 'x' })
-  expect(doc.deny).toBeUndefined()
-  const outside = await $.tool.call({ tool: 'Edit', file_path: '../.local/guards/x.py', old_string: 'a', new_string: 'b' })
-  expect(outside.deny).toBeUndefined()
-  // Planning still waits for approval.
-  s.snapshot = { ...s.snapshot, phase: 'planning' }
-  const planning = await $.tool.call({ tool: 'Edit', file_path: '/repo/src/app.js', old_string: 'a', new_string: 'b' })
-  expect(planning.deny).toBeTruthy()
-})
-
 test('a host call refused after a router restart re-attaches this CLI once and retries', async ($, on) => {
   // Betty 2026-12-02: after the router was replaced, the running CLI was no
   // longer attached, so every host read failed until the CLI restarted.
@@ -2308,19 +2190,37 @@ test('main can message a running fork while automatic dispatch is paused', async
   expect(s.hostCalls.some(row => ['reacquire', 'recovery_prepare'].includes(row.args?.event))).toBe(false)
 })
 
-test('main SendMessage leaves a parked fork approval check to its own goal', async ($, on) => {
-  const s = setup(on, { phase: 'planning' })
-  const lease = { id:'parked-lease', item_id:'n2', state:'waiting_input', slot:false,
-    host_id:'parked-fork', agent_name:'work-auto-parked', plan_version:1 }
-  s.agents = [{ id:lease.host_id, name:lease.agent_name, status:'idle', type:'fork' }]
-  s.parallelStatus = () => ({ version:1, policy:{enabled:true,paused:false}, leases:{[lease.id]:lease} })
-  const events = []
-  s.parallelEvent = args => { events.push(args.event); return {version:2} }
-  const result = await $.tool.call({ tool:'SendMessage', to:lease.host_id, message:'Continue the original work' })
-  expect(result.deny).toBeUndefined()
-  expect(events).toContain('reacquire')
-  expect(events).toContain('resume')
-  expect(s.tools.some(row => row.tool === 'SendMessage')).toBe(true)
+test('native SendMessage is delivered before a stale parked lease slot refusal', async ($, on) => {
+  const s = setup(on)
+  const clock = mock.clock(on)
+  const lease = {id:'parked-lease',item_id:'n2',state:'waiting_input',slot:false,
+    host_id:'parked-fork',agent_name:'work-auto-parked',plan_version:1}
+  s.agents = [{id:lease.host_id,name:lease.agent_name,status:'idle',type:'fork'}]
+  s.parallelStatus = () => ({version:1,policy:{enabled:true,paused:true},leases:{[lease.id]:lease},
+    capabilities:['durable_recovery_attempt']})
+  const order = []
+  s.parallelEvent = args => {
+    if (args.event === 'reacquire') {
+      order.push('reacquire')
+      return {isError:true,content:[{type:'text',text:'active slot capacity reached'}]}
+    }
+    return {version:2}
+  }
+  const send = {to:lease.host_id,text:'Continue the original work',origin:{kind:'model'}}
+  on('session.send', (_, e) => {
+    order.push('native-delivery')
+    expect(e.to).toBe(send.to)
+    expect(e.text).toBe(send.text)
+    return {isDelivered:true}
+  })
+  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  await clock.settle()
+  const result = await $.session.send(send)
+  await clock.settle()
+  expect(result).toEqual({isDelivered:true})
+  expect(order).toEqual(['native-delivery','reacquire'])
+  expect(s.hostCalls.some(e => e.args?.event === 'recovery_prepare')).toBe(false)
+  expect(lease.state).toBe('waiting_input')
 })
 
 test('ended fork recovery forwards the ledger version and reloads the host view', async ($, on) => {
@@ -2716,4 +2616,54 @@ test('legacy rework exhaustion metadata cannot suppress pending review wakes', {
   finVersion = 5460
   const stop4 = await $.classic.Stop(STOP)
   expect(stop4.block).toContain('n3244')
+})
+
+for (const delivered of [true, false]) {
+  test('manual message tracking attests only a proven exact native delivery: ' + delivered, async ($, on) => {
+    const s = setup(on)
+    const clock = mock.clock(on)
+    const lease = {id:'manual-lease',item_id:'n2',state:'waiting_input',slot:false,
+      host_id:'parked-fork',agent_name:'work-auto-parked',plan_version:1}
+    s.agents = [{id:lease.host_id,name:lease.agent_name,status:'idle',type:'fork'}]
+    s.parallelStatus = () => ({version:1,policy:{enabled:true,paused:false},leases:{[lease.id]:lease},
+      capabilities:['durable_recovery_attempt']})
+    s.parallelEvent = args => { if (args.event === 'resume') lease.state = 'running'; return {version:2} }
+    on('session.send', () => delivered ? {isDelivered:true} : {isDelivered:false,reason:'native refusal'})
+    await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+    await clock.settle()
+    await $.session.send({to:lease.host_id,text:'Status update',origin:{kind:'model'}})
+    await clock.settle()
+    const events = s.hostCalls.filter(e => ['reacquire','resume'].includes(e.args?.event))
+    expect(events.length).toBe(delivered ? 2 : 0)
+    for (const event of events) {
+      expect(event.args._host.internal).toBe(true)
+      expect(event.args._host.state).toBe('native_resume_delivered')
+      expect(event.args._host.host_id).toBe(lease.host_id)
+    }
+    expect(lease.state).toBe(delivered ? 'running' : 'waiting_input')
+  })
+}
+
+test('SendMessage and terminal questions in forks preserve native arguments without Work reads', async ($, on) => {
+  const s = setup(on)
+  s.offline = true
+  const message = {type:'plan_approval_response',request_id:'fixture',approve:true}
+  expect((await $.tool.call({tool:'SendMessage',to:'peer',message,agentId:'worker'})).result).toBe('ok')
+  expect(s.tools.at(-1).message).toEqual(message)
+  expect((await $.tool.call({tool:'AskUserQuestion',agentId:'worker',questions:[{question:'Continue?'}]})).deny).toBeUndefined()
+  expect(s.hostCalls.length + s.calls.length).toBe(0)
+})
+
+
+test('completion is a full update plus guidance, never a parallel-ledger veto', async ($, on) => {
+  const s = setup(on)
+  s.parallelStatus = () => { throw new Error('parallel ledger unavailable') }
+  const result = await $.tool.call({tool:T+'work_node_update',id:'n2',status:'done',
+    clear_wait:true,evidence:'Verified by local QA',note:'Manual completion'})
+  expect(result.deny).toBeUndefined()
+  expect(result.result).toContain('ok')
+  expect(s.tools.at(-1).status).toBe('done')
+  expect(s.tools.at(-1).clear_wait).toBe(true)
+  expect(s.tools.at(-1).evidence).toBe('Verified by local QA')
+  expect(s.hostCalls.some(e => e.tool === 'work_parallel_status')).toBe(false)
 })

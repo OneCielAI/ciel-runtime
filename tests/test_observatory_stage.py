@@ -49,6 +49,11 @@ class ObservatoryStageTests(unittest.TestCase):
                 for summary in ("Retry row", "Waiting row", "Fresh row"):
                     self.assertNotIn(mark["failed"], rows[summary])
 
+    def test_workspace_failure_history_has_timestamp_not_current_error_mark(self):
+        row = self.rows['failureHistory']
+        self.assertIn('History 06:14:39Z ×3', row)
+        self.assertNotIn('✗', row)
+
     def test_an_answered_row_stays_answered_after_an_earlier_retry(self):
         for width in ("100", "40"):
             with self.subTest(width=width):

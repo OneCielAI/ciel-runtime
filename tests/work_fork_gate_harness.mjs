@@ -96,7 +96,7 @@ await scenario('work_fork_exit_contract', async () => {
   const w = world({ rows:[workRow('f1'), { id:'u1', type:'fork' }], leases:runningLease('f1'), exitText:'Submit or hand off this lease.' })
   const stop = (agent_id, stop_hook_active = false) => {
     const next = async () => ({})
-    return gate.hooks['classic.SubagentStop']?.(w.$, { agent_id, stop_hook_active }, next)
+    return (gate.hooks['classic.SubagentStop'] || (($, e, next) => next(e)))(w.$, { agent_id, stop_hook_active }, next)
   }
   const first = await stop('f1')
   const repeated = await stop('f1', true)
@@ -223,11 +223,9 @@ await scenario('delayed_binding_negative_cases', async () => {
   const results = {}
   for (const kind of ['absent', 'other-agent', 'terminal', 'router-failure']) {
     const gate = await load()
-    const w = world({ rows: [workRow('f1')], onSleep: w => {
-      if (kind === 'other-agent') w.leases = runningLease('f2')
-      if (kind === 'terminal') w.leases = runningLease('f1', { state: 'done' })
-      if (kind === 'router-failure') w.routerFails = true
-    } })
+    const w = world({ rows:[workRow('f1')],
+      leases:kind === 'other-agent' ? runningLease('f2') : kind === 'terminal' ? runningLease('f1',{state:'done'}) : {},
+      routerFails:kind === 'router-failure' })
     const r = await call(gate, w, { tool: 'Bash', tool_use_id: kind, agentId: 'f1', command: 'echo' })
     results[kind] = { next: r.nextCalled, deny: r.result?.deny, elapsed: w.elapsed }
   }
@@ -416,9 +414,11 @@ await scenario('check_reuses_call_decision', async () => {
   return { afterCall, afterCheck: routerCalls(w).length, checkNext: c.nextCalled, directDecision: direct.result }
 })
 await scenario('paged_state', async () => {
-  const gate = await load(); const w = world({ rows: [workRow('f1')], leases: runningLease('f1'), paged: true })
+  const gate = await load(); const w = world({ rows:[workRow('f1')],leases:runningLease('f1',{priority:'P2'}),paged:true,forkModels:{models:{P2:'model-p2'}} })
   const r = await call(gate, w, { tool: 'Write', tool_use_id: 'p1', agentId: 'f1', file_path: WORKTREE + '\\a.py', content: '' })
-  const tampered = world({ rows: [workRow('f1')], leases: runningLease('f1'), paged: true })
+  const nativePages = w.calls.length
+  const routed = await step(gate,w,{agentId:'f1',index:0,model:'ciel-runtime-p-main'})
+  const tampered = world({ rows:[workRow('f1')],leases:runningLease('f1',{priority:'P2'}),paged:true,forkModels:{models:{P2:'model-p2'}} })
   const gate2 = await load()
   const realCall = tampered.$.mcp.call
   tampered.$.mcp.call = async (server, tool, args) => {
@@ -429,21 +429,22 @@ await scenario('paged_state', async () => {
     }
     return result
   }
-  const bad = await call(gate2, tampered, { tool: 'Bash', tool_use_id: 'p2', agentId: 'f1', command: 'echo' })
-  return { deny: r.result?.deny ?? null, nextCalled: r.nextCalled, pageCalls: w.calls.filter(c => c.tool === 'work_host_page').length,
-    tamperedDeny: bad.result?.deny ?? null }
+  const bad = await step(gate2,tampered,{agentId:'f1',index:0,model:'ciel-runtime-p-main'})
+  return { deny:r.result?.deny ?? null,nextCalled:r.nextCalled,nativePages,
+    pageCalls:w.calls.filter(c => c.tool === 'work_host_page').length,
+    model:routed.model,tamperedModel:bad.model,tamperLogged:tampered.logs.some(row => row.text.includes('did not match their digest')) }
 })
 await scenario('catch_handlers', async () => {
   const gate = await load(); const w = world({ rows: [workRow('f1')], leases: {} })
   await call(gate, w, { tool: 'Bash', tool_use_id: 'x0', agentId: 'f1', command: 'echo' })   // classifies f1
   const n1 = nextFor(w, 'call'); n1.called = false
-  const forFork = await gate.catches['tool.call'](w.$, { tool: 'Bash', agentId: 'f1' }, n1)
+  const forFork = await (gate.catches['tool.call'] || (($,e,next) => next(e)))(w.$, { tool: 'Bash', agentId: 'f1' }, n1)
   const n2 = nextFor(w, 'call')
-  const forOther = await gate.catches['tool.call'](w.$, { tool: 'Bash', agentId: 'other' }, n2)
+  const forOther = await (gate.catches['tool.call'] || (($,e,next) => next(e)))(w.$, { tool: 'Bash', agentId: 'other' }, n2)
   const n3 = nextFor(w, 'check')
-  const checkFork = await gate.catches['tool.check'](w.$, { tool: 'Bash', agentId: 'f1' }, n3)
+  const checkFork = await (gate.catches['tool.check'] || (($,e,next) => next(e)))(w.$, { tool: 'Bash', agentId: 'f1' }, n3)
   const n4 = nextFor(w, 'check')
-  const checkMain = await gate.catches['tool.check'](w.$, { tool: 'Bash' }, n4)
+  const checkMain = await (gate.catches['tool.check'] || (($,e,next) => next(e)))(w.$, { tool: 'Bash' }, n4)
   return { forFork: forFork?.deny ?? null, forOtherNext: n2.called, checkFork, checkMainNext: n4.called,
     spawnCatch: typeof gate.catches['agent.spawn'] === 'function' }
 })
@@ -621,14 +622,15 @@ await scenario('narrow_gate_projections', async () => {
 await scenario('transient_router_disconnect_recovers', async () => {
   const gate = await load()
   let attempts = 0, connects = 0
-  const w = world({ rows: [workRow('f1')], leases: runningLease('f1') })
+  const w = world({ rows: [workRow('f1')], leases: runningLease('f1', {priority:'P2'}), forkModels:MODELS })
   const origCall = w.$.mcp.call
   w.$.mcp.call = async (server, tool, args) => {
     if (tool === 'work_parallel_status' && ++attempts === 1) throw new Error('ECONNREFUSED: Unable to connect')
     return origCall(server, tool, args)
   }
   w.$.mcp.connect = async server => { connects++; return { isConnected: true, server } }
-  const r = await call(gate, w, { tool: 'Write', tool_use_id: 'tr1', agentId: 'f1', file_path: WORKTREE + '\\a.py', content: '' })
+  const seen = await step(gate,w,{agentId:'f1',index:0,model:ALIAS_MAIN})
+  const r = {nextCalled:seen?.model === 'model-p2',result:{}}
   return { nextCalled: r.nextCalled, deny: r.result?.deny ?? null, attempts, connects }
 })
 

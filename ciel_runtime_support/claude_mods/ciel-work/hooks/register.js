@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import { startSide, pollSide, sideSpawnInput, sideTool, completeSide, suppressSide, ownedSideAgent, sideReceipts, sideActors, sideMcpParity, readWorkMcp, callWorkMcp, recoverWorkMcpFailure, resetWorkMcpRecovery, hostJson, eventView, sideMainBusy, sideStopWake, sideRecordStopWake, sideWakeKnown, sidePromptSubmit, sidePromptPending, sidePromptTurnStart, sidePromptTurnComplete, sidePromptReassert, sidePromptRef, sideMainTurnStart, sideMainStep, sideMainFence, sideAppendStored, sideStopNotPresented, sideWakeRead, sideWakeReminded, sideReviewAppended, sideReviewDelivery, sideReviewRecheck, noticeToMain, questionToMain, sideParkedResume, sideWorkflowApproved, sidePersonInput, sideGateLifecycle } from './side-intake.js'
+import { startSide, pollSide, sideSpawnInput, completeSide, suppressSide, ownedSideAgent, sideReceipts, sideActors, sideMcpParity, readWorkMcp, callWorkMcp, recoverWorkMcpFailure, resetWorkMcpRecovery, hostJson, eventView, sideMainBusy, sideStopWake, sideRecordStopWake, sideWakeKnown, sidePromptSubmit, sidePromptPending, sidePromptTurnStart, sidePromptTurnComplete, sidePromptReassert, sidePromptRef, sideMainTurnStart, sideMainStep, sideMainFence, sideAppendStored, sideStopNotPresented, sideWakeRead, sideWakeReminded, sideReviewAppended, sideReviewDelivery, sideReviewRecheck, noticeToMain, questionToMain, sideParkedResume, sideWorkflowApproved, sidePersonInput, sideGateLifecycle } from './side-intake.js'
 import { T, setTextOverrides } from './texts.generated.js'
 import { reportModeHealth } from './mode-health.js'
 
@@ -12,12 +12,11 @@ const WORK = new Set(['work_discovery_pickup', 'work_parallel_status', 'work_par
   'work_node_remove', 'work_select', 'work_execute', 'work_replan', 'work_reorder', 'work_urgent', 'work_focus',
   'work_mode_set', 'work_proposal_submit', 'work_approval_requested', 'work_proposal_status', 'work_workflow_resolve',
   'work_storage'])
-const WRITES = new Set(['Edit', 'Write', 'NotebookEdit', 'apply_patch'])
 const HELP = [
   'Ciel Work mode — hybrid planning and execution',
   '• Work is not native Plan Mode. Queued planning does not pause active execution. within_scope=true is only for refinements inside approved scope; new scope needs review.',
   '• Context reminders omit queued details. Inspect one goal on demand; raw user messages remain in native history, not isolated by Work.',
-  '• Planning: the model builds a plan with work_plan_set: goal → phases → tasks → verifiable steps. Reading is allowed; direct file edits wait. Bash/PowerShell use native permissions and sandboxing, not Work gates.',
+  '• Planning: the model builds a plan with work_plan_set: goal → phases → tasks → verifiable steps. Tools, edits, messages and ordinary agent starts use native Claude permissions.',
   '• New requests: an independent request becomes its own numbered item ("2. …") and waits in the queue behind the active item; a change to an existing item is added under that item.',
   '• Executing: after work_execute (automatic, or your approval when set to ask) the model works step by step and marks each step done with evidence.',
   '• Parallel rule of thumb: inspect work_parallel_status first; P0 is a separate capacity-excluded lane while P1-P5 use per-priority slots. Reuse an existing lease/fork; submitted waits for main review and waiting_input with slot=false occupies no execution slot. See the bundled ciel-work:work-operations skill for the full operating contract.',
@@ -39,7 +38,6 @@ let enabled = true
 let generation = 0
 let mainTurnEpoch = 0
 let cachedSession = null
-let hinted = ''
 let starts = 0
 let noticed = 0
 let continuationVersion = null
@@ -235,20 +233,12 @@ let discoveryIdentity = null
 const STOP_READ_MS = 10000
 const RETRY_MS = [250, 500, 1000, 2000, 4000, 8000]
 const IDLE_REFRESH_MS = [1000, 2000, 4000, 8000, 16000, 30000]
-const nativePlanPaths = new Map()
 let idleRefresh = null
 let idleReadPending = false
 let interactive = false
 let working = false
 // Side notices choose append (busy turn) or prompt (idle) from main's turn state.
 sideMainBusy(() => working)
-function planKey(identity, agentId) {
-  return identity + ':' + (typeof agentId === 'string' ? agentId : '')
-}
-function clearNativePlanPaths(identity = null) {
-  if (identity === null) nativePlanPaths.clear()
-  else for (const key of nativePlanPaths.keys()) if (key.startsWith(identity + ':')) nativePlanPaths.delete(key)
-}
 function stopIdleRefresh() {
   if (idleRefresh) idleRefresh.active = false
   if (idleRefresh?.timer) {
@@ -626,7 +616,6 @@ async function refresh($) {
     const identity = await sessionId($)
     if (ticket !== generation) return null
     if (cachedSession !== identity) {
-      if (cachedSession) clearNativePlanPaths(cachedSession)
       cached = null; cachedSession = identity; continuationVersion = null; unchangedContinuations = 0
       await update($, detailView, () => null)
       await update($, panelView, () => null)
@@ -645,10 +634,7 @@ async function refresh($) {
     return null
   }
 }
-// Edit/Write and approval gates decide on their own verified read. Agents gate
-// concurrently, so a read started elsewhere (another agent's gate, a new turn)
-// must not turn this decision into "unavailable"; it does not bump the display
-// generation either. Only a failed read or a changed conversation denies.
+// The optional Work-board approval dialog verifies the exact plan it presents.
 async function gateRead($) {
   const correlation = 'wg-' + Date.now().toString(36) + '-' + (++gateSequence).toString(36)
   const fail = stage => {
@@ -659,12 +645,7 @@ async function gateRead($) {
   const lifecycle = starts
   let identity
   try { identity = await sessionId($) } catch { return fail('identity') }
-  // A conversation change seen first by a gate clears the previous one's native
-  // plan exemption, as refresh() does, so a return never reuses it.
-  if (gateIdentity !== identity) {
-    if (gateIdentity) clearNativePlanPaths(gateIdentity)
-    gateIdentity = identity; gateVersion = -1
-  }
+  if (gateIdentity !== identity) { gateIdentity = identity; gateVersion = -1 }
   const ticket = generation
   try {
     const s = await readSnapshot($, identity)
@@ -703,71 +684,9 @@ async function stopSnapshot($, identity) {
 function compacting(identity) {
   return [...compacts].some(c => c.lifecycle === starts && (c.identity === null || c.identity === identity))
 }
-// Only the host-pinned plan attachment identifies the file; never infer it from
-// tool arguments, a tool result, reminder prose or a path under a plans folder.
-function planPathKey(path) {
-  if (typeof path !== 'string') return null
-  // Native Windows facts use backslashes; model tool paths may use slashes.
-  // Do not broaden this to a directory exception or resolve relative paths.
-  if (/^[A-Za-z]:/.test(path) && (path[2] === '/' || path.charCodeAt(2) === 92)) {
-    const normalized = path.replaceAll(String.fromCharCode(92), '/')
-    if (normalized.split('/').some(part => part === '.' || part === '..')) return null
-    return normalized.toLowerCase()
-  }
-  return path.startsWith('/') ? path : null
-}
-async function nativePlanWrite($, tool, input, agentId) {
-  if (tool !== 'Edit' && tool !== 'Write') return false
-  const plan = planPathKey(nativePlanPaths.get(planKey(await sessionId($), agentId)))
-  return plan !== null && planPathKey(input?.file_path) === plan
-}
-async function blockedWrite($, read, e) {
-  let scoped = read
-  // Recovered Work forks also reach this module. An active planning goal must
-  // not hold their independently approved host-bound goal. The fork gate still
-  // checks the exact goal phase and workspace on every implementation write.
-  if (read.s?.enabled && read.s.phase === 'planning' && typeof e.agentId === 'string') {
-    try {
-      const state = await hostStatus($)
-      const lease = Object.values(state?.leases || {}).find(row => row?.host_id === e.agentId && row.state === 'running')
-      if (lease?.goal_id) {
-        const result = await readWorkMcp($, 'work_status', { format: 'json', projection: 'phase',
-          root_id: lease.goal_id, session_id: await sessionId($), _host: await hostCredential($) })
-        const goal = JSON.parse(textOf(result))
-        if (result?.isError || goal?.enabled !== true || goal.root_id !== lease.goal_id
-            || !['planning', 'executing'].includes(goal.phase) || goal.version < read.s.version)
-          return unavailable({ stage: 'snapshot-schema' })
-        scoped = { ...read, s: { ...read.s, phase: goal.phase } }
-      }
-    } catch { return unavailable({ stage: 'router-call' }) }
-  }
-  if (read.identity && await sessionId($).catch(() => null) !== read.identity)
-    return unavailable({ stage: 'identity-changed' })
-  const reason = blocked(scoped)
-  if (read.identity && await sessionId($).catch(() => null) !== read.identity)
-    return unavailable({ stage: 'identity-changed' })
-  return reason
-}
-// Main may edit code itself in the executing phase (user 2026-12-11: the
-// main code-edit refusal was removed; only the planning hold remains).
-function blocked(read) {
-  const s = read.s
-  if (s?.enabled === false || (!s && !enabled)) return ''
-  if (!s) return unavailable(read)
-  if (s.phase === 'planning') return T('mod_planning')
-  return ''
-}
-// One toast per conversation and plan version: the deny text itself goes to the model.
-function hintPlanning($, s, reason) {
-  if (reason !== T('mod_planning') || !cachedSession) return
-  const key = cachedSession + ':' + s.version
-  if (hinted === key) return
-  hinted = key
-  try { $.ui.toast('Work mode is planning: edits wait for the approved plan · /work-mode help', { timeoutMs: 6000 }) } catch {}
-}
 function summary(s) {
   const lines = ['Ciel Work mode: ' + s.phase + ' · ' + s.done + '/' + s.total + ' steps · approval ' + s.approval]
-  if (!s.active_root) lines.push('No plan yet — the model plans before editing.')
+  if (!s.active_root) lines.push('No Work plan yet.')
   else lines.push('Goal: ' + itemTitle(s.active_root, 240))
   for (const b of s.breakdown || []) lines.push('  ' + (b.status === 'done' ? '✓' : mark(b.status)) + ' ' + itemTitle(b, 240) + ' ' + b.done + '/' + b.total)
   if (s.focus?.node_ids?.length) lines.push('Focus first: ' + s.focus.node_ids.join(', '))
@@ -1628,25 +1547,24 @@ async function hostNoticeToMain($, text, wakeKey, wake) {
 // activation (router claim), that a fork started (agent bound) or why none could.
 // A goal whose launch is simply pending is not mentioned, and no timeout turns
 // waiting into a claim. After "started" a later block is not news.
-function parallelP0Outcome(row, gateMissing) {
+function parallelP0Outcome(row) {
   if (row.forks > 0) return 'started'
   if (row.notified?.started) return null
   if (row.state === 'blocked') return 'blocked:' + row.code
-  return gateMissing && row.runnable > 0 ? 'blocked:fork_gate_missing' : null
+  return null
 }
 function parallelP0OutcomeLine(row, outcome) {
   const goal = row.root_id + ' (' + clipped(row.title || '', 120) + ')'
   if (outcome === 'started') return '- ' + goal + ': P0 fork started: '
     + (row.fork_agents || []).map(fork => 'agent ' + clipped(fork.agent_id, 40) + ' on item ' + fork.item_id).join(', ') + '.'
-  if (outcome === 'blocked:fork_gate_missing') return '- ' + goal + ': no P0 fork: ' + T('mod_fork_gate_missing') + '.'
   const refused = row.refusal?.code === row.code ? ' Exact refusal on item ' + row.refusal.item_id + ': ' + clipped(row.refusal.detail, 400) : ''
   const waits = row.code === 'waiting_on' ? ' Waiting: ' + (row.waits || []).map(wait => wait.id + ' "' + clipped(wait.waiting_on, 120) + '"').join(', ') : ''
   return '- ' + goal + ': no P0 fork (' + row.code + '): ' + clipped(row.reason || '', 240) + '.' + refused + waits
 }
-async function parallelP0Outcomes($, state, gateMissing) {
+async function parallelP0Outcomes($, state) {
   const lines = [], claimed = []
   for (const row of Array.isArray(state?.p0_goals) ? state.p0_goals : []) {
-    const outcome = parallelP0Outcome(row, gateMissing)
+    const outcome = parallelP0Outcome(row)
     if (!outcome || row.notified?.[outcome]) continue
     let answer = null
     try { answer = await parallelEvent($, { event:'p0_outcome_claim', root_id:row.root_id, outcome }, { internal:true }) } catch {}
@@ -1775,44 +1693,15 @@ function handoffView(h) {
     ...(h.wake?.delivery_uncertain === true ? {delivery_uncertain:true} : {}),
     ...(h.wake?.needs_ack_retry === true ? {needs_ack_retry:true} : {})}
 }
-// A P0 fork is dispatched without plan approval (work_parallel_mcp sets
-// planning_write_authorized=true on its exact running lease). Normally
-// ciel-work skips its own spawned forks and only ciel-work-gate checks them,
-// but after a session restart a recovered fork's calls reach ciel-work too
-// (Andy n2531 2026-11-21). Fail closed when parallel status is unreadable.
-async function p0PlanningWriteAuthorized($, agentId) {
-  if (typeof agentId !== 'string' || !agentId) return false
-  try {
-    const state = await hostStatus($)
-    return Object.values(state?.leases || {}).some(lease => lease?.host_id === agentId
-      && lease.state === 'running' && lease.planning_write_authorized === true)
-  } catch { return false }
-}
 async function workToolCall($, e, next) {
   const work = e.tool.startsWith(PREFIX) ? e.tool.slice(PREFIX.length) : ''
   const name = WORK.has(work) ? work : null
   // A refresh raised by this mod must not recursively refresh and supersede
   // its own generation (including the Stop check). Model calls still refresh.
   if (name === 'work_status' && next.origin.plugin === 'ciel-work') return next(e)
-  const knownWrite = WRITES.has(e.tool)
-  // Planning the work must not require the board's network permission.
-  // Native host permissions still decide this exact plan-file operation.
-  if (knownWrite && await nativePlanWrite($, e.tool, e, e.agentId)) return next(e)
   let read = { s: null, stage: '' }
-  if (knownWrite || name === 'work_execute') read = await gateRead($)
-  // Ordinary node updates are validated by the router, including version CAS.
-  // Keep the post-update display refresh but do not wait on a redundant read
-  // before the mutation. Completion and priority retain their distinct gates.
-  else if (name && (name !== 'work_node_update' || e.status === 'done' || e.priority !== undefined)) read.s = await refresh($)
+  if (name === 'work_execute') read = await gateRead($)
   const s = read.s
-  if (knownWrite) {
-    const reason = await blockedWrite($, read, e)
-    const exactNativePlan = await nativePlanWrite($, e.tool, e, e.agentId)
-    if (reason && !exactNativePlan) {
-      if (reason === T('mod_planning') && await p0PlanningWriteAuthorized($, e.agentId)) { /* P0 fork write authorized by router. */ }
-      else { hintPlanning($, s, reason); return { deny: reason } }
-    }
-  }
   let input = e
   if (name) {
     // M4 (blocker 5): a host attestation is never the model's to send. A
@@ -1894,19 +1783,6 @@ async function workToolCall($, e, next) {
     return { result:said }
   }
   try { return await next(input) } finally { if (name) await refresh($) }
-}
-
-async function workToolCheck($, e, next) {
-  if (!WRITES.has(e.tool)) return next(e)
-  if (await nativePlanWrite($, e.tool, e.input, e.agentId)) return next(e)
-  const read = await gateRead($)
-  const reason = await blockedWrite($, read, e)
-  const planWrite = await nativePlanWrite($, e.tool, e.input, e.agentId)
-  if (reason && !planWrite) {
-    if (reason === T('mod_planning') && await p0PlanningWriteAuthorized($, e.agentId)) return next(e)
-    hintPlanning($, read.s, reason); return { decision: 'deny', reason }
-  }
-  return next(e)
 }
 
 // Native compiler requires $ to stay in direct module-local calls.
@@ -2065,22 +1941,13 @@ function pruneSettledReviews(version) {
 }
 // Display-only: every projected review row (awaiting, rework, finalizing).
 let observatoryReviews = []
-// SendMessage returns before Claude's deferred agent.spawn on restart recovery.
-// Keep the exact durable lease/name authorization until that spawn consumes it;
-// a finally around next(e) cleared it too early (Prody 2026-11-09). A listed
-// fork is revived in place with no agent.spawn at all (CC 2.1.323, owned run
-// p0-row3t-20261112-172101), so nothing would ever consume it: the authorization
-// is dropped when the fork is listed after the send, and expires otherwise.
-// map still holds it briefly after a router-durable claim: the durable row is
-// the only cross-reload evidence, so every consumption revokes it by key.
+// Work's own recovery sends can return before the native resume starts. Keep
+// an observation grace period, not an authorization to send or to spawn.
 const parallelResuming = new Map()
-const RESUME_AUTHORIZATION_MS = 120000
-function authorizeResume(leaseId, name, attempt = null) {
-  parallelResuming.set(leaseId, { name, until: Date.now() + RESUME_AUTHORIZATION_MS,
-    attemptId: attempt?.attempt_id || null, attemptReceipt: attempt?.attempt_receipt || null,
-    ledgerAfterVersion: attempt?.ledger_after_version ?? null,
-    generation: attempt?.generation ?? null, durableConsumed: attempt?.durableConsumed === true })
-  // A resumed fork gets a full grace before its absence counts again.
+const RESUME_OBSERVATION_MS = 120000
+function trackResume(leaseId, attempt = null) {
+  parallelResuming.set(leaseId, { until:Date.now() + RESUME_OBSERVATION_MS,
+    attemptId:attempt?.attempt_id || null })
   parallelAbsentSince.delete(leaseId)
 }
 // X2 criterion 6: retries inside one session.start ticket never repeat a
@@ -2100,7 +1967,7 @@ function hostRetryAttempt(leaseId) {
   if (!attempt) { attempt = { recovery: false, exitAttempted: false }; parallelHostRetryAttempts.set(key, attempt) }
   return attempt
 }
-function resumeAuthorization(leaseId) {
+function resumeObservation(leaseId) {
   const held = parallelResuming.get(leaseId)
   if (held && held.until > Date.now()) return held
   parallelResuming.delete(leaseId)
@@ -2142,16 +2009,6 @@ async function recoverySlotAcquired($, attempt, ledgerAfterVersion) {
     generation:attempt.generation, detail_digest:attempt.question_digest },
     await hostProcess($, { internal:true }))
 }
-async function recoverySpawnConsume($, attempt, e) {
-  return parallelCall($, 'work_parallel_event', {
-    event:'recovery_spawn_consume', state:'after_durable_claim_before_native_queue', lease_id:attempt.lease_id,
-    recovery_request_id:attempt.request_id, attempt_receipt:attempt.attempt_receipt,
-    recovery_ledger_after_version:attempt.ledger_after_version,
-    generation:attempt.generation, detail_digest:attempt.question_digest,
-    agent_id:attempt.agent_id, host_id:attempt.agent_id, native_name:attempt.native_name,
-    message_text:attempt.answer_text || null },
-    await hostProcess($, { internal:true }))
-}
 async function recoverySpawnRollback($, attempt, e) {
   return parallelCall($, 'work_parallel_event', {
     event:'recovery_spawn_rollback', lease_id:attempt.lease_id,
@@ -2164,10 +2021,6 @@ async function recoverySpawnRollback($, attempt, e) {
 }
 function recoveryHeldSpawnConsumed(leaseId) {
   return durableRecoveryHeld.get(leaseId)?.spawnConsumed === true
-}
-function markRecoverySpawnConsumed(leaseId) {
-  const held = durableRecoveryHeld.get(leaseId)
-  if (held) held.spawnConsumed = true
 }
 async function recoveryComplete($, attempt, outcome, identityHint = null) {
   if (!attempt) return null
@@ -2231,35 +2084,6 @@ function failureTag(text) {
 // Work fork parked on a question with its slot released carries no recovery
 // authorization. The refusal names the exact recovery call with the host's
 // current values for that lease (Celly n284 2026-12-06), not the dispatch hint.
-function parkedResumeDeny(state, agentId) {
-  if (!agentId) return null
-  const lease = Object.values(state?.leases || {}).find(row => row.host_id === agentId)
-  if (!lease) return null
-  const run = (state?.coordination?.runs || []).find(row => row.lease_id === lease.id)
-  rememberParallelFailure('agent-spawn', 'direct resume of ' + lease.state + ' lease ' + clipped(lease.id, 64))
-  return T('mod_resume_parked_denied', { agent: clipped(agentId, 120), item: clipped(lease.item_id, 64),
-    lease: clipped(lease.id, 64), state: clipped(lease.state, 40), slot: lease.slot ? 'held' : 'released',
-    generation: Number.isSafeInteger(run?.generation) ? run.generation : '<generation from fork_diagnose>',
-    digest: /^[0-9a-f]{64}$/.test(run?.exit?.digest || '') ? run.exit.digest : '<detail_digest from fork_diagnose>' })
-}
-function parallelDeny(e, next, scope, state) {
-  const reasons = []
-  const parked = e.resume?.agentId ? parkedResumeDeny(state, e.resume.agentId) : null
-  if (parked) return parked
-  if (e.resume?.agentId) reasons.push('no persisted Work recovery authorization matches resumed agent ' + clipped(e.resume.agentId, 120))
-  else if (!e.name) reasons.push('the Agent call omitted the exact name returned by work_parallel_run')
-  else if (!parallelPending.has(e.name)) reasons.push('no pending work_parallel_run dispatch matches Agent name ' + clipped(e.name, 120))
-  else if (scope !== undefined && parallelPending.get(e.name).scope !== scope) reasons.push('the pending dispatch belongs to another conversation')
-  if (e.parentAgentId !== undefined) reasons.push('the spawn came from another agent, not the coordinator')
-  if (e.fork !== true) reasons.push('fork is ' + String(e.fork) + ', not true')
-  if (e.subagentType !== 'fork') reasons.push('subagent_type is ' + clipped(e.subagentType || '(missing)', 80) + ', not fork')
-  const origin = next.origin?.plugin
-  if (!['engine', 'ciel-work'].includes(origin)) reasons.push('the spawn origin is ' + clipped(origin || '(missing)', 80))
-  const detail = reasons.join('; ') || 'the native spawn did not match the pending Work dispatch'
-  rememberParallelFailure('agent-spawn', detail)
-  return 'Work parallel dispatch denied: ' + detail
-    + '. For approved Work, call work_parallel_run: the packaged host starts the fork itself. Do not call Agent unless the result explicitly says native_agent_required; only that fallback needs its exact returned name. /work-mode parallel shows the last failure.'
-}
 const PRIORITY_ORDER = ['P1', 'P2', 'P3', 'P4', 'P5']
 // Per-priority fork limits; the session's maximum is their sum, capped by the
 // P1–P5 total the router names (work_parallel_total, user 2026-12-11).
@@ -2951,8 +2775,8 @@ function parallelStatusText(state, scope) {
       : boost.reason === 'unavailable' ? 'state unreadable; ordinary order applies' : 'none')
       + ' · after P0, before ordinary P1-P5 · never preempts running work, changes stored priority or grants approval')
   if (forkGateState.ok === false)
-    lines.push('FORK GATE: ' + T('mod_fork_gate_missing') + ' · ' + forkGateState.detail + ' · checked ' + forkGateState.at)
-  else if (forkGateState.ok === true) lines.push('FORK GATE: ' + FORK_GATE_PLUGIN + ' ' + FORK_GATE_VERSION + ' answered at ' + forkGateState.at)
+    lines.push('WORK COMPANION: ' + forkGateState.detail + ' · checked ' + forkGateState.at)
+  else if (forkGateState.ok === true) lines.push('WORK COMPANION: ' + FORK_GATE_PLUGIN + ' ' + FORK_GATE_VERSION + ' answered at ' + forkGateState.at)
   // R2 B2: Work host processes attached to this conversation (counts only). A
   // status without session_attachments comes from a router that predates B2.
   const hosts = state?.session_attachments
@@ -3154,12 +2978,7 @@ function forkRules() {
 async function hostVersion($) {
   return (await parallelCall($, 'work_parallel_status', { projection: 'version' }, await hostProcess($)))?.version
 }
-// Blocker 3: this module's own hooks never run inside forks it spawns, so the
-// separate ciel-work-gate plugin enforces the Work rules there. No Work fork
-// starts unless that gate answers a live probe now: a $.tool.check query whose
-// ask the engine pins to the answering plugin (ToolCheckResult.plugin), naming
-// the expected version and a fresh nonce. Env values or files a Bash child
-// could write never count (lead ruling G5). Not yet measured in the real loader.
+// Observe whether the companion bridge and configured fork models are available.
 const FORK_GATE_PLUGIN = 'ciel-work-gate'
 const FORK_GATE_VERSION = '1'
 let forkGateState = { ok: null, at: '', detail: '' }
@@ -3167,13 +2986,8 @@ let forkGateState = { ok: null, at: '', detail: '' }
 // a reload or a new process reports again (backend G5: once per process start
 // and on change). Display only: the router never authorizes a spawn with it.
 let forkGateReported = ''
-let forkGateNoticed = false
 const GATE_VERSION_WORD = /^[0-9A-Za-z][0-9A-Za-z._+-]{0,31}$/
-// atStart: the once-per-process report from session.start. It decides nothing
-// (every spawn probes again) and raises no notice, so a probe answered
-// differently there than at spawn time cannot alarm the person; whether the
-// gate's hook already answers during session.start is not yet measured.
-async function forkGatePresent($, { atStart = false } = {}) {
+async function observeForkCompanion($) {
   const bytes = new Uint8Array(16)
   crypto.getRandomValues(bytes)
   const nonce = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
@@ -3192,13 +3006,6 @@ async function forkGatePresent($, { atStart = false } = {}) {
     : 'no answer from ' + FORK_GATE_PLUGIN + ' ' + FORK_GATE_VERSION
   const was = forkGateState.ok
   forkGateState = { ok, at: new Date().toISOString(), detail: ok ? '' : detail }
-  // One notice per outage, raised by a spawn-time probe only.
-  if (ok) forkGateNoticed = false
-  else if (!atStart && !forkGateNoticed) {
-    forkGateNoticed = true
-    rememberParallelFailure('fork-gate', T('mod_fork_gate_missing') + ' (' + detail + ')')
-    try { $.ui.toast('Ciel Work: ' + T('mod_fork_gate_missing') + '.') } catch { /* Display only. */ }
-  }
   if (was !== ok) $.ui.invalidate('ui.render')
   const report = state + ' ' + (seen || '')
   if (report !== forkGateReported) {
@@ -3206,9 +3013,8 @@ async function forkGatePresent($, { atStart = false } = {}) {
       await parallelEvent($, { event: 'gate_presence', state, ...(seen ? { gate_version: seen } : {}), probe_ref: nonce },
         { internal: true })
       forkGateReported = report
-    } catch { /* Display only; the next probe reports again. The spawn decision above stands. */ }
+    } catch { /* Display only. */ }
   }
-  return ok
 }
 // Events whose router branch (work_parallel_mcp.run, the branches before
 // rework_dispatch) never reads expected_version: each reads and writes its own
@@ -3245,147 +3051,52 @@ const REWORK_LAUNCH_EVENTS = new Set(['rework_launch_intent', 'rework_launch_den
 function reworkLaunchEvent($, args, observed = {}) {
   return parallelEvent($, args, { ...observed, internal:true })
 }
-// Revival fence. CC 2.1.323 delivers a SendMessage to a killed, completed or
-// idle listed fork by reviving it in place with its original prompt and
-// context, and raises no agent.spawn hook (owned preflight
-// run-p0-row3t-20261112-172101), so the spawn gate never sees a revival. Every
-// send that names a Work-owned fork is judged here. Only the coordinator's
-// SendMessage to a running or question-waiting lease takes the resume path.
-// A nested ciel-work $.session.send can reach a second module instance; its
-// engine-pinned origin name is admitted by parallelSessionSend below.
-const PARALLEL_RESUMABLE = new Set(['running', 'waiting_input'])
-// Native names this mod gives: 'work-' + base36 time + '-' + base36 random
-// (parallelDirectSpawn), work-rework-<lease>-a<N>, and the side namespace.
-const WORK_FORK_NAME = /^work-[0-9a-z]{6,}-[0-9a-z]{4,}$/
-function workForkName(name) {
-  const text = String(name || '')
-  // parallelPump's auto-fill key has an extra `auto` segment and does not match
-  // WORK_FORK_NAME (measured with node's regex engine, 2026-11-13).
-  return text.length <= 200 && (WORK_FORK_NAME.test(text) || /^work-auto-[0-9a-z]+-[0-9a-z]+$/.test(text)
-    || reworkForkLeaseId(text) !== null || /^side-intake-/.test(text))
-}
-// The recipient as this process lists it. listKnown is false when the list
-// itself failed: then nothing is known to be listed or not.
-async function parallelSendTarget($, to) {
-  const target = typeof to === 'string' ? to : ''
-  if (!target) return null
-  let rows = null
-  try { rows = await listNativeAgents($) } catch { rows = null }
-  const listed = rows ? rows.find(a => a.id === target) || rows.find(a => a.name === target) || null : null
-  return { target, listed, listKnown: rows !== null, ids: [...new Set([target, listed?.id].filter(Boolean))],
-    names: [...new Set([target, listed?.name].filter(Boolean))] }
-}
-// A listed agent that is not a fork and that nothing marks as ciel-work's
-// (a teammate, a background agent of another plugin) is never a Work fork.
-function parallelForeignAgent(t) {
-  return !!t.listed && !!t.listed.type && t.listed.type !== 'fork' && !sideOwned(t.listed)
-    && t.listed.spawnedBy !== 'ciel-work'
-}
-// The lease a send may resume: running or waiting, bound to exactly that fork.
-function parallelResumableLease(state, t) {
-  return Object.values(state?.leases || {}).find(r => r.host_id && PARALLEL_RESUMABLE.has(r.state)
-    && (t.ids.includes(r.host_id) || (!!(r.agent_name || r.dispatch_name) && t.names.includes(r.agent_name || r.dispatch_name)
-      && (!t.listed || t.listed.id === r.host_id)))) || null
-}
-// Why the durable Work store says this recipient is a Work fork, or null.
-function parallelStoreOwner(state, t) {
-  const named = (id, ...names) => (!!id && t.ids.includes(id)) || names.some(name => !!name && t.names.includes(name))
-  for (const r of Object.values(state?.leases || {}))
-    if (named(r.host_id, r.agent_name, r.dispatch_name)) return 'Work lease ' + r.id + ' (' + r.state + ')'
-  for (const rows of Object.values(state?.forks || {})) {
-    if (!Array.isArray(rows)) continue
-    for (const r of rows) if (named(r.agent_id, r.agent_name)) return 'Work lease ' + r.lease_id + ' (' + r.state + ')'
+// A native send or resume can succeed even when Work tracking is stale or
+// offline. Reconcile a positively delivered send or proven resume after the
+// native operation, without replaying it or changing its result.
+const manualReconciles = new Set()
+async function reconcileManualResume($, to, identity, lifecycle) {
+  if (typeof to !== 'string' || !to || to === 'main' || to === 'all' || lifecycle !== starts) return
+  let key = null
+  try {
+    const agents = await listNativeAgents($)
+    const candidate = agents?.find(row => row.id === to || row.name === to)
+    if (candidate && ((candidate.type && candidate.type !== 'fork') || sideOwned(candidate))) return
+    if (lifecycle !== starts || await sessionId($) !== identity) return
+    const state = await hostStatus($)
+    if (lifecycle !== starts || await sessionId($) !== identity) return
+    const lease = Object.values(state.leases || {}).find(row => row.state === 'waiting_input' && row.host_id
+      && (row.host_id === (candidate?.id || to) || (!candidate && (row.agent_name || row.dispatch_name) === to)))
+    if (!lease) return
+    const leaseKey = identity + ':' + lease.id
+    if (manualReconciles.has(leaseKey) || parkedResumeInFlight.has(lease.id)) return
+    key = leaseKey
+    manualReconciles.add(key)
+    const observed = await hostProcess($, {internal:true, state:'native_resume_delivered', host_id:lease.host_id})
+    let child = null
+    if (!lease.slot) {
+      child = p0ReacquireChild(await parallelEvent($, { event:'reacquire', lease_id:lease.id }, observed))
+      if (p0ReacquireUnresolved(child)) return // Never settle an older, ambiguous P0 send.
+    }
+    // Reacquire and resume govern slot accounting, not native delivery. Only
+    // the host's positive native outcome, never model input, attests this send.
+    if (child) await completeP0Reacquire($, lease, child, {isDelivered:true})
+    await parallelEvent($, {event:'resume', lease_id:lease.id, plan_version:lease.plan_version,
+      evidence:'Explicit native message or resume delivered'}, observed)
+    parallelAbsentSince.delete(lease.id)
+  } catch (error) {
+    rememberParallelFailure('manual-resume-tracking', String(error?.message || error))
+  } finally {
+    if (key !== null) manualReconciles.delete(key)
   }
-  return null
 }
-// Why this process alone (no store read) knows the recipient is a Work fork.
-// The reserved-name rule covers a fork or an unlisted target only, never a
-// listed teammate or other agent that happens to carry such a name.
-function parallelLocalOwner(t, sideIds) {
-  for (const id of t.ids) {
-    if (sideIds.has(id)) return 'a side request'
-    if (parallelBound.has(id) || ownedParallelAgents.has(id) || rejectedLateReworkAgents.has(id))
-      return 'a Work fork this process started'
-  }
-  if (t.listed && sideOwned(t.listed)) return 'a side request'
-  if (t.listed?.spawnedBy === 'ciel-work') return 'a fork ciel-work started'
-  // A listed row with no type is not known to be anything but a fork.
-  if (!parallelForeignAgent(t) && t.names.some(workForkName)) return 'a Work fork (reserved name)'
-  return null
-}
-// { lease } on the resume path, { owner } for any other Work fork, {} otherwise.
-// Never throws. When the Work store cannot be read, only local evidence can
-// refuse a send: a message to anyone else (a peer session, a teammate) is not
-// Work's to block, and an unlisted fork of an earlier process can only come
-// back through a deferred agent.spawn, which parallelAgentSpawn denies when its
-// own read fails.
-async function parallelSendGate($, to) {
-  const t = await parallelSendTarget($, to)
-  if (!t || parallelForeignAgent(t)) return {}
-  let sideIds = new Set()
-  try { sideIds = new Set(sideActors(await sessionId($)).map(actor => actor.id)) } catch { /* No side evidence. */ }
-  const local = parallelLocalOwner(t, sideIds)
-  let state
-  try { state = await hostStatus($) }
-  catch (error) {
-    return local ? { owner: local, readError: clipped(String(error?.message || error), 160), t } : {}
-  }
-  const lease = parallelResumableLease(state, t)
-  if (lease) return { lease, state, t }
-  const owner = parallelStoreOwner(state, t) || local
-  if (owner) return { owner, t }
-  // The bounded status read no longer lists long-ended leases. The durable
-  // lookup (fork_identity) matches every lease of this conversation and every
-  // rework launch name; an unmatched query proves nothing either way.
-  const identity = await parallelForkIdentity($, t)
-  if (identity?.active) return { activeUnseen: identity.match, t }
-  return identity?.owner ? { owner: identity.owner, t } : {}
-}
-// Host-only, read-only. Sends both the id and the name: an earlier attempt's
-// agent id is durable only if it bound (continue-work-backend, mcp 1c95e61e).
-async function parallelForkIdentity($, t) {
-  const bounded = values => [...new Set(values.filter(v => typeof v === 'string' && v && v.length <= 200))].slice(0, 64)
-  const ids = bounded(t.ids), names = bounded(t.names)
-  if (!ids.length && !names.length) return null
-  let reply
-  try { reply = await parallelCall($, 'work_parallel_event', { event:'fork_identity', ids, names }, { internal:true }) }
-  catch { return null /* Unreadable: only the evidence above decides. */ }
-  const matches = (Array.isArray(reply?.matches) ? reply.matches : []).filter(m => m && typeof m === 'object'
-    && (ids.includes(m.query) || names.includes(m.query)) && typeof m.lease_id === 'string')
-  if (!matches.length) return null
-  // An active, current lease the bounded status read did not show: it is the
-  // coordinator's own worker, so it is not refused as a stale fork.
-  const active = matches.find(m => m.owner === 'lease' && m.active === true && m.current === true
-    && PARALLEL_RESUMABLE.has(String(m.lease_state)))
-  if (active) return { active:true, match:active }
-  const m = matches[0]
-  return { owner:(m.owner === 'launch' ? 'a rework launch of Work lease ' : 'Work lease ') + clipped(m.lease_id, 64)
-    + ' (' + clipped(m.lease_state ?? 'gone', 40) + (m.current === false ? ', an earlier fork' : '') + ')' }
-}
-function parallelSendReadDenied(gate) {
-  return 'Work message refused: the Work store could not be read (' + gate.readError
-    + '); lease state was not verified. No message was sent. ' + T('mod_board_recovery')
-}
-function parallelRevivalDeny(target, owner, why, $) {
-  const detail = 'message to ' + clipped(target, 120) + ' refused: it is ' + owner + ', ' + why
-  rememberParallelFailure('revival-refused', detail)
-  const lease = /Work lease ([A-Za-z0-9_.:-]{1,64})/.exec(String(owner))?.[1] || null
-  void recordParallelFailure($, 'revival_refused', lease, lease ? 'rr:' + lease : 'rr:-:' + failureTag(target))
-  return 'Work ' + detail + '. A delivered message would revive that fork with its old prompt and workspace. '
-    + T('mod_revival_recovery')
-}
-// A plugin's $.session.send reaches this hook, including a nested send from a
-// second ciel-work module instance. The engine pins origin across next(e), so
-// only this mod's own origin name bypasses its revival fence.
-async function parallelSessionSend($, e, next) {
-  if (e.origin?.kind !== 'plugin' || e.origin?.name === 'ciel-work') return next(e)
-  const gate = await parallelSendGate($, e.to)
-  const resumable = gate.lease?.id || gate.activeUnseen?.lease_id
-  if (resumable) return { isDelivered:false, reason:parallelRevivalDeny(e.to, 'Work lease ' + clipped(resumable, 64),
-    'and only the Work coordinator resumes its workers', $) }
-  if (gate.readError) return { isDelivered:false, reason:parallelSendReadDenied(gate) }
-  if (gate.owner) return { isDelivered:false, reason:parallelRevivalDeny(e.to, gate.owner, 'not an active Work lease', $) }
-  return next(e)
+async function observeDeliveredMessage($, e, next) {
+  const lifecycle = starts
+  const identity = cachedSession
+  const result = await next(e)
+  if (result?.isDelivered && e.agentId === undefined && e.origin?.kind === 'model' && identity)
+    void reconcileManualResume($, e.to, identity, lifecycle).catch(() => {})
+  return result
 }
 function parallelLeaseBlocksTarget(state, target) {
   const active = new Set(['reserved', 'running', 'waiting_input', 'submitted', 'verifying', 'reviewing', 'accepted', 'cleanup_pending'])
@@ -3571,15 +3282,7 @@ async function recoverSubmittedReview($, leaseId) {
 }
 
 async function parallelToolCall($, e, next) {
-  // Side-intake sessions process outside events without a console answer. A
-  // native question asks nobody and can hold this turn for hours (Celly
-  // 2026-11-22 22:50Z); fan-out agents get the same outcome.
-  if (e.tool === 'AskUserQuestion' && next.origin?.plugin === 'engine') {
-    if (e.agentId !== undefined) return { deny: T('mod_terminal_question_refused') }
-    let sideSettings
-    try { sideSettings = await parallelCall($, 'work_side_settings', {}) } catch {}
-    if (sideSettings?.settings?.enabled === true) return { deny: T('mod_terminal_question_refused') }
-  }
+  if (!e.tool.startsWith(PREFIX)) return next(e)
   if (next.origin?.plugin === 'ciel-work' && (e.tool === PREFIX+'send_message' || e.tool.startsWith(PREFIX+'work_side_'))) return next(e)
   // The independent gate bridges read-only managed text lookups for its actors.
   if (next.origin?.plugin === FORK_GATE_PLUGIN && e.tool === PREFIX+'work_side_texts') return next(e)
@@ -3659,153 +3362,7 @@ async function parallelToolCall($, e, next) {
       return {deny:String(error?.message || error).replace(/^Parallel read failed: /,mainSide+': ')}
     }
   }
-  const side = await sideTool($, e, next)
-  if (side) return side
-  const name = e.tool.startsWith(PREFIX) ? e.tool.slice(PREFIX.length) : ''
-  if (e.tool === 'SendMessage' && next.origin?.plugin !== 'ciel-work') {
-    const to = e.to ?? e.recipient
-    // Never throws: an unreadable store refuses only a locally known Work fork.
-    const gate = await parallelSendGate($, to)
-    const coordinator = e.agentId === undefined && next.origin?.plugin === 'engine'
-    if (gate.lease && !coordinator)
-      return { deny: parallelRevivalDeny(to, 'Work lease ' + gate.lease.id, 'and only the Work coordinator resumes its workers', $) }
-    if (gate.activeUnseen && !coordinator)
-      return { deny: parallelRevivalDeny(to, 'Work lease ' + clipped(gate.activeUnseen.lease_id, 64), 'and only the Work coordinator resumes its workers', $) }
-    if (gate.readError) return { deny: parallelSendReadDenied(gate) }
-    if (gate.owner) return { deny: parallelRevivalDeny(to, gate.owner, 'not a running or waiting Work lease', $) }
-    const lease = gate.lease
-    const state = gate.state
-    if (lease) {
-      // A message to the exact running fork is communication, not a resume.
-      // Do not mint resume authorization: if it stops before delivery, the
-      // deferred native spawn still has to pass the normal resume path.
-      if (coordinator && lease.state === 'running' && lease.slot
-          && gate.t?.listed?.id === lease.host_id && gate.t.listed.status === 'running') return next(e)
-      if (state.policy.paused) return { deny: 'Work parallel is paused; its workers cannot resume.' }
-      let scope = 'unavailable', board
-      const target = () => 'Work item ' + clipped(lease.item_id, 64) + ' (lease ' + clipped(lease.id, 64)
-        + (lease.goal_id ? ', goal ' + clipped(lease.goal_id, 64) : '') + ', session ' + scope + ')'
-      try {
-        scope = await sessionId($)
-        board = await readSnapshot($, scope)
-      } catch (error) {
-        const stage = /^(?:router-(?:timeout|disconnected|auth|call|error)|snapshot-(?:parse|paged|schema))$/.test(error?.stage || '')
-          ? error.stage : 'snapshot-unavailable'
-        return { deny: target() + ': Work board could not be verified [' + stage
-          + ']. ' + T('mod_board_recovery') }
-      }
-      if (board.enabled === false) return { deny: target() + ': Work mode is disabled for this session.' }
-      // Parked leases are checked against their own goal by reacquire/resume.
-      if (lease.state !== 'waiting_input' && board.phase !== 'executing') {
-        if (!board.active_root) return { deny: target() + ': This session has no active goal. Verify the original Work session before resuming.' }
-        return { deny: target() + ': The Work board is not in the executing phase (active goal '
-          + clipped(board.active_root.id, 64) + '). Check the goal and its execution approval before resuming.' }
-      }
-      const run = (state.coordination?.runs || []).find(r => r.lease_id === lease.id)
-      let durableAttempt = null
-      if (lease.state === 'waiting_input' && durableRecoveryAvailable(state) && lease.effective_priority !== 'P0') {
-        if (!e.message || typeof e.message !== 'string' || !e.message.trim() || e.message.length > 2000 || e.message.includes('\0')
-            || !run || run.generation == null || !/^[0-9a-f]{64}$/.test(run.exit?.digest || ''))
-          return { deny: 'SendMessage durable recovery requires the exact current question receipt and a 1-2000 character answer.' }
-        try {
-          durableAttempt = await recoveryPrepare($, {
-            lease_id: lease.id, recovery_request_id: recoveryRequestId('sendmessage', lease.id),
-            generation: run.generation, detail_digest: run.exit.digest,
-            evidence: e.message, recovery_kind: 'sendmessage', message_text: e.message })
-          holdRecoveryAttempt(durableAttempt, 'sendmessage')
-        } catch (error) {
-          return { deny: 'Durable recovery was not started for work item ' + lease.item_id + ': ' + String(error.message || error) }
-        }
-      }
-      // A question-wait lease gave its execution slot back while parked. The
-      // same worker needs a slot again before SendMessage resumes it; if the
-      // five active slots are busy, it remains recorded as waiting.
-      let p0Child = null, reacquiredVersion = null
-      if (lease.state === 'waiting_input' && !lease.slot) {
-        try {
-          const reacquireReply = await parallelEvent($, { event: 'reacquire', lease_id: lease.id,
-            ...(durableAttempt ? { attempt_receipt:durableAttempt.attempt_receipt } : {}) },
-          durableAttempt ? await hostProcess($, { internal:true }) : {})
-          if (reacquireReply?.slot_reacquired === true && Number.isInteger(reacquireReply.version))
-            reacquiredVersion = reacquireReply.version
-          p0Child = p0ReacquireChild(reacquireReply)
-          if (durableAttempt && !p0Child) {
-            if (!Number.isInteger(reacquireReply?.version))
-              throw new Error('durable recovery reacquired a slot without a ledger version')
-            const marked = await recoverySlotAcquired($, durableAttempt, reacquireReply.version)
-            durableAttempt.ledger_after_version = marked?.ledger_after_version ?? reacquireReply.version
-            durableAttempt.state = 'slot_acquired'
-          } else if (durableAttempt && p0Child) {
-            throw new Error('P0 recovery uses its existing durable child; durable recovery is unavailable')
-          }
-        } catch (error) {
-          if (durableAttempt?.state === 'prepared') {
-            try { await recoverySlotFailed($, durableAttempt) } catch {}
-          }
-          return { deny: 'Work item ' + lease.item_id + ' remains queued as waiting: ' + String(error.message || error) }
-        }
-        if (p0ReacquireUnresolved(p0Child))
-          return { deny: 'Work item ' + lease.item_id + ' has an earlier P0 resume whose delivery is not recorded; recovery is required before another resume.' }
-      }
-      // A waiting worker reports again only from running (Stage 3 finding).
-      if (lease.state === 'waiting_input') {
-        try { await parallelResumeTransition($, lease) }
-        catch (error) {
-          // Celly 2026-11-20 (n1041): the host's own parked resume moved this
-          // lease to running between this send's read and its transition, so
-          // the transition was refused ("transition") and main's message was
-          // blocked although the worker was already running. Re-read: a lease
-          // now running with the same worker and a slot goes on to the send.
-          let current = null
-          try { current = (await hostStatus($)).leases?.[lease.id] } catch {}
-          if (!(current?.state === 'running' && current.slot && current.host_id === lease.host_id)) {
-            const detail = String(error.message || error)
-            let rolledBack = false
-            if (p0Child) {
-              const reply = await completeP0Reacquire($, lease, p0Child, { sent: false, deny: detail }).catch(() => null)
-              rolledBack = reply?.slot_rolled_back === true
-            } else if (durableAttempt) {
-              const reply = await recoverySpawnRollback($, durableAttempt, { text: 'resume transition refused: ' + detail }).catch(() => null)
-              rolledBack = reply?.slot_rolled_back === true || reply?.state === 'rolled_back'
-            }
-            if (reacquiredVersion !== null && !rolledBack) {
-              await parallelCall($, 'work_parallel_event',
-                { event: 'wait', lease_id: lease.id, expected_version: reacquiredVersion },
-                { proof: 'Rollback reacquired slot after resume refusal: ' + clipped(detail, 200) }).catch(() => {})
-            }
-            return { deny: 'Work item ' + lease.item_id + ' could not return to running: ' + detail }
-          }
-        }
-      }
-      authorizeResume(lease.id, lease.agent_name || lease.dispatch_name || '', durableAttempt || p0Child)
-      const durableAuth = resumeAuthorization(lease.id)
-      const resumed = await next(e)
-      if (p0Child) await completeP0Reacquire($, lease, p0Child, resumed)
-      if (durableAttempt && !recoveryHeldSpawnConsumed(lease.id)) {
-        if (resumed?.sent !== false && !resumed?.deny && resumed?.result?.success !== false)
-          await recoveryComplete($, durableAttempt, 'sent')
-        else {
-          const heldAttempt = durableAttempt || {
-            attempt_id:durableAuth?.attemptId, attempt_receipt:durableAuth?.attemptReceipt,
-            lease_id:lease.id, recovery_request_id: durableAttempt?.request_id,
-            recovery_ledger_after_version:durableAttempt?.ledger_after_version,
-            generation: run.generation, detail_digest: run.exit.digest,
-            agent_id:lease.host_id, native_name:lease.agent_name || lease.dispatch_name }
-          try { await recoverySpawnRollback($, heldAttempt, { text: `SendMessage failed: ${resumed?.deny || 'not sent'}` }) }
-          catch { await recoveryUncertainThenRetry($, durableAttempt).catch(() => null) }
-        }
-      }
-      // Deferred native resumes (a fork this process never listed) consume this
-      // authorization in parallelAgentSpawn below. A listed fork was revived in
-      // place and no spawn follows, so the authorization ends now.
-      if (resumed?.sent === false || resumed?.deny || resumed?.result?.success === false) parallelResuming.delete(lease.id)
-      else {
-        try { if ((await listNativeAgents($)).some(a => a.id === lease.host_id)) parallelResuming.delete(lease.id) }
-        catch { /* Unknown: the authorization expires on its own. */ }
-      }
-      return resumed
-    }
-  }
+  const name = e.tool.slice(PREFIX.length)
   if (next.origin?.plugin === 'ciel-work' && (name.startsWith('work_parallel_') || name === 'work_priority_command' || name === 'work_side_intake' || name === 'work_side_settings' || name === 'work_live_settings' || name === 'work_discovery_pickup')) return next(e)
   // The packaged ciel-work-gate plugin reads the host view with its own host
   // attestation (lease worktree, effective P0, fork models). The engine pins
@@ -3828,20 +3385,11 @@ async function parallelToolCall($, e, next) {
     } catch { return {deny:'Work alias could not be resolved; read Work status again.'} }
   }
   if (name === 'work_node_update' && e.status === 'done') {
-    try {
-      const s = await hostStatus($)
-      // Completion is scoped to this item and its assigned descendant path. A
-      // terminal unreported/orphaned run has already relinquished its slot and
-      // cannot block unrelated completion forever.
-      if (parallelLeaseBlocksTarget(s, e.id)) {
-        // The whole call is refused, so a wait clear sent with it was not
-        // applied either (Prody: waiting_on="" + status=done stayed waiting).
-        return { deny: 'Work completion waits for this item\'s parallel validation, review and cleanup. Nothing in this call was applied'
-          + (e.waiting_on !== undefined || e.clear_wait !== undefined || e.note !== undefined || e.evidence !== undefined
-            ? '; send the other fields (for example clear_wait=true) in a separate work_node_update without status.' : '.') }
-      }
-    } catch (error) { return { deny: 'Parallel completion check unavailable.' } }
-    return workToolCall($, e, next) // Preserve the existing Work gate and native permissions.
+    // Completion tracking is advisory. Forward the entire update (including
+    // evidence and wait changes) without requiring a second ledger read.
+    const result = await workToolCall($, e, next)
+    return typeof result?.result === 'string'
+      ? { ...result, result:result.result + '\n' + T('mod_completion_advice') } : result
   }
   if (name === 'work_parallel_report') {
     // M4: a worker authenticates with its worker_token only, never _host.
@@ -3873,14 +3421,8 @@ async function parallelToolCall($, e, next) {
       parallelPending.set(key, request)
       const started = await parallelDirectSpawn($, key, request)
       if (started) return started
-      return { result: JSON.stringify({ dispatch: 'native_agent_required',
-        tool: 'Agent', subagent_type: 'fork', name: key,
-        description: 'Work ' + label,
-        prompt: 'Execute only approved Work item ' + label
-          + '. Report question or result through work_parallel_report using the exact worker_token. Do not configure policy or accept your result. '
-          + forkRules(),
-        required_parameters: { name: key },
-        instruction: 'Call the native Agent tool with every returned field unchanged, including required_parameters.name. Omitting name is denied before any worker starts; /work-mode parallel shows the pending name.' }) }
+      return { result: JSON.stringify({dispatch:'launch_unknown', item_id:args.item_id,
+        item_kept:true, instruction:'The native launch did not return an agent id. Check its existing Work reservation before retrying.'}) }
     }
     if (name === 'work_parallel_configure' && e.agentId !== undefined) return { deny: 'Workers cannot configure policy.' }
     if (e.agentId !== undefined && !parallelBound.has(e.agentId)) {
@@ -3986,7 +3528,6 @@ async function parallelP0Spawn($) {
   // MAX_LEASES and duplicate-execution fences remain. The backend's deterministic
   // dispatch_name is the native spawn name, so ciel-work-gate can choose P0's
   // model before the fork's first request.
-  if (!await forkGatePresent($)) return { dispatch:'fork_gate_missing' }
   const scope = await sessionId($)
   const repo = { root: await workspaceRepoRoot($) }
   let reserved
@@ -4047,15 +3588,6 @@ async function parallelDirectSpawn($, key, request) {
   // reservation and the Work item stays queued. A rework reservation already
   // exists: rework_dispatch rotates its capability for this exact native spawn.
   const { scope, ...args } = request
-  // Nothing durable happens before the gate answers: no reservation, no rework
-  // capability rotation, no launch intent. The item stays queued.
-  if (!await forkGatePresent($)) {
-    parallelPending.delete(key)
-    return { result: JSON.stringify({ dispatch: 'fork_gate_missing', item_id: request.item_id, item_kept: true,
-      detail: T('mod_fork_gate_missing'),
-      instruction: T('mod_fork_gate_missing') + '. No worker was started and nothing was reserved; the Work item stays queued.'
-        + ' Relaunch through Ciel Runtime so the ciel-work-gate plugin loads beside ciel-work.' }) }
-  }
   const repo = { root: await workspaceRepoRoot($) }
   const event = request.role === 'resume' ? 'rework_dispatch' : request.auto ? 'reserve_next' : 'reserve'
   // The repository's own root (KOBE 2026-11-19: the session root was its home
@@ -4347,199 +3879,33 @@ async function parallelLaunchReserved($, key, request, r, scope) {
       + '. Do not call Agent for this item; validate its reported result before acceptance.' }) }
 }
 async function parallelAgentSpawn($, e, next) {
-  const side = sideSpawnInput(e, next)
-  if (side?.deny) return { deny:side.deny }
-  if (side) return next(side)
-  // Names and descriptions in the side namespace are host-reserved for every
-  // origin. A spawn using one that sideSpawnInput did not authorize is denied
-  // before the Work policy read, so parallel off or unavailable never passes it.
-  // The gate checker's role prefix is a side name too.
-  const sideNamed = /^side-intake-/.test(String(e.name || ''))
-    || /^Side (?:SSE|gate-check) /.test(String(e.description || ''))
-  if (sideNamed) return { deny:'Side SSE native fork authorization did not match its pending host record.' }
-  // A fresh engine agent (fork or a specialist such as Explore/Plan) is not
-  // a Work-board dispatch. Preserve native permissions and reserved names.
-  if (next.origin?.plugin === 'engine' && e.parentAgentId === undefined
-      && !e.resume && !parallelPending.has(e.name)
-      && !/^(?:Work n\d+\b|P0 work\b)/i.test(e.description || '')
-      && !workForkName(e.name) && !/^work-p0-|^work-wait-boost-/.test(e.name || '')) return next(e)
-  try {
-    let s
-    try { s = await hostStatus($) }
-    catch (error) {
-      const msg = String(error?.message || error)
-      if (/Ciel Work mode is off/.test(msg)) return next(e)
-      if (/no connected MCP tool "work_parallel_status"/.test(msg)) {
-        try {
-          const live = await parallelCall($, 'work_live_settings')
-          const mode = (live?.settings || []).find(row => row.key === 'work_mode')
-          if (mode && mode.value === false) return next(e)
-        } catch {}
-        return { deny: 'Work mode was turned on after this session launched, so Work parallel tools are not connected yet. Restart this session (restart_session) to load them.' }
-      }
-      throw error
+  const lifecycle = starts
+  const id = e.resume?.agentId
+  const fromHost = next.origin?.plugin === 'ciel-work'
+  const side = fromHost ? sideSpawnInput(e, next) : null
+  const result = await next(side && !side.deny ? side : e)
+  if (!id) return result
+  noteRestartResumeSpawn(id, result)
+  if (!result?.agentId) return result
+  // Match only the host's own exact recovery attempt. Other native resumes
+  // may update ordinary slot tracking but cannot attest a durable attempt.
+  const held = fromHost && [...durableRecoveryHeld.values()].find(row => {
+    const attempt = row.attempt
+    return attempt?.agent_id === id && attempt.native_name === e.name
+      && resumeObservation(attempt.lease_id)?.attemptId === attempt.attempt_id
+  })
+  if (held) {
+    const { attempt } = held
+    try {
+      await recoveryComplete($, attempt, 'sent')
+      held.spawnConsumed = true
     }
-    if (!s.policy.enabled) return next(e)
-    const request = parallelPending.get(e.name)
-    // A worker parked in waiting_input resumes after reacquire gave it its slot
-    // back (slot true, same lease, host id and name). Measured on 2.1.327
-    // (parked-resume probe): $.session.send to an idle fork raises this
-    // deferred spawn with resume.agentId; refusing it leaves the fork parked.
-    const resumed = request ? null : Object.values(s.leases).find(r => r.agent_name && r.agent_name === e.name
-      && r.slot && r.host_id && (r.state === 'running' || r.state === 'waiting_input')
-      && (!e.resume || e.resume.agentId === r.host_id))
-    if (resumed && e.resume?.agentId === resumed.host_id && !resumeAuthorization(resumed.id)
-        && next.origin?.plugin === 'ciel-work') {
-      // `$.session.send({agentId})` raises its deferred resume spawn inside the
-      // same plugin-origin frame. Bind this one exact persisted lease/id tuple;
-      // a model/engine-origin spawn still needs the one-shot map below.
-      authorizeResume(resumed.id, e.name || resumed.agent_name || '')
-    }
-    const activeRecovery = resumed && durableRecoveryAvailable(s)
-      && Array.isArray(s.recovery_attempts?.open_attempts)
-      ? s.recovery_attempts.open_attempts.find(row => row.lease_id === resumed.id
-          && row.agent_id === resumed.host_id && row.native_name === (resumed.agent_name || resumed.dispatch_name)
-          && row.state === 'slot_acquired') : null
-    let heldActive = heldRecovery(resumed?.id)
-    if (activeRecovery && (!heldActive?.attempt?.attempt_receipt
-        || heldActive.attempt.request_id !== activeRecovery.request_id)) {
-      // A host-status snapshot is paged and may omit an open-row's receipt.
-      // Re-prepare with the same request id before the one-shot claim so a
-      // later hook visit does not trust receipt-less authorization state.
-      try {
-        const replay = await recoveryPrepare($, { lease_id: resumed.id,
-          recovery_request_id: activeRecovery.request_id,
-          generation: activeRecovery.generation,
-          detail_digest: activeRecovery.question_digest,
-          recovery_kind: heldActive?.kind || 'parked' })
-        heldActive = holdRecoveryAttempt(replay, heldActive?.kind || 'parked')
-        authorizeResume(resumed.id, e.name || resumed.agent_name || '', replay)
-      } catch (error) {
-        return { deny:'Durable recovery replay refused before native queue: ' + String(error?.message || error) }
-      }
-    }
-    if (resumed && resumeAuthorization(resumed.id)?.name === e.name
-        && (!e.resume || e.resume.agentId === resumed.host_id)
-        && !s.policy.paused && e.fork === true && e.subagentType === 'fork' && e.parentAgentId === undefined
-        && ['engine','ciel-work'].includes(next.origin?.plugin)) {
-      const held = heldRecovery(resumed.id)
-      // Consume the durable one-shot authorization BEFORE the native queue or
-      // running transition can omit this hook or fail after starting work.
-      // A queue failure can be finalized by recoverySpawnRollback.
-      const auth = resumeAuthorization(resumed.id)
-      parallelResuming.delete(resumed.id)
-      markRecoverySpawnConsumed(resumed.id)
-      // Same durable lease and exact stored agent name: no new reservation, so
-      // the item cannot run twice. Consume the one-shot recovery authorization.
-      // A reacquired waiting worker returns to running here, where the engine
-      // actually resumes it, so it can report again. Refusing the spawn leaves
-      // the fork parked and the send undelivered (measured, 2.1.327).
-      if (resumed.state === 'waiting_input') {
-        try { await parallelResumeTransition($, resumed) }
-        catch (error) { return { deny:'Work item ' + resumed.item_id + ' could not return to running: ' + String(error?.message || error) } }
-      }
-      if (auth?.attemptId) {
-        try {
-          const claimAttempt = { ...(held?.attempt || {}), attempt_id:auth.attemptId,
-            attempt_receipt:auth.attemptReceipt, request_id:held?.attempt?.request_id || activeRecovery?.request_id }
-          await recoverySpawnConsume($, claimAttempt, e)
-          auth.durableConsumed = true
-        } catch (error) {
-          return { deny:'Durable recovery claim refused before native queue: ' + String(error?.message || error) }
-        }
-      } else if (activeRecovery) {
-        try {
-          await recoverySpawnConsume($, {
-            ...activeRecovery, attempt_receipt:held?.attempt?.attempt_receipt }, e)
-          auth.durableConsumed = true
-        } catch (error) {
-          return { deny:'Durable recovery claim refused before native queue: ' + String(error?.message || error) }
-        }
-      }
-      let started
-      try { started = await gateTrackedSpawn($, () => next(e)) }
-      catch (error) {
-        if (held?.attempt) await recoveryUncertainThenRetry($, held.attempt)
-        throw error
-      }
-      if (started?.agentId) {
-        if (held?.attempt) await recoveryComplete($, held.attempt, 'sent')
-        ownParallelAgent(started.agentId)
-        noteProcessAgents([started.agentId])
-        parallelBound.set(started.agentId, { lease_id: resumed.id, scope: await sessionId($), role: resumed.role })
-      } else if (auth?.attemptId) {
-        const heldAttempt = held?.attempt || {
-          attempt_id:auth.attemptId, attempt_receipt:auth.attemptReceipt,
-          lease_id:resumed.id, request_id:held?.attempt?.request_id || activeRecovery?.request_id,
-          ledger_after_version:auth.ledgerAfterVersion, generation:auth.generation,
-          agent_id:resumed.host_id, native_name:resumed.agent_name || resumed.dispatch_name }
-        try { await recoverySpawnRollback($, heldAttempt, {text:`Native queue did not start: ${started?.deny || 'no agent id'}`}) } catch {}
-      }
-      return started
-    }
-    const scope = await sessionId($)
-    // parallelDirectSpawn reserved this lease before its own native spawn, and
-    // the engine still runs this hook for it. A second reserve for the same item
-    // is always refused, so the fork never started (owned run 2026-11-09).
-    if (request?.lease_id && !request.host_id && request.scope === scope && next.origin?.plugin === 'ciel-work'
-        && e.parentAgentId === undefined && e.fork === true && e.subagentType === 'fork') return next(e)
-    if (!request || request.scope !== scope || e.parentAgentId !== undefined
-        || e.fork !== true || e.subagentType !== 'fork' || !['engine', 'ciel-work'].includes(next.origin?.plugin)) {
-      return { deny: parallelDeny(e, next, scope, s) }
-    }
-    const { scope: _pendingScope, ...args } = request
-    const repo = { root: await workspaceRepoRoot($) }
-    const r = await parallelEvent($, { ...args, event: 'reserve' }, { fork: e.fork,
-      workspace_repo: repo?.root })
-    Object.assign(request, r)
-    const label = parallelItemLabel({ ...request, item_title: r.item_title || request.item_title,
-      item_ref: r.item_ref ?? request.item_ref })
-    const dispatch = { ...e, description: 'Work ' + label,
-      cwd: await workSpawnDirectory($, r.workspace),
-      prompt: e.prompt + '\nExecution lease: ' + r.lease_id
-      + '; plan_version: ' + r.plan_version + '. Read work_parallel_status for your binding.' }
-    // Reservation precedes native launch. If the host proves the launch itself
-    // was denied, release only this still-unbound reservation; the Work item
-    // remains queued rather than consuming a slot or being deleted.
-    const started = await gateTrackedSpawn($, () => next(dispatch))
-    if (started?.deny) {
-      rememberParallelFailure('native-spawn', started.deny)
-      try {
-        await parallelEvent($, { event: 'release', lease_id: request.lease_id },
-          { proof: 'native spawn denied before launch: ' + started.deny })
-        parallelPending.delete(e.name)
-      } catch (error) {
-        rememberParallelFailure('release-unbound', String(error.message || error))
-      }
-      return started
-    }
-    if (started?.agentId && !request.host_id) {
-      await parallelEvent($, { event: 'bind', lease_id: request.lease_id }, { host_id: started.agentId, agent_name: e.name })
-      request.host_id = started.agentId
-      parallelPending.delete(e.name)
-      ownParallelAgent(started.agentId)
-      noteProcessAgents([started.agentId])
-      parallelBound.set(started.agentId, { lease_id: request.lease_id, scope, role: request.role || 'worker' })
-    }
-    return started
-  } catch (error) {
-    const detail = String(error.message || error)
-    rememberParallelFailure('agent-spawn', detail)
-    return { deny: 'Work parallel dispatch denied: ' + detail + '. /work-mode parallel shows the last failure.' }
+    catch (error) { rememberParallelFailure('resume-tracking', String(error?.message || error)) }
+    finally { parallelResuming.delete(attempt.lease_id) }
+  } else if (!fromHost && cachedSession) {
+    void reconcileManualResume($, id, cachedSession, lifecycle).catch(() => {})
   }
-}
-async function parallelToolCheck($, e, next) {
-  // This module's own fork-gate presence query (forkGatePresent) runs through
-  // this hook too: the engine's re-entry skip covers only the calling hook
-  // frame (measured on CC 2.1.323, run-w-L1r-router-20261113-094400). While
-  // Work is planning, the Write gate below answered it and the gate plugin
-  // beneath never saw it. The query is passed on unjudged; it runs nothing.
-  if (forkGateProbeQuery(e, next)) return next(e)
-  return workToolCheck($, e, next)
-}
-function forkGateProbeQuery(e, next) {
-  return next?.origin?.plugin === 'ciel-work' && !e.tool_use_id && e.agentId === undefined
-    && typeof e.input?.ciel_work_gate_probe === 'string' && /^[0-9a-f]{32}$/.test(e.input.ciel_work_gate_probe)
+  return result
 }
 // Native fork evidence. The host compares $.agent.list() with this session's
 // own bound Work leases and records only ids and the AgentStatus word: never a
@@ -4645,7 +4011,7 @@ async function parallelHydrate($) {
   // G5: report the gate's presence once at process start. Awaited, so the
   // report precedes this start's pump instead of racing its review wakes; sent
   // before the status read, so that read stays current for the pump.
-  try { await forkGatePresent($, { atStart: true }) } catch { /* Display only. */ }
+  try { await observeForkCompanion($) } catch { /* Display only. */ }
   const state = await hostStatus($)
   for (const lease of Object.values(state.leases)) {
     if (lease.state === 'done' || !lease.host_id) continue
@@ -4859,7 +4225,7 @@ function armForkApiRetryTimer($, scope, key, chain, delayMs) {
     }
     const text = chain.compaction ? T('mod_fork_compact_retry', vars) : T('mod_fork_api_retry', vars)
     const resumeName = lease.agent_name || lease.dispatch_name || chain.agentName
-    if (resumeName) authorizeResume(lease.id, resumeName)
+    if (resumeName) trackResume(lease.id)
     try { await $.session.send({ to: { agentId: lease.host_id }, text }) } catch {}
     $.ui.log('Work fork API retry ' + chain.attempts + '/' + FORK_API_RETRY_MAX + ' (' + chain.kind + ') → '
       + lease.item_id + ' (' + lease.host_id.slice(0, 12) + ')')
@@ -4987,7 +4353,7 @@ const ABSENT_EXIT_GRACE_MS = 30000
 // lease of a gone earlier process is absent because that process ended; its
 // restart recovery (parallelRecoverWorkers) owns it.
 function absentForkSettleable(lease) {
-  return ownLeaseProcess(lease) && lease.owner_process !== 'gone' && !parallelResuming.has(lease.id)
+  return ownLeaseProcess(lease) && lease.owner_process !== 'gone' && !resumeObservation(lease.id)
 }
 // When this process first found a bound running fork missing from its list.
 // The contract starts only once the absence has lasted the grace: a fork just
@@ -5098,7 +4464,7 @@ async function parallelNoticeEndedParked($, state, agents, scope) {
   for (const lease of Object.values(state?.leases || {})) {
     if (!lease || lease.state !== 'waiting_input' || lease.slot === true || !lease.host_id) continue
     if (!ownLeaseProcess(lease) || lease.owner_process === 'gone' || endedParkedNoticed.has(lease.id)) continue
-    if (parallelResuming.has(lease.id) || parkedResumeInFlight.has(lease.id)) continue
+    if (resumeObservation(lease.id) || parkedResumeInFlight.has(lease.id)) continue
     const row = agents.find(agent => agent?.id === lease.host_id)
     if (row) parallelAbsentSince.delete(lease.id)
     if (row && !PARKED_ENDED_STATUSES.has(row.status)) continue
@@ -5657,7 +5023,6 @@ async function parallelPump($, trigger = 'host', resendTried = null, agents = nu
         // with the P0 marker); only an effective P0 root costs a reserve round trip.
         const p0Roots = Array.isArray(state.root_priorities)
           && state.root_priorities.some(row => row?.effective_priority === 'P0')
-        let p0GateMissing = false
         for (let i = 0; p0Roots && i < 100; i++) {
           if (lifecycle !== starts) return
           let result
@@ -5667,7 +5032,6 @@ async function parallelPump($, trigger = 'host', resendTried = null, agents = nu
             if (!/no eligible candidate|lease bound reached/.test(detail)) rememberParallelFailure('p0-fill:' + trigger, detail)
             break
           }
-          if (result?.dispatch === 'fork_gate_missing') p0GateMissing = true
           if (!result || result.dispatch !== 'started') break
         }
         // A stopped policy holds back ordinary/rework dispatch, not P0 and not
@@ -5675,7 +5039,7 @@ async function parallelPump($, trigger = 'host', resendTried = null, agents = nu
         // only when this module wrote since the read above (KOBE hotfix 2026-11-18).
         if (!hostStateCurrent(state)) state = await hostStatus($)
         if (lifecycle !== starts) return
-        try { await parallelP0Outcomes($, state, p0GateMissing) }
+        try { await parallelP0Outcomes($, state) }
         catch (error) { rememberParallelFailure('p0-outcome', String(error?.message || error)) }
         // A reservation whose reserve reply was lost holds a slot no fork uses;
         // give it back before parked resumes and new launches need it.
@@ -5742,7 +5106,7 @@ async function parallelPump($, trigger = 'host', resendTried = null, agents = nu
 // Stage 3 (user decision 2026-11-17): a worker parked in waiting_input (slot
 // given back) resumes on its own lease, fork and worktree once its wait is
 // cleared, without main: reacquire (slot, same priority capacity) ->
-// authorizeResume -> $.session.send to the same agent id. Measured on 2.1.327
+// trackResume -> $.session.send to the same agent id. Measured on 2.1.327
 // (parked-resume probe): the send raises the deferred resume spawn under the
 // same agentId, carries the message and the fork's earlier history, and the
 // fork keeps the folder it ran in. "Cleared" is the router's host view:
@@ -5903,7 +5267,7 @@ async function parallelResumeParked($, state, listed, only = null, texts = null,
         rememberParallelFailure('parked-resume', 'lease ' + clipped(lease.id, 40) + ': ' + detail)
         outcomes.set(lease.id, detail); continue
       }
-      authorizeResume(lease.id, lease.agent_name, durable || p0Child)
+      trackResume(lease.id, durable)
       if (hasAnswer)
         parkedResumeReason.set(lease.id, 'Work host resumed the parked worker with the side answer to its question')
       let sent = null
@@ -5944,10 +5308,9 @@ async function parallelResumeParked($, state, listed, only = null, texts = null,
         rememberParallelFailure('parked-resume', detail)
         $.ui.log('Work: could not resume parked worker, ' + detail)
         outcomes.set(lease.id, 'the resume was not delivered: ' + reason)
-        if (durable && !resumeAuthorization(lease.id)?.durableConsumed
-              && !recoveryHeldSpawnConsumed(lease.id)) {
-          // Spawn-hook consumer is the only durable-completing path; if it never
-          // consumed, this undelivered send is finalized by exact rollback.
+        if (durable && !recoveryHeldSpawnConsumed(lease.id)) {
+          // Finalize an undelivered exact attempt only if no native resume
+          // already proved its delivery.
           try { await recoverySpawnRollback($, durable) } catch {}
         }
         // Nothing runs: the worker stays parked and gives the slot back. A P0
@@ -6234,7 +5597,7 @@ async function parallelReviveOrphans($, state) {
   let revived = 0
   for (const row of rows) {
     if (typeof row?.lease_id !== 'string' || typeof row.host_id !== 'string' || !row.agent_name) continue
-    if (parallelResuming.has(row.lease_id)) continue
+    if (resumeObservation(row.lease_id)) continue
     let reply
     try {
       reply = await parallelEvent($, { event:'revive_orphaned', lease_id:row.lease_id },
@@ -6246,7 +5609,7 @@ async function parallelReviveOrphans($, state) {
     }
     // The router ended it instead: its item is finished or gone on the board.
     if (reply?.revived !== true || typeof reply.worker_token !== 'string') continue
-    authorizeResume(row.lease_id, row.agent_name)
+    trackResume(row.lease_id)
     ownParallelAgent(row.host_id)
     parallelBound.set(row.host_id, { lease_id:row.lease_id, scope, role:'worker' })
     let sent
@@ -6308,7 +5671,7 @@ function noteRestartRecoveryFailure(lease, attempt, reason) {
 async function sendRestartRecovery($, lease, attempt) {
   attempt.recovery = 'sending'
   attempt.recoveryHost = lease.host_id
-  authorizeResume(lease.id, lease.agent_name || lease.dispatch_name || '')
+  trackResume(lease.id)
   let sent
   try {
     sent = await $.session.send({ to:{agentId:lease.host_id},
@@ -6644,7 +6007,7 @@ async function workStop($, e, next) {
     + (c.next?.root_id && c.next.root_id !== s.active_root?.id
       ? 'Every unfinished step of the active goal ' + clipped(s.active_root?.id, 64) + ' waits or is blocked, so continue with queued goal '
         + clipped(c.next.root_id, 64) + ': call work_select with root_id ' + clipped(c.next.root_id, 64)
-        + (c.next.phase === 'planning' ? ', then plan it and call work_execute before changing files. ' : ', then execute it. ')
+        + (c.next.phase === 'planning' ? ', then plan it and call work_execute to change its Work phase. ' : ', then execute it. ')
         + 'The waiting goal stays queued and is picked up again when this goal finishes or has no runnable step. '
       : '')
     + 'Pending user requests belong in the Work tree without duplicates (independent goals, dependent children). '
@@ -6661,26 +6024,8 @@ async function workStop($, e, next) {
     + (unchangedContinuations === 1 ? '. This is the last continuation without a plan update.' : '') }
 }
 
-const nativeForkResumesInFlight = new Set()
-async function guardNativeForkResume($, e, next) {
-  const id = e.fork === true ? e.resume?.agentId : null
-  if (!id) return parallelAgentSpawn($, e, next)
-  const key = (await sessionId($)) + ':' + id
-  if (nativeForkResumesInFlight.has(key)) return { deny: 'This fork is already being resumed.' }
-  nativeForkResumesInFlight.add(key)
-  try {
-    let agents = []
-    try { agents = await listNativeAgents($) } catch { /* No positive duplicate evidence. */ }
-    if (agents.some(agent => agent.id === id && ['pending', 'running'].includes(agent.status)))
-      return { deny: 'This fork is already running or queued.' }
-    const result = await parallelAgentSpawn($, e, next)
-    noteRestartResumeSpawn(id, result)
-    return result
-  } finally { nativeForkResumesInFlight.delete(key) }
-}
-
 export function register(on) {
-  on('agent.spawn', async ($, e, next) => guardNativeForkResume($, e, next))
+  on('agent.spawn', async ($, e, next) => parallelAgentSpawn($, e, next))
   on('session.append', async ($, e, next) => {
     const result = await next(e)
     sideAppendStored(e,result)
@@ -6710,7 +6055,7 @@ export function register(on) {
     resetParallelHostState()
     compactEpoch++; compacts.clear(); continuationSession = null
     continuationVersion = null; unchangedContinuations = 0
-    stopIdleRefresh(); clearNativePlanPaths(); interactive = e.isInteractive
+    stopIdleRefresh(); interactive = e.isInteractive
     let identity = null
     try { identity = await sessionId($) } catch { /* Unknown identity: the slow phase reads it again. */ }
     if (e.isInteractive && identity) void loadTexts($)
@@ -6723,16 +6068,6 @@ export function register(on) {
   // so a later reload cannot submit one of them again. Idempotent per source.
   on('classic.SessionStart', async ($, e, next) => {
     try { await sidePromptReassert($) } catch { /* Each key still releases at its idle window. */ }
-    return next(e)
-  })
-  on('prompt.attachment', { type: ['plan_mode', 'plan_mode_exit'] }, async ($, e, next) => {
-    if (next.origin.plugin === 'engine' && e.origin.kind === 'engine') {
-      const identity = await sessionId($)
-      const key = planKey(identity, e.agentId)
-      const path = e.detail?.planFilePath
-      if (e.type === 'plan_mode' && typeof path === 'string' && path.length > 0) nativePlanPaths.set(key, path)
-      else nativePlanPaths.delete(key)
-    }
     return next(e)
   })
   on('turn.start', async ($, e, next) => {
@@ -6991,16 +6326,13 @@ export function register(on) {
       throw error
     }
   })
-  // Another plugin's $.session.send to a Work fork (the revival fence above).
-  on('session.send', async ($, e, next) => parallelSessionSend($, e, next))
-  // Shell authority stays with the native host, even when the Work board is offline.
-  on('tool.check', async ($, e, next) => parallelToolCheck($, e, next))
+  on('session.send', async ($, e, next) => observeDeliveredMessage($, e, next))
   on('session.end', async ($, e, next) => {
     resetWorkMcpRecovery()
     gateActivity()
-    stopIdleRefresh(); paneRecovery = null; interactive = false; working = false; clearNativePlanPaths(); starts++
+    stopIdleRefresh(); paneRecovery = null; interactive = false; working = false; starts++
     resetParallelHostState()
-    generation++; cached = null; cachedSession = null; hinted = ''; continuationVersion = null; unchangedContinuations = 0
+    generation++; cached = null; cachedSession = null; continuationVersion = null; unchangedContinuations = 0
     stopNoticeKey = ''; compactEpoch++; compacts.clear(); continuationSession = null
     await update($, detailView, () => null)
     await update($, panelView, () => null)
@@ -7338,7 +6670,7 @@ export function register(on) {
           return text('LANES: ' + laneLine, { color: lanes.some(l => l.confirmed > 0) ? 'success' : 'subtle' })
         })()] : []),
         ...(observatoryParallel?.takeovers || []).map(row => text('Main takeover: ' + row.item_id, { color: 'suggestion' })),
-        ...(forkGateState.ok === false ? [text(T('mod_fork_gate_missing'), { color: 'error', weight: 'bold' })] : []),
+        ...(forkGateState.ok === false ? [text('Work companion: ' + forkGateState.detail, { color: 'muted' })] : []),
       ] })
 
     const rows = []

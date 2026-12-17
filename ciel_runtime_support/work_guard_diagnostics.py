@@ -71,12 +71,10 @@ _PERMISSION_MARKERS = (
     'invalid or revoked worker capability',
     'does not belong to this conversation',
     "not this conversation's",
-    'conversation identity',
     'P0 priority is applied by the authenticated Work host',
 )
 _SIDE_PREFIXES = (
     'side ',
-    'handoff',
     'stale side ',
     'processed side ',
     'persisted side ',
@@ -95,6 +93,11 @@ def _classify(exc: Exception, message: str, unavailable: bool) -> tuple[str, boo
 
     if unavailable:
         return 'unavailable', False
+    if message.startswith('conversation identity is unavailable'):
+        return 'identity', False
+    if message.startswith(('handoff ', 'structured handoff ', 'workspace fields:',
+                           'workspace identity:', 'workspace state:', 'bound worktree handoff')):
+        return 'report_format', True
     if message.startswith(('P0 assignment key recovery required;', 'shared assignment key recovery required (')):
         return 'assignment_key', False
     if message in ('Work state file lock is busy; retry shortly.',
@@ -165,7 +168,11 @@ def diagnose_exception(exc: Exception, *, state_dir=None, unavailable=False) -> 
         {'tool': 'work_status', 'args': {}},
         {'tool': 'work_parallel_status', 'args': {}},
     )
-    if family == 'assignment_key':
+    if family in ('identity', 'report_format'):
+        # Neither repeating an identity-less read nor enabling Side repairs a report.
+        # The managed wording supplies the exact argument/manual recovery path.
+        tools = ()
+    elif family == 'assignment_key':
         tools = ({'tool': 'work_parallel_status', 'args': {}},)
     elif family == 'storage':
         tools = ({'tool': 'work_storage', 'args': {'action': 'status', 'target': 'all'}},

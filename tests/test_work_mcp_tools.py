@@ -1,8 +1,11 @@
+import hashlib
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 from ciel_runtime_support import work_mcp_tools as m
 from ciel_runtime_support.channel_mcp_tools import channel_mcp_tool_schemas
 from ciel_runtime_support.work_plan_store import WorkPlanStore
@@ -72,6 +75,85 @@ class WorkMcpToolsTests(unittest.TestCase):
         self.assertFalse(result["error"], result)
         parallel = json.loads(result["text"])["parallel"]
         self.assertEqual("claude", parallel["runtime"])
+
+    def test_status_reads_at_capacity_without_admitting_another_fork(self):
+        from ciel_runtime_support import runtime_paths as rp
+        from ciel_runtime_support.channel_mcp_tools import ChannelMcpRuntimeServices, dispatch_channel_mcp_tool
+        from ciel_runtime_support.work_parallel_mcp import ledger, process_identity
+        from ciel_runtime_support.work_plan_store import session_work_plan_store
+
+        scope = "claude:capacity-fixture"
+        token = "test-host-token-" * 3
+        config = {"work_mode": True, "work_parallel_total": 2, "work_parallel_host": {"token": token}}
+        services = SimpleNamespace(runtime=ChannelMcpRuntimeServices(load_config=lambda: config))
+        host = {"token": token, "fork": True, "session_pid": os.getpid(),
+                "session_process_identity": process_identity(os.getpid())}
+
+        def call(name, **args):
+            return dispatch_channel_mcp_tool(7, {"name": name, "arguments": {"session_id": scope, **args}},
+                                             services)["result"]
+
+        def ok(name, **args):
+            result = call(name, **args)
+            self.assertFalse(result["isError"], (name, result))
+            return result["content"][0]["text"]
+
+        def add_approved(priority, title):
+            ok("work_plan_set", goal=title, priority=priority,
+               children=[{"title": "phase", "children": [{"title": "task"}]}])
+            root = next(n for n in board.read()["nodes"] if n["title"] == title)
+            ok("work_execute", root_id=root["id"], user_confirmed=True)
+
+        with patch.multiple(rp, CONFIG_DIR=self.directory, WORKSPACE_STATE_DIR=self.directory,
+                            ROUTER_INSTANCE_DIR=self.directory):
+            board = session_work_plan_store(self.directory, scope)
+            forks = ledger(config)
+            forks.configure({"enabled": True, "priority_limits": {"P2": 1, "P3": 1}},
+                            capability_ready=True, expected_version=0)
+            for priority in ("P2", "P3"):
+                add_approved(priority, f"Running {priority}")
+                assignment = json.loads(ok("work_parallel_event", event="reserve_next", _host=host,
+                                           expected_version=forks.read()["version"]))
+                self.assertEqual(priority, assignment["priority"])
+                ok("work_parallel_event", event="bind", lease_id=assignment["lease_id"],
+                   expected_version=assignment["version"],
+                   _host={**host, "host_id": "fixture-agent-" + priority})
+            add_approved("P2", "Queued P2")
+            add_approved("P3", "Queued P3")
+
+            version = forks.read()["version"]
+            self.assertIn("Running P2", ok("work_status", format="text"))
+            display = json.loads(ok("work_status", format="json", projection="display"))
+            self.assertEqual("display", display["projection"])
+            for name, args in (("work_status", {"format": "json"}),
+                               ("work_parallel_status", {}),
+                               ("work_parallel_status", {"_host": host})):
+                with self.subTest(name=name, host="_host" in args):
+                    text = ok(name, **args)
+                    snapshot = json.loads(text)
+                    if page := snapshot.get("paged"):
+                        text = "".join(json.loads(ok("work_host_page", _host=host, id=page["id"], part=i))["text"]
+                                       for i in range(page["parts"]))
+                        self.assertEqual(page["id"], hashlib.sha256(text.encode("utf-8")).hexdigest())
+                        snapshot = json.loads(text)
+                    parallel = snapshot.get("parallel", snapshot)
+                    self.assertEqual(version, parallel["version"])
+                    self.assertEqual(2, parallel["total_limit"])
+                    self.assertEqual(1, parallel["active_by_priority"]["P2"])
+                    self.assertEqual(1, parallel["active_by_priority"]["P3"])
+            self.assertEqual(version, json.loads(ok("work_parallel_status", _host=host,
+                                                   projection="version"))["version"])
+
+            def refused(expected):
+                result = call("work_parallel_event", event="reserve_next", _host=host, expected_version=version)
+                self.assertTrue(result["isError"], result)
+                self.assertEqual(expected, result["content"][0]["text"].splitlines()[0])
+                self.assertEqual(version, forks.read()["version"])
+
+            refused("active slot capacity reached for P2 (1/1), P3 (1/1)")
+            # A queued item with a free priority slot hits only the total cap.
+            add_approved("P4", "Queued P4")
+            refused("total P1-P5 fork capacity reached (2/2)")
 
     def test_node_update_schema_is_visible_to_claude_code(self):
         schema = next(tool['inputSchema'] for tool in m.work_tool_schemas()

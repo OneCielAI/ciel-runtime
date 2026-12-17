@@ -247,8 +247,11 @@ export default function Observatory(props, surface) {
   // A Work fork could not start (workspace preparation, last hour): the
   // router's own text, the same one web, REST and ctl show.
   const failure = props.parallel?.failure
-  if (failure) children.push(line('fork-failure', '  ✗ ' + (failure.count > 1 ? '×' + failure.count + ' ' : '')
-    + failure.message, C.red))
+  if (failure) {
+    const at = typeof failure.at === 'number' ? new Date(failure.at * 1000).toISOString().slice(11, 19) + 'Z' : '?'
+    children.push(line('fork-failure', '  History ' + at + ' ' + (failure.count > 1 ? '×' + failure.count + ' ' : '')
+      + failure.message, C.dim))
+  }
   const reviews = props.parallel?.reviews || []
   for (const [index, review] of reviews.slice(0, 2).entries())
     children.push(line('review-' + index, '  ◆ ' + [review.status, review.item, review.title].filter(Boolean).join(' · '), C.yellow))

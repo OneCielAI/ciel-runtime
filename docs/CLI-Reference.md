@@ -119,6 +119,19 @@ ciel-runtimectl work set work_side_intake_session fresh
 ciel-runtimectl work mode-health --session claude:<uuid> [--json]
 ```
 
+Work 보드 상태와 일반 도구 실행은 별개입니다. 파일 수정, `AskUserQuestion`, `SendMessage`,
+에이전트 시작·재개와 다른 MCP 도구에는 Claude의 기본 권한이 적용됩니다. 보드 조회 실패나
+오래된 대기 기록이 이런 호출을 추가로 차단하지 않습니다. 자동 Work 배정에는 설정된 슬롯·
+우선순위·시작 지연 정책이 계속 적용됩니다.
+
+자동 기록이 실패하면 다음 수동 경로를 사용할 수 있습니다.
+
+- 보드 조회: `/work-mode status` 또는 해당 작업공간에서 `ciel-runtimectl work status --session claude:<실제 세션 ID> --json`.
+- 보드가 필요하면 `ciel-runtimectl work set work_mode on`. 사이드 전달이 필요한 경우 `ciel-runtimectl work set work_side_intake_enabled on`.
+- 워커 연락: 네이티브 `SendMessage`를 사용합니다. 전달과 보드 추적 결과는 별개이며, 전달 후 추적에 실패해도 같은 메시지를 무조건 재전송하지 않습니다.
+- 인계: `work_parallel_report(event=handoff)`의 `done`, `remaining`, `blockers`는 문자열 또는 문자열 목록을 받습니다. `workspace`에 경로만 보내면 검증된 Git 상태가 아닌 경로 메모로 보존됩니다. 인계는 작업 완료가 아닙니다.
+- 보고 도구가 계속 실패하면 결과·근거·작업 위치·남은 일·다음 단계를 메인 대화 또는 작업공간 저널에 남겨 계속 진행합니다. 본문을 기록할 수 있는 것과 실행 슬롯을 새로 배정하는 것은 별개입니다.
+
 `work mode-health`는 라우터 HTTP 상태가 아니라 현재 CLI의 ciel-work 모드가 직접 남긴
 로컬 관측을 읽는다. 라우터가 응답하지 않아도 동작하며 같은 값이 REST
 `GET /ca/work/api/v1/runtime`의 `runtime.work_mode_health`, 웹 콘솔 Runtime 탭,

@@ -190,8 +190,10 @@ DEFAULTS: dict[str, str] = {
         'work_node_update(clear_wait=true, expected_version)로만 해제하고, 바뀌었으면 해제하지 마십시오. '
         'met=null(외부·미확인)은 해제 근거가 아닙니다. '
         '실행할 일이 없으면 먼저 전체 대기·차단 조사 결과를 메인 대화에 보고하십시오. '
-        '새 입력·실행 가능한 작업·활성 또는 시작/재개 대기 포크가 없는지 다시 확인한 뒤 '
+        '새 입력·실행 가능한 작업·활성 또는 시작/재개 대기 포크가 없는지 다시 확인하십시오. '
+        '현재 세션의 컨텍스트 사용률을 확인해 60%를 초과할 때만 '
         'mcp__ciel-runtime-router__compact_session(reason="Work idle after blocker inventory")을 한 번 요청하십시오. '
+        '사용률이 60% 이하이거나 확인되지 않으면 compact를 요청하지 말고 조사 결과를 보고한 뒤 대기하십시오. '
         'queued 응답은 compact 완료 증거가 아닙니다. 체커 스스로 메인 대신 compact하지 마십시오.'),
     # User 2026-12-10 (Betty): the checker often reports nothing because its
     # investigation fell short. When a round found nothing to act on, main
@@ -203,7 +205,8 @@ DEFAULTS: dict[str, str] = {
         '많습니다. report-page의 항목 중 "미조회", "확인 불가", "접근 실패", 근거가 빈약한 결과부터 '
         '메인이 가진 도구와 맥락으로 각 항목의 최신 원본을 다시 조회하십시오. 충족된 대기는 정해진 '
         '절차로 해제하고 실행 가능한 일은 진행하십시오. 다시 확인해도 할 일이 없을 때만 대기·차단 '
-        '현황을 보고하고 compact를 요청하십시오. 이 재확인은 실행 승인을 새로 주지 않습니다.'),
+        '현황을 보고하십시오. 현재 세션의 컨텍스트 사용률이 60%를 초과할 때만 compact를 요청하고, '
+        '60% 이하이거나 확인되지 않으면 compact 없이 대기하십시오. 이 재확인은 실행 승인을 새로 주지 않습니다.'),
     # work_node_update reply when a title or note edit returned an executing
     # goal to planning (Andy_Main 2026-11-27, n2976: no fork, no word of why).
     "scope_planning": (

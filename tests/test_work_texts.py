@@ -23,7 +23,13 @@ class WorkTextsTests(unittest.TestCase):
                            if path.name != work_texts.MOD_TEXTS_FILE)
         for name, text in work_texts.mod_defaults().items():
             self.assertNotIn(text[:60], source, name)
-            self.assertIn("T('" + name + "'", source, name)
+            # A host-only read projection can carry a managed text without a
+            # plugin callsite; all remaining bundled mod texts must be consumed.
+            if name == 'mod_fork_gate_recovery':
+                router = (HOOKS.parents[2] / 'work_mcp_tools.py').read_text(encoding='utf-8')
+                self.assertIn('"' + name + '"', router)
+            else:
+                self.assertIn("T('" + name + "'", source, name)
 
     def test_main_waits_for_host_notifications_without_polling(self):
         main = work_texts.TEXTS["mod_instructions"]
@@ -97,15 +103,17 @@ class WorkTextsTests(unittest.TestCase):
                                prompts.fingerprint(side))
             self.assertIn('custom ci routing rule', side_instruction({}, state, ''))
 
-    def test_work_instructions_and_fork_rules_document_worktree_confinement(self):
+    def test_work_instructions_keep_tracking_while_fork_tools_follow_native_policy(self):
         main = work_texts.TEXTS["mod_instructions"]
         for phrase in ("leases[id].workspace.path", "할당 작업트리 바깥", ".claude/worktrees/"):
             with self.subTest(scope="main", phrase=phrase):
                 self.assertIn(phrase, main)
         fork = work_texts.TEXTS["mod_fork_rules"]
-        for phrase in ("할당된 리스 작업트리", "work-parallel/...", ".claude/worktrees/"):
+        for phrase in ("할당 작업트리를 기본 작업 위치", "Claude의 기본 권한", "자동 보고가 실패하면"):
             with self.subTest(scope="fork", phrase=phrase):
                 self.assertIn(phrase, fork)
+        self.assertNotIn("Agent(Explore 포함)와 TaskStop은 호출하지", fork)
+        self.assertNotIn("파일 쓰기는 할당된 리스 작업트리", fork)
 
     def test_no_bundled_skill_takes_a_registered_command_name(self):
         # Claude Code 2.1.330 real load (2026-11-23): a skill named work-mode made
@@ -162,12 +170,12 @@ class WorkTextsTests(unittest.TestCase):
             # form: the mod sends it to main when the checker needs instructions.
             asked = {"gate_idle_instructions": prompts.effective(root, "gate_idle_instructions")}
             self.assertEqual(asked, before["texts"])
-            prompts.set_prompt(root, "mod_planning", "계획 승인 전에는 수정하지 않습니다.",
-                               prompts.fingerprint(prompts.effective(root, "mod_planning")))
+            prompts.set_prompt(root, "mod_completion_advice", "별도 검수 기록도 확인하십시오.",
+                               prompts.fingerprint(prompts.effective(root, "mod_completion_advice")))
             prompts.set_prompt(root, "gate_idle_event", "게이트 규칙", prompts.fingerprint(prompts.effective(root, "gate_idle_event")))
             after = prompts.mod_overrides(root)
             # Only the mod's own stored texts (plus that request) travel to the mod.
-            self.assertEqual({**asked, "mod_planning": "계획 승인 전에는 수정하지 않습니다."}, after["texts"])
+            self.assertEqual({**asked, "mod_completion_advice": "별도 검수 기록도 확인하십시오."}, after["texts"])
             self.assertNotEqual(before["fingerprint"], after["fingerprint"])
 
 

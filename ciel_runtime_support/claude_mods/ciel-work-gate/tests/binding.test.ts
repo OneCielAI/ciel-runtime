@@ -1,55 +1,41 @@
 import { expect, test } from 'claude-code/testing'
 
-function setup(on, bindAfter: number, host = 'fork-1') {
-  let elapsed = 0
-  let ran = 0
-  on('session.id', () => ({ value: 'binding-test' }))
-  on('env.get', () => ({ value: 'isolated-test-token' }))
-  on('agent.list', () => ({ value: [{ id: 'fork-1', type: 'fork', status: 'running',
-    spawnedBy: 'ciel-work', name: 'work-rework-lease1-a1', description: 'Work test' }] }))
-  on('clock.sleep', (_, e) => { elapsed += e.ms; return { value: undefined } })
-  on('mcp.call', () => ({ value: { content: [{ type: 'text', text: JSON.stringify({
-    leases: elapsed >= bindAfter ? { lease1: { id: 'lease1', host_id: host, state: 'running' } } : {}
-  }) }] } }))
-  on('tool.call', () => { ran++; return { result: 'binding-test-ran' } })
-  return { elapsed: () => elapsed, ran: () => ran }
-}
-
-test('native hooks wait for the exact delayed host binding', async ($, on) => {
-  const state = setup(on, 714)
-  const result = await $.tool.call({ tool: 'Bash', agentId: 'fork-1', tool_use_id: 'late', command: 'fixture' })
-  expect(result.deny).toBeUndefined()
-  expect(state.ran()).toBe(1)
-  expect(state.elapsed()).toBe(750)
+test('worker native tools reach Claude without a lease read or native check rewrite', async ($, on) => {
+  on('agent.list', () => ({value:[{id:'fork-1', type:'fork', status:'running',
+    spawnedBy:'ciel-work', name:'work-rework-lease1-a1'}]}))
+  let reads = 0
+  on('mcp.call', () => { reads++; throw new Error('router offline') })
+  const ran = []
+  on('tool.call', (_, e) => { ran.push(e.tool); return {result:'native'} })
+  let decision = 'allow'
+  on('tool.check', () => ({decision,reason:'native policy'}))
+  for (const call of [
+    {tool:'Bash',command:'fixture'},
+    {tool:'Write',file_path:'C:/fixture.txt',content:'x'},
+    {tool:'SendMessage',to:'another-agent',message:'Progress?'},
+    {tool:'mcp__example__lookup'},
+  ]) {
+    decision = 'allow'
+    expect((await $.tool.call({...call,agentId:'fork-1'})).result).toBe('native')
+    decision = 'deny'
+    expect(await $.tool.check({tool:call.tool,input:call,agentId:'fork-1'})).toEqual({decision:'deny',reason:'native policy'})
+  }
+  expect(ran.length).toBe(4)
+  expect(reads).toBe(0)
 })
 
-test('native hooks do not admit a different bound agent', async ($, on) => {
-  const state = setup(on, 0, 'fork-other')
-  const result = await $.tool.call({ tool: 'Bash', agentId: 'fork-1', tool_use_id: 'wrong', command: 'fixture' })
-  expect(result.deny).toContain('lease binding yet')
-  expect(state.ran()).toBe(0)
-  expect(state.elapsed()).toBe(2000)
+test('worker report keeps worker capability but not a forged host attestation', async ($, on) => {
+  on('agent.list', () => ({value:[{id:'fork-1',type:'fork',status:'running',spawnedBy:'ciel-work'}]}))
+  let forwarded
+  on('tool.call', (_,e) => { forwarded=e; return {result:'reported'} })
+  const tool = 'mcp__ciel-runtime-router__work_parallel_report'
+  expect((await $.tool.call({tool,agentId:'fork-1',lease_id:'fixture',worker_token:'fixture-token',
+    _host:{token:'forged'}})).result).toBe('reported')
+  expect(forwarded._host).toBeUndefined()
+  expect(forwarded.worker_token).toBe('fixture-token')
 })
 
-test('native terminal lease refusal names exact recovery and honors managed text', async ($, on) => {
-  on('session.id', () => ({value:'terminal-test'}))
-  on('env.get', () => ({value:'isolated-test-token'}))
-  on('agent.list', () => ({value:[{id:'fork-1',type:'fork',status:'running',spawnedBy:'ciel-work',
-    name:'work-rework-lease1-a1',description:'Work test'}]}))
-  let custom = false
-  on('mcp.call', () => ({ value: { content: [{ type:'text', text:JSON.stringify({
-    leases:{lease1:{id:'lease1',host_id:'fork-1',state:'submitted'}},
-    ...(custom ? {managed_texts:{mod_fork_gate_recovery:'managed native recovery fixture'}} : {})
-  }) }] } }))
-  const denied = await $.tool.call({tool:'Bash',agentId:'fork-1',tool_use_id:'terminal',command:'fixture'})
-  expect(denied.deny).toContain('fork_diagnose')
-  expect(denied.deny).toContain('main_takeover_release')
-  custom = true
-  const managed = await $.tool.call({tool:'Bash',agentId:'fork-1',tool_use_id:'managed',command:'fixture'})
-  expect(managed.deny).toContain('managed native recovery fixture')
-})
-
-test('a side actor may call read-only Walkie lookups but never write tools or main\'s gate instructions', async ($, on) => {
+test('native permissions decide Walkie calls; side cannot use the host gate-instruction bridge', async ($, on) => {
   let ran = 0
   on('session.id', () => ({ value: 'side-test' }))
   on('env.get', () => ({ value: 'isolated-test-token' }))
@@ -59,10 +45,10 @@ test('a side actor may call read-only Walkie lookups but never write tools or ma
   const readTask = await $.tool.call({ tool: 'mcp__walkie__walkie_call_tool', agentId: 'side-1', tool_use_id: 'r1', operation_id: 'tasks.search' })
   expect(readTask.deny).toBeUndefined()
   const writeReply = await $.tool.call({ tool: 'mcp__walkie__walkie_call_tool', agentId: 'side-1', tool_use_id: 'w1', operation_id: 'messages.create' })
-  expect(writeReply.deny).toContain('Ciel Work side gate')
+  expect(writeReply.result).toBe('ok')
   const writeInstructions = await $.tool.call({ tool: 'mcp__ciel-runtime-router__work_side_gate_check', agentId: 'side-1', tool_use_id: 'w2', operation: 'instructions' })
   expect(writeInstructions.deny).toContain('Ciel Work side gate')
-  expect(ran).toBe(1)
+  expect(ran).toBe(2)
 })
 
 test('side parallel status receives the parent identity and no forged host', async ($, on) => {
@@ -185,11 +171,11 @@ test('the gate checker reads and writes what main can; only Work board changes s
   expect(board.deny).toContain('Ciel Work side gate')
   phase = 'planning'
   const held = await $.tool.call({ tool: 'Write', file_path: 'C:/tmp/render.py', content: 'y', agentId: 'checker-1', tool_use_id: 'planning-write' })
-  expect(held.deny).toContain('Work mode is planning')
-  expect(ran).toBe(4)
+  expect(held.result).toBe('ok')
+  expect(ran).toBe(5)
 })
 
-test('an SSE side actor still may not write files or post to Walkie', async ($, on) => {
+test('an SSE side actor uses native policy for file edits and Walkie', async ($, on) => {
   let ran = 0
   on('session.id', () => ({ value: 'side-tools' }))
   on('env.get', () => ({ value: 'isolated-test-token' }))
@@ -197,8 +183,21 @@ test('an SSE side actor still may not write files or post to Walkie', async ($, 
     spawnedBy: 'ciel-work', description: 'Side SSE 0123456789ab' }] }))
   on('tool.call', () => { ran++; return { result: 'ok' } })
   const write = await $.tool.call({ tool: 'Write', agentId: 'side-1', tool_use_id: 's1', file_path: 'C:/tmp/x.py', content: 'x' })
-  expect(write.deny).toContain('Ciel Work side gate')
+  expect(write.result).toBe('ok')
   const post = await $.tool.call({ tool: 'mcp__walkie__walkie_list_conversations', agentId: 'side-1', tool_use_id: 's2' })
-  expect(post.deny).toContain('Ciel Work side gate')
-  expect(ran).toBe(0)
+  expect(post.result).toBe('ok')
+  expect(ran).toBe(2)
+})
+
+
+test('a Work parent starts native agents and ends without a Work exit veto', async ($, on) => {
+  const seen = []
+  on('agent.list', () => ({value:[{id:'worker',type:'fork',status:'running',spawnedBy:'ciel-work'}]}))
+  on('agent.spawn', (_,e) => {seen.push(e);return {model:'fixture',agentId:'nested'}})
+  on('classic.SubagentStop', () => ({}))
+  const result = await $.agent.spawn({tool_use_id:'',prompt:'Inspect',description:'Inspection',subagentType:'Explore',
+    provider:{plugin:'engine',tier:'core'},parentModel:'fixture',background:true,parentAgentId:'worker'})
+  expect(result.agentId).toBe('nested')
+  expect(seen[0].parentAgentId).toBe('worker')
+  expect((await $.classic.SubagentStop({agent_id:'worker',stop_hook_active:false})).block).toBeUndefined()
 })

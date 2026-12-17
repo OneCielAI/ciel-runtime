@@ -50,4 +50,8 @@ clock.idle()
 out.beat = { ms: clock.ms, before: markOf(first), after: markOf(second),
   changed: first.filter((text, index) => text !== second[index]).length,
   idleState: stillSurface.state === undefined }
+const historyRows = texts(Observatory({ ...workProps, parallel: { ...workProps.parallel,
+  failure: { code: 'workspace_prepare_failed', count: 3, at: 1797488079,
+    message: 'Fork not started: its workspace could not be prepared.' } } }, workSurface))
+out.failureHistory = historyRows.find(text => text.includes('workspace could not be prepared'))
 console.log(JSON.stringify(out))

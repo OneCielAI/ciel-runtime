@@ -814,7 +814,7 @@ class WorkParallelMCPTests(unittest.TestCase):
         self.assertTrue(result["slot_released"])
         self.assertEqual("handoff", m.coordination(store).read()["runs"][ident]["exit"]["kind"])
 
-    def test_handoff_workspace_must_match_whether_the_lease_has_a_binding(self):
+    def test_bound_handoff_accepts_prose_without_claiming_a_workspace_snapshot(self):
         import copy
         store, board, config, run = self.env
         run("configure", {}, changes={"enabled": True})
@@ -833,11 +833,21 @@ class WorkParallelMCPTests(unittest.TestCase):
             m._worker_event(store, Board(), store.read()["leases"][ident], args)
         bound = copy.deepcopy(store.read()["leases"][ident])
         bound["workspace"] = {"path": "C:/assigned", "repo": "C:/repo"}
-        args["detail"] = {**detail, "workspace": None}
-        with self.assertRaisesRegex(WorkParallelError, "bound worktree handoff requires"):
-            m._worker_event(store, Board(), bound, args)
         self.assertEqual(before, m.coordination(store).read())
         self.assertEqual("running", store.read()["leases"][ident]["state"])
+        args["detail"] = {**detail, "done": "Inspected source, no code written",
+                          "remaining": "n1", "blockers": "Need fixture", "workspace": "C:/assigned"}
+        result = m._worker_event(store, Board(), bound, args)
+        self.assertTrue(result["slot_released"])
+        coord = m.coordination(store)
+        exit_row = coord.read()["runs"][ident]["exit"]
+        self.assertEqual("handoff", exit_row["kind"])
+        stored = coord.detail(exit_row["digest"])
+        self.assertEqual(["Inspected source, no code written"], stored["done"])
+        self.assertEqual(["n1"], stored["remaining"])
+        self.assertEqual(["Need fixture", "C:/assigned"], stored["blockers"])
+        self.assertIsNone(stored["workspace"])
+        self.assertEqual("pending", board["nodes"][0]["status"])
 
     def test_unrelated_board_change_does_not_invalidate_scoped_assignment(self):
         store, board, config, run = self.env
@@ -1164,6 +1174,32 @@ class WorkParallelMCPTests(unittest.TestCase):
                         attempt_receipt=prepared["attempt_receipt"], recovery_outcome="sent",
                         recovery_ledger_after_version=marked["ledger_after_version"])
         self.assertEqual("delivered", completed["state"])
+
+    def test_delivered_native_resume_tracks_exact_worker_even_with_recorded_wait(self):
+        s, b, _, run = self.env
+        run("configure", {}, changes={"enabled": True, "priority_limits": {"P1": 1}})
+        ident = launch(self.env)
+        run("event", {"agent_id": "agent-1"}, event="question", lease_id=ident,
+            plan_version=7, evidence="need input")
+        run("event", {"proof": "native waiting"}, event="wait", lease_id=ident)
+        other = run("event", {"fork": True}, event="reserve", item_id="n3", priority="P1")
+        root = b["nodes"][0]
+        root.update(phase="planning", waiting_on="recorded work dependency")
+        b["phase"] = "planning"
+        observed = {"internal": True, "state": "native_resume_delivered", "host_id": "agent-1"}
+        for invalid in ({**observed, "internal": False}, {**observed, "host_id": "another-worker"}):
+            with self.assertRaisesRegex(WorkParallelError, "not approved for execution"):
+                run("event", invalid, event="reacquire", lease_id=ident)
+            self.assertFalse(s.read()["leases"][ident]["slot"])
+        with self.assertRaisesRegex(WorkParallelError, "active slot capacity reached for P1"):
+            run("event", observed, event="reacquire", lease_id=ident)
+        self.assertFalse(s.read()["leases"][ident]["slot"])
+        run("event", {"proof": "fixture never spawned"}, event="release", lease_id=other["lease_id"])
+        self.assertTrue(run("event", observed, event="reacquire", lease_id=ident)["slot_reacquired"])
+        run("event", observed, event="resume", lease_id=ident, plan_version=7, evidence="native resume delivered")
+        self.assertEqual("running", s.read()["leases"][ident]["state"])
+        self.assertEqual("recorded work dependency", root["waiting_on"])
+        self.assertIsNone(m.recovery_state(s).open_for_lease(SCOPE, ident))
 
     @patch.object(m, "_restart_owner_class", return_value="own")
     def test_stale_prepared_recovery_attempt_without_slot_self_heals_after_grace(self, _owner):

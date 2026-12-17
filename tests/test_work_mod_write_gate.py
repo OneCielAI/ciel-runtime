@@ -1,4 +1,4 @@
-"""Behavior of the packaged ciel-work hook's Edit/Write gate under concurrent agents.
+"""Native tool passthrough and Work bookkeeping under concurrent agents.
 
 Runs the real register.js under Node with a scripted host (tests/work_mod_harness.mjs);
 no Claude Code, router or network is involved.
@@ -15,8 +15,6 @@ from ciel_runtime_support import work_mode_launch as w
 
 NODE = shutil.which("node")
 HARNESS = Path(__file__).with_name("work_mod_harness.mjs")
-UNAVAILABLE = "deny: Work status unavailable: router connection or snapshot could not be verified."
-PLANNING = "deny: Work mode is planning:"
 
 
 @unittest.skipUnless(NODE, "node is required to run the Work mod")
@@ -77,13 +75,12 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual(0, row['gateCalls'], row)
         self.assertEqual([], row['logs'], row)
 
-    def test_recovered_fork_checks_its_independent_goal_phase(self):
+    def test_recovered_fork_native_edits_ignore_board_phase(self):
         self.assertEqual({'scenario': 'recovered-fork-independent-phase', 'check': 'allow', 'call': 'allow'},
                          self.run_scenario('recovered-fork-independent-phase'))
         for mode in ('planning', 'mismatch', 'identity-change'):
             row = self.run_scenario('recovered-fork-independent-phase', mode)
-            self.assertTrue(row['check'].startswith('deny:'), row)
-            self.assertTrue(row['call'].startswith('deny:'), row)
+            self.assertEqual(('allow','allow'), (row['check'],row['call']), row)
 
     def test_main_code_edit_is_not_refused_with_or_without_a_takeover(self):
         # User 2026-12-11: the main code-edit refusal was removed; an old
@@ -172,7 +169,7 @@ class WorkModWriteGateTests(unittest.TestCase):
         ciel-work reports the fork gate's presence (display only) once per module
         start and on change; the start-time report is asynchronous, so where it
         lands among lifecycle events is not part of their order. It is asserted
-        in its own test (test_first_spawn_reports_the_gate_presence_once).
+        in its own test (test_session_start_reports_companion_presence_once).
         """
         def keep(call):
             return call != "gate_presence" and not (isinstance(call, dict) and call.get("event") == "gate_presence")
@@ -201,12 +198,9 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual('claude:S1', result['sent']['session_id'])
         self.assertEqual(1685, result['sent']['expected_version'])
 
-    def test_side_mode_refuses_terminal_choice_questions(self):
+    def test_side_mode_leaves_terminal_questions_to_native(self):
         result = self.run_scenario('side-refuses-native-terminal-question')
-        self.assertIn('deny', result['result'])
-        self.assertIn('외부 채널', result['result']['deny'])
-        self.assertIn('기존 선택 절차', result['result']['deny'])
-        self.assertIn('waiting_on', result['result']['deny'])
+        self.assertNotIn('deny', result['result'], result)
 
     def test_queued_side_wake_is_not_blocked_again_at_stop(self):
         # The queued wake prompt delivers it next; blocking here duplicated it.
@@ -747,16 +741,10 @@ class WorkModWriteGateTests(unittest.TestCase):
         result.pop('scenario', None)
         self.assertEqual({'settled': True, 'wakes': 1, 'immediate': 0, 'afterWaiting': 1, 'repeated': 1}, result)
 
-    def test_sendmessage_distinguishes_unreadable_empty_and_planning_boards(self):
-        result = self.run_scenario('sendmessage-resume-diagnostics', 'timeout')
-        self.assertFalse(result['sent'])
-        for text in ('router-timeout', 'n2', 'L1', 'claude:S1'):
-            self.assertIn(text, result['deny'])
-        self.assertNotIn('sensitive fixture', result['deny'])
-        for mode in ('empty', 'planning'):
-            with self.subTest(mode=mode):
-                result = self.run_scenario('sendmessage-resume-diagnostics', mode)
-                self.assertEqual((True, None), (result['sent'], result['deny']))
+    def test_sendmessage_delivers_with_unreadable_empty_and_planning_boards(self):
+        for mode in ('timeout', 'empty', 'planning'):
+            row = self.run_scenario('sendmessage-resume-diagnostics', mode)
+            self.assertEqual((True,None),(row['sent'],row['deny']),row)
 
     def test_sendmessage_goes_on_when_the_host_already_resumed_the_same_worker(self):
         # Celly 2026-11-20 n1041: HEAD denied with "could not return to running:
@@ -764,8 +752,7 @@ class WorkModWriteGateTests(unittest.TestCase):
         same = self.run_scenario('sendmessage-after-the-host-already-resumed-the-worker', 'same')
         self.assertEqual((True, None), (same['sent'], same['deny']), same)
         other = self.run_scenario('sendmessage-after-the-host-already-resumed-the-worker', 'other-worker')
-        self.assertFalse(other['sent'], other)
-        self.assertIn('could not return to running', other['deny'])
+        self.assertEqual((True,None),(other['sent'],other['deny']),other)
 
     def test_a_review_only_the_pane_lists_is_reminded_after_it_still_waits(self):
         # The draft that recorded first-seen only at projection never reminded
@@ -827,13 +814,12 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual([], result['routed'])
         self.assertEqual({'result': 'own-ran'}, result['own'])
 
-    def test_fork_spawn_without_connected_work_tools_says_to_restart(self):
+    def test_native_fork_spawn_without_connected_work_tools_passes(self):
         # Celly 2026-11-20: work_mode_set(false) then (true) in one session left
         # the Work tools unloaded; four P0 forks were denied with raw tool text.
         result = self.run_scenario('fork-spawn-when-work-tools-are-not-connected')
-        self.assertFalse(result['engineRan'])
-        self.assertIn('Work mode was turned on after this session launched', result['deny'])
-        self.assertIn('restart_session', result['deny'])
+        self.assertTrue(result['engineRan'], result)
+        self.assertFalse(result.get('deny'), result)
 
     def test_pane_reappend_retry_is_shown_only_for_an_uncertain_reappend_and_needs_confirmation(self):
         result = self.run_scenario('side-reappend-pane-retry')
@@ -899,33 +885,19 @@ class WorkModWriteGateTests(unittest.TestCase):
             self.assertFalse({'attempt_id', 'owner_nonce', 'receipt', 'text'} & set(retry))
             self.assertIs(True, retry['_host'].get('internal'))
 
-    def test_exact_side_fork_passes_work_spawn_gate_and_look_alike_is_denied(self):
+    def test_side_spawn_shapes_do_not_grant_or_restrict_native_spawning(self):
         result = self.run_scenario('side-fork-authorized-before-work-gate')
         observed = result['observed']
         self.assertIsNotNone(observed, result)
         self.assertEqual('side-fork-1', observed['agentId'])
         # The authorized side fork never read the Work ledger or took a Work lease.
         self.assertEqual(0, observed['sideReads'])
-        self.assertEqual(1, len(result['routed']), result)
+        self.assertEqual(6, len(result['routed']), result)
         # Side forks are unnamed native forks pinned by their exact description.
         self.assertNotIn('name', result['routed'][0])
         self.assertTrue(result['routed'][0]['description'].startswith('Side SSE '))
-        # A fork in the reserved side description namespace that is not the
-        # exact pending row is denied before any Work logic.
-        self.assertIn('Side SSE native fork authorization', observed['lookAlike']['deny'])
-        # The exact pending description with a failed fork proof gets the side
-        # proof deny, not a Work policy result.
-        self.assertIn('Side fork proof failed', observed['exactForkFalse']['deny'])
-        self.assertIn('fork is not true', observed['exactForkFalse']['deny'])
-        self.assertIn('Side fork proof failed', observed['exactGeneral']['deny'])
-        # Since session fork|fresh (db23560) the proof names the pending row's
-        # own agent type: fork, or the plugin's registered fresh type.
-        self.assertIn('not the side agent type', observed['exactGeneral']['deny'])
-        # Unnamed contract (sse-native-fork probes, named-fork-d48887c3).
-        self.assertIn('side fork must be unnamed', observed['named']['deny'])
-        # A non-side description reaches the ordinary Work gate.
-        self.assertIn('Work parallel dispatch denied', observed['nonSide']['deny'])
-        self.assertNotIn('Side fork proof', observed['nonSide']['deny'])
+        for label in ('lookAlike','exactForkFalse','exactGeneral','named','nonSide'):
+            self.assertNotIn('deny', observed[label], (label,observed))
 
     def test_correction_resume_of_the_owned_side_actor_is_delivered(self):
         # Real Claude Code 2.1.330 (2026-11-23): the correction send resumes the
@@ -938,27 +910,20 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual(0, result['failedAfterFirst'], result)
         self.assertEqual([], result['failed'], result)
         self.assertFalse([line for line in result['logs'] if 'not delivered' in line], result)
-        self.assertIn('Side SSE native fork authorization', result['foreign']['deny'])
+        self.assertNotIn('deny', result['foreign'], result)
 
-    def test_pending_side_spawn_with_failed_fork_proof_is_denied_for_every_parallel_mode(self):
+    def test_pending_side_spawn_shapes_leave_native_decision_for_every_parallel_mode(self):
         # sse-review reproduction: with Work parallel disabled a look-alike side
         # spawn reached next() and received an agent id.
         for policy in ('off', 'on', 'unavailable'):
             with self.subTest(parallel=policy):
                 result = self.run_scenario('side-failed-proof-denied', policy)
                 attempts = result['attempts']
-                self.assertIn('fork is not true', attempts['forkFalse']['deny'])
-                self.assertIn('not the side agent type', attempts['generalPurpose']['deny'])
-                self.assertIn('Side fork proof failed', attempts['engineLookAlike']['deny'])
-                self.assertIn('Side SSE native fork authorization', attempts['reservedName']['deny'])
-                self.assertIn('Side SSE native fork authorization', attempts['prefixLookAlike']['deny'])
-                # The gate checker's role prefix is reserved too.
-                self.assertIn('Side SSE native fork authorization', attempts['reservedGateCheck']['deny'])
-                # Decided before any Work ledger read; nothing reached a native spawn.
+                for label in ('forkFalse','generalPurpose','engineLookAlike','reservedName','prefixLookAlike','reservedGateCheck'):
+                    self.assertNotIn('deny', attempts[label], (label,result))
                 self.assertEqual(0, attempts['sideReads'])
-                self.assertEqual([], result['reached'])
-                # Ordinary manual forks are not Work-board dispatches.
-                self.assertEqual({'passed': 'ordinary-fork'}, result['unrelated'])
+                self.assertEqual(6,len(result['reached']),result)
+                self.assertEqual({'passed':'ordinary-fork'},result['unrelated'])
 
     @unittest.skip('retired 2026-11-18 (user): Stop never injects a message into main; the side checks at turn end instead')
     def test_time_limit_handoff_keeps_bounded_deadline_and_evidence(self):
@@ -1116,10 +1081,11 @@ class WorkModWriteGateTests(unittest.TestCase):
         result = self.run_scenario('side-receipt-visible')
         self.assertEqual([], result['logs'])
 
-    def test_completion_gate_is_target_scoped_and_ignores_terminal_rows(self):
+    def test_completion_update_proceeds_with_advice_despite_active_lease(self):
         result = self.run_scenario('parallel-completion-gate-target-scoped')
         self.assertEqual('allow', result['unrelated'], result)
-        self.assertIn("this item's parallel validation", result['blocked'])
+        self.assertEqual('allow', result['blocked'],result)
+        self.assertIn('updated',result['advice'])
 
     def test_work_off_turn_end_does_not_query_parallel(self):
         self.assertEqual(0, self.run_scenario('parallel-complete-off')['parallelCalls'])
@@ -1153,7 +1119,7 @@ class WorkModWriteGateTests(unittest.TestCase):
     def test_approval_gate_is_not_voided_by_a_concurrent_edit(self):
         result = self.run_scenario("execute-during-edit")
         self.assertEqual(result["first"], "allow")
-        self.assertTrue(result["second"].startswith(PLANNING), result)
+        self.assertEqual("allow",result["second"], result)
 
     # Blocker 5 mod half (lead ruling G6): M1 the host records the person's
     # approval itself; M3 no credential in the result; M4 a model _host is never
@@ -1239,48 +1205,35 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertNotIn("user_confirmed", forwarded)
         self.assertEqual("claude:S1", forwarded["session_id"])
 
-    def test_planning_still_denies_every_concurrent_write(self):
+    def test_planning_leaves_every_concurrent_write_to_native(self):
         result = self.run_scenario("concurrent-planning")
-        self.assertTrue(result["first"].startswith(PLANNING), result)
-        self.assertTrue(result["second"].startswith(PLANNING), result)
+        self.assertEqual("allow",result["first"], result)
+        self.assertEqual("allow",result["second"], result)
 
-    def test_failed_reads_stay_closed_and_name_the_failed_step(self):
-        expected = {
-            "router-error": "router-error",
-            "router-throws": "router-disconnected",
-            "router-timeout": "router-timeout",
-            "invalid-snapshot": "snapshot-schema",
-            "not-json": "snapshot-parse",
-            "identity-change": "identity-changed",
-            "session-end-during-check": "identity-changed",
-            "stale-snapshot": "snapshot-version",
-        }
-        for name, stage in expected.items():
-            with self.subTest(name):
-                result = self.run_scenario(name)
-                self.assertTrue(result["first"].startswith(UNAVAILABLE + " [" + stage + "; wg-"), result)
-                self.assertNotIn("PRIVATE-TOKEN", json.dumps(result))
-        mixed = self.run_scenario("concurrent-mixed")
-        self.assertTrue(mixed["first"].startswith(UNAVAILABLE + " [router-error; wg-"), mixed)
-        self.assertEqual(mixed["second"], "allow")
+    def test_failed_reads_do_not_become_native_tool_authority(self):
+        for name in ('router-error','router-throws','router-timeout','invalid-snapshot','not-json',
+                     'identity-change','session-end-during-check','stale-snapshot'):
+            row=self.run_scenario(name)
+            self.assertEqual('allow',row['first'],row)
+            self.assertNotIn('PRIVATE-TOKEN',json.dumps(row))
+        mixed=self.run_scenario('concurrent-mixed')
+        self.assertEqual(('allow','allow'),(mixed['first'],mixed['second']))
 
-    def test_reconnect_retries_only_pure_snapshot_after_verified_connection(self):
+    def test_native_edits_need_no_router_reconnect_or_auth(self):
         result = self.run_scenario('router-reconnected')
         self.assertEqual('allow', result['first'])
-        self.assertEqual(2, result['attempts'])
-        self.assertEqual(1, result['connections'])
+        self.assertEqual(0, result['attempts'])
+        self.assertEqual(0, result['connections'])
         self.assertNotIn('PRIVATE-TOKEN', json.dumps(result))
         denied = self.run_scenario('router-auth-closed')
-        self.assertIn('router-auth', denied['first'])
+        self.assertEqual('allow', denied['first'])
         self.assertEqual(0, denied['connections'])
         self.assertNotIn('PRIVATE-TOKEN', json.dumps(denied))
 
-    def test_restored_board_keeps_floor_until_same_session_module_reload(self):
+    def test_restored_board_version_does_not_hold_native_edits(self):
         row = self.run_scenario('restored-board-floor-recovery')
         self.assertEqual('allow', row['established'])
-        self.assertIn('snapshot-version', row['refused'])
-        self.assertIn('work_storage(action=integrity', row['refused'])
-        self.assertIn('reload', row['refused'])
+        self.assertEqual('allow',row['refused'])
         self.assertEqual('allow', row['recovered'])
 
     def test_disabled_work_mode_does_not_gate(self):
@@ -1503,7 +1456,7 @@ class WorkModWriteGateTests(unittest.TestCase):
             with self.subTest(detail=detail):
                 result = self.run_scenario('parallel-reservation-error-label', detail)
                 self.assertEqual('work_parallel_event (reserve) failed: ' + detail, result['deny'])
-                self.assertEqual(['gate_presence', 'reserve'], result['calls'])
+                self.assertEqual(['reserve'], result['calls'])
                 self.assertEqual(0, result['spawned'])
         result = self.run_scenario('parallel-reservation-error-label', 'status offline')
         self.assertEqual('Parallel read failed: status offline', result['deny'])
@@ -1530,16 +1483,13 @@ class WorkModWriteGateTests(unittest.TestCase):
                 self.assertGreaterEqual(len(result["reachedGate"]), 1, result)
                 self.assertGreaterEqual(result["reports"], 1, result)
 
-    def test_first_spawn_reports_the_gate_presence_once(self):
+    def test_session_start_reports_companion_presence_once(self):
         # G5 (backend 9a852b08): display only. The live probe answered, so the
         # report says loaded, version 1, with the single-use probe nonce, as a
         # host-internal event; one report per module, not one per probe.
-        calls = self.run_scenario("parallel-direct-spawn-started")["calls"]
-        reports = [call for call in calls if call.get("event") == "gate_presence"]
-        self.assertEqual(1, len(reports), calls)
-        self.assertEqual(("loaded", "1", True), (reports[0]["state"], reports[0]["gate_version"],
-                                                 reports[0]["_host"]["internal"]))
-        self.assertRegex(reports[0]["probe_ref"], r"^[0-9a-f]{32}$")
+        row=self.run_scenario('fork-gate-probe-through-own-check','planning')
+        self.assertEqual(1,row['reports'],row)
+        self.assertGreaterEqual(len(row['reachedGate']),1,row)
 
     def test_direct_spawn_through_own_hook_reserves_once_and_starts(self):
         result = self.lifecycle(self.run_scenario("parallel-direct-spawn-through-own-hook"))
@@ -1626,14 +1576,10 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual([call["event"] for call in result["calls"]], ["reserve", "release"])
         self.assertEqual(result["calls"][1]["lease_id"], "L9")
 
-    def test_missing_agent_name_is_diagnosed_and_visible_in_parallel_ui(self):
+    def test_missing_work_agent_name_is_not_a_native_spawn_veto(self):
         result = self.run_scenario("parallel-missing-agent-name")
         self.assertEqual(result["dispatch"]["dispatch"], "spawn_denied")
-        self.assertIn("omitted the exact name returned by work_parallel_run", result["denied"])
-        self.assertIn("Recent parallel failures in this session", result["shown"])
-        # The harness host accepts every MCP call, so the scripted note passes
-        # here; the production router rejects it (work_parallel_mcp.py
-        # "unknown conversation lease"), as Kobi's transcript shows.
+        self.assertEqual('allow',result['denied'],result)
 
     def test_session_start_retains_unknown_reserved_and_keeps_bound_worker(self):
         result = self.lifecycle(self.run_scenario("parallel-session-start-releases-orphan-reserved"))
@@ -1783,10 +1729,8 @@ class WorkModWriteGateTests(unittest.TestCase):
         result = self.run_scenario("p0-planning-write-authorized-fork-passes-work-gate")
         self.assertEqual("allow", result["p0Check"], result)
         self.assertEqual("allow", result["p0Call"], result)
-        self.assertTrue(result["p1Check"].startswith(PLANNING), result)
-        self.assertTrue(result["p1Call"].startswith(PLANNING), result)
-        self.assertTrue(result["unknownCheck"].startswith(PLANNING), result)
-        self.assertTrue(result["mainCall"].startswith(PLANNING), result)
+        for field in ("p1Check","p1Call","unknownCheck","mainCall"):
+            self.assertEqual("allow",result[field],result)
 
     def test_listed_running_fork_is_not_nudged_or_salvaged(self):
         result = self.lifecycle(self.run_scenario("parallel-listed-running-fork-is-left-alone"))
@@ -1846,13 +1790,12 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual([], parked["reconcileCalls"], parked)
         self.assertEqual([], parked["reconcileLogs"], parked)
 
-    def test_sendmessage_rolls_back_the_exact_slot_if_resume_is_refused(self):
+    def test_tracking_resume_failure_cannot_undo_native_message_delivery(self):
         result = self.run_scenario("parallel-waiting-releases-slot-and-sendmessage-reacquires", "refused")
-        self.assertEqual(["reacquire", "resume", "wait"], result["calls"])
-        self.assertEqual(10, result["rollbackVersion"])
-        self.assertIn("removed from the board", result["denial"])
-        self.assertFalse(result["resumed"])
-        self.assertFalse(result["slot"])
+        self.assertEqual(['reacquire','resume'],result['calls'],result)
+        self.assertTrue(result['resumed'],result)
+        self.assertFalse(result['denial'],result)
+        self.assertTrue(result['slot'],result)
 
     def test_p0_sendmessage_records_the_native_delivery_on_the_exact_reacquire(self):
         result = self.run_scenario("p0-sendmessage-settles-reacquire")
@@ -1860,10 +1803,10 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual([{"lease": "L1", "outcome": "sent", "internal": True, "exact": True}],
                          result["completions"], result)
 
-    def test_p0_sendmessage_does_not_send_using_an_unsettled_prior_reacquire(self):
+    def test_p0_message_delivers_without_settling_an_older_ambiguous_child(self):
         result = self.run_scenario("p0-sendmessage-settles-reacquire", "old-open")
-        self.assertEqual(0, result["sends"], result)
-        self.assertIn("recovery", result["deny"], result)
+        self.assertEqual(1, result["sends"], result)
+        self.assertEqual([],result["completions"],result)
         self.assertNotIn("no active slot", result["deny"], result)
 
     def test_pump_records_the_delivery_of_a_p0_parked_resume(self):
@@ -1997,12 +1940,12 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertIn("recovery_slot_failed", result["events"], result)
         self.assertEqual("rolled_back", result["attemptState"], result)
 
-    def test_durable_engine_origin_resume_consumes_before_native_start(self):
+    def test_durable_resume_is_completed_after_proven_native_delivery(self):
         row = self.run_scenario('recover-parked-command', 'durable-native')
         self.assertNotIn('deny', row['out'], row)
         self.assertTrue(json.loads(row['out']['result'])['delivered'], row)
         self.assertEqual('delivered', row['attemptState'], row)
-        self.assertEqual(1, row['events'].count('recovery_spawn_consume'), row)
+        self.assertEqual(0, row['events'].count('recovery_spawn_consume'), row)
         self.assertEqual(1, row['events'].count('recovery_complete'), row)
 
     def test_parked_recovery_refuses_worker_stale_wait_and_missing_answer(self):
@@ -2029,13 +1972,13 @@ class WorkModWriteGateTests(unittest.TestCase):
                 self.assertFalse(result['delivered'], row)
                 self.assertEqual('not_resumed', result['state'], row)
 
-    def test_restart_sendmessage_authorizes_deferred_exact_spawn_once(self):
+    def test_restart_sendmessage_leaves_deferred_spawn_policy_native(self):
         # Prody 2026-11-09: SendMessage returned, then agent.spawn arrived after
         # the old finally block had already deleted the resume authorization.
         result = self.run_scenario("parallel-restart-sendmessage-deferred-spawn")
         self.assertTrue(result["sent"], result)
         self.assertEqual("agent-new", result["spawned"], result)
-        self.assertIn("no pending work_parallel_run dispatch", result["duplicate"])
+        self.assertEqual("allow",result["duplicate"],result)
 
     def test_submitted_result_wakes_main_once_without_reviewer_fork(self):
         result = self.run_scenario("parallel-submitted-wakes-main-without-reviewer")

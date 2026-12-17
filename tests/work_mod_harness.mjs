@@ -10,11 +10,34 @@ const sidePump = $ => pollSide($, 'claude:S1')
 const attemptRef = id => createHash('sha256').update(String(id)).digest('hex').slice(0, 16)
 import { atom, read, update } from 'claude-code'
 
-const handlers = {}
+// An unregistered hook is native pass-through, just as in Claude itself.
+const handlers = { 'tool.check': ($, e, next) => next(e) }
 const sideHandlers = {}
 register((name, filter, handler) => {
   if (filter?.command === 'btw_with_mcp' || filter?.requestId === 'ciel-side-intake') sideHandlers[name] = handler
   else handlers[name] = typeof filter === 'function' ? filter : handler
+  if (name === 'tool.call') {
+    const hook = handlers[name]
+    handlers[name] = async ($, e, native) => {
+      if (e.tool !== 'SendMessage') return hook($, e, native)
+      let nativeResult
+      const deliver = async event => {
+        const outcome = await native(e)
+        nativeResult = outcome
+        return {isDelivered:outcome?.sent !== false && outcome?.success !== false && !outcome?.deny}
+      }
+      const viaSend = async () => {
+        const event = {to:e.to ?? e.recipient,text:e.message,agentId:e.agentId,
+          origin:native.origin?.plugin === 'engine' ? {kind:'model'} : {kind:'plugin',name:native.origin?.plugin}}
+        const result = await handlers['session.send']($, event, deliver)
+        return result.isDelivered ? nativeResult : {success:false,reason:result.reason}
+      }
+      viaSend.origin = native.origin
+      const result = await hook($, e, viaSend)
+      await startSettled($)
+      return result
+    }
+  }
   // KOBE hotfix 2026-11-18: session.start returns before its board read, side
   // start, hydrate and pump, and turn.complete before its pump. Scenarios
   // observe after that work, as they did when the hooks themselves awaited it.
@@ -3818,8 +3841,8 @@ const scenarios = {
       : text(snapshot()))
     const unrelated=await handlers['tool.call']($,{tool:'mcp__ciel-runtime-router__work_node_update',id:'n41',status:'done'},next({ran:true}))
     leases.C={id:'C',item_id:'n42',role:'worker',state:'running',slot:true}
-    const blocked=await handlers['tool.call']($,{tool:'mcp__ciel-runtime-router__work_node_update',id:'child-review',status:'done'},next({ran:true}))
-    return {unrelated:verdict(unrelated),blocked:verdict(blocked)}
+    const blocked=await handlers['tool.call']($,{tool:'mcp__ciel-runtime-router__work_node_update',id:'child-review',status:'done'},next({result:'updated'}))
+    return {unrelated:verdict(unrelated),blocked:verdict(blocked),advice:blocked.result}
   },
   async 'parallel-complete-off'() {
     let parallelCalls = 0

@@ -1024,15 +1024,15 @@ class WorkParallelStore:
         return self._change(apply, expected_version)
 
     def report_question(self, ident, *, plan_version, evidence, expected_version):
-        """Atomically record a worker question and release its execution slot."""
+        """Record a bound worker's question, without admitting new execution."""
         require(integer(plan_version), "plan version")
         require(text(evidence), "question evidence required")
         def apply(d):
             r = self._lease(d, ident)
             if r["plan_version"] != plan_version:
                 raise WorkParallelConflict("stale plan version")
-            require(r["state"] == "running" and r["host_id"] is not None and r["slot"],
-                    "worker lease is not active")
+            require(r["host_id"] is not None and ((r["state"] == "running" and r["slot"])
+                    or (r["state"] == "waiting_input" and not r["slot"])), "worker lease is not active")
             r.update(state="waiting_input", slot=False, usage=0,
                      evidence=evidence, idle_proof=evidence)
         return self._change(apply, expected_version)
@@ -1046,8 +1046,8 @@ class WorkParallelStore:
             r = self._lease(d, ident)
             if r["plan_version"] != plan_version:
                 raise WorkParallelConflict("stale plan version")
-            require(r["state"] == "running" and r["host_id"] is not None and r["slot"],
-                    "worker lease is not active")
+            require(r["host_id"] is not None and ((r["state"] == "running" and r["slot"])
+                    or (r["state"] == "waiting_input" and not r["slot"])), "worker lease is not active")
             r.update(state="submitted", slot=False, usage=0, artifact=artifact,
                      evidence=evidence, idle_proof=evidence, report_hash=None)
         return self._change(apply, expected_version)

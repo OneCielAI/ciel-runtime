@@ -40,21 +40,17 @@ class WorkForkGateTests(unittest.TestCase):
         self.assertNotIn("error", value, value.get("error"))
         return value
 
-    def test_first_shell_waits_for_exact_delayed_binding(self):
-        value = self.scenario('bind_after_714ms')
-        self.assertTrue(value['nextCalled'], value)
+    def test_first_shell_does_not_wait_for_work_binding(self):
+        value=self.scenario('bind_after_714ms')
+        self.assertTrue(value['nextCalled'],value)
         self.assertIsNone(value['deny'])
-        self.assertGreaterEqual(value['elapsed'], 714)
-        self.assertLessEqual(value['elapsed'], 2000)
+        self.assertEqual(0,value['elapsed'])
 
-    def test_delayed_binding_never_grants_missing_or_wrong_authority(self):
-        values = self.scenario('delayed_binding_negative_cases')
-        for kind, value in values.items():
-            self.assertFalse(value['next'], (kind, value))
-            self.assertIsInstance(value['deny'], str)
-            self.assertLessEqual(value['elapsed'], 2000)
-        self.assertIn('is done', values['terminal']['deny'])
-        self.assertIn('unreadable', values['router-failure']['deny'])
+    def test_missing_or_stale_work_binding_never_vetoes_native_tools(self):
+        for kind,value in self.scenario('delayed_binding_negative_cases').items():
+            self.assertTrue(value['next'],(kind,value))
+            self.assertIsNone(value.get('deny'))
+            self.assertEqual(0,value['elapsed'])
 
     def test_worker_parallel_status_is_scoped_to_parent(self):
         value = self.scenario("worker_parallel_status_scope")
@@ -144,18 +140,15 @@ class WorkForkGateTests(unittest.TestCase):
         hooks = json.loads((GATE_DIR / "hooks" / "hooks.json").read_text(encoding="utf-8"))
         self.assertEqual(["./register.js"], hooks["modules"])
 
-    def test_work_fork_normal_stop_requires_report_once(self):
-        row = self.scenario('work_fork_exit_contract')
-        self.assertEqual({'block': 'Submit or hand off this lease.'}, row['first'])
-        for key in ('repeated', 'unrelated', 'submitted', 'parked', 'unavailable'):
-            self.assertEqual({}, row[key], key)
+    def test_work_fork_native_stop_is_not_held_by_bookkeeping(self):
+        row=self.scenario('work_fork_exit_contract')
+        for key in ('first','repeated','unrelated','submitted','parked','unavailable'):
+            self.assertEqual({},row[key],key)
 
-    def test_bound_fork_uses_its_exact_goal_phase_not_active_goal(self):
-        row = self.scenario('independent_goal_phase')
-        self.assertIsNone(row['executing']['deny'], row)
-        self.assertEqual('n20', row['executing']['scope'])
-        self.assertIn('planning', row['planning']['deny'], row)
-        self.assertIn('snapshot', row['mismatch']['deny'], row)
+    def test_native_fork_write_does_not_depend_on_either_goal_phase(self):
+        row=self.scenario('independent_goal_phase')
+        for key in ('executing','planning','mismatch'):
+            self.assertIsNone(row[key]['deny'],row)
 
     def test_gate_version_literal(self):
         source = (GATE_DIR / "hooks" / "register.js").read_text(encoding="utf-8")
@@ -191,20 +184,20 @@ class WorkForkGateTests(unittest.TestCase):
             self.assertTrue(result["deny"].startswith("Ciel Work side gate: "), tool)
             self.assertIn(tool, result["deny"])
             self.assertIn("decision", result["deny"])
-        self.assertFalse(value["checkNext"])
-        self.assertIn("work_node_update", value["checkDeny"])
+        self.assertTrue(value["checkNext"])
+        self.assertIsNone(value["checkDeny"])
         self.assertTrue(value["bash"]["next"])
         self.assertIsNone(value["bash"]["deny"])
         for key in ("fileWrite", "externalWrite", "directReply"):
-            self.assertFalse(value[key]["next"], key)
-            self.assertTrue(value[key]["deny"].startswith("Ciel Work side gate: "), key)
+            self.assertTrue(value[key]["next"], key)
+            self.assertIsNone(value[key]["deny"], key)
         for key in ("status", "parallelStatus", "proposalStatus", "codeRead", "codeSearch", "walkie"):
             self.assertTrue(value[key]["next"], key)
             self.assertIsNone(value[key]["deny"], key)
         # The rule needs no router read.
         self.assertEqual(0, value["routerCalls"])
 
-    def test_exact_side_actor_shape_is_read_only(self):
+    def test_side_actor_work_api_roles_do_not_limit_native_tools(self):
         side = self.scenario("side_actor_passes")
         self.assertTrue(side["bashNext"])
         # A side actor's own work_side_resolve is a board write (side default
@@ -213,27 +206,24 @@ class WorkForkGateTests(unittest.TestCase):
         self.assertEqual(0, side["routerCalls"])
         self.assertTrue(self.scenario("side_actor_by_row_after_reload")["bashNext"])
         named = self.scenario("named_side_shape_is_work_fork")
-        self.assertFalse(named["nextCalled"])
-        self.assertIn("unrecognized ciel-work fork", named["deny"])
+        self.assertTrue(named["nextCalled"])
+        self.assertIsNone(named["deny"])
 
-    def test_prebind_mutation_is_denied_after_bounded_wait(self):
-        value = self.scenario("prebind_write_and_bash_denied_after_one_reread")
-        self.assertFalse(value["writeNext"])
-        self.assertFalse(value["bashNext"])
-        self.assertIn("lease binding yet", value["writeDeny"])
-        self.assertIn("retry", value["writeDeny"])
-        self.assertTrue(value["writeDeny"].startswith("Ciel Work fork gate: "))
-        self.assertEqual(10, value["routerAfterWrite"])
-        self.assertIn("lease binding yet", value["bashDeny"])
-        self.assertTrue(value["hostArgs"])
-        self.assertEqual(2, value["decisionLogs"])
-        self.assertFalse(value["logLeaksToken"])
+    def test_prebind_tools_pass_without_lease_reads(self):
+        value=self.scenario('prebind_write_and_bash_denied_after_one_reread')
+        self.assertTrue(value['writeNext'])
+        self.assertTrue(value['bashNext'])
+        self.assertIsNone(value['writeDeny'])
+        self.assertIsNone(value['bashDeny'])
+        self.assertEqual(0,value['routerAfterWrite'])
+        self.assertEqual(0,value['decisionLogs'])
+        self.assertFalse(value['logLeaksToken'])
 
     def test_bind_seen_on_the_reread_allows(self):
         value = self.scenario("bind_seen_on_reread_allows")
         self.assertIsNone(value["deny"])
         self.assertTrue(value["nextCalled"])
-        self.assertEqual(["work_parallel_status", "work_parallel_status"], value["routerCalls"])
+        self.assertEqual([], value["routerCalls"])
 
     def test_reads_and_worker_report_pass_and_host_field_is_dropped(self):
         value = self.scenario("reads_and_worker_tools")
@@ -246,82 +236,63 @@ class WorkForkGateTests(unittest.TestCase):
         self.assertTrue(value["reportKept"])
 
     def test_board_router_and_orchestration_tools_are_denied(self):
-        value = self.scenario("denied_router_and_orchestration_tools")
-        for tool, row in value["rows"].items():
-            self.assertTrue(row["denied"], tool)
-            self.assertFalse(row["nextCalled"], tool)
-        self.assertEqual(0, value["routerCalls"])
+        value=self.scenario('denied_router_and_orchestration_tools')
+        for tool,row in value['rows'].items():
+            protected=tool.startswith('mcp__ciel-runtime-router__work_')
+            self.assertEqual(protected,row['denied'],tool)
+            self.assertEqual(not protected,row['nextCalled'],tool)
+        self.assertEqual(0,value['routerCalls'])
 
     def test_worker_can_send_a_question_to_main(self):
-        self.assertEqual({"main": True, "policy": True, "peerDenied": True}, self.scenario("worker_message_to_main"))
+        self.assertEqual({"main": True, "policy": True, "peerDenied": False}, self.scenario("worker_message_to_main"))
 
-    def test_bound_file_writes_are_confined_to_the_lease_worktree(self):
-        value = self.scenario("bound_writes_confined")
-        for key in ("inside", "insideBackslash", "notebook", "patchInside", "bash", "otherMcp"):
-            self.assertEqual("allowed", value[key], key)
-        for key in ("outside", "sibling", "escape", "patchOutside"):
-            self.assertIn("outside lease lease-1", value[key], key)
-            self.assertIn(r"C:\work\wt-lease-1", value[key], key)
-        self.assertIn("absolute path", value["relative"])
-        self.assertIn("names no file path", value["patchNoPath"])
+    def test_file_targets_remain_under_native_permissions(self):
+        value=self.scenario('bound_writes_confined')
+        for key,result in value.items():
+            self.assertEqual('allowed',result,key)
 
     def test_worktree_projection_cases(self):
-        value = self.scenario("worktree_projection_cases")
-        self.assertEqual("allowed", value["unconfined"])
-        self.assertIn("does not name lease lease-1's worktree", value["unprojected"])
-        self.assertIn("not absolute", value["invalid"])
-        mismatch = self.scenario("spawn_cwd_cross_check")["deny"]
-        self.assertIn("started outside lease lease-1", mismatch)
-        self.assertIn(r"C:\work\wt-lease-1", mismatch)
-        self.assertIn('fork_diagnose', mismatch)
-        self.assertIn('main_takeover_release', mismatch)
-        self.assertTrue(self.scenario('spawn_cwd_cross_check')['correctDispatch'])
+        for key,result in self.scenario('worktree_projection_cases').items():
+            self.assertEqual('allowed',result,key)
+        row=self.scenario('spawn_cwd_cross_check')
+        self.assertIsNone(row['deny'])
+        self.assertTrue(row['correctDispatch'])
 
-    def test_board_phase_gates_file_writes_only(self):
-        value = self.scenario("board_phase")
-        self.assertIn("Work is planning", value["planningWrite"])
-        self.assertEqual("allowed", value["planningBash"])
-        # P0 is dispatched without approval; its host-marked lease may write in planning.
-        self.assertEqual("allowed", value["p0PlanningWrite"])
-        self.assertEqual("allowed", value["disabledWrite"])
-        self.assertIn("not valid", value["invalidWrite"])
+    def test_board_phase_does_not_gate_native_tools(self):
+        for key,result in self.scenario('board_phase').items():
+            self.assertEqual('allowed',result,key)
 
-    def test_lease_that_moved_on_is_not_bound(self):
-        value = self.scenario("lease_moved_on")
-        self.assertIn("lease lease-1 is submitted", value["deny"])
-        self.assertIn('fork_diagnose', value['deny'])
-        self.assertEqual(2, value["routerCalls"])
+    def test_native_call_does_not_require_active_work_lease(self):
+        row=self.scenario('lease_moved_on')
+        self.assertIsNone(row['deny'])
+        self.assertEqual(0,row['routerCalls'])
 
-    def test_unreadable_state_fails_closed_for_work_forks_only(self):
-        value = self.scenario("state_unreadable")
-        self.assertIn("Work state unreadable", value["bashDeny"])
-        self.assertFalse(value["leaksRouterText"])
-        self.assertTrue(value["readNext"])
-        self.assertIn("credential is not provisioned", value["noTokenDeny"])
-        self.assertEqual(0, value["noTokenRouterCalls"])
-        unreadable = self.scenario("classification_unreadable_leaves_alone")
-        self.assertTrue(unreadable["nextCalled"])
-        self.assertTrue(unreadable["logged"])
+    def test_unreadable_work_state_is_not_a_native_veto(self):
+        value=self.scenario('state_unreadable')
+        self.assertIsNone(value['bashDeny'])
+        self.assertFalse(value['leaksRouterText'])
+        self.assertTrue(value['readNext'])
+        self.assertIsNone(value['noTokenDeny'])
+        self.assertEqual(0,value['noTokenRouterCalls'])
+        self.assertTrue(self.scenario('classification_unreadable_leaves_alone')['nextCalled'])
 
     def test_every_name_ciel_work_gives_is_recognized(self):
-        value = self.scenario("recognized_names")
-        self.assertEqual(4, len(value))
-        for name, deny in value.items():
-            self.assertIn("this Work fork's lease binding", deny, name)
-            self.assertNotIn("unrecognized", deny, name)
+        value=self.scenario('recognized_names')
+        self.assertEqual(4,len(value))
+        for name,deny in value.items(): self.assertIsNone(deny,name)
 
     def test_unrecognized_ciel_work_fork_is_a_work_fork(self):
-        value = self.scenario("unrecognized_name")
-        self.assertIn("unrecognized ciel-work fork (mystery-fork)", value["deny"])
-        self.assertIn("unrecognized ciel-work fork", value["unnamedDeny"])
+        value=self.scenario('unrecognized_name')
+        self.assertIsNone(value['deny'])
+        self.assertIsNone(value['unnamedDeny'])
 
-    def test_agent_spawn_from_a_work_fork_is_denied(self):
-        value = self.scenario("agent_spawn_rules")
-        self.assertIn("cannot start agents", value["deny"])
-        self.assertFalse(value["forkNext"])
-        self.assertEqual("k2", value["mainAgent"])
-        self.assertTrue(value["mainNext"])
-        self.assertTrue(value["engineSpawnNotRecorded"])
+    def test_work_fork_native_agent_spawn_is_not_vetoed(self):
+        value=self.scenario('agent_spawn_rules')
+        self.assertIsNone(value['deny'])
+        self.assertTrue(value['forkNext'])
+        self.assertEqual('k2',value['mainAgent'])
+        self.assertTrue(value['mainNext'])
+        self.assertTrue(value['engineSpawnNotRecorded'])
 
     def test_presence_probe_answers_only_ciel_work_queries(self):
         value = self.scenario("presence_probe")
@@ -333,38 +304,36 @@ class WorkForkGateTests(unittest.TestCase):
         self.assertEqual(0, value["routerCalls"])
 
     def test_tool_check_reuses_the_tool_call_decision(self):
-        value = self.scenario("check_reuses_call_decision")
-        self.assertEqual(value["afterCall"], value["afterCheck"])
-        self.assertTrue(value["checkNext"])
-        self.assertEqual("deny", value["directDecision"]["decision"])
-        self.assertIn("lease binding yet", value["directDecision"]["reason"])
+        value=self.scenario('check_reuses_call_decision')
+        self.assertEqual(value['afterCall'],value['afterCheck'])
+        self.assertTrue(value['checkNext'])
+        self.assertEqual('allow',value['directDecision']['decision'])
 
     def test_paged_state_is_verified(self):
-        value = self.scenario("paged_state")
-        self.assertIsNone(value["deny"])
-        self.assertTrue(value["nextCalled"])
-        self.assertEqual(4, value["pageCalls"])
-        self.assertIn("did not match their digest", value["tamperedDeny"])
+        value=self.scenario('paged_state')
+        self.assertIsNone(value['deny'])
+        self.assertTrue(value['nextCalled'])
+        self.assertEqual(0,value['nativePages'])
+        self.assertEqual(2,value['pageCalls'])
+        self.assertEqual('model-p2',value['model'])
+        self.assertEqual(ALIAS_MAIN,value['tamperedModel'])
+        self.assertTrue(value['tamperLogged'])
 
-    def test_catch_handlers_deny_only_known_work_forks(self):
-        value = self.scenario("catch_handlers")
-        self.assertIn("gate check failed", value["forFork"])
-        self.assertIn("fork_diagnose", value["forFork"])
-        self.assertIn("main_takeover_release", value["forFork"])
-        self.assertTrue(value["forOtherNext"])
-        self.assertEqual("deny", value["checkFork"]["decision"])
-        self.assertTrue(value["checkMainNext"])
-        self.assertTrue(value["spawnCatch"])
-
+    def test_missing_work_gate_catches_preserve_native_defaults(self):
+        value=self.scenario('catch_handlers')
+        self.assertIsNone(value['forFork'])
+        self.assertTrue(value['forOtherNext'])
+        self.assertEqual('allow',value['checkFork']['decision'])
+        self.assertTrue(value['checkMainNext'])
+        self.assertFalse(value['spawnCatch'])
 
     def test_recovery_instruction_is_managed_at_runtime(self):
-        self.assertIn('fixture managed recovery instruction', self.scenario('managed_recovery_override')['deny'])
+        self.assertIsNone(self.scenario('managed_recovery_override')['deny'])
 
     def test_gate_requests_narrow_unpaged_projections(self):
         value = self.scenario("narrow_gate_projections")
-        self.assertEqual("gate", (value["leaseCall"] or {}).get("projection"))
-        self.assertEqual("f1", (value["leaseCall"] or {}).get("host_id"))
-        self.assertEqual("phase", (value["statusCall"] or {}).get("projection"))
+        self.assertIsNone(value["leaseCall"])
+        self.assertIsNone(value["statusCall"])
         self.assertEqual("gate", (value["mainModelCall"] or {}).get("projection"))
         self.assertTrue((value["mainModelCall"] or {}).get("models_only"))
         self.assertEqual("gate", (value["forkModelCall"] or {}).get("projection"))

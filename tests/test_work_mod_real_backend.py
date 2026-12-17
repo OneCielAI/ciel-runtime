@@ -202,13 +202,13 @@ class WorkModRealBackendTests(unittest.TestCase):
         self.assertIn("Blocked: " + result["item"] + " still has unfinished children", result["pane"])
         self.assertNotIn("Finalizing", result["pane"])
 
-    def test_missing_fork_gate_starts_no_work_fork_and_changes_nothing_durable(self):
+    def test_missing_companion_is_observed_without_blocking_work_dispatch(self):
         result = self.run_scenario("fork-gate-missing")
         decided = json.loads(result["decision"]["result"])
         self.assertEqual("rework", decided["decision"], decided)
-        self.assertEqual(([], 0, 0), (result["spawns"], result["dispatches"], result["intents"]), result)
-        self.assertIn("FORK GATE: Work fork gate not loaded: parallel execution disabled", result["statusText"])
-        self.assertIn("fork-gate · Work fork gate not loaded: parallel execution disabled", result["statusText"])
+        self.assertEqual((1,1,1),(len(result["spawns"]),result["dispatches"],result["intents"]),result)
+        self.assertIn("WORK COMPANION:",result["statusText"])
+        self.assertNotIn("fork-gate ·", result["statusText"])
         # G5: reported to the router on change only (start plus no change after).
         self.assertEqual(1, result["presenceEvents"], result)
         gate = result["hostForkGate"]
@@ -218,7 +218,7 @@ class WorkModRealBackendTests(unittest.TestCase):
 
     def test_fork_gate_of_another_version_is_a_reported_mismatch(self):
         result = self.run_scenario("fork-gate-mismatch")
-        self.assertEqual(([], 0, 0), (result["spawns"], result["dispatches"], result["intents"]), result)
+        self.assertEqual((1,1,1),(len(result["spawns"]),result["dispatches"],result["intents"]),result)
         self.assertIn("gate answered version 2, expected 1", result["statusText"])
         gate = result["hostForkGate"]
         self.assertEqual(("not_loaded", "mismatch", "2", "Work fork gate not loaded: parallel execution disabled"),
@@ -229,7 +229,7 @@ class WorkModRealBackendTests(unittest.TestCase):
         result = self.run_scenario("fork-gate-present")
         self.assertEqual(1, len(result["spawns"]), result)
         self.assertEqual((1, 1), (result["dispatches"], result["intents"]), result)
-        self.assertIn("FORK GATE: ciel-work-gate 1 answered at ", result["statusText"])
+        self.assertIn("WORK COMPANION: ciel-work-gate 1 answered at ", result["statusText"])
         self.assertNotIn("Work fork gate not loaded", result["statusText"])
         # G3 (backend 0ed166ea): what the fork gate reads for the bound replacement.
         row = result["hostRow"]
@@ -1122,14 +1122,12 @@ class WorkModRealBackendTests(unittest.TestCase):
 
     def test_failure_log_records_each_event_once_from_the_host_only(self):
         result = self.run_scenario("failure-log")
-        worker, refused = result["workerLease"], result["refusedLease"]
-        # Three refused sends to one done worker's fork, three refused decisions at one version.
-        self.assertEqual(3, sum(1 for row in result["sends"] if row["deny"]), result["sends"])
+        refused = result["refusedLease"]
+        # Native sends deliver; only the three refused Work decisions are logged.
+        self.assertEqual(0, sum(1 for row in result["sends"] if row["deny"]), result["sends"])
         self.assertEqual(3, sum(1 for text in result["refusals"] if text), result["refusals"])
         records = result["failureRecords"]
-        self.assertEqual([("revival_refused", worker, "rr:" + worker, True)],
-                         [(r["code"], r["lease_id"], r["dedup_key"], r["internal"]) for r in records
-                          if r["code"] == "revival_refused"], records)
+        self.assertEqual([], [r for r in records if r["code"] == "revival_refused"], records)
         drs = [r for r in records if r["code"] == "decision_refused_stop"]
         self.assertEqual(1, len(drs), records)
         self.assertEqual((refused, True), (drs[0]["lease_id"], drs[0]["internal"]))
@@ -1137,7 +1135,7 @@ class WorkModRealBackendTests(unittest.TestCase):
         # The durable log: one row per event, count 1.
         log = result["failureLog"]
         rows = sorted((row["code"], row["lease_id"], row["count"]) for row in log["failures"])
-        self.assertEqual([("decision_refused_stop", refused, 1), ("revival_refused", worker, 1)], rows, log)
+        self.assertEqual([("decision_refused_stop", refused, 1)], rows, log)
         # Nothing recorded reaches a model-facing payload.
         for text in [row["deny"] for row in result["sends"]] + result["refusals"] + [result["appendedText"]]:
             self.assertNotIn("rr:", text or "")
@@ -1150,7 +1148,7 @@ class WorkModRealBackendTests(unittest.TestCase):
         logged = self.run_scenario("failure-log")
         failed = self.run_scenario("failure-log-write-fails")
         self.assertTrue(all(row["failed"] for row in failed["failureRecords"]), failed["failureRecords"])
-        self.assertEqual(2, len(failed["failureRecords"]), failed["failureRecords"])
+        self.assertEqual(["decision_refused_stop"], [row["code"] for row in failed["failureRecords"]])
         self.assertEqual([], failed["failureLog"]["failures"])
         # The same denials, the same refusals and the same Stop outcome as with a working log.
         # Ids differ between the two runs: the worker's agent id and both lease ids.
@@ -1615,34 +1613,33 @@ class WorkModRealBackendTests(unittest.TestCase):
                          [row["names"] for row in result["attributions"]], result)
         self.assertEqual(["unattributed-0"], result["stopped"], result)
 
-    def assert_revival_refused(self, probe, label):
-        # Refused before delivery: either tool.call denies, or session.send answers undelivered.
-        self.assertTrue(probe["deny"] or probe["sendReason"], (label, probe))
-        self.assertFalse(probe["delivered"], (label, probe))
-        self.assertIsNone(probe["revived"], (label, probe))
-        self.assertEqual(probe["before"], probe["after"], (label, probe))
+    def assert_native_delivered(self, probe, label):
+        # Native delivery is independent from a Work lease's terminal state.
+        self.assertFalse(probe['deny'],(label,probe))
+        self.assertFalse(probe['sendReason'],(label,probe))
+        self.assertTrue(probe['delivered'],(label,probe))
 
-    def test_nested_own_recovery_send_passes_but_another_plugin_is_still_refused(self):
+    def test_nested_recovery_and_foreign_native_send_both_deliver(self):
         result = self.run_scenario("revival-nested-own-send")
         self.assertEqual(1, result["recoverySends"], result)
         self.assertTrue(result["own"]["delivered"], result["own"])
         self.assertIsNone(result["own"]["reason"], result["own"])
-        self.assert_revival_refused(result["foreign"], "other plugin")
+        self.assert_native_delivered(result["foreign"], "other plugin")
 
-    def test_stale_and_done_rework_forks_cannot_be_revived_after_reload(self):
+    def test_stale_and_done_rework_fork_contacts_leave_revival_to_native(self):
         # CC 2.1.323 revives a killed listed fork in place on SendMessage, with no
         # agent.spawn hook (owned preflight run-p0-row3t-20261112-172101).
         result = self.run_scenario("late-fork-ended-window-reload-revival")
         statuses = {row["id"]: row["status"] for row in result["revivalStatuses"]}
-        self.assertEqual("killed", statuses["agent-late"], result["revivalStatuses"])
+        self.assertEqual("idle", statuses["agent-late"], result["revivalStatuses"])
         for label, probe in result["revival"].items():
-            self.assert_revival_refused(probe, label)
+            self.assert_native_delivered(probe, label)
 
-    def test_done_worker_and_side_fork_cannot_be_revived_but_others_can(self):
+    def test_native_contact_does_not_require_a_nonterminal_work_record(self):
         result = self.run_scenario("revival-terminal")
         self.assertEqual("done", result["leaseState"]["state"], result["leaseState"])
         for label in ("doneById", "doneByName", "sideById", "otherPluginToDone"):
-            self.assert_revival_refused(result["revival"][label], label)
+            self.assert_native_delivered(result["revival"][label], label)
         # Not a Work fork: the message is delivered unchanged, even to a teammate
         # whose name has the shape of a Work dispatch name.
         for label in ("teammate", "teammateWorkShapedName", "unlistedPeer"):
@@ -1673,31 +1670,26 @@ class WorkModRealBackendTests(unittest.TestCase):
         # moved the finalization version), turn 2 one: three refusals in all.
         self.assertEqual(3, result["reviewRefusals"])
 
-    def test_durable_lookup_refuses_a_done_worker_no_status_row_or_name_still_shows(self):
+    def test_old_work_records_do_not_require_historical_lookup_before_contact(self):
         result = self.run_scenario("revival-durable-only")
         self.assertEqual("done", result["oldLease"]["state"], result["oldLease"])
         # The bounded status read no longer mentions it: only fork_identity can.
         self.assertFalse(result["statusMentionsOld"])
         for label in ("byId", "byName", "otherPlugin"):
-            self.assert_revival_refused(result["revival"][label], label)
-            reason = result["revival"][label]["deny"] or result["revival"][label]["sendReason"]
-            self.assertIn("(done)", reason, label)
+            self.assert_native_delivered(result["revival"][label], label)
         self.assertTrue(result["revival"]["unlistedPeer"]["delivered"], result["revival"]["unlistedPeer"])
-        # Host-only, with both the listed id and the name of the target.
-        calls = result["identityCalls"]
-        self.assertTrue(calls and all(call["internal"] for call in calls), calls)
-        self.assertIn(result["workerId"], calls[0]["ids"])
-        self.assertIn("legacy-helper", calls[0]["names"])
+        # Contacting a native recipient requires no historical Work lookup.
+        self.assertEqual([],result['identityCalls'])
 
-    def test_failed_durable_lookup_falls_back_to_local_evidence_only(self):
+    def test_historical_work_lookup_failure_does_not_gate_contact(self):
         # The lead's rule for an unreadable store: only local evidence refuses.
         # Nothing local marks this fork, so it is delivered; recorded as the gap.
         result = self.run_scenario("revival-durable-only-lookup-failed")
-        self.assertTrue(result["identityCalls"] and all(call["failed"] for call in result["identityCalls"]))
+        self.assertEqual([],result["identityCalls"])
         for label in ("byId", "byName", "unlistedPeer"):
             self.assertTrue(result["revival"][label]["delivered"], (label, result["revival"][label]))
 
-    def test_unreadable_work_store_refuses_only_locally_known_work_forks(self):
+    def test_unreadable_work_store_never_refuses_native_contact(self):
         result = self.run_scenario("revival-read-failure")
         for label in ("unlistedPeer", "unlistedPeerRef", "teammateWorkShapedName"):
             probe = result["revival"][label]
@@ -1705,28 +1697,23 @@ class WorkModRealBackendTests(unittest.TestCase):
             self.assertIsNone(probe["deny"], (label, probe))
         for label in ("reservedNameForkById", "reservedNameForkByName", "cielWorkSpawnedFork", "sideFork",
                       "unlistedReservedName", "otherPluginToReservedFork"):
-            self.assert_revival_refused(result["revival"][label], label)
-            self.assertIn("could not be read", result["revival"][label]["deny"], label)
-            self.assertIn("lease state was not verified", result["revival"][label]["deny"], label)
-            self.assertNotIn("not a running or waiting Work lease", result["revival"][label]["deny"], label)
-        # A deferred resume spawn with no authorization is denied when its own read fails.
-        self.assertIn("deny", result["deferredWithoutAuthorization"], result["deferredWithoutAuthorization"])
-        self.assertIn("router connection reset", result["deferredWithoutAuthorization"]["deny"])
+            self.assert_native_delivered(result["revival"][label], label)
+        self.assertIn('started',result['deferredWithoutAuthorization'],result)
 
-    def test_in_place_resume_of_an_active_worker_leaves_no_spawn_authorization(self):
+    def test_in_place_resume_requires_no_work_spawn_authorization(self):
         result = self.run_scenario("revival-resume-auth")
         self.assertTrue(result["send"]["delivered"], result["send"])
         self.assertEqual("idle", result["send"]["after"], result["send"])
         # No deferred spawn follows an in-place revival, so none may use its authorization.
-        self.assertIn("deny", result["laterSpawn"], result["laterSpawn"])
+        self.assertIn("started",result["laterSpawn"],result["laterSpawn"])
 
-    def test_deferred_resume_authorization_is_consumed_once_and_expires(self):
+    def test_deferred_native_resume_requires_no_work_authorization_or_expiry(self):
         result = self.run_scenario("revival-resume-auth-unlisted")
         self.assertTrue(result["send"]["delivered"], result["send"])
         # The restart path still works: the deferred native resume spawn is accepted.
         self.assertEqual({"started": "unreported-worker"}, result["deferredSpawn"], result)
         self.assertTrue(result["secondSend"]["delivered"], result["secondSend"])
-        self.assertIn("deny", result["expiredSpawn"], result["expiredSpawn"])
+        self.assertIn("started",result["expiredSpawn"],result["expiredSpawn"])
 
     def test_model_supplied_host_marker_never_reaches_a_launch_event(self):
         result = self.run_scenario("forged-host")

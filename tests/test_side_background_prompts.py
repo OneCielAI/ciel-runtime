@@ -56,6 +56,16 @@ class SideBackgroundPromptTests(unittest.TestCase):
         for phrase in ('report-page', 'compact_session'):
             self.assertIn(phrase, report)
 
+    def test_idle_compaction_requires_measured_usage_strictly_above_sixty_percent(self):
+        for key in ('gate_idle_report', 'gate_idle_recheck'):
+            with self.subTest(key=key):
+                text = DEFAULTS[key]
+                self.assertIn('60%를 초과할 때만', text)
+                self.assertIn('60% 이하이거나 확인되지 않으면', text)
+                self.assertIn('compact', text)
+        self.assertIn('compact를 요청하지 말고', DEFAULTS['gate_idle_report'])
+        self.assertIn('compact 없이 대기', DEFAULTS['gate_idle_recheck'])
+
     def test_a_status_or_spec_question_on_a_running_item_goes_to_its_fork(self):
         # User 2026-11-24: a status question or a spec change about an item a
         # fork is running goes to that fork, which answers or acts on it.

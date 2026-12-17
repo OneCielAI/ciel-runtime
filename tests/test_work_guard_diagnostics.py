@@ -73,7 +73,7 @@ class GuardDiagnosticTests(unittest.TestCase):
         perm = diagnose_exception(ValueError('invalid or revoked worker capability'))
         self.assertEqual('work_guard_permission', perm.code)
         self.assertEqual(['work_status'], [x['tool'] for x in perm.recovery_tools])
-        self.assertIn('역할', perm.reason)
+        self.assertIn('인증', perm.reason)
 
         mode = diagnose_exception(ValueError('Work is off; handoff mutation denied'))
         self.assertEqual('work_guard_work_mode', mode.code)
@@ -91,7 +91,8 @@ class GuardDiagnosticTests(unittest.TestCase):
         action = diagnostic.recovery_tools[-1]
         self.assertEqual({'tool': 'work_live_settings', 'args': {
             'key': 'work_side_intake_enabled', 'value': 'on'}}, action)
-        self.assertIn('임의로 켜지', format_diagnostic(diagnostic))
+        self.assertNotIn('임의로 켜지', format_diagnostic(diagnostic))
+        self.assertIn('ciel-runtimectl work set', format_diagnostic(diagnostic))
         # Execute the suggested key/value through the actual settings service.
         from ciel_runtime_support.work_live_settings import settings
         config = {'work_side_intake': {'enabled': False}}
@@ -99,6 +100,23 @@ class GuardDiagnosticTests(unittest.TestCase):
         settings(config, action['args'], save=lambda value: saved.append(value.copy()))
         self.assertTrue(config['work_side_intake']['enabled'])
         self.assertEqual(1, len(saved))
+
+    def test_handoff_format_points_to_retry_or_manual_reporting_not_side(self):
+        diagnostic = diagnose_exception(ValueError('handoff done'))
+        message = format_diagnostic(diagnostic)
+        self.assertEqual('work_guard_report_format', diagnostic.code)
+        self.assertTrue(diagnostic.retryable)
+        self.assertEqual((), diagnostic.recovery_tools)
+        self.assertIn('work_parallel_report(event=handoff)', message)
+        self.assertIn('저널', message)
+        self.assertNotIn('work_side_intake_enabled', message)
+
+    def test_missing_identity_does_not_suggest_repeating_the_same_read(self):
+        diagnostic = diagnose_exception(ValueError('conversation identity is unavailable; no shared Work fallback is allowed'))
+        self.assertEqual('work_guard_identity', diagnostic.code)
+        self.assertFalse(diagnostic.retryable)
+        self.assertEqual((), diagnostic.recovery_tools)
+        self.assertIn('ciel-runtimectl work status --session', format_diagnostic(diagnostic))
 
     def test_every_diagnostic_recovery_tool_is_a_registered_work_tool(self):
         from ciel_runtime_support.work_mode_launch import WORK_TOOL_NAMES

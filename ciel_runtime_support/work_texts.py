@@ -35,12 +35,16 @@ TEXTS: dict[str, str] = {
     'guard_storage_recovery': '첫 줄의 조건을 고치십시오. 읽기: work_storage(action=archives)로 이 대화의 archive_id와 그 기록이 있는 target(workspace 또는 device)을 확인한 뒤 archive-get을 다시 실행합니다. 쓰기(maintenance-apply, policy-update, checkpoint, reclaim, backup, migration-apply)는 work_storage(action=status 또는 maintenance-preview)로 대상과 예상 효과를 먼저 확인한 뒤 confirmed=true(ctl: --confirm)로 다시 실행합니다. 제한 복구는 target=workspace의 repair-preview(options.store_name=operator_intents, record_key=정확한운영ID 또는 store_name=boards, record_key=metadata)로 검증합니다. 적용은 모든 라우터를 정상 종료한 오프라인 prelaunch Storage Edit에서만 가능하며 options.scope_key=대화폴더해시와 미리보기 expected_digest를 포함한 repair-apply JSON 앞에 confirm:을 붙입니다. operator source 외 효과·unknown outcome·승인·다른 손상 필드는 재구성하지 않습니다. 정책 값은 첫 줄의 허용 범위 안의 정수로, target은 workspace·device·all 중 하나로 지정하십시오.',
     'guard_capacity_reason': '저장소 또는 보드의 용량·개수 상한에 도달했습니다. 기존 데이터를 임의로 버리지 않기 위해 이 쓰기를 멈췄습니다.',
     'guard_capacity_recovery': 'work_storage(action=status,target=all)로 상태를 확인하십시오. finalization/stranded byte limit이면 work_storage(action=migration-preview)로 전환 조건을 확인하고 표시된 라우터들을 정상 종료한 뒤 로컬 저장소 메뉴에서 migration-apply를 확인 실행하십시오. 원본 JSON은 보존됩니다. finalization review bound 또는 stranded row bound이면 work_parallel_status의 미결 리뷰·재작업을 정상 처리한 뒤 재시도하십시오. finalization의 종료 이력도 최근 24시간은 재전송 보호돼 즉시 공간이 나지 않을 수 있습니다. 보호 기간이 지나거나 다른 정리 가능 이력이 생긴 뒤 재시도하십시오. 종료 이력은 새 접수 시 원본 그대로 archive되지만 pending·replacement 참조·불확실한 전송은 지우지 않습니다. maintenance-preview 후 confirmed=true의 maintenance-apply 또는 reclaim은 보관 이력·DB 공간용이며 미결 저널 상한을 해제하지 않습니다. 보드·운영 영수증 상한은 work_status 또는 Audit 탭(operation-reconcile/release)에서 정상 정리한 뒤 재시도하십시오.',
-    'guard_permission_reason': '현재 호출 주체의 역할 또는 대화 범위가 이 작업 권한과 일치하지 않습니다. 권한·소유권 가드는 우회할 수 없습니다.',
-    'guard_permission_recovery': 'work_status로 현재 대화와 역할을 확인하십시오. 워커 포크는 메인·호스트 전용 도구를 재시도하지 말고 work_parallel_report로 상태를 보고하거나 메인에 요청하십시오. 다른 대화의 리스·보관 기록은 해당 대화에서만 조작할 수 있습니다.',
-    'guard_work_mode_reason': 'Work 모드가 꺼져 있어 상태 변경이 거절됐습니다.',
-    'guard_work_mode_recovery': 'work_status로 현재 활성화 상태를 확인하십시오. 사용자가 Work 모드를 켜 달라고 요청한 경우에만 work_mode_set(enabled=true) 또는 메뉴 설정으로 켠 뒤 재시도하십시오. 임의로 켜지 마십시오.',
-    'guard_side_reason': '사이드 접수·핸드오프·아웃박스 또는 코드 읽기 전제조건이 맞지 않습니다. 기존 영수증과 보드는 보존됐습니다.',
-    'guard_side_recovery': '첫 줄의 누락·불일치 조건을 확인하고 work_status(코디네이터는 work_side_status 포함)로 최신 영수증·대기·버전을 다시 읽은 뒤 올바른 인자로 재시도하십시오. side processing is disabled이면 work_live_settings로 work_side_intake_enabled를 확인하고 사용자가 사이드 활성화를 요청한 경우에만 같은 도구에 key=work_side_intake_enabled,value=on으로 켜십시오. Work 모드 스위치와는 별개이며 임의로 켜지 마십시오. 이미 확정된 아웃박스나 클레임은 덮어쓰지 마십시오.',
+    'guard_identity_reason': '이 호출에 Work 보드를 선택할 대화 ID가 전달되지 않았습니다.',
+    'guard_identity_recovery': '같은 호출을 반복하는 대신 메인 대화에서 /work-mode status를 열거나, 해당 작업공간 터미널에서 ciel-runtimectl work status --session claude:<실제 세션 ID>로 조회하십시오. 조회 도구가 계속 실패하면 확인한 내용과 남은 일을 메인 대화에 전달해 수동으로 기록하십시오.',
+    'guard_report_format_reason': '인계 데이터의 형식이 맞지 않아 보고서를 기록하지 못했습니다. Side 설정과는 무관합니다.',
+    'guard_report_format_recovery': '첫 줄에 나온 필드를 고쳐 같은 리스의 work_parallel_report(event=handoff)를 다시 호출하십시오. done·remaining·blockers는 문자열 또는 문자열 목록, next_step은 다음 단계입니다. 자동 기록이 계속 실패하면 완료·남은 일·작업트리 경로·다음 단계를 메인 대화에 전달하거나 작업공간 저널에 남기십시오.',
+    'guard_permission_reason': '이 호출의 인증 또는 대화 범위가 요청한 리스·기록과 일치하지 않습니다.',
+    'guard_permission_recovery': '대상을 소유한 대화에서 호출하거나, 워커는 받은 리스와 보고 권한으로 work_parallel_report를 사용하십시오. 기록을 바로 고칠 수 없으면 메인 대화에 현재 결과를 전달하십시오.',
+    'guard_work_mode_reason': 'Work 모드가 꺼져 있어 보드에 변경을 기록하지 않았습니다.',
+    'guard_work_mode_recovery': '보드 기록이 필요하면 work_mode_set(enabled=true) 또는 메뉴의 LLM options → Work mode로 켠 뒤 다시 기록하십시오. 보드가 필요 없는 작업은 기존 도구로 계속할 수 있습니다.',
+    'guard_side_reason': '사이드 접수·전달 또는 코드 읽기 요청이 처리되지 않았습니다.',
+    'guard_side_recovery': '첫 줄의 조건을 확인하십시오. 사이드 처리가 필요하고 꺼져 있으면 work_live_settings(key=work_side_intake_enabled,value=on) 또는 해당 작업공간에서 ciel-runtimectl work set work_side_intake_enabled on으로 켤 수 있습니다. 사이드 전달이 필요한 것이 아니라면 메인 대화에 직접 전달하십시오.',
     'guard_refused_reason': '요청에 필요한 현재 상태 조건이 충족되지 않았습니다. 원래 오류의 조건을 먼저 확인하십시오.',
     'guard_refused_recovery': 'work_status 또는 work_parallel_status에서 현재 단계·승인·대기·리스·버전을 확인하십시오. 리스 복구는 메인이 work_parallel_event(event=fork_diagnose,lease_id=대상리스)를 호출하고 응답의 다음 액션과 필수 인자를 따릅니다. 이 안내는 실행 승인이 아닙니다.',
     'side_source_registered_memo': 'Work 보드에 {item_id} 항목으로 등록했습니다. 업무 자체의 완료를 뜻하지 않습니다.',
@@ -79,13 +83,6 @@ TEXTS: dict[str, str] = {
         "process's snapshot-version floor stays denied: after verifying the restored board, reload the "
         "Work plugin or restart/resume the same session to establish a fresh read floor. "
         "This does not approve execution; the restored goal must still be approved."),
-    'mod_revival_recovery': (
-        "No message was sent. Read work_parallel_status and have main call "
-        "work_parallel_event(event=fork_diagnose,lease_id=<exact lease ID>). "
-        "Follow its recovery event and receipt/generation/version arguments. Submitted results use "
-        "/work-mode recover-review <lease_id> followed by work_parallel_item_review; ended forks never "
-        "resume by direct message. If no exact lease can be identified, inspect /work-mode parallel "
-        "before taking action. Do not resend an uncertain recovery."),
     'mod_fork_gate_recovery': (
         "Read work_parallel_status before retrying. Send main the exact lease ID and this refusal. "
         "Main calls work_parallel_event(event=fork_diagnose,lease_id=<exact lease ID>) and uses its "
@@ -100,10 +97,9 @@ TEXTS: dict[str, str] = {
         'A slot reservation alone is not proof of processing; do not add a wait merely because this duplicate dispatch did not start.'),
     'mod_status_unavailable': (
         "Work status unavailable: router connection or snapshot could not be verified."),
-    # Refusal of a direct edit while the plan is not approved.
-    'mod_planning': (
-        "Work mode is planning: direct file edits wait until the plan is approved. Build it with work_plan_se"
-        "t, then call work_execute. (/work-mode help)"),
+    'mod_completion_advice': (
+        "Work 보드 업데이트를 실행했습니다. 별도 워커의 결과·리뷰·정리가 남아 있다면 함께 확인하십시오. "
+        "보드 표시 변경만으로 결과 검증이나 정리가 완료되는 것은 아닙니다."),
     # One line for the person at session start.
     'mod_notice': (
         "Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing appro"
@@ -165,18 +161,6 @@ TEXTS: dict[str, str] = {
         "{answer}\n"
         "Continue the approved assignment under lease {lease} in the same workspace, then report through "
         "work_parallel_report with the worker_token from your original assignment. This is not new execution approval."),
-    # Refusal of a direct resume (a person's or model's message to the fork) of a
-    # Work fork parked on a question with its slot released (Celly n284
-    # 2026-12-06). {item} {lease} {agent} {state} {slot} {generation} {digest}
-    # come from the host's Work status for that exact lease.
-    'mod_resume_parked_denied': (
-        "Work fork {agent} (item {item}, lease {lease}) was not resumed: it is {state} with slot {slot}, and a "
-        "direct message carries no Work recovery authorization. Nothing changed. Main resumes it with "
-        "work_parallel_event {event: 'recover_parked_worker', lease_id: '{lease}', generation: {generation}, "
-        "detail_digest: '{digest}', evidence: '<answer for the worker>'}, which reacquires a slot and delivers "
-        "the answer. work_parallel_event {event: 'fork_diagnose', lease_id: '{lease}'} shows the current values "
-        "if they changed. If recovery reports 'Work state unreadable', check work_storage(action=integrity, "
-        "target=all) and the router version; /work-mode parallel shows the last failure."),
     # Main's notice for side answers the host could not deliver; {lines} lists each fork.
     'mod_parked_answer_undelivered': (
         "Ciel side answered parked Work forks, but the host did not deliver these answers (event {event}):\n"
@@ -283,12 +267,6 @@ TEXTS: dict[str, str] = {
     'mod_review_call': (
         "work_parallel_item_review(lease_id, decision, evidence, expected_finalization_version, expected_revi"
         "ew_pin)"),
-    # Parallel execution is disabled because the fork gate mod is not loaded.
-    'mod_fork_gate_missing': (
-        "Work fork gate not loaded: parallel execution disabled"),
-    # The model tried to open a terminal choice question while side intake is live.
-    'mod_terminal_question_refused': (
-        "사이드 무인 모드가 켜져 있어 터미널 선택 질문을 열지 않습니다. CLI 화면에서 묻지 말고, 필요한 사용자 결정은 외부 채널(Work pane, Work web UI 또는 Walkie)의 기존 선택 절차로 보내십시오. 결정 대기 중 멈춰야 하면 대상 아이템에 waiting_on과 release_hint를 기록하고, 다른 독립 작업을 계속하십시오."),
     # A launch attempt whose owner is unknown.
     'mod_owner_unknown': (
         "Owner of this launch attempt is unknown; resolve it from the Work pane."),
@@ -300,12 +278,11 @@ TEXTS: dict[str, str] = {
         "작업 기록 (필수 규칙): 작업 중간의 마일스톤마다, 그리고 마무리할 때 OKF 문서를 갱신하십시오. 작업 공간의 docs 아래 OKF 계층 구조(저널)에 이 아"
         "이템의 문서를 두고, 마일스톤마다 무엇을 했는지, 근거(명령, 출력, 파일), 결과, 남은 일과 다음 단계를 적습니다. 문서를 갱신하지 않은 채 완료를 보고하지 "
         "마십시오. 완료 보고의 증거에 그 문서의 경로를 포함하십시오. "
-        "Work 포크에서 Agent(Explore 포함)와 TaskStop은 호출하지 마십시오. 메인에게 직접 질문하거나 진행 상황을 전달하려면 SendMessage(to=main)를 사용하십시오. "
-        "파일 쓰기는 할당된 리스 작업트리(Assignment JSON의 worktree) 내부로만 제한됩니다. "
-        "할당 작업트리 바깥 경로에 쓰거나 별도 작업트리를 만들지 말고, 할당 작업트리의 work-parallel/... 브랜치 HEAD를 변경·분리하지 마십시오. "
-        "다른 기준 브랜치의 하위 작업트리가 필요하면 할당 작업트리 내부 .claude/worktrees/<이름>에 생성하십시오. "
-        "허용된 Read, Grep, Glob 등으로 직접 조사하고, 메인 판단이나 도움이 필요하면 현재 리스의 "
-        "work_parallel_report(event=\"question\")로 보고하십시오. 가드가 거절했거나 제공되지 않은 도구는 다시 호출하지 마십시오."),
+        "할당 작업트리를 기본 작업 위치로 사용하고 다른 작업과 충돌하지 않게 변경을 기록하십시오. "
+        "파일 편집, Agent(Explore 포함), TaskStop, SendMessage 및 다른 MCP 도구는 Claude의 기본 권한에 따릅니다. "
+        "필요한 조사·수정·하위 작업을 수행하고 메인에게 진행 상황과 변경 위치를 전달하십시오. "
+        "질문이나 결과는 현재 리스의 work_parallel_report로 기록할 수 있습니다. "
+        "자동 보고가 실패하면 오류를 고쳐 재시도하거나 메인 대화와 작업공간 저널에 결과·남은 일·다음 단계를 남기십시오."),
     # The complete work_parallel_report event=question contract (question_wait).
     # Appended to a fork prompt only when the router advertises the
     # question_wait capability: a router from before it refuses waiting_on and

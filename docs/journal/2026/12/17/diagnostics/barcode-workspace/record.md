@@ -31,3 +31,17 @@ User requested prioritizing repair of H:/oneciel/ciel-barcode before resuming ru
 The initial HEAD prerequisite is present and actual worktree preparation now succeeds. Dead reservation is released. No native fork was started by this repair; no project build or feature completion is claimed. A past failure row may still display as history, not a fresh Git failure.
 
 Private local evidence: C:/Users/djlov/ciel-runtime/.local/tmp/barcode-repair-20261217/release.json, worktree-verification.json, work-parallel-before.db. Do not publish or commit the raw ledger backup.
+
+# Follow-up: screenshot 85 and correction
+
+The earlier answer that barcode execution was ready exceeded the verification: it had verified Git worktree creation and a dead reservation release, not the user's actual native dispatch. The initial commit was created by another session; this repair did not fix or create that commit. No runtime product patch had been installed.
+
+Read-only follow-up on 2026-12-17 around 00:48–00:50 local:
+
+- The screenshot's ×3 matches exactly the persisted workspace failure row, whose last occurrence is 00:14:39. The router log has exactly the three HEAD failures at 00:14:33/36/39 and no newer workspace failure in the inspected log.
+- `parallelPaneFailure` selects a workspace failure from the last hour. `observatory.client.js` paints that history red without displaying its timestamp or historical status. The row alone does not prove a current failure; the presentation is misleading.
+- At the first follow-up read, lease 9f9b64acc8af40ab954e2cdbe9bd939a was reserved, owned by the current live launcher, unbound and holding P3. It was not released by this investigation.
+- At 00:48:13 the same lease became bound to native agent a320eba1a6f1d2fc9; coordination reports active, native_status=running. Its actual subagent transcript contains Read/Write/PowerShell operations against the Rust source, not merely a notice claiming launch.
+- The worker's real `cargo build` output ended with `Finished dev profile` at 00:49:11; its `cargo test` output at 00:49:20 reports 2 passed, 0 failed. This is evidence of worker execution, not complete product QA.
+- This particular lease has workspace=null and the worker runs from the parent launch directory, writing the child source repository. Do not describe it as having an isolated Work worktree or silently alter the worker's in-flight directory.
+- The installed router still identifies as 53efee5. The pending Work patch and beta-default change are not installed. This follow-up performed no project source edits, reservation takeover, native spawn or session restart.

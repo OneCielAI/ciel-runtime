@@ -779,14 +779,21 @@ def _root_approved(store, board, lease):
     return tree.root_phase(board, root["id"]) == "executing"
 
 
-def _resume_approval_error(store, board, lease):
+def _native_resume_delivered(host, lease):
+    """The trusted mod observed the native operation for this bound worker."""
+    return (_internal_host(host) and host.get("state") == "native_resume_delivered"
+            and bool(lease["host_id"]) and host.get("host_id") == lease["host_id"]
+            and lease["role"] in ("worker", "resume"))
+
+
+def _resume_approval_error(store, board, lease, *, native_delivered=False):
     item_id = lease["item_id"]
     item = next((node for node in board.get("nodes", []) if node["id"] == item_id), None)
     if item is None:
         return f"Work item {item_id} was removed from the board; its worker cannot resume"
     if item.get("status") == "done":
         return f"Work item {item_id} is already completed; its worker cannot resume"
-    if not _root_approved(store, board, lease):
+    if not native_delivered and not _root_approved(store, board, lease):
         root = _root_for(board, item_id)
         return (f"Goal {root['id']} for Work item {item_id} is not approved for execution; "
                 "approve the goal before resuming the worker")
@@ -819,13 +826,13 @@ def _worker_event(store, board_store, lease, args):
         raise WorkParallelError("reviewer reports are retired; main reviews completed results")
     if event not in ("question", "result", "completion", "handoff"):
         raise WorkParallelError("worker may only report question, completion or handoff")
-    # A fork told to hand off can have asked its own question seconds earlier
-    # (Betty 2026-12-02 n1970 18:02:08Z question, 18:02:34Z handoff refused
-    # "worker lease is not active"). Its question already released the slot; the
-    # zero-write handoff then retires the same lease instead of stranding it.
-    parked_handoff = (event == "handoff" and lease["state"] == "waiting_input"
-                      and not lease["slot"] and lease.get("artifact") is None)
-    if not parked_handoff and (lease["state"] != "running" or not lease["slot"]):
+    # Reporting existing evidence does not admit execution. A native manual
+    # resume can deliver while slot bookkeeping stays parked at the configured
+    # cap; that worker still reports through its exact authenticated capability.
+    parked_report = (lease["state"] == "waiting_input" and not lease["slot"]
+                     and lease.get("artifact") is None and lease.get("host_id") is not None)
+    parked_handoff = event == "handoff" and parked_report
+    if not parked_report and (lease["state"] != "running" or not lease["slot"]):
         raise WorkParallelError("worker lease is not active")
     # A report is never refused because the goal's scope was edited after the
     # assignment (user 2026-11-19; Celly lost 10 completions to it): main
@@ -907,8 +914,10 @@ def _worker_event(store, board_store, lease, args):
             detail = args.get("detail")
             if not isinstance(detail, dict):
                 raise WorkParallelError("structured handoff detail required")
-            if lease.get("workspace") is not None and detail.get("workspace") is None:
-                raise WorkParallelError("bound worktree handoff requires its workspace snapshot")
+            from .work_parallel_receipts import normalize_worker_handoff
+            detail = normalize_worker_handoff(detail)
+            # An unfinished-work report is communication, not a verified Git
+            # completion. A missing snapshot must not prevent its delivery.
             if lease.get("workspace") is None and detail.get("workspace") is not None:
                 raise WorkParallelError("handoff has no bound worktree; set detail.workspace to null")
             cstate = coord.read()
@@ -5053,7 +5062,8 @@ def run(name, args, board_store, identity, config, save_config, log=None):
             return json.dumps({"lease_id": ident, "version": d["version"], "waiting": True,
                                "slot_released": True, "item_id": lease["item_id"], "item_kept": True}, ensure_ascii=False)
         if event in ("reacquire", "p0_reacquire"):
-            refusal = _resume_approval_error(store, board_store.read(), lease)
+            refusal = _resume_approval_error(store, board_store.read(), lease,
+                                             native_delivered=_native_resume_delivered(host, lease))
             require(not refusal, refusal)
             side = p0_state(store)
             if event == "p0_reacquire":
@@ -5219,9 +5229,10 @@ def run(name, args, board_store, identity, config, save_config, log=None):
             raise WorkParallelError("worker host identity required")
         board = board_store.read()
         if event == "resume":
-            # Main resumes a parked worker (SendMessage): a scope edit since the
-            # assignment does not strand it; a goal no longer approved does.
-            refusal = _resume_approval_error(store, board, lease)
+            # Record an already-delivered native resume without pretending it
+            # was a new automatic dispatch authorized by the board's phase.
+            refusal = _resume_approval_error(store, board, lease,
+                                             native_delivered=_native_resume_delivered(host, lease))
             require(not refusal, refusal)
         elif not _approval_current(store, board, lease):
             raise WorkParallelError("Work approval scope changed; reconcile before continuing")

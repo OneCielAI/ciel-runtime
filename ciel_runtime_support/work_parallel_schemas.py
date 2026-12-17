@@ -81,7 +81,9 @@ TOOL_OVERRIDES = {
                                     "(for example of the changed file or the diff). Put file paths in evidence."},
         "detail": {"type": "object", "description": (
             "completion: {summary, coverage: [{item_id, verified}], verification, workspace (optional)}; "
-            "handoff: {done, remaining, blockers, next_step, workspace}; "
+            "handoff: {done, remaining, blockers, next_step, workspace}; done/remaining/blockers accept "
+            "a string or an array of strings. workspace may be a path string, a Git snapshot object or null; "
+            "a path alone is kept as an unverified note, not a clean/verified snapshot. "
             "question: {question, blocking_todos, decision_needed, waiting_on and release_hint (optional, together)}. "
             "A workflow item uses the report format in its assignment.")},
     },
