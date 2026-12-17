@@ -54,6 +54,23 @@ class ObservatoryStageTests(unittest.TestCase):
         self.assertIn('History 06:14:39Z ×3', row)
         self.assertNotIn('✗', row)
 
+    def test_switching_from_completed_to_empty_run_view_repaints_each_slot(self):
+        for width in ('100', '40'):
+            with self.subTest(width=width):
+                frame = self.rows['filter'][width]
+                before, after = frame['before'], frame['after']
+                self.assertIn('Cache', before[1]['text'])
+                self.assertEqual([(r['key'], r['width'], r['height']) for r in before],
+                                 [(r['key'], r['width'], r['height']) for r in after])
+                self.assertIn('처리 중인 항목 없음', after[0]['text'])
+                for row in after[1:]:
+                    self.assertEqual('\u00a0' * row['width'], row['text'])
+                    self.assertEqual(after[0]['backgroundColor'], row['backgroundColor'])
+                self.assertIn('WORK / BOARD v53', frame['labels'])
+                self.assertIn(' 보드 2/2', frame['labels'])
+                self.assertTrue(any('WORK 0' in label for label in frame['labels']))
+                self.assertFalse(any('Cache' in label for label in frame['labels']))
+
     def test_an_answered_row_stays_answered_after_an_earlier_retry(self):
         for width in ("100", "40"):
             with self.subTest(width=width):

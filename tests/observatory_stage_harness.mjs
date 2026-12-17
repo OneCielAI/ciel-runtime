@@ -54,4 +54,25 @@ const historyRows = texts(Observatory({ ...workProps, parallel: { ...workProps.p
   failure: { code: 'workspace_prepare_failed', count: 3, at: 1797488079,
     message: 'Fork not started: its workspace could not be prepared.' } } }, workSurface))
 out.failureHistory = historyRows.find(text => text.includes('workspace could not be prepared'))
+function slots(node, out = []) {
+  if (Array.isArray(node)) node.forEach(child => slots(child, out))
+  else if (node?.props) {
+    if (/^(wide|narrow)-work-\d+$/.test(node.props.key || '')) {
+      const { key, width, height, backgroundColor } = node.props
+      out.push({ key, width, height, backgroundColor, text: texts(node).join('') })
+    }
+    slots(node.props.children, out)
+  }
+  return out
+}
+out.filter = {}
+for (const columns of [100, 40]) {
+  const surface = { ...workSurface, columns, state: { scroll: 0, armed: true } }
+  const props = { ...workProps, version: 53, active: 'Fixture goal', done: 2, total: 2,
+    nodes: workNodes.map(node => ({ ...node, cls: 'done', status: 'done', fork: false, forkChildren: 0 })),
+    parallel: { ...workProps.parallel, forks: 0 } }
+  const before = Observatory({ ...props, view: 'done' }, surface)
+  const after = Observatory({ ...props, view: 'run' }, surface)
+  out.filter[columns] = { before: slots(before), after: slots(after), labels: texts(after) }
+}
 console.log(JSON.stringify(out))

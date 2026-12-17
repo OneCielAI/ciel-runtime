@@ -57,6 +57,7 @@ function receiptText(receipt) {
   return rest || text
 }
 const VIEW_LABEL = { all: '전체', run: '처리중', wait: '블락·대기', done: '완료' }
+const EMPTY_WORK = { all: '등록된 항목 없음', run: '처리 중인 항목 없음', wait: '대기·차단 항목 없음', done: '완료된 항목 없음' }
 function bar(done, total, width) {
   const ratio = total > 0 ? Math.max(0, Math.min(1, done / total)) : 0
   const filled = Math.round(width * ratio)
@@ -196,20 +197,29 @@ export default function Observatory(props, surface) {
   const boxLine = (key, children, extra = {}) => Box({ key, height: 1, overflow: 'hidden', flexShrink: 0,
     flexDirection: 'row', ...extra, children })
   const children = []
+  // An ASCII-space run can become a non-advancing ANSI erase (ECH). In the
+  // real dock, consecutive erase rows left old labels on screen. Printable
+  // blank cells advance the terminal cursor and overwrite the vacated cells.
+  const blankWorkSlot = (listWidth, label = '') => Text({ color: C.dim,
+    children: pad(label, listWidth).replace(/ +$/, spaces => '\u00a0'.repeat(spaces.length)) })
+  // Keep the same painted slot when a row leaves the filter.
+  const workSlot = (key, listWidth, spans, backgroundColor = C.panel) =>
+    boxLine(key, spans, { width: listWidth, backgroundColor })
 
   // Mockup-faithful status header: Work progress and parallel lanes.
   children.push(boxLine('top-labels', [
     Text({ color: props.tab === 'work' ? C.cyan : C.dim, weight: props.tab === 'work' ? 'bold' : undefined,
-      children: clip('WORK / SESSION ' + (props.version ?? '?'), Math.max(12, Math.floor(width / 2))) }),
+      children: clip('WORK / BOARD v' + (props.version ?? '?'), Math.max(12, Math.floor(width / 2))) }),
     Text({ color: props.tab === 'side' ? C.cyan : C.dim, weight: props.tab === 'side' ? 'bold' : undefined,
       children: clip('SSE FLOW ' + (props.receipts?.length || 0), 14) }),
     Text({ color: C.dim, children: 'SETTINGS' }),
   ], { justifyContent: 'space-between' }))
-  children.push(line('goal', (props.active ? '▶ ' + props.active : 'No active goal'), C.text, { weight: 'bold' }))
-  const progressWidth = Math.max(8, width - 17)
+  children.push(line('goal', props.active || 'No active goal', C.text, { weight: 'bold' }))
+  const progressLabel = ' 보드 ' + (props.done || 0) + '/' + (props.total || 0)
+  const progressWidth = Math.max(0, width - cells(progressLabel))
   children.push(boxLine('progress', [
     Text({ color: C.cyan, children: bar(props.done || 0, props.total || 0, progressWidth) }),
-    Text({ color: C.text, children: ' ' + (props.done || 0) + '/' + (props.total || 0) }),
+    Text({ color: C.text, children: progressLabel }),
   ]))
   // FORKS counts only Work forks a fresh native agent-list observation shows
   // running. DEVICE is lease slots across every session on this machine (it
@@ -285,7 +295,13 @@ export default function Observatory(props, surface) {
       Text({ color: C.dim, children: '✓' + classCounts.done }),
     ] })]
     const workPage = workRows.slice(scroll, scroll + bodyRows)
-    for (const [offset, node] of workPage.entries()) {
+    for (let offset = 0; offset < bodyRows; offset++) {
+      const key = 'wide-work-' + offset
+      const node = workPage[offset]
+      if (!node) {
+        workChildren.push(workSlot(key, workWidth, [blankWorkSlot(workWidth, !offset && !workRows.length ? EMPTY_WORK[view] : '')]))
+        continue
+      }
       const index = scroll + offset
       if (props.tab === 'work') hitRows.set(headerLines + 1 + offset, {index, left: 0, right: workWidth})
       const selectedRow = props.tab === 'work' && index === selected
@@ -300,17 +316,15 @@ export default function Observatory(props, surface) {
       const count = node.total ? node.done + '/' + node.total : ''
       const tag = running ? ' ●포크실행' : hasChildFork ? ' ●포크×' + node.forkChildren : uncertainRow ? ' ?미확인' : ''
       const room = Math.max(4, workWidth - cells(left) - (priority ? 4 : 0) - cells(count) - cells(tag) - 1)
-      workChildren.push(Box({ key: 'wide-work-' + offset, height: 1, flexShrink: 0, overflow: 'hidden',
-        flexDirection: 'row', backgroundColor: selectedRow ? C.selected : running ? LIVE_SHADE[frame] : hasChildFork ? '#0f241b' : C.panel, children: [
+      workChildren.push(workSlot(key, workWidth, [
           Text({ color: running || hasChildFork ? C.green : uncertainRow ? C.red : statusColor(node.status), weight: running || hasChildFork ? 'bold' : undefined, children: left }),
           ...(priority ? [Text({ color: priorityColor(priority), weight: 'bold', children: priority + ' ' })] : []),
           Text({ color: running ? C.green : selectedRow ? C.cyan : C.text, weight: running ? 'bold' : undefined,
             children: pad(node.title, room) }),
           ...(tag ? [Text({ color: uncertainRow ? C.red : C.green, weight: 'bold', children: tag })] : []),
           Text({ color: C.dim, children: count }),
-        ] }))
+        ], selectedRow ? C.selected : running ? LIVE_SHADE[frame] : hasChildFork ? '#0f241b' : C.panel))
     }
-    while (workChildren.length < bodyRows + 1) workChildren.push(boxLine('wide-work-' + (workChildren.length - 1), [Text({children: ' '.repeat(workWidth)})], {backgroundColor: C.panel}))
 
     const counts = { received: 0, processing: 0, answered: 0, work: 0, failed: 0 }
     for (const receipt of sideRows) counts[stage(receipt)] = (counts[stage(receipt)] || 0) + 1
@@ -430,7 +444,13 @@ export default function Observatory(props, surface) {
     const visible = Math.max(3, height - headerLines - 6)
     const page = workRows.slice(scroll, scroll + visible)
     const rowStart = children.length
-    for (const [offset, node] of page.entries()) {
+    for (let offset = 0; offset < visible; offset++) {
+      const key = 'narrow-work-' + offset
+      const node = page[offset]
+      if (!node) {
+        children.push(workSlot(key, width, [blankWorkSlot(width, !offset && !workRows.length ? EMPTY_WORK[view] : '')]))
+        continue
+      }
       const index = scroll + offset
       const selectedRow = index === selected
       hitRows.set(rowStart + offset, {index, left: 0, right: width})
@@ -444,13 +464,13 @@ export default function Observatory(props, surface) {
       const tag = running ? ' 포크' : hasChildFork ? ' 포크×' + node.forkChildren : uncertainRow ? ' ?미확인' : ''
       const count = node.total ? ' ' + node.done + '/' + node.total : ''
       const room = Math.max(3, width - cells(left) - (priority ? 4 : 0) - cells(tag) - Math.min(7, cells(count)))
-      children.push(boxLine('node-' + node.id, [
+      children.push(workSlot(key, width, [
         Text({ color: running || hasChildFork ? C.green : uncertainRow ? C.red : statusColor(node.status), children: left }),
         ...(priority ? [Text({ color: priorityColor(priority), weight: 'bold', children: priority + ' ' })] : []),
-        Text({ color: running ? C.green : selectedRow ? C.cyan : C.text, weight: running ? 'bold' : undefined, children: clip(node.title, room) }),
+        Text({ color: running ? C.green : selectedRow ? C.cyan : C.text, weight: running ? 'bold' : undefined, children: pad(node.title, room) }),
         ...(tag ? [Text({ color: uncertainRow ? C.red : C.green, weight: 'bold', children: tag })] : []),
         Text({ color: C.dim, children: clip(count, 7) }),
-      ], selectedRow ? { backgroundColor: C.selected } : running ? { backgroundColor: LIVE_SHADE[frame] } : {}))
+      ], selectedRow ? C.selected : running ? LIVE_SHADE[frame] : C.panel))
     }
     const node = workRows[selected]
     if (node) {

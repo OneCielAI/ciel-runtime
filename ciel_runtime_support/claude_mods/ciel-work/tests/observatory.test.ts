@@ -192,7 +192,9 @@ for (const [surface, columns] of [['terminal', 100], ['mobile', 40]] as const) {
       expect((await ui.find({ key: 'obs-graphic' }))).toBeDefined()
       expect((await ui.find({ key: 'obs-header' }))).toBeUndefined()
       await ui.resize({ columns: 100, rows: 30, in: 'obs-graphic' })
-      expect((await ui.findAll({ type: 'Text', in: 'obs-graphic' })).map(x=>x.text).join('\n')).toContain('WORK / SESSION')
+      const header = (await ui.findAll({ type: 'Text', in: 'obs-graphic' })).map(x=>x.text).join('\n')
+      expect(header).toContain('WORK / BOARD v3')
+      expect(header).toContain('보드 1/3')
       expect((await ui.findAll({ type: 'Text', in: 'obs-graphic' })).map(x=>x.text).join('\n')).toContain('[전체]')
       // The click-focused path: keys and pointer handed straight to the Client.
       await ui.key({ key: 'down', in: 'obs-graphic' })
