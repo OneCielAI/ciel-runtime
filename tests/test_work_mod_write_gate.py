@@ -1135,6 +1135,17 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertFalse(result["resultHasToken"])
         self.assertEqual(["Approve this Work plan?", "", "Requested by: main"], result["asked"][0])
 
+    def test_fork_retry_timer_is_not_duplicated_while_its_status_read_is_in_flight(self):
+        result = self.run_scenario('fork-api-retry-concurrent-status')
+        self.assertEqual(0, result['rearmedDuringRead'], result)
+        self.assertEqual(0, result['rearmedDuringSend'], result)
+        self.assertEqual(1, result['afterStale'], result)
+        self.assertEqual((1, 2), (result['afterFirst'], result['afterNext']), result)
+        self.assertEqual(1, sum('recovered' in line for line in result['logs']), result)
+        attempts = [line.split('retry ', 1)[1].split(' ', 1)[0]
+                    for line in result['logs'] if 'fork API retry ' in line and 'recovered:' not in line]
+        self.assertEqual(['1/20', '2/20'], attempts, result)
+
     def test_fork_api_retry_counts_attempts_while_the_fork_takes_each_retry(self):
         result = self.run_scenario("fork-api-retry-counts-through-awaiting")
         chained = result["chained"]

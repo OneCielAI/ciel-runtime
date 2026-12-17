@@ -4145,6 +4145,7 @@ function clearForkApiRetry(key) {
   const chain = forkApiRetries.get(key)
   if (!chain) return
   if (chain.timer) { try { chain.timer.cancel() } catch {}; chain.timer = null }
+  chain.timerTicket = null
   forkApiRetries.delete(key)
 }
 function cancelForkApiRetryTimers() {
@@ -4176,8 +4177,14 @@ function forkApiNextDelay(attempts) {
 }
 function armForkApiRetryTimer($, scope, key, chain, delayMs) {
   if (chain.timer) { try { chain.timer.cancel() } catch {}; chain.timer = null }
+  const ticket = {}
+  chain.timerTicket = ticket
   chain.timer = $.clock.after(delayMs, async () => {
+    if (chain.timerTicket !== ticket || chain.inFlight) return
     chain.timer = null
+    chain.timerTicket = null
+    chain.inFlight = true
+    try {
     if (forkApiRetries.get(key) !== chain || chain.lifecycle !== starts) return
     if (await sessionId($).catch(() => null) !== scope) { clearForkApiRetry(key); return }
     const fresh = await hostStatus($).catch(() => null)
@@ -4233,10 +4240,13 @@ function armForkApiRetryTimer($, scope, key, chain, delayMs) {
     const text = chain.compaction ? T('mod_fork_compact_retry', vars) : T('mod_fork_api_retry', vars)
     const resumeName = lease.agent_name || lease.dispatch_name || chain.agentName
     if (resumeName) trackResume(lease.id)
+    const attempt = chain.attempts
     try { await $.session.send({ to: { agentId: lease.host_id }, text }) } catch {}
-    $.ui.log('Work fork API retry ' + chain.attempts + '/' + FORK_API_RETRY_MAX + ' (' + chain.kind + ') → '
+    if (forkApiRetries.get(key) !== chain || chain.lifecycle !== starts) return
+    $.ui.log('Work fork API retry ' + attempt + '/' + FORK_API_RETRY_MAX + ' (' + chain.kind + ') → '
       + lease.item_id + ' (' + lease.host_id.slice(0, 12) + ')')
     armForkApiRetryTimer($, scope, key, chain, forkApiNextDelay(chain.attempts))
+    } finally { chain.inFlight = false }
   })
 }
 const forkApiMainNotices = new Map()
@@ -4267,6 +4277,7 @@ function parallelProcessForkApiRetries($, state, scope) {
   }
   for (const [key, chain] of [...forkApiRetries]) {
     if (!key.startsWith(scope + ':')) continue
+    if (chain.inFlight) continue
     const lease = leases[chain.leaseId]
     const apiErr = errors[chain.leaseId]
     const leaseOk = lease && lease.state === 'running' && lease.host_id === chain.agentId && !parallelHasReceipt(state, lease)
@@ -4286,6 +4297,7 @@ function parallelProcessForkApiRetries($, state, scope) {
     const key = scope + ':' + lease.id
     const progUuid = String(apiErr.last_progress_uuid || '')
     const prior = forkApiRetries.get(key)
+    if (prior?.inFlight) continue
     if (prior && prior.exhausted && prior.lastProgressUuid === progUuid) continue
     parallelAbsentSince.delete(lease.id)
     parallelExitAttempts.delete(key)

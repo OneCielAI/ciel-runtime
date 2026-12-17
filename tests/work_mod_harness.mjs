@@ -3111,6 +3111,58 @@ const scenarios = {
   // own retry message at the tail (awaiting) instead of the error. The host took
   // that as recovery, so every new error started a fresh chain at 1/20 and the
   // 20-attempt cap never engaged (14 errors in 70 minutes, no progress).
+  async 'fork-api-retry-concurrent-status'() {
+    const lease = { id:'L1', item_id:'n256', role:'worker', state:'running', host_id:'agent-f', slot:true, plan_version:7 }
+    let apiErr = { agent_id:'agent-f', retryable:true, error_uuid:'err-1', last_progress_uuid:'prog-0', kind:'server_error' }
+    let hold = false, entered, release
+    const blocked = new Promise(resolve => { entered = resolve })
+    const gate = new Promise(resolve => { release = resolve })
+    const { $, state } = host(async tool => {
+      if (tool === 'work_status') return text(snapshot())
+      if (tool === 'work_parallel_status') {
+        if (hold) { hold = false; entered(); await gate }
+        return text({ version:9, active_device:1, policy:{enabled:true,paused:false,priority_limits:{P3:1}},
+          leases:{L1:lease}, coordination:{runs:[{lease_id:'L1',exit:null}],receipts:[]},
+          fork_api_errors:apiErr ? {L1:apiErr} : {} })
+      }
+      return text({})
+    })
+    const timers = []
+    $.clock.after = (ms, fn) => { const t = {ms,fn,cancelled:false}; timers.push(t); return {cancel(){t.cancelled=true}} }
+    state.agents = [{id:'agent-f',status:'running',type:'fork',spawnedBy:'ciel-work',name:'work-n256'}]
+    await handlers['session.start']($, {isInteractive:false}, next(undefined))
+    await handlers['turn.complete']($, {reason:'answer'}, next(undefined))
+    const first = timers.find(t => t.ms === 60000 && !t.cancelled)
+    first.cancelled = true
+    hold = true
+    const flight = first.fn()
+    await blocked
+    await handlers['turn.complete']($, {reason:'answer'}, next(undefined))
+    const rearmedDuringRead = timers.filter(t => t.ms === 60000 && !t.cancelled).length
+    release(); await flight
+    const retries = () => (state.sent || []).filter(s => s.to?.agentId === 'agent-f').length
+    const afterFirst = retries()
+    // A cancelled callback queued before its cancellation must do nothing.
+    const current = timers.find(t => t.ms === 60000 && !t.cancelled)
+    await first.fn()
+    const afterStale = retries()
+    // An observer racing with a pending native send must not rearm or log recovery.
+    let sendEntered, sendRelease
+    const sending = new Promise(resolve => {sendEntered=resolve})
+    const sendGate = new Promise(resolve => {sendRelease=resolve})
+    const nativeSend = $.session.send
+    $.session.send = async args => {sendEntered(); await sendGate; return nativeSend(args)}
+    current.cancelled=true
+    const sendFlight=current.fn()
+    await sending
+    await handlers['turn.complete']($, {reason:'answer'}, next(undefined))
+    const rearmedDuringSend=timers.filter(t => t.ms===60000 && !t.cancelled).length
+    sendRelease(); await sendFlight
+    const afterNext = retries()
+    apiErr = null
+    await handlers['turn.complete']($, {reason:'answer'}, next(undefined))
+    return {rearmedDuringRead,rearmedDuringSend,afterStale,afterFirst,afterNext,logs:state.logs.filter(l => /fork API/.test(l))}
+  },
   async 'fork-api-retry-counts-through-awaiting'() {
     const leases = { L1: { id:'L1', item_id:'n107', role:'worker', state:'running', host_id:'agent-f', slot:true, plan_version:7 } }
     let apiErr = null
