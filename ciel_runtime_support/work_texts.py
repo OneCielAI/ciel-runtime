@@ -38,7 +38,7 @@ TEXTS: dict[str, str] = {
     'guard_identity_reason': '이 호출에 Work 보드를 선택할 대화 ID가 전달되지 않았습니다.',
     'guard_identity_recovery': '같은 호출을 반복하는 대신 메인 대화에서 /work-mode status를 열거나, 해당 작업공간 터미널에서 ciel-runtimectl work status --session claude:<실제 세션 ID>로 조회하십시오. 조회 도구가 계속 실패하면 확인한 내용과 남은 일을 메인 대화에 전달해 수동으로 기록하십시오.',
     'guard_report_format_reason': '인계 데이터의 형식이 맞지 않아 보고서를 기록하지 못했습니다. Side 설정과는 무관합니다.',
-    'guard_report_format_recovery': '첫 줄에 나온 필드를 고쳐 같은 리스의 work_parallel_report(event=handoff)를 다시 호출하십시오. done·remaining·blockers는 문자열 또는 문자열 목록, next_step은 다음 단계입니다. 자동 기록이 계속 실패하면 완료·남은 일·작업트리 경로·다음 단계를 메인 대화에 전달하거나 작업공간 저널에 남기십시오.',
+    'guard_report_format_recovery': '첫 줄에 나온 필드를 고쳐 같은 리스·같은 event의 work_parallel_report를 다시 호출하십시오. 완료 보고(completion)를 handoff로 바꾸지 마십시오. completion의 detail.workspace는 생략하거나 null로 둘 수 있으며, 경로 문자열 대신 실제 Git으로 확인한 path·branch·head·dirty·changed_files·diff_stat 객체를 보낼 수도 있습니다. 경로·검증 결과는 evidence에 기록하십시오. handoff의 done·remaining·blockers는 문자열 또는 문자열 목록, next_step은 다음 단계입니다. 자동 기록이 계속 실패하면 완료·남은 일·작업트리 경로·다음 단계를 메인 대화에 전달하거나 작업공간 저널에 남기십시오.',
     'guard_permission_reason': '이 호출의 인증 또는 대화 범위가 요청한 리스·기록과 일치하지 않습니다.',
     'guard_permission_recovery': '대상을 소유한 대화에서 호출하거나, 워커는 받은 리스와 보고 권한으로 work_parallel_report를 사용하십시오. 기록을 바로 고칠 수 없으면 메인 대화에 현재 결과를 전달하십시오.',
     'guard_work_mode_reason': 'Work 모드가 꺼져 있어 보드에 변경을 기록하지 않았습니다.',

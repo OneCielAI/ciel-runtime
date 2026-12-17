@@ -2027,11 +2027,14 @@ const scenarios = {
   async 'parallel-review-stop-gate'() {
     let reviews=[{ lease_id:'L3', item_id:'n4', state:'pending', decision:null, item_title:'Ship it', summary:'built',
       verification:'tests ok', transcript:'SECRET-TRANSCRIPT' }]
-    let version=5
+    let version=5, statusFails=false
     const { $, state } = host(async (tool,args) => {
       if (tool === 'work_status') return text({...snapshot(),auto_continue:false})
-      if (tool === 'work_parallel_status') return text({version:9,active_device:0,
-        policy:{enabled:true,paused:false,priority_limits:{P1:1,P2:0,P3:0,P4:0,P5:0}},leases:{},review:{version,pending:reviews}})
+      if (tool === 'work_parallel_status') {
+        if (statusFails) return {isError:true,...text('Work parallel state busy; retry')}
+        return text({version:9,active_device:0,
+          policy:{enabled:true,paused:false,priority_limits:{P1:1,P2:0,P3:0,P4:0,P5:0}},leases:{},review:{version,pending:reviews}})
+      }
       if (tool === 'work_parallel_event' && args.event === 'reserve_next') return {isError:true,...text('no eligible candidate')}
       if (tool === 'work_parallel_item_review') { state.decision=args
         return text({decision:'approve',lease_id:'L3',item_id:'n4',state:'finalized',version:10,finalization_version:6}) }
@@ -2048,7 +2051,15 @@ const scenarios = {
       tool_use_id:'t1', lease_id:'L3', decision:'approve', evidence:'tests ok and diff matches scope'},next({ran:true}))
     reviews=[{ lease_id:'L3', item_id:'n4', state:'deciding', decision:'approve', summary:'built' }]; version=6
     const after = await stop()
-    return {first, second, third, after, decided, decision:state.decision, logs:state.logs}
+    await startSettled($)
+    statusFails=true
+    const failedRead = await stop()
+    statusFails=false
+    reviews=[{lease_id:'L3',item_id:'n4',state:'pending',decision:null,summary:'old snapshot'}]; version=5
+    const delayedRead = await stop()
+    reviews=[{lease_id:'L3',item_id:'n4',state:'pending',decision:null,summary:'new result'}]; version=7
+    const newResult = await stop()
+    return {first, second, third, after, failedRead, delayedRead, newResult, decided, decision:state.decision, logs:state.logs}
   },
   // Betty 2026-12-11: main approved a review; the next Stops still listed the
   // decided row ("last known review queue") because the status reads after the

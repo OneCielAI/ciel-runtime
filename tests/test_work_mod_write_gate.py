@@ -2071,6 +2071,10 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertIn("finalized", result["decided"]["result"])
         # A decided row is the backend's finalization saga; Stop no longer holds main.
         self.assertNotIn("block", result["after"])
+        self.assertNotIn("expected_review_pin", decision)
+        self.assertNotIn("block", result["failedRead"])
+        self.assertNotIn("block", result["delayedRead"])
+        self.assertIn('"expected_finalization_version":7', result["newResult"]["block"])
 
     # Betty 2026-12-11: after main approved a result, the following Stops still
     # demanded the same review because the status reads failed or predated the

@@ -107,7 +107,9 @@ class GuardDiagnosticTests(unittest.TestCase):
         self.assertEqual('work_guard_report_format', diagnostic.code)
         self.assertTrue(diagnostic.retryable)
         self.assertEqual((), diagnostic.recovery_tools)
-        self.assertIn('work_parallel_report(event=handoff)', message)
+        self.assertIn('같은 리스·같은 event의 work_parallel_report', message)
+        self.assertIn('completion)를 handoff로 바꾸지', message)
+        self.assertIn('detail.workspace는 생략하거나 null', message)
         self.assertIn('저널', message)
         self.assertNotIn('work_side_intake_enabled', message)
 

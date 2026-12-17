@@ -2638,11 +2638,18 @@ function acceptCommittedReview(request, result) {
       || !Number.isInteger(result.finalization_version)
       || result.lease_id !== request.lease_id) return
   const pin = request.expected_review_pin
-  if (typeof pin !== 'string' || !REVIEW_PIN.test(pin)) return
-  let pins = settledParallelReviews.get(request.lease_id)
-  if (!pins) settledParallelReviews.set(request.lease_id, pins = new Map())
-  pins.set(pin, Math.max(pins.get(pin) ?? 0, result.finalization_version))
-  const keep = row => parallelReviewId(row) !== request.lease_id || row.expected_review_pin !== pin
+  const pinned = typeof pin === 'string' && REVIEW_PIN.test(pin)
+  // Older projections have no content pin. A committed version-CAS decision
+  // still settles the exact unpinned row it cited, never a newer result.
+  if (!pinned && !Number.isInteger(request.expected_finalization_version)) return
+  if (pinned) {
+    let pins = settledParallelReviews.get(request.lease_id)
+    if (!pins) settledParallelReviews.set(request.lease_id, pins = new Map())
+    pins.set(pin, Math.max(pins.get(pin) ?? 0, result.finalization_version))
+  }
+  const keep = row => parallelReviewId(row) !== request.lease_id || (pinned
+    ? row.expected_review_pin !== pin
+    : row.expected_review_pin !== undefined || row.expected_finalization_version !== request.expected_finalization_version)
   pendingParallelReviews = pendingParallelReviews.filter(keep)
   observatoryReviews = observatoryReviews.filter(keep)
   pendingParallelReviewVersion = Math.max(pendingParallelReviewVersion ?? 0, result.finalization_version)
