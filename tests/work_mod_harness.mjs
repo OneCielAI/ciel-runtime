@@ -2423,11 +2423,17 @@ const scenarios = {
         review:{ version:1, pending:[] } })
       return text({})
     })
-    $.session.append = async () => { appends++; return {} }
+    const otherNotices = []
+    $.session.append = async args => {
+      const body = JSON.stringify(args.message?.content || [])
+      if (body.includes('STALE-REMOVED-ITEM-QUESTION')) appends++
+      else otherNotices.push(body)
+      return {}
+    }
     $.session.prompt = async () => { prompts++; return {} }
     await handlers['session.start']($, { isInteractive:true }, next(undefined))
     const stop = await handlers['classic.Stop']($, {}, next({}))
-    return { appends, prompts, stop }
+    return { appends, prompts, stop, otherNotices }
   },
   async 'parallel-rework-dispatch-started'() {
     const replacement={id:'R2',item_id:'n2',priority:'P1',role:'resume',state:'reserved',slot:true,host_id:null,plan_version:7,
