@@ -113,6 +113,31 @@ class GuardDiagnosticTests(unittest.TestCase):
         self.assertIn('저널', message)
         self.assertNotIn('work_side_intake_enabled', message)
 
+    def test_completion_artifact_format_has_corrective_not_status_recovery(self):
+        for message in (
+            'completion artifact must be only the 64-character lowercase SHA-256 hex '
+            'digest of the result; put file paths in evidence',
+            'artifact SHA256 required',
+        ):
+            with self.subTest(message=message):
+                diagnostic = diagnose_exception(ValueError(message))
+                text = format_diagnostic(diagnostic)
+                self.assertEqual('work_guard_artifact_format', diagnostic.code)
+                self.assertTrue(diagnostic.retryable)
+                self.assertEqual((), diagnostic.recovery_tools)
+                self.assertEqual(message, text.splitlines()[0])
+                for required in ('git rev-parse HEAD', '40', '64', 'Get-FileHash',
+                                 'hashlib', '실제 파일', '같은 리스·같은 event',
+                                 'work_parallel_report', 'evidence', 'handoff로 바꾸지',
+                                 '같은 잘못된 artifact'):
+                    self.assertIn(required, text)
+                self.assertNotIn('Recovery tool: work_status', text)
+
+    def test_artifact_format_does_not_swallow_other_completion_refusals(self):
+        for message in ('completion evidence required', 'artifact does not match workflow evidence',
+                        'completion has no bound worktree; omit detail.workspace or set it to null'):
+            self.assertNotEqual('work_guard_artifact_format', diagnose_exception(ValueError(message)).code)
+
     def test_missing_identity_does_not_suggest_repeating_the_same_read(self):
         diagnostic = diagnose_exception(ValueError('conversation identity is unavailable; no shared Work fallback is allowed'))
         self.assertEqual('work_guard_identity', diagnostic.code)

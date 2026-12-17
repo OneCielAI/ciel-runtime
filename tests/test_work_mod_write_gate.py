@@ -1528,6 +1528,45 @@ class WorkModWriteGateTests(unittest.TestCase):
                          [c for c in result["calls"] if c in ("reserve", "launch_preflight", "bind", "release")])
         self.assertIn('"lease_id":"L9"', result["spawned"]["prompt"])
 
+    def test_delayed_launch_survives_session_start_and_module_reload_once_at_original_due(self):
+        for mode in ('reset', 'reload', 'reload-race'):
+            with self.subTest(mode=mode):
+                result = self.run_scenario('parallel-direct-spawn-waits-its-start-delay', mode)
+                self.assertEqual(0, result['beforeDue']['spawns'], result)
+                self.assertEqual([300000] if mode == 'reset' else [300000, 200000], result['beforeDue']['delays'], result)
+                self.assertEqual(1, result['spawns'], result)
+                self.assertFalse(result['reserved'], result)
+                self.assertEqual(0, result['registryCount'], result)
+                self.assertEqual(1, result['calls'].count('reserve'), result)
+                self.assertEqual(1, result['calls'].count('bind'), result)
+                self.assertIn('original-capability', result['spawned']['prompt'])
+                self.assertEqual('P3', result['run']['priority'])
+
+    def test_delayed_launch_reset_and_reload_keep_policy_and_preflight_guards(self):
+        for boundary in ('reset', 'reload'):
+            for condition in ('paused', 'item-done', 'released'):
+                with self.subTest(boundary=boundary, condition=condition):
+                    result = self.run_scenario('parallel-direct-spawn-waits-its-start-delay', boundary + '-' + condition)
+                    self.assertEqual(0, result['spawns'], result)
+                    self.assertFalse(result['reserved'], result)
+                    self.assertEqual(0, result['registryCount'], result)
+
+    def test_delayed_launch_state_write_failure_releases_without_starting(self):
+        for mode in ('state-write-fails', 'state-write-contended'):
+            with self.subTest(mode=mode):
+                result = self.run_scenario('parallel-direct-spawn-waits-its-start-delay', mode)
+                self.assertTrue(result['failure'], result)
+                self.assertEqual((0, 0, False), (result['spawns'], result['delayedTimers'], result['reserved']), result)
+                self.assertEqual(['reserve', 'release'], [call for call in result['calls'] if call != 'gate_presence'], result)
+
+    def test_delayed_launch_never_crosses_session_identity_or_end(self):
+        for mode in ('other-session', 'session-end', 'clear', 'end-during-preflight', 'clear-during-preflight'):
+            with self.subTest(mode=mode):
+                result = self.run_scenario('parallel-direct-spawn-waits-its-start-delay', mode)
+                self.assertEqual(0, result['spawns'], result)
+                self.assertNotIn('bind', result['calls'], result)
+                self.assertNotIn('release', result['calls'], result)
+
     def test_a_delayed_fork_for_an_item_main_completed_never_starts(self):
         # Walkie 2026-12-15 n3524: main completed the item at board v17007 while
         # a fork reserved against v17006 waited its start delay; it started 78 s

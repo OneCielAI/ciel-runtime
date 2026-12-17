@@ -249,6 +249,9 @@ class WorkParallelMCPTests(unittest.TestCase):
         self.assertEqual("^[0-9a-f]{64}$", props["artifact"]["pattern"])
         self.assertIn("SHA-256 hex digest", props["artifact"]["description"])
         self.assertIn("file paths in evidence", props["artifact"]["description"])
+        for phrase in ("actual result-file bytes", "git rev-parse HEAD", "40-character",
+                       "same lease and event", "Do not hash or pad"):
+            self.assertIn(phrase, props["artifact"]["description"])
         for phrase in ("summary, coverage: [{item_id, verified}], verification",
                        "done, remaining, blockers, next_step, workspace",
                        "question, blocking_todos, decision_needed"):
@@ -890,6 +893,37 @@ class WorkParallelMCPTests(unittest.TestCase):
                                           "event": "completion", "artifact": "c" * 64, "evidence": "mockup done"},
                                          Board(), config))
         self.assertEqual("submitted", result["state"])
+
+    def test_git_sha1_artifact_self_repairs_with_actual_file_sha256(self):
+        import hashlib
+        from ciel_runtime_support.work_guard_diagnostics import diagnose_exception, format_diagnostic
+
+        store, board, config, run = self.env
+        reserved = run("event", {"fork": True}, event="reserve", item_id="n3", priority="P1")
+        run("event", {"host_id": "agent-1"}, event="bind", lease_id=reserved["lease_id"])
+        args = {"lease_id": reserved["lease_id"], "worker_token": reserved["worker_token"],
+                "event": "completion", "artifact": "350eccc802ed68dc3f57ed387f69c95541e5507a",
+                "evidence": "Fixture report verified; commit recorded as identifier, not content proof"}
+        with patch.object(m, "ledger", return_value=store):
+            class Board:
+                def read(_self): return board
+
+            before = store.read()
+            with self.assertRaises(WorkParallelError) as caught:
+                m.report(args, Board(), config)
+            diagnostic = diagnose_exception(caught.exception)
+            self.assertEqual("work_guard_artifact_format", diagnostic.code)
+            self.assertIn("Get-FileHash", format_diagnostic(diagnostic))
+            self.assertEqual((), diagnostic.recovery_tools)
+            self.assertEqual(before, store.read())
+            report_file = self.tmp_path / "verified-result.txt"
+            report_file.write_bytes(b"Fixture: checked actual result bytes.\n")
+            args["artifact"] = hashlib.sha256(report_file.read_bytes()).hexdigest()
+            args["evidence"] += "; file: " + str(report_file)
+            result = json.loads(m.report(args, Board(), config))
+        self.assertEqual("submitted", result["state"])
+        self.assertTrue(result["slot_released"])
+        self.assertEqual(args["artifact"], store.read()["leases"][reserved["lease_id"]]["artifact"])
 
     def test_assigned_scope_change_keeps_the_result_for_main_review(self):
         store, board, config, run = self.env

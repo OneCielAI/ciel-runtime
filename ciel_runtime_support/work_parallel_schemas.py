@@ -78,7 +78,11 @@ TOOL_OVERRIDES = {
         "event": {"type": "string", "enum": ["question", "completion", "handoff"]},
         "artifact": {"type": "string", "pattern": "^[0-9a-f]{64}$",
                      "description": "completion: only the 64-character lowercase SHA-256 hex digest of the result "
-                                    "(for example of the changed file or the diff). Put file paths in evidence."},
+                                    "of actual result-file bytes (report, changed file or saved diff); use the assigned "
+                                    "evidence file if specified. git rev-parse HEAD commonly returns a 40-character "
+                                    "Git SHA-1 commit ID, not this digest. Do not hash or pad that identifier as content "
+                                    "proof. Calculate the actual file SHA-256; put file paths in evidence, along with commit IDs. "
+                                    "On format errors, correct artifact and retry the same lease and event, not the same invalid call."},
         "detail": {"type": "object", "description": (
             "completion: {summary, coverage: [{item_id, verified}], verification, workspace (optional)}; "
             "handoff: {done, remaining, blockers, next_step, workspace}; done/remaining/blockers accept "

@@ -95,6 +95,9 @@ def _classify(exc: Exception, message: str, unavailable: bool) -> tuple[str, boo
         return 'unavailable', False
     if message.startswith('conversation identity is unavailable'):
         return 'identity', False
+    if (message == 'artifact SHA256 required'
+            or message.startswith('completion artifact must be only the 64-character lowercase SHA-256 hex ')):
+        return 'artifact_format', True
     if message.startswith(('handoff ', 'structured handoff ', 'workspace fields:',
                            'workspace identity:', 'workspace state:', 'bound worktree handoff')):
         return 'report_format', True
@@ -168,7 +171,7 @@ def diagnose_exception(exc: Exception, *, state_dir=None, unavailable=False) -> 
         {'tool': 'work_status', 'args': {}},
         {'tool': 'work_parallel_status', 'args': {}},
     )
-    if family in ('identity', 'report_format'):
+    if family in ('identity', 'report_format', 'artifact_format'):
         # Neither repeating an identity-less read nor enabling Side repairs a report.
         # The managed wording supplies the exact argument/manual recovery path.
         tools = ()

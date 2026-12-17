@@ -1733,6 +1733,8 @@ const scenarios = {
     // User requirement 2026-12-10: a dispatched fork waits its priority's start
     // delay with its slot reserved; the router names it in the reservation.
     const mode = process.argv[3] || 'start'
+    let now = Date.now()
+    Date.now = () => now
     const parallel = { version: 11, active_device: 0,
       capabilities: ['launch_preflight'],
       policy: { enabled: true, paused: false, priority_limits: { P1: 1, P2: 1, P3: 1, P4: 1, P5: 1 }, launches_per_minute: 4, max_rework: 2 }, leases: {} }
@@ -1743,17 +1745,24 @@ const scenarios = {
       if (tool === 'work_parallel_status') return text(parallel)
       if (tool === 'work_parallel_event') {
         calls.push(args.event)
+        if (args.event === 'reserve_next') return {isError:true, ...text('no eligible candidate')}
         if (args.event === 'reserve') {
           parallel.leases.L9 = { id: 'L9', item_id: 'n227', role: 'worker', state: 'reserved', host_id: null, slot: true,
-            dispatch_name: null, owner_process: 'own', workspace_path: null }
-          return text({ lease_id: 'L9', item_id: 'n227', version: 12, plan_version: 5, priority: 'P3', start_delay_seconds: 300 })
+            dispatch_name: args._host.dispatch_name, owner_process: 'own', workspace_path: null }
+          return text({ lease_id: 'L9', item_id: 'n227', version: 12, plan_version: 5, priority: 'P3',
+            worker_token:'original-capability', start_delay_seconds: 300 })
         }
         if (args.event === 'bind') { parallel.leases.L9.host_id = 'host-9'; parallel.leases.L9.state = 'running'; return text({ version: 13, leases: {} }) }
         if (args.event === 'release') { delete parallel.leases.L9; return text({ lease_id: 'L9', version: 13, released: true }) }
         if (args.event === 'launch_preflight') {
+          if (mode === 'end-during-preflight') await handlers['session.end']($, {}, next(undefined))
+          if (mode === 'clear-during-preflight') {
+            state.session = 'S2'
+            await handlers['classic.SessionStart']($, {source:'clear'}, next(undefined))
+          }
           // The router owns the board check. Main completed n227 while this
           // reservation waited, so preflight releases the slot.
-          if (mode === 'item-done') {
+          if (mode.endsWith('item-done')) {
             delete parallel.leases.L9
             return text({ launchable: false, released: true, lease_id: 'L9', item_id: 'n227',
               reason: 'Work item n227 cannot dispatch: node n227 is done' })
@@ -1763,20 +1772,60 @@ const scenarios = {
       }
       return text(snapshot())
     })
-    $.clock.after = (delay, callback) => { timers.push({ delay, callback }); return { cancel() {} } }
+    $.clock.after = (delay, callback) => { const row = {delay, callback, at:now + delay, cancelled:false}; timers.push(row); return { cancel() { row.cancelled = true } } }
     $.session.repo = async () => null
     $.session.root = async () => '/repo'
     $.agent.spawn = async (args) => { spawns++; state.spawned = args; return { agentId: 'host-9', model: 'fixture' } }
     await handlers['session.start']($, { isInteractive: false }, next(undefined))
-    const run = await handlers['tool.call']($, { tool: 'mcp__ciel-runtime-router__work_parallel_run',
-      item_id: 'n227', priority: 'P3', role: 'worker', expected_version: 11 }, next({}))
+    if (mode === 'state-write-fails' || mode === 'state-write-contended') {
+      const set = $.state.set
+      $.state.set = async (ref, value, options) => {
+        if (ref.key !== 'delayedLaunches') return set(ref, value, options)
+        if (mode === 'state-write-contended') return {isSet:false,version:1}
+        throw new Error('fixture state unavailable')
+      }
+    }
+    let run, failure = null
+    try { run = await handlers['tool.call']($, { tool: 'mcp__ciel-runtime-router__work_parallel_run',
+      item_id: 'n227', priority: 'P3', role: 'worker', expected_version: 11 }, next({})) }
+    catch (error) { failure = error.message }
+    failure ||= run?.deny || null
+    if (failure) return {failure,spawns,calls,reserved:parallel.leases.L9?.state === 'reserved',
+      delayedTimers:timers.filter(timer => timer.delay === 300000).length}
     const before = { spawns, calls: [...calls] }
     const delayed = timers.filter(timer => timer.delay === 300000)
-    if (mode === 'paused') parallel.policy.paused = true
-    if (mode === 'released') delete parallel.leases.L9
+    const reset = mode.startsWith('reset-') || mode === 'reset'
+    const reload = mode.startsWith('reload-') || mode === 'reload'
+    now += 100000
+    if (mode === 'other-session') state.session = 'S2'
+    if (mode === 'session-end') await handlers['session.end']($, {}, next(undefined))
+    if (mode === 'clear') {
+      await $.state.set({plugin:'ciel-work',key:'delayedLaunches'}, [])
+      await handlers['classic.SessionStart']($, {source:'clear'}, next(undefined))
+    }
+    if (reset || mode === 'other-session') {
+      await handlers['session.start']($, { isInteractive:false }, next(undefined))
+      await handlers['session.start']($, { isInteractive:false }, next(undefined))
+    }
+    if (reload) {
+      const instance = await keyInstance('delayed')
+      await instance.handlers['session.start']($, {isInteractive:false}, next(undefined))
+      await startSettled($)
+    }
+    const beforeDue = { spawns, delays:timers.filter(timer => timer.at === delayed[0].at).map(timer => timer.delay) }
+    if (mode.endsWith('paused') || mode === 'paused') parallel.policy.paused = true
+    if (mode.endsWith('released') || mode === 'released') delete parallel.leases.L9
     if (mode === 'legacy-router') parallel.capabilities = []
-    for (const timer of delayed) await timer.callback()
-    return { mode, run: JSON.parse(run.result), before, delayedTimers: delayed.length, spawns, calls,
+    now += 200000
+    // Deliberately fire a cancelled/stale timer too: entry + CAS fencing, not
+    // the scheduler's best-effort cancellation, must prevent duplicate spawns.
+    const due = timers.filter(timer => timer.at === delayed[0].at)
+    if (mode === 'reload-race') await Promise.all(due.map(timer => timer.callback()))
+    else for (const timer of due) await timer.callback()
+    await startSettled($)
+    const registry = await $.state.get({plugin:'ciel-work',key:'delayedLaunches'})
+    return { mode, run: JSON.parse(run.result), before, beforeDue, delayedTimers: delayed.length, spawns, calls,
+      reserved:parallel.leases.L9?.state === 'reserved', registryCount:registry.value?.length || 0,
       spawned: state.spawned || null }
   },
   async 'parallel-delayed-slot-preempted'() {

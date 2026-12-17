@@ -14,11 +14,15 @@ export type ObservatoryView = { session: string; tab: 'work' | 'side' | 'setting
 // terminal rows keep the bounded outcome so the same identity is not resent.
 export type PromptPending = { key: string; generation: string; ref?: string; status?: 'pending' | 'terminal';
   outcome?: 'queued' | 'failed' | 'uncertain'; settledAt?: number }
+// Private host-held delayed launch: original capability-bearing JSON, not a
+// model-facing view. Default session lifetime only (never transcript storage).
+export type DelayedLaunch = { key: string; scope: string; owner: string; lease_id: string; item_id: string;
+  priority: string; start_at: number; preemptible: boolean; request: string; reservation: string }
 declare module 'claude-code' {
   // legacyWakes: old-router side-wake attempt ids already claimed in this
   // session (newest 200), the cross-instance delivery fence in side-intake.js.
   // promptPending: per-identity prompt registry (at most 200 pending plus 200
   // terminal rows), the cross-reload duplicate fence in side-intake.js.
   interface PluginState { 'ciel-work': { detail: WorkDetail | null; panel: ObservatoryView | null; legacyWakes: string[];
-    promptPending: PromptPending[] } }
+    promptPending: PromptPending[]; delayedLaunches: DelayedLaunch[] } }
 }

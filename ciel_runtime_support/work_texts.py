@@ -39,6 +39,18 @@ TEXTS: dict[str, str] = {
     'guard_identity_recovery': '같은 호출을 반복하는 대신 메인 대화에서 /work-mode status를 열거나, 해당 작업공간 터미널에서 ciel-runtimectl work status --session claude:<실제 세션 ID>로 조회하십시오. 조회 도구가 계속 실패하면 확인한 내용과 남은 일을 메인 대화에 전달해 수동으로 기록하십시오.',
     'guard_report_format_reason': '인계 데이터의 형식이 맞지 않아 보고서를 기록하지 못했습니다. Side 설정과는 무관합니다.',
     'guard_report_format_recovery': '첫 줄에 나온 필드를 고쳐 같은 리스·같은 event의 work_parallel_report를 다시 호출하십시오. 완료 보고(completion)를 handoff로 바꾸지 마십시오. completion의 detail.workspace는 생략하거나 null로 둘 수 있으며, 경로 문자열 대신 실제 Git으로 확인한 path·branch·head·dirty·changed_files·diff_stat 객체를 보낼 수도 있습니다. 경로·검증 결과는 evidence에 기록하십시오. handoff의 done·remaining·blockers는 문자열 또는 문자열 목록, next_step은 다음 단계입니다. 자동 기록이 계속 실패하면 완료·남은 일·작업트리 경로·다음 단계를 메인 대화에 전달하거나 작업공간 저널에 남기십시오.',
+    'guard_artifact_format_reason': '완료 보고의 artifact가 SHA-256 형식에 맞지 않습니다. 이 오류는 리스 상태 조회가 아니라 artifact 인자 수정으로 복구합니다.',
+    'guard_artifact_format_recovery': (
+        'git rev-parse HEAD는 일반적인 SHA-1 저장소에서 40자리 커밋 식별자를 반환하며, 실제 산출물의 SHA-256이 아닙니다. '
+        '검증한 보고서·변경 파일·저장한 diff 등 실제 파일의 바이트를 SHA-256으로 계산하십시오. '
+        'PowerShell: (Get-FileHash -LiteralPath "<실제 파일 경로>" -Algorithm SHA256).Hash.ToLowerInvariant() 또는 '
+        'Python: python -c "import hashlib,pathlib,sys; print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())" "<실제 파일 경로>". '
+        '꺾쇠 경로를 실제 존재하는 파일로 바꾸고, assignment가 지정한 증거 파일이 있으면 그 파일을 해시하십시오. '
+        'artifact에는 출력된 64자리 소문자 16진수만 넣고, 파일 경로·실행한 해시 명령·커밋 ID는 evidence에 적으십시오. '
+        '커밋 ID 문자열을 해시하거나 0으로 채워 산출물 해시처럼 쓰지 마십시오. '
+        '같은 리스·같은 event의 work_parallel_report에 원래 worker_token과 수정한 artifact를 보내십시오. '
+        '완료 보고(completion)를 handoff로 바꾸지 말고, 같은 잘못된 artifact나 git rev-parse HEAD를 반복하지 마십시오. '
+        '실제 산출물 파일을 확인할 수 없으면 해시를 만들었다고 주장하지 말고 메인에 확인한 결과와 오류를 전달하십시오.'),
     'guard_permission_reason': '이 호출의 인증 또는 대화 범위가 요청한 리스·기록과 일치하지 않습니다.',
     'guard_permission_recovery': '대상을 소유한 대화에서 호출하거나, 워커는 받은 리스와 보고 권한으로 work_parallel_report를 사용하십시오. 기록을 바로 고칠 수 없으면 메인 대화에 현재 결과를 전달하십시오.',
     'guard_work_mode_reason': 'Work 모드가 꺼져 있어 보드에 변경을 기록하지 않았습니다.',

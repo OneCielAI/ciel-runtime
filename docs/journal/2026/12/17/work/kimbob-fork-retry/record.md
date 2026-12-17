@@ -30,4 +30,4 @@ The original main transcript contains two scheduling notices 11.330 seconds apar
 
 # Deployment
 
-Commit, local four-path install, installed smoke and theta publication pending.
+Commit 45a39bb0f483c0a72276cd39241190a08ab47789 pushed to theta. Installed locally to registered home/global npm/Celly/Grant as 0.2.51-hotfix.45a39bb; backups and concurrent overlays preserved, no live session forcibly restarted. Each target passed the 16-check installed smoke; three directly readable plugin sources match the committed file. Actual installed engine loaded both modules and executed Write against fixture upstream (TEMP/hotfix-real-mod-872lkj1p). Publish run 50011937990 completed successfully. npm theta metadata verified version 0.2.51-theta.20261217-085513.45a39bb and exact gitHead 45a39bb0f483c0a72276cd39241190a08ab47789.

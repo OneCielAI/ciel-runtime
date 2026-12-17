@@ -3612,6 +3612,8 @@ async function parallelDirectSpawn($, key, request) {
         offered.length ? { ...reserveHost, preemptible:offered } : reserveHost)
       for (const row of result?.preempted || []) {
         for (const [name, entry] of delayedLaunches) if (entry.lease_id === row.lease_id) {
+          await writeDelayedLaunch($, entry, true)
+          try { entry.timer?.cancel() } catch {}
           delayedLaunches.delete(name)
           parallelPending.delete(name)
         }
@@ -3650,6 +3652,51 @@ async function parallelDirectSpawn($, key, request) {
 // A started fork's priority start delay (work_fork_start_delay on the router).
 const DELAYED_START_MAX_MS = 3600000
 const delayedLaunches = new Map()
+let delayedLaunchEndEpoch = 0
+// Session-private capabilities, never a transcript or display projection. The
+// engine keeps $.state across module reloads; absolute due times never restart.
+const DELAYED_LAUNCH_STATE = { plugin:'ciel-work', key:'delayedLaunches' }
+const delayedLaunchOwner = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
+async function writeDelayedLaunch($, row, remove = false, previousOwner = null) {
+  for (let attempt = 0; attempt < 32; attempt++) {
+    const held = await $.state.get(DELAYED_LAUNCH_STATE)
+    const rows = Array.isArray(held.value) ? held.value : []
+    const match = value => value.key === row.key && value.lease_id === row.lease_id && value.start_at === row.start_at
+      && value.owner === (previousOwner || row.owner)
+    if ((remove || previousOwner) && !rows.some(match)) return false
+    const nextRows = rows.filter(value => remove ? !match(value) : value.key !== row.key)
+    if (!remove) nextRows.push(row)
+    const wrote = await $.state.set(DELAYED_LAUNCH_STATE, nextRows, { ifVersion:held.version })
+    if (wrote.isSet) return true
+  }
+  throw new Error('Delayed launch state remained contended')
+}
+async function restoreDelayedLaunches($, scope, state) {
+  for (const [key, entry] of delayedLaunches) if (entry.scope !== scope) {
+    try { entry.timer?.cancel() } catch {}
+    delayedLaunches.delete(key)
+    parallelPending.delete(key)
+  }
+  const held = await $.state.get(DELAYED_LAUNCH_STATE)
+  for (const row of Array.isArray(held.value) ? held.value : []) {
+    if (row.scope !== scope || delayedLaunches.has(row.key)) continue
+    const lease = state?.leases?.[row.lease_id]
+    if (!lease || lease.state !== 'reserved' || lease.host_id || !lease.slot || !ownLeaseProcess(lease)) {
+      await writeDelayedLaunch($, row, true)
+      continue
+    }
+    try {
+      const request = JSON.parse(row.request), r = JSON.parse(row.reservation)
+      if (request.scope !== scope || request.lease_id !== row.lease_id || !Number.isFinite(row.start_at)) continue
+      const restored = { ...row, owner:delayedLaunchOwner }
+      if (!await writeDelayedLaunch($, restored, false, row.owner)) continue
+      const entry = { ...restored, request, reservation:r }
+      delayedLaunches.set(row.key, entry)
+      parallelPending.set(row.key, request)
+      armDelayedLaunch($, row.key, entry, Math.max(0, row.start_at - Date.now()))
+    } catch (error) { rememberParallelFailure('delayed-restore', String(error?.message || error)) }
+  }
+}
 // A reserve offering delayed slots and a timer claiming one to start share
 // this queue. The timer removes its entry before its first router read; a
 // concurrent higher-priority reserve can never offer a fork already starting.
@@ -3665,30 +3712,56 @@ function forkStartDelayMs(r) {
   const seconds = Number(r?.start_delay_seconds)
   return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, DELAYED_START_MAX_MS) : 0
 }
-function scheduleDelayedLaunch($, key, request, r, scope, delayMs) {
-  const lifecycle = starts
+async function scheduleDelayedLaunch($, key, request, r, scope, delayMs) {
   const startAt = Date.now() + delayMs
   const priority = r.effective_priority === 'P0' ? 'P0' : String(r.priority || request.priority || '')
-  const entry = { lease_id: request.lease_id, item_id: request.item_id, priority, start_at: startAt,
-    preemptible: request.role !== 'resume' && priority !== 'P0' }
-  delayedLaunches.set(key, entry)
-  $.clock.after(delayMs, async () => {
-    const claimed = await withDelayedLaunchLock(async () => {
-      if (delayedLaunches.get(key) !== entry) return false
-      delayedLaunches.delete(key)
-      return true
-    })
-    if (!claimed) {
-      parallelPending.delete(key)
-      return
+  const row = { key, scope, owner:delayedLaunchOwner, lease_id:request.lease_id, item_id:request.item_id,
+    priority, start_at:startAt, preemptible:request.role !== 'resume' && priority !== 'P0',
+    request:JSON.stringify(request), reservation:JSON.stringify(r) }
+  try { await writeDelayedLaunch($, row) }
+  catch (error) {
+    // No native launch or timer has been issued. Do not strand the slot when
+    // the engine cannot retain its capability for reload recovery.
+    parallelPending.delete(key)
+    if (request.role !== 'resume' && scope === await sessionId($)) {
+      await parallelEvent($, { event:'release', lease_id:request.lease_id },
+        { proof:'The Work host could not retain this delayed assignment; no native launch was issued' })
     }
-    // A module that reloaded since lost this pending request; its unbound
-    // reservation is released by the lost-reserve sweep and the item re-queued.
-    if (lifecycle !== starts) return
+    throw error
+  }
+  const entry = { ...row, request, reservation:r }
+  delayedLaunches.set(key, entry)
+  armDelayedLaunch($, key, entry, delayMs)
+  const seconds = Math.round(delayMs / 1000)
+  return { result: JSON.stringify({ dispatch: 'scheduled', item_id: request.item_id, lease_id: request.lease_id,
+    priority, name: key, start_delay_seconds: seconds, start_at: new Date(startAt).toISOString(),
+    instruction: 'Work item ' + request.item_id + ' is reserved under lease ' + request.lease_id + ' and its fork '
+      + key + ' starts after its ' + priority + ' start delay of ' + seconds
+      + ' s. Do not call Agent for this item; the host starts the fork itself.' }) }
+}
+function armDelayedLaunch($, key, entry, delayMs) {
+  const { request, reservation:r, scope, priority } = entry
+  entry.timer = $.clock.after(delayMs, async () => {
+    let claimed = false
+    const endEpoch = delayedLaunchEndEpoch
+    const canLaunch = async () => endEpoch === delayedLaunchEndEpoch && scope === await sessionId($)
     try {
+      claimed = await withDelayedLaunchLock(async () => {
+        if (delayedLaunches.get(key) !== entry) return false
+        if (scope !== await sessionId($)) {
+          delayedLaunches.delete(key)
+          return false
+        }
+        // CAS removes this exact owner's launch right before any router read.
+        // A reloaded module replaces the owner, fencing even a late old timer.
+        const owns = await writeDelayedLaunch($, entry, true)
+        delayedLaunches.delete(key)
+        return owns
+      })
+      if (!claimed) { parallelPending.delete(key); return }
       const state = await hostStatus($)
       const lease = state?.leases?.[request.lease_id]
-      if (!lease || lease.state !== 'reserved' || lease.host_id || lease.slot !== true) {
+      if (!await canLaunch() || !lease || lease.state !== 'reserved' || lease.host_id || lease.slot !== true || !ownLeaseProcess(lease)) {
         // Released, taken over or bound elsewhere while it waited: nothing starts.
         parallelPending.delete(key)
         return
@@ -3703,7 +3776,7 @@ function scheduleDelayedLaunch($, key, request, r, scope, delayMs) {
         parallelPending.delete(key)
         return
       }
-      await parallelLaunchReserved($, key, request, r, scope)
+      await parallelLaunchReserved($, key, request, r, scope, canLaunch)
     } catch (error) {
       parallelPending.delete(key)
       rememberParallelFailure('delayed-start', 'lease ' + clipped(String(request.lease_id || ''), 40) + ' ('
@@ -3711,14 +3784,8 @@ function scheduleDelayedLaunch($, key, request, r, scope, delayMs) {
     }
     void parallelPump($, 'delayed-start').catch(() => {})
   })
-  const seconds = Math.round(delayMs / 1000)
-  return { result: JSON.stringify({ dispatch: 'scheduled', item_id: request.item_id, lease_id: request.lease_id,
-    priority, name: key, start_delay_seconds: seconds, start_at: new Date(startAt).toISOString(),
-    instruction: 'Work item ' + request.item_id + ' is reserved under lease ' + request.lease_id + ' and its fork '
-      + key + ' starts after its ' + priority + ' start delay of ' + seconds
-      + ' s. Do not call Agent for this item; the host starts the fork itself.' }) }
 }
-async function parallelLaunchReserved($, key, request, r, scope) {
+async function parallelLaunchReserved($, key, request, r, scope, canLaunch = null) {
   // A reservation can wait minutes while main completes the item. Revalidate
   // the board through the router immediately before starting native work; a
   // reserved slot alone is not proof that its assignment is still runnable.
@@ -3800,6 +3867,7 @@ async function parallelLaunchReserved($, key, request, r, scope) {
     reworkLaunches.set(request.lease_id, { name:key, state:'launch_intent' })
     reworkLaunchNotes.delete(request.lease_id)
   }
+  if (canLaunch && !await canLaunch()) { parallelPending.delete(key); return null }
   let spawned
   try {
     spawned = await idleTrackedSpawn($, { subagentType: 'fork', name: key, description: 'Work ' + label,
@@ -4020,6 +4088,7 @@ async function parallelHydrate($) {
   // before the status read, so that read stays current for the pump.
   try { await observeForkCompanion($) } catch { /* Display only. */ }
   const state = await hostStatus($)
+  await restoreDelayedLaunches($, scope, state)
   for (const lease of Object.values(state.leases)) {
     if (lease.state === 'done' || !lease.host_id) continue
     // Its notifications never reach main, whichever process runs it.
@@ -4328,10 +4397,17 @@ function cancelParallelTimers() {
   if (parallelRetry) { try { parallelRetry.cancel() } catch {}; parallelRetry = null }
   cancelForkApiRetryTimers()
 }
-function resetParallelHostState() {
+function resetParallelHostState(ending = false) {
   cancelParallelTimers()
+  if (ending) {
+    delayedLaunchEndEpoch++
+    for (const entry of delayedLaunches.values()) { try { entry.timer?.cancel() } catch {} }
+    delayedLaunches.clear()
+  }
   forkApiRetries.clear()
   parallelPending.clear(); parallelBound.clear(); parallelResuming.clear(); parallelHostRetryAttempts.clear()
+  // A start resets host observations, not a delayed request or its due time.
+  for (const [key, entry] of delayedLaunches) parallelPending.set(key, entry.request)
   parkedResumedStamp.clear()
   // Native agent ids are unique: ownership tombstones survive a lifecycle reset
   // so a late notification from a fork of the previous lifecycle stays out of main.
@@ -6087,6 +6163,14 @@ export function register(on) {
   // v0, no session.start). Re-claim this module's unresolved prompt keys first,
   // so a later reload cannot submit one of them again. Idempotent per source.
   on('classic.SessionStart', async ($, e, next) => {
+    if (e.source === 'clear') {
+      delayedLaunchEndEpoch++
+      for (const [key, entry] of delayedLaunches) {
+        try { entry.timer?.cancel() } catch {}
+        parallelPending.delete(key)
+      }
+      delayedLaunches.clear()
+    }
     try { await sidePromptReassert($) } catch { /* Each key still releases at its idle window. */ }
     return next(e)
   })
@@ -6351,7 +6435,7 @@ export function register(on) {
     resetWorkMcpRecovery()
     gateActivity()
     stopIdleRefresh(); paneRecovery = null; interactive = false; working = false; starts++
-    resetParallelHostState()
+    resetParallelHostState(true)
     generation++; cached = null; cachedSession = null; continuationVersion = null; unchangedContinuations = 0
     stopNoticeKey = ''; compactEpoch++; compacts.clear(); continuationSession = null
     await update($, detailView, () => null)
