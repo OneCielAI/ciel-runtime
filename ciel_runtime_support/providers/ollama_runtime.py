@@ -94,6 +94,37 @@ class OllamaRuntimeService:
         architecture = str(model_info.get("general.architecture") or "").strip().lower()
         if architecture:
             output["architecture"] = architecture
+        thinking = data.get("thinking")
+        if isinstance(thinking, dict):
+            raw_values = thinking.get("values")
+            if isinstance(raw_values, list):
+                levels = list(
+                    dict.fromkeys(
+                        item.strip().lower()
+                        for item in raw_values
+                        if isinstance(item, str) and item.strip()
+                    )
+                )
+                raw_default = thinking.get("default")
+                default_value: bool | str | None = None
+                if isinstance(raw_default, bool):
+                    default_value = raw_default
+                elif isinstance(raw_default, str) and raw_default.strip():
+                    default_value = raw_default.strip().lower()
+                thinking_spec: dict[str, Any] = {
+                    "levels": levels,
+                    "allows_disable": any(item is False for item in raw_values),
+                    "allows_boolean": any(item is True for item in raw_values),
+                }
+                default_allowed = (
+                    isinstance(default_value, str) and default_value in levels
+                    or default_value is True and thinking_spec["allows_boolean"]
+                    or default_value is False and thinking_spec["allows_disable"]
+                )
+                if default_allowed:
+                    thinking_spec["default"] = default_value
+                if levels or thinking_spec["allows_disable"] or thinking_spec["allows_boolean"]:
+                    output["thinking"] = thinking_spec
         return output
 
     @staticmethod

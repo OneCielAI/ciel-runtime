@@ -112,9 +112,26 @@ def _content_text(content: Any) -> str:
     return ""
 
 
-def _content_blocks(content: Any) -> list[dict[str, Any]]:
-    text = _content_text(content)
-    return [{"type": "text", "text": text}] if text else []
+def _content_blocks(content: Any, *, allow_inline_images: bool) -> list[dict[str, Any]]:
+    blocks: list[dict[str, Any]] = []
+    text_parts: list[str] = []
+    for part in content if isinstance(content, list) else [content]:
+        if allow_inline_images and isinstance(part, dict) and part.get("type") == "input_image":
+            try:
+                source = _responses_data_source(part.get("image_url"), "input_image.image_url")
+            except ValueError:
+                continue
+            if source.get("type") != "base64" or source.get("media_type") not in _ANTHROPIC_IMAGE_MEDIA_TYPES:
+                continue
+            if text_parts:
+                blocks.append({"type": "text", "text": "\n".join(text_parts)})
+                text_parts.clear()
+            blocks.append({"type": "image", "source": source})
+        elif text := _content_text(part):
+            text_parts.append(text)
+    if text_parts:
+        blocks.append({"type": "text", "text": "\n".join(text_parts)})
+    return blocks
 
 
 def _reasoning_summary_text(item: dict[str, Any]) -> str:
@@ -3366,7 +3383,9 @@ def openai_responses_to_anthropic_messages(body: dict[str, Any], fallback_model:
             continue
         pending_tool_role = ""
         role = str(item.get("role") or "user").strip().lower()
-        blocks = _content_blocks(item.get("content", item.get("text", "")))
+        blocks = _content_blocks(
+            item.get("content", item.get("text", "")), allow_inline_images=role == "user"
+        )
         if not blocks:
             continue
         if pending_reasoning:

@@ -1,10 +1,9 @@
 """Provider-native Ollama thinking-level policy.
 
-Ollama's structured ``/api/show`` response identifies model capabilities and
-architecture, but does not currently publish the accepted ``think`` levels.
-This policy combines that discovered metadata with small architecture-level
-contracts documented by Ollama. Unknown thinking architectures retain the
-boolean behavior supported by the generic Ollama API.
+Ollama's structured ``/api/show`` response can publish accepted ``think``
+values and a default. Model-scoped discovered contracts take precedence over
+historical architecture fallbacks. Without that metadata, unknown thinking
+architectures retain the generic boolean behavior.
 """
 
 from __future__ import annotations
@@ -34,6 +33,62 @@ def _codex_level_description(level: str) -> str:
     }.get(level, f"{level.title()} reasoning effort")
 
 
+def discovered_thinking_value(
+    spec: Mapping[str, Any], options: Mapping[str, Any], request: Mapping[str, Any]
+) -> bool | str | None:
+    """Resolve only values advertised by /api/show, preserving boolean defaults."""
+    levels = spec.get("levels") or []
+    allows_off = spec.get("allows_disable") is True
+    allows_on = spec.get("allows_boolean") is True
+    if not levels and not allows_off and not allows_on:
+        return None
+    effort = request_effort(request)
+    disabled = thinking_disabled(request) or effort in {"none", "off", "disabled"}
+    if not effort and options.get("think_explicit") and options.get("think") is False:
+        disabled = True
+    if disabled:
+        return False if allows_off else (levels[0] if levels else True)
+    selected: Any = effort or options.get("effort_level") or spec.get("default")
+    if not effort and options.get("think_explicit") and options.get("think") is True:
+        if allows_on:
+            return True
+        if selected is False:
+            selected = levels[0] if levels else None
+    if isinstance(selected, bool):
+        if selected is False and allows_off:
+            return False
+        if selected is True and allows_on:
+            return True
+        selected = None
+    if selected in levels:
+        return selected
+    if not levels:
+        return True if allows_on else False
+    aliases = {"minimal": "low", "minimum": "low", "light": "low", "ultra": "max", "maximum": "max"}
+    selected = aliases.get(selected, selected)
+    if selected == "xhigh" and "xhigh" not in levels and "max" in levels:
+        return "max"
+    if selected in levels:
+        return selected
+    order = ("low", "medium", "high", "xhigh", "max")
+    if selected in order:
+        return next((level for level in order[order.index(selected):] if level in levels), levels[-1])
+    default = spec.get("default")
+    return default if default in levels else levels[0]
+
+
+def discovered_reasoning_profile(spec: Mapping[str, Any]) -> OllamaReasoningProfile | None:
+    levels = tuple(spec.get("levels") or ())
+    if not levels:
+        return None
+    codex = tuple("xhigh" if level == "max" and "xhigh" not in levels else level for level in levels)
+    default = spec.get("default")
+    native_default = default if isinstance(default, str) and default in levels else ""
+    codex_default = codex[levels.index(native_default)] if native_default else codex[0]
+    return OllamaReasoningProfile(levels, codex, native_default, codex_default,
+                                 always_on=spec.get("allows_disable") is not True)
+
+
 def official_model_card_url(model_id: str) -> str:
     model = normalized_model_id(model_id)
     base = model.split(":", 1)[0]
@@ -46,6 +101,7 @@ def ollama_cloud_reasoning_profile(
     architecture: str = "",
     capabilities: tuple[str, ...] | list[str] = (),
     configured_levels: tuple[str, ...] | list[str] = (),
+    thinking_spec: Mapping[str, Any] | None = None,
 ) -> OllamaReasoningProfile | None:
     model = normalized_model_id(model_id)
     discovered = str(architecture or "").strip().lower()
@@ -57,6 +113,8 @@ def ollama_cloud_reasoning_profile(
     )
     if capability_set and "thinking" not in capability_set:
         return None
+    if thinking_spec is not None:
+        return discovered_reasoning_profile(thinking_spec)
     if discovered == "deepseek4" or model.startswith("deepseek-v4-"):
         default_native = (
             "max" if model == "deepseek-v4-flash:0731" else "high"
@@ -125,6 +183,7 @@ def ollama_cloud_model_config_updates(
     architecture: str = "",
     capabilities: tuple[str, ...] | list[str] = (),
     context_window: int | None = None,
+    thinking_spec: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     normalized_capabilities = tuple(
         dict.fromkeys(
@@ -137,6 +196,7 @@ def ollama_cloud_model_config_updates(
         model_id,
         architecture=architecture,
         capabilities=normalized_capabilities,
+        thinking_spec=thinking_spec,
     )
     model = normalized_model_id(model_id)
     card_url = official_model_card_url(model)
@@ -169,8 +229,20 @@ def ollama_cloud_model_config_updates(
             profile.default_codex if profile else "medium"
         ),
     }
+    supported = ["effort"] if profile else []
+    if profile and "xhigh" in profile.codex_levels:
+        supported.append("xhigh_effort")
+    if profile and "max" in profile.native_levels:
+        supported.append("max_effort")
+    if profile or "thinking" in normalized_capabilities:
+        supported.append("thinking")
+    default_think = profile is not None or "thinking" in normalized_capabilities
+    if thinking_spec is not None and isinstance(thinking_spec.get("default"), bool):
+        default_think = thinking_spec["default"]
     return {
-        "think": profile is not None or "thinking" in normalized_capabilities,
+        "think": default_think,
+        "ollama_thinking_spec": dict(thinking_spec) if thinking_spec is not None else None,
+        "claude_code_supported_capabilities": supported or None,
         "effort_level": profile.default_native if profile else "",
         "ollama_think_levels": list(profile.native_levels) if profile else [],
         "ollama_thinking_always_on": bool(profile and profile.always_on),
@@ -243,6 +315,19 @@ class OllamaThinkingPolicy:
     ) -> bool | str | None:
         architecture = self.architecture(options, model_id)
         effort = request_effort(request)
+        metadata_model = normalized_model_id(
+            str(options.get("ollama_model_metadata_model") or "")
+        )
+        model_matches_metadata = (
+            not metadata_model or metadata_model == normalized_model_id(model_id)
+        )
+        spec = options.get("ollama_thinking_spec")
+        if (
+            isinstance(spec, Mapping)
+            and metadata_model
+            and metadata_model == normalized_model_id(model_id)
+        ):
+            return discovered_thinking_value(spec, options, request)
 
         if architecture == "gptoss":
             # Ollama documents that GPT-OSS ignores booleans and cannot fully
@@ -292,11 +377,21 @@ class OllamaThinkingPolicy:
                 return "max"
             return "high"
 
+        scoped_capabilities = (
+            tuple(options.get("ollama_model_capabilities") or ())
+            if model_matches_metadata
+            else ()
+        )
+        scoped_levels = (
+            tuple(options.get("ollama_think_levels") or ())
+            if model_matches_metadata
+            else ()
+        )
         profile = ollama_cloud_reasoning_profile(
             model_id,
             architecture=architecture,
-            capabilities=tuple(options.get("ollama_model_capabilities") or ()),
-            configured_levels=tuple(options.get("ollama_think_levels") or ()),
+            capabilities=scoped_capabilities,
+            configured_levels=scoped_levels,
         )
         if profile is not None:
             if thinking_disabled(request):
@@ -322,7 +417,7 @@ class OllamaThinkingPolicy:
 
         capabilities = {
             str(item).strip().lower()
-            for item in options.get("ollama_model_capabilities") or []
+            for item in scoped_capabilities
         }
         if options.get("think_explicit"):
             return bool(options.get("think", False))

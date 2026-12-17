@@ -1,0 +1,59 @@
+$ ciel_runtime.py cli models ollama-cloud
+ollama-cloud: 3 models
+ciel-runtime-ollama-cloud-deepseek-v4.1-flash-1017	deepseek-v4.1-flash:1017
+ciel-runtime-ollama-cloud-deepseek-v4.1-flash-1214	deepseek-v4.1-flash:1214
+ciel-runtime-ollama-cloud-fixture-old-model	fixture-old-model
+
+
+
+$ ciel_runtime.py cli model deepseek-v4.1-flash:1214-cloud
+Model for ollama-cloud set to deepseek-v4.1-flash:1214.
+Claude Code alias: ciel-runtime-ollama-cloud-deepseek-v4.1-flash-1214
+Start a new session after changing models to avoid context-cache re-prefill overhead.
+Model context size: 1M (1,048,576 tokens).
+Ollama library context detected: deepseek-v4.1-flash:1214 -> 1,048,576 tokens from /api/show.
+Provider/model defaults retained. Optional recommended LLM preset: Ultra context 1M.
+Auto timeout: 300000ms for context 1M.
+stream_idle_timeout_ms: 300000
+Gateway model cache cleared. Run /model to refresh if needed.
+
+
+Isolated CLI + router; fixture upstream only.
+case | wire think | inline images
+/v1/messages:False:default | "high" | 0
+/v1/messages:False:low | "low" | 0
+/v1/messages:False:medium | "high" | 0
+/v1/messages:False:high | "high" | 0
+/v1/messages:False:max | "max" | 0
+/v1/messages:False:xhigh | "max" | 0
+/v1/messages:False:none | false | 0
+/v1/messages:False:image | "high" | 1
+/v1/messages:True:default | "high" | 0
+/v1/messages:True:low | "low" | 0
+/v1/messages:True:medium | "high" | 0
+/v1/messages:True:high | "high" | 0
+/v1/messages:True:max | "max" | 0
+/v1/messages:True:xhigh | "max" | 0
+/v1/messages:True:none | false | 0
+/v1/messages:True:image | "high" | 1
+/v1/responses:False:default | "high" | 0
+/v1/responses:False:low | "low" | 0
+/v1/responses:False:medium | "high" | 0
+/v1/responses:False:high | "high" | 0
+/v1/responses:False:max | "max" | 0
+/v1/responses:False:xhigh | "max" | 0
+/v1/responses:False:none | false | 0
+/v1/responses:False:image | "high" | 1
+/v1/responses:True:default | "high" | 0
+/v1/responses:True:low | "low" | 0
+/v1/responses:True:medium | "high" | 0
+/v1/responses:True:high | "high" | 0
+/v1/responses:True:max | "max" | 0
+/v1/responses:True:xhigh | "max" | 0
+/v1/responses:True:none | false | 0
+/v1/responses:True:image | "high" | 1
+messages:tool-first | "high" | 0
+messages:tool-result | "high" | 0
+responses:tool-first | "high" | 0
+responses:tool-result | "high" | 0
+36/36; no fixture failures; router stopped; home unchanged.
