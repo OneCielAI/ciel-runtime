@@ -111,7 +111,9 @@ TEXTS: dict[str, str] = {
         "Work status unavailable: router connection or snapshot could not be verified."),
     'mod_completion_advice': (
         "Work 보드 업데이트를 실행했습니다. 별도 워커의 결과·리뷰·정리가 남아 있다면 함께 확인하십시오. "
-        "보드 표시 변경만으로 결과 검증이나 정리가 완료되는 것은 아닙니다."),
+        "보드 표시 변경만으로 결과 검증이나 정리가 완료되는 것은 아닙니다. "
+        "분석·함수 생성·빌드 성공을 기능 동작 검증과 혼동하지 마십시오. 미구현·미연결·미검증이 남아 있으면 "
+        "그 사실을 progress에 남기고 해당 항목을 pending 또는 in_progress로 정정하십시오."),
     # One line for the person at session start.
     'mod_notice': (
         "Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing appro"
@@ -127,6 +129,9 @@ TEXTS: dict[str, str] = {
         " 끝내고 검증할 수 있는 크기.\n  5. 검수 조건: 스텝마다 통과 조건과 테스트 방법(명령, 기대 결과, 남길 증거).\n- 계획이 준비되면 work_execut"
         "e를 호출합니다. 실행 가능한 leaf는 호스트가 우선순위와 슬롯에 따라 포크에 배정합니다.\n- 포크가 결과를 내면 증거를"
         " 직접 열어 보고 work_parallel_item_review로 승인하거나 재작업을 요청합니다. 포크가 쓴 'pass'는 증거가 아닙니다.\n"
+        "- 구현 항목을 분석만 한 결과로 완료하지 마십시오. 버튼·호출부에 연결되지 않은 함수나 placeholder는 미완료입니다. "
+        "실제 동작과 명령/API 로그·결정적 스크린샷 경로를 확인합니다. 전체 이식은 원본 목록과 대상 구현·검증 대응표로 확인하며, "
+        "자식이 전부 done이어도 누락은 계속 구현합니다. 미완료 증거를 보존해 pending/in_progress로 정정합니다.\n"
         "- 검수할 때 함께 확인합니다: 그 결과가 사용자 또는 요청이 온 채널(Walkie 스레드 등)에 적절히 보고됐는지, 보고가 빠졌으면 메인이 보고합니다. "
         "결과나 보드에 게이트·대기·차단 사항이 적혀 있으면 그 차단이 실제로 맞는지 원본을 직접 조회해 확인하고, 틀렸거나 이미 풀렸으면 대기를 해제합니다.\n"
         "- 메인의 주된 일은 대기(hold)·차단(blocked) 아이템의 차단을 해결하고 Work 보드 아이템을 처리해 끝내는 것입니다. "
@@ -135,11 +140,10 @@ TEXTS: dict[str, str] = {
         "- 포크는 할당 작업트리(work_parallel_status의 leases[id].workspace.path)를 기본 작업 위치로 사용합니다. "
         "파일·도구 권한은 네이티브 호스트가 판단하며 Work는 추가로 거부하지 않습니다. "
         "자동화가 실패하면 원인과 실제 작업 경로를 기록하고 승인된 범위 안에서 필요한 도구·설정·코드를 복구할 수 있습니다.\n"
-        "- 실제 산출물을 직접 검증해 완료했지만 낡은 리스·검수 기록 때문에 보드가 미결이면, 확인한 증거와 최신 expected_version으로 "
-        "work_node_update(id=항목,status=done,evidence=확인한증거)를 호출해 정리합니다. 호스트는 완료된 보드 항목의 낡은 검수를 "
-        "미검수 종료(close)로 정리하며 이를 산출물 승인으로 꾸미지 않습니다. 자동 호출이 계속 실패하면 해당 작업공간의 "
-        "ciel-runtimectl work status --session claude:<실제 세션 ID>와 지원 Work 컨트롤러를 사용해 복구하고 결과를 기록합니다. "
-        "미결 기록만을 이유로 끝난 작업을 다시 구현하거나 영구 대기하지 마십시오.\n"
+        "- 실제 검증이 끝났지만 낡은 리스로 미결이면 최신 expected_version과 "
+        "work_node_update(id=항목,status=done,evidence=확인한증거)로 정리합니다. 남은 검수는 close이며 승인과 다릅니다. "
+        "호출 실패 시 해당 작업공간의 ciel-runtimectl work status --session claude:<실제 세션 ID>와 지원 컨트롤러로 복구합니다. "
+        "끝난 작업을 재구현하거나 영구 대기하지 마십시오.\n"
         "- 포크가 질문을 올리면 답을 보드에 적어 줍니다. 스펙이 모자라서 생"
         "긴 질문이면 스펙을 고칩니다.\n\n계획.\n승인되지 않은 목표에 대해 수정이나 상태를 바꾸는 명령을 하기 전에 work_plan_set을 씁니다: 목표 -> 단계 -"
         "> 작업 -> 검증 가능한 구체적 스텝. 새 사용자 요청은 먼저 분류합니다. 독립된 요청은 자체 목표(루트 아이템)가 되고, 제목은 가능하면 항목 번호로 시작합니"
@@ -302,6 +306,8 @@ TEXTS: dict[str, str] = {
         "할당 작업트리를 기본 작업 위치로 사용하고 다른 작업과 충돌하지 않게 변경을 기록하십시오. "
         "파일 편집, Agent(Explore 포함), TaskStop, SendMessage 및 다른 MCP 도구는 Claude의 기본 권한에 따릅니다. "
         "필요한 조사·수정·하위 작업을 수행하고 메인에게 진행 상황과 변경 위치를 전달하십시오. "
+        "구현 요청을 분석·뼈대·함수 존재·빌드 통과만으로 완료 보고하지 마십시오. UI 연결·실제 호출·검증되지 않은 기능은 "
+        "남은 일로 명시하고 승인 범위에서 계속 구현·검증하십시오. 전체 이식은 원본 기능별 대상 구현과 실제 검증 대응을 기록합니다. "
         "질문이나 결과는 현재 리스의 work_parallel_report로 기록할 수 있습니다. "
         "자동 보고가 실패하면 오류를 고쳐 재시도하거나 메인 대화와 작업공간 저널에 결과·남은 일·다음 단계를 남기십시오."),
     # The complete work_parallel_report event=question contract (question_wait).

@@ -31,6 +31,16 @@ class WorkTextsTests(unittest.TestCase):
             else:
                 self.assertIn("T('" + name + "'", source, name)
 
+    def test_completion_guidance_checks_real_behavior_and_original_scope_coverage(self):
+        main = work_texts.TEXTS['mod_instructions']
+        for phrase in ('구현 항목을 분석만 한 결과로 완료하지', '버튼·호출부에 연결되지',
+                       '결정적 스크린샷 경로', '원본 목록과 대상 구현', '자식이 전부 done이어도',
+                       '증거를 보존해 pending/in_progress로 정정'):
+            self.assertIn(phrase, main)
+        self.assertIn('남은 일로 명시', work_texts.TEXTS['mod_fork_rules'])
+        self.assertIn('미구현·미연결·미검증', work_texts.TEXTS['mod_completion_advice'])
+        self.assertIn('Work는 추가로 거부하지 않습니다', main)
+
     def test_main_waits_for_host_notifications_without_polling(self):
         main = work_texts.TEXTS["mod_instructions"]
         for phrase in ("알림을 기다리기 위해", "work_parallel_status", "셸로 반복 조회하지", "턴을 끝냅니다"):
