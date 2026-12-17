@@ -2755,6 +2755,12 @@ def _roll_forward_stages(store, board_store, identity, host, lease_id):
                 if not any(row["stages"].values()):
                     fstate, row = reviews.await_capacity(lease_id, code, refusal,
                                                          expected_version=reviews.read()["version"])
+                elif row["state"] == "deciding":
+                    # A swept reservation can leave accepted checkpointed but
+                    # no replacement run. Keep its admission failure durable
+                    # too; otherwise status reports progress with no cause.
+                    fstate, row = reviews.block(lease_id, code, refusal,
+                                                expected_version=reviews.read()["version"])
                 return {"decision": "rework", "lease_id": lease_id, "item_id": row["item_id"],
                         "state": row["state"], "finalization_version": fstate["version"],
                         "retry": "host_pump", "reason": refusal[:300]}

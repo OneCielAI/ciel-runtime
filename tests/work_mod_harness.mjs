@@ -1995,15 +1995,17 @@ const scenarios = {
     }
     return {calls,prompts,appended,wakeState}
   },
-  // The pump rolls a stored decision forward only for awaiting_capacity and a
-  // decided saga with a blocked stage; never for an undecided or ready row.
+  // Every unfinished durable decision rolls forward, even a crash checkpoint
+  // with no blocked record; never an undecided or already-bound ready row.
   async 'parallel-roll-forward-selection'() {
     const rows=[
       {lease_id:'LA',item_id:'na',item_title:'Waiting',priority:'P1',state:'awaiting_capacity',decision:'rework',blocked:{code:'paused',message:'dispatch paused'}},
       {lease_id:'LB',item_id:'nb',item_title:'Stuck',priority:'P1',state:'deciding',decision:'approve',blocked:{code:'stage_failed',message:'board busy'}},
       {lease_id:'LC',item_id:'nc',item_title:'Undecided',priority:'P1',state:'pending',decision:null,wake:{state:'queued',attempts:1}},
       {lease_id:'LD',item_id:'nd',item_title:'Ready',priority:'P1',state:'rework_ready',decision:'rework',blocked:null,launch:{state:'bound',attempt:1}},
-      {lease_id:'LE',item_id:'ne',item_title:'Running',priority:'P1',state:'deciding',decision:'approve',blocked:null}]
+      {lease_id:'LE',item_id:'ne',item_title:'Half staged',priority:'P1',state:'deciding',decision:'rework',
+        replacement_lease_id:'replacement-e',stages:{accepted:true,workspace:false,board:false,lease:false,archive:false},
+        launch:{state:'none'},blocked:null}]
     const rolled=[]
     const {$}=host(async(tool,args)=>{
       if(tool==='work_status') return text(snapshot())
@@ -3535,8 +3537,12 @@ const scenarios = {
       return { cancel() { timer.cancelled = true } }
     }
     await handlers['session.start']($, { isInteractive:true }, next(undefined))
-    reviews = [{lease_id:'LA',item_id:'na',item_title:'Waiting',priority:'P1',state:'awaiting_capacity',
-      decision:'rework',blocked:{code:'paused',message:'dispatch paused'}}]
+    reviews = process.argv[3] === 'half-staged'
+      ? [{lease_id:'LA',item_id:'na',item_title:'Half staged',priority:'P1',state:'deciding',decision:'rework',
+          replacement_lease_id:'replacement-a',stages:{accepted:true,workspace:false,board:false,lease:false,archive:false},
+          launch:{state:'none'},blocked:null}]
+      : [{lease_id:'LA',item_id:'na',item_title:'Waiting',priority:'P1',state:'awaiting_capacity',
+          decision:'rework',blocked:{code:'paused',message:'dispatch paused'}}]
     const idle = timers.find(timer => timer.delay === 1000 && !timer.cancelled)
     if (!idle) throw new Error('idle refresh timer was not armed')
     await idle.callback()

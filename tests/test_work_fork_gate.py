@@ -279,7 +279,8 @@ class WorkForkGateTests(unittest.TestCase):
     def test_every_name_ciel_work_gives_is_recognized(self):
         value=self.scenario('recognized_names')
         self.assertEqual(4,len(value))
-        for name,deny in value.items(): self.assertIsNone(deny,name)
+        for name,deny in value.items():
+            self.assertIsNone(deny,name)
 
     def test_unrecognized_ciel_work_fork_is_a_work_fork(self):
         value=self.scenario('unrecognized_name')

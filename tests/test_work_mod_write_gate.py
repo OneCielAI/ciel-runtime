@@ -2036,19 +2036,21 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual("appended", result["wakeState"])
         self.assertEqual(["prepare", "record"], [row["operation"] for row in result["calls"] if row.get("event") == "review_wake"])
 
-    def test_pump_rolls_forward_only_stored_blocked_decisions(self):
+    def test_pump_rolls_forward_unfinished_stored_decisions_without_requiring_blocked(self):
         result = self.run_scenario("parallel-roll-forward-selection")
-        # awaiting_capacity and a blocked deciding saga; never undecided, ready or running rows.
-        self.assertEqual(["LA", "LB"], result["rolled"])
+        # Include the accepted-only crash checkpoint; never undecided or bound ready rows.
+        self.assertEqual(["LA", "LB", "LE"], result["rolled"])
         self.assertIn("Rework (waiting for slot)", result["shown"])
         self.assertIn("blocked paused: dispatch paused", result["shown"])
         self.assertIn("blocked stage_failed", result["shown"])
 
     def test_idle_refresh_rolls_forward_review_added_without_board_change(self):
-        result = self.run_scenario("parallel-idle-roll-forward")
-        self.assertEqual(1000, result["idleDelay"], result)
-        self.assertEqual(5, result["boardVersion"], result)
-        self.assertEqual(["LA"], result["rolled"], result)
+        for mode in ("awaiting-capacity", "half-staged"):
+            with self.subTest(mode=mode):
+                result = self.run_scenario("parallel-idle-roll-forward", mode)
+                self.assertEqual(1000, result["idleDelay"], result)
+                self.assertEqual(5, result["boardVersion"], result)
+                self.assertEqual(["LA"], result["rolled"], result)
 
     def test_stop_rereads_and_holds_pending_review_until_explicit_decision(self):
         result = self.run_scenario("parallel-review-stop-gate")

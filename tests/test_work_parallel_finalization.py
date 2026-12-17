@@ -1481,8 +1481,10 @@ class MainReviewTests(unittest.TestCase):
         before = self.board.read()
         coord_after_first = m.coordination(self.store).read()["version"]
 
+        # Parked workers may report without a slot, but cannot overwrite a
+        # recorded wait. The conflict must preserve the original wait/receipt.
         with patch.object(m, "ledger", return_value=self.store):
-            with self.assertRaisesRegex(WorkParallelError, "lease is not active"):
+            with self.assertRaisesRegex(WorkParallelError, "assigned Work item already has a recorded wait"):
                 m.report({**first, "detail": {**detail, "waiting_on": "Other decision"}},
                          self.board, self.config)
 
@@ -1714,6 +1716,64 @@ class MainReviewTests(unittest.TestCase):
                          (self.review_row(reserve["lease_id"])["state"], self.review_row(reserve["lease_id"])["decision"],
                           all(self.review_row(reserve["lease_id"])["stages"].values()),
                           self.review_row(reserve["lease_id"])["launch"]["state"]))
+
+    def test_half_staged_rework_restores_its_lost_reservation_after_admission_recovers(self):
+        # n30 2026-12-17: accepted was checkpointed, but the replacement was
+        # swept before workspace/coordination. An offline owner or paused policy
+        # must remain visible while the same durable decision waits to recover.
+        for code in ("owner_offline", "paused"):
+            with self.subTest(code=code):
+                self.setUp()
+                reserve, workspace, _ = self.completed()
+                predecessor = reserve["lease_id"]
+                self.idle(predecessor)
+                with (patch("ciel_runtime_support.work_parallel_workspace.handoff_rebind",
+                            side_effect=Crash("before workspace rebind")), self.assertRaises(Crash)):
+                    self.review(predecessor, "rework", decision_id="half-staged")
+                row = self.review_row(predecessor)
+                replacement = row["replacement_lease_id"]
+                self.assertEqual({stage: stage == "accepted" for stage in STAGES}, row["stages"])
+                self.assertIsNone(row["blocked"])
+                self.store.orphan_release(replacement, proof="fixture owner exited",
+                                          observation={"owner_state": "dead", "observed_identity": ""},
+                                          expected_version=self.store.read()["version"])
+                self.assertNotIn(replacement, m.coordination(self.store).read()["runs"])
+                if code == "paused":
+                    self.store.configure({"paused": True}, capability_ready=True,
+                                         expected_version=self.store.read()["version"])
+                with patch.object(m, "_proven_owner", return_value=None):
+                    result = self.call("event", {"internal": True}, event="review_roll_forward",
+                                       lease_id=predecessor)
+                row = self.review_row(predecessor)
+                self.assertEqual("deciding", result["state"])
+                self.assertEqual(code, row["blocked"]["code"])
+                self.assertEqual(row["blocked"]["message"], result["reason"])
+                self.assertNotIn("dispatch", result)
+                self.assertNotIn(replacement, self.store.read()["leases"])
+                self.assertEqual("submitted", self.store.read()["leases"][predecessor]["state"])
+                projected = self.call("status", {"internal": True})["review"]["pending"]
+                self.assertEqual(code, next(r for r in projected if r["lease_id"] == predecessor)["blocked"]["code"])
+                if code == "paused":
+                    self.store.configure({"paused": False}, capability_ready=True,
+                                         expected_version=self.store.read()["version"])
+                result = self.call("event", {"internal": True}, event="review_roll_forward",
+                                   lease_id=predecessor)
+                self.assertEqual("rework_ready", result["state"])
+                self.assertEqual(replacement, result["dispatch"]["lease_id"])
+                row = self.review_row(predecessor)
+                self.assertIsNone(row["blocked"])
+                self.assertTrue(all(row["stages"].values()))
+                leases = self.store.read()["leases"]
+                self.assertEqual([replacement], [key for key, lease in leases.items()
+                                                if lease["role"] == "resume"])
+                self.assertEqual(str(workspace), leases[replacement]["workspace"]["path"])
+                self.assertEqual("done", leases[predecessor]["state"])
+                self.assertNotEqual("done", self.node()["status"])
+                # A journal retry is not another dispatch, lease or generation.
+                again = self.call("event", {"internal": True}, event="review_roll_forward",
+                                  lease_id=predecessor)
+                self.assertEqual(result["dispatch"], again["dispatch"])
+                self.assertEqual(2, m.coordination(self.store).read()["runs"][replacement]["generation"])
 
     def test_unbound_rework_reservation_lost_after_finalization_is_restored(self):
         reserve, _, _ = self.completed()

@@ -94,6 +94,30 @@ function setup(on, extra = {}) {
   })
   return s
 }
+test('idle host retries an accepted-only durable rework even without a blocked record', async ($, on) => {
+  const s = setup(on, { phase: 'executing' }); const clock = mock.clock(on)
+  const row = { lease_id: 'predecessor', item_id: 'n30', state: 'deciding', decision: 'rework',
+    replacement_lease_id: 'missing-replacement', blocked: null, launch: { state: 'none' },
+    stages: { accepted: true, workspace: false, board: false, lease: false, archive: false } }
+  let visible = false, spawns = 0
+  on('agent.spawn', () => { spawns++; return { deny: 'fixture unexpected spawn' } })
+  s.parallelStatus = () => ({ version: 1, active_device: 0, leases: {},
+    policy: { enabled: true, paused: false }, review: { version: visible ? 2 : 1, pending: visible ? [row] : [] } })
+  s.parallelEvent = args => args.event === 'reserve_next'
+    ? { isError: true, content: [{ type: 'text', text: 'no eligible candidate' }] }
+    : { recorded: true }
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
+  await clock.advance(60000)
+  s.hostCalls.length = 0
+  visible = true
+  await clock.advance(60000)
+  expect(s.hostCalls.some(e => e.tool === 'work_parallel_event'
+    && e.args.event === 'review_roll_forward' && e.args.lease_id === row.lease_id)).toBe(true)
+  // A retry alone proves neither a dispatch nor a fork launch.
+  expect(s.hostCalls.some(e => e.args?.event === 'rework_dispatch')).toBe(false)
+  expect(spawns).toBe(0)
+})
+
 for (const autoAssigned of [true, false]) {
   test('explicit dispatch rereads an exact auto assignment after capacity refusal; assigned=' + autoAssigned, async ($, on) => {
     const s = setup(on, {phase:'executing'})

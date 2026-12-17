@@ -105,9 +105,10 @@ class WorkTextsTests(unittest.TestCase):
 
     def test_work_instructions_keep_tracking_while_fork_tools_follow_native_policy(self):
         main = work_texts.TEXTS["mod_instructions"]
-        for phrase in ("leases[id].workspace.path", "할당 작업트리 바깥", ".claude/worktrees/"):
+        for phrase in ("leases[id].workspace.path", "Work는 추가로 거부하지 않습니다", "status=done,evidence=확인한증거", "영구 대기하지 마십시오"):
             with self.subTest(scope="main", phrase=phrase):
                 self.assertIn(phrase, main)
+        self.assertNotIn("파일 쓰기는 게이트가", main)
         fork = work_texts.TEXTS["mod_fork_rules"]
         for phrase in ("할당 작업트리를 기본 작업 위치", "Claude의 기본 권한", "자동 보고가 실패하면"):
             with self.subTest(scope="fork", phrase=phrase):

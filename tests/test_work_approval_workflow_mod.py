@@ -61,10 +61,12 @@ class ModRegistryTests(unittest.TestCase):
             replies = text[text.index('const HOST_REPLIES'):text.index('\n}\n', text.index('const HOST_REPLIES'))]
             self.assertIn('work_side_workflow_event', replies, test)
         gate = (ROOT / 'ciel_runtime_support/claude_mods/ciel-work-gate/hooks/register.js').read_text(encoding='utf-8')
-        self.assertIn("'work_proposal_status'", gate[gate.index('const ROUTER_ALLOWED'):gate.index('\n', gate.index(
-            'const ROUTER_ALLOWED'))])
-        self.assertNotIn("'work_proposal_submit'", gate[gate.index('const ROUTER_ALLOWED'):gate.index('\n', gate.index(
-            'const ROUTER_ALLOWED'))])
+        # Native tools are no longer gated; these sets scope only Work API roles.
+        for name in ('WORKER_TOOLS', 'SIDE_ROUTER_READS'):
+            start = gate.index('const ' + name)
+            tools = gate[start:gate.index('.map(', start)]
+            self.assertIn("'work_proposal_status'", tools, name)
+            self.assertNotIn("'work_proposal_submit'", tools, name)
 
 
 if __name__ == '__main__':

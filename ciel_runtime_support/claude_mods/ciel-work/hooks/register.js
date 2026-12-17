@@ -4509,13 +4509,14 @@ async function bindReworkFork($, scope, leaseId, row, name) {
   return true
 }
 // Roll a durable decision forward from its journal alone: a rework waiting for
-// a slot, or a decided saga whose stage failed. Main never resends its body,
+// a slot, or an unfinished decided saga (including a crash before blocked was
+// recorded). Main never resends its body,
 // and the host never makes a new decision here. Called at pump boundaries,
 // including the periodic idle-host status boundary.
 function parallelRollForwardDue(row, state = null) {
   const reviewState = parallelReviewState(row)
   if (!parallelReviewId(row) || !row?.decision) return false
-  if (reviewState === 'awaiting_capacity' || (reviewState === 'deciding' && row?.blocked && typeof row.blocked === 'object'))
+  if (reviewState === 'awaiting_capacity' || reviewState === 'deciding')
     return true
   const launchState = row?.launch?.state || 'none'
   return reviewState === 'rework_ready' && row.decision === 'rework'
