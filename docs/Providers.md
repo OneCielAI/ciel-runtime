@@ -350,7 +350,7 @@ ZCode 버전의 선택된 Desktop provider는 fallback으로만 읽는다. 두 �
 
 ## vLLM / LM Studio
 
-- OpenAI 호환 로컬 서버.
+- OpenAI 호환 로컬 서버. vLLM의 Messages 경로는 `thinking`과 `output_config.effort`를 전달하고, Chat Completions 경로는 명시 강도를 `reasoning_effort`로 변환한다. 실제 동작은 vLLM 버전과 모델 템플릿에 따르며, [vLLM reasoning 문서](https://docs.vllm.ai/en/stable/features/reasoning_outputs.html)를 참고한다.
 - LM Studio 최소 컨텍스트: 32,768 토큰.
 - LM Studio 기본 컨텍스트: 65,536 토큰.
 
@@ -361,8 +361,12 @@ ZCode 버전의 선택된 Desktop provider는 fallback으로만 읽는다. 두 �
 - 내부 ID `sglang`, 별칭 `sgl`, `sglang-local`. 기본 Base URL은 서버 root
   `http://127.0.0.1:30000`이며 끝의 `/v1`은 Anthropic 경로에서 제거된다.
 - SGLang 서버는 플래그 없이 Anthropic Messages(`/v1/messages`)를 등록한다. 기본은
-  native(`native_compat=true`)로 Claude Code 요청을 그대로 보내고, Base URL 설정 시
-  `/v1/messages`가 없고 `/v1/chat/completions`만 있으면 native를 끄고 라우터 변환을 쓴다.
+  native(`native_compat=true`)로 Messages 요청을 보내며, Chat Completions만 제공하는
+  Base URL은 native를 끄고 라우터 변환을 쓴다.
+- Messages는 `thinking`과 `output_config.effort`를 전달한다. 요청 제어와 서명된
+  추론 이력·응답 블록의 보존은 별개다. Chat Completions는 명시 강도를
+  `reasoning_effort`로 변환한다. 요청을 실제로 적용할 수 있는지는 서버 버전,
+  모델 및 reasoning parser에 따르며 지원하지 않는 모드는 서버가 거절할 수 있다.
 - 서버는 모델 하나를 띄운다. `/v1/models`의 모델을 자동 선택하고, 카드의
   `max_model_len`(서버 `--context-length`)으로 컨텍스트 상한과 출력 예산을 맞춘다.
 - 인증은 `Authorization: Bearer`만 읽는다. `--api-key` 없이 띄운 서버에는 키 없이

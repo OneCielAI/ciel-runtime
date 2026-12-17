@@ -44,6 +44,51 @@ class SglangProviderTests(unittest.TestCase):
         )
         self.assertTrue(ciel_runtime.provider_native_compat_enabled("sglang", self.pcfg))
 
+    def test_messages_forwards_control_without_preserving_signed_history(self):
+        body = {
+            "model": "served",
+            "thinking": {"type": "adaptive"},
+            "output_config": {"effort": "low"},
+            "messages": [
+                {"role": "assistant", "content": [
+                    {"type": "thinking", "thinking": "old", "signature": "old-signature"},
+                    {"type": "text", "text": "old answer"},
+                ]},
+                {"role": "user", "content": "continue"},
+            ],
+        }
+        out = ciel_runtime.normalize_request_for_provider_wire("sglang", self.pcfg, body)
+        self.assertEqual(body["thinking"], out["thinking"])
+        self.assertEqual(body["output_config"], out["output_config"])
+        self.assertEqual(0, ciel_runtime.anthropic_thinking_block_count(out))
+        self.assertEqual(1, ciel_runtime.anthropic_thinking_block_count(body))
+        self.assertEqual("old answer", out["messages"][0]["content"][0]["text"])
+        response = {"content": body["messages"][0]["content"]}
+        response = ciel_runtime.normalize_response_thinking_for_non_anthropic_provider(
+            "sglang", self.pcfg, response
+        )
+        self.assertEqual(["text"], [block["type"] for block in response["content"]])
+        disabled = {**body, "thinking": {"type": "disabled"}}
+        out = ciel_runtime.normalize_request_for_provider_wire("sglang", self.pcfg, disabled)
+        self.assertEqual({"type": "disabled"}, out["thinking"])
+        self.assertEqual(0, ciel_runtime.anthropic_thinking_block_count(out))
+
+    def test_chat_projects_client_effort_not_anthropic_controls(self):
+        self.pcfg["native_compat"] = False
+        for input_effort, expected in (("low", "low"), ("high", "high"), ("xhigh", "xhigh")):
+            with self.subTest(effort=input_effort):
+                body = {
+                    "model": "served",
+                    "thinking": {"type": "adaptive"},
+                    "output_config": {"effort": input_effort},
+                    "messages": [{"role": "user", "content": "hello"}],
+                }
+                normalized = ciel_runtime.normalize_request_for_provider_wire("sglang", self.pcfg, body)
+                out = ciel_runtime.openai_compatible_chat_request("sglang", "served", normalized, self.pcfg)
+                self.assertEqual(expected, out["reasoning_effort"])
+                self.assertNotIn("thinking", out)
+                self.assertNotIn("output_config", out)
+
     def test_bearer_only_auth_with_placeholder_when_no_key(self):
         adapter = PROVIDER_ADAPTERS.create("sglang")
         self.assertEqual({"authorization": "Bearer not-used"}, dict(adapter.build_headers(_config(), "")))

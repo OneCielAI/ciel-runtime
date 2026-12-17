@@ -139,6 +139,18 @@ class OpenRouterProviderTests(unittest.TestCase):
 
         self.assertEqual("low", request["reasoning_effort"])
 
+    def test_anthropic_output_config_effort_reaches_chat(self):
+        pcfg = self.openrouter_pcfg(current_model="example/model")
+        body = {
+            "thinking": {"type": "adaptive"},
+            "output_config": {"effort": "low"},
+            "messages": [{"role": "user", "content": "inspect"}],
+        }
+        normalized = ciel_runtime.normalize_request_for_provider_wire("openrouter", pcfg, body)
+        out = ciel_runtime.openai_compatible_chat_request("openrouter", "example/model", normalized, pcfg)
+        self.assertEqual("low", out["reasoning_effort"])
+        self.assertNotIn("thinking", out)
+
     def test_explicit_reasoning_effort_takes_precedence(self):
         pcfg = self.openrouter_pcfg(current_model="z-ai/glm-5.3-flash")
         request = ciel_runtime.openai_compatible_chat_request(

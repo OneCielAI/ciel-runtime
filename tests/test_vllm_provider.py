@@ -8,6 +8,29 @@ import ciel_runtime
 
 
 class VllmProviderTests(unittest.TestCase):
+    def test_thinking_controls_follow_the_vllm_wire_protocol(self):
+        pcfg = dict(ciel_runtime.DEFAULT_CONFIG["providers"]["vllm"])
+        body = {
+            "model": "test-model",
+            "thinking": {"type": "adaptive"},
+            "output_config": {"effort": "low"},
+            "messages": [{"role": "user", "content": "hello"}],
+        }
+        native = ciel_runtime.normalize_request_for_provider_wire("vllm", pcfg, body)
+        self.assertEqual(body["thinking"], native["thinking"])
+        self.assertEqual(body["output_config"], native["output_config"])
+        self.assertFalse(ciel_runtime.preserves_anthropic_thinking_contract("vllm", pcfg))
+
+        pcfg["native_compat"] = False
+        for thinking, expected in ((body["thinking"], "low"), ({"type": "disabled"}, "none")):
+            with self.subTest(thinking=thinking):
+                normalized = ciel_runtime.normalize_request_for_provider_wire(
+                    "vllm", pcfg, {**body, "thinking": thinking}
+                )
+                out = ciel_runtime.openai_compatible_chat_request("vllm", body["model"], normalized, pcfg)
+                self.assertEqual(expected, out["reasoning_effort"])
+                self.assertNotIn("thinking", out)
+
     def test_context_guard_summary_chunks_scale_with_large_budget(self):
         omitted = [{"role": "user", "content": f"old message {idx}"} for idx in range(9)]
 

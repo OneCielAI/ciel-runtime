@@ -29,6 +29,20 @@ ROUTER_STATUS_FIELDS: tuple[str, ...] = (
 )
 
 
+def explicit_chat_effort(request: Mapping[str, Any]) -> str | None:
+    """Read client effort across the Anthropic and Chat Completions shapes."""
+
+    thinking = request.get("thinking")
+    if isinstance(thinking, Mapping) and thinking.get("type") == "disabled":
+        return "none"
+    values = [request.get("reasoning_effort")]
+    for key in ("reasoning", "output_config", "thinking", "metadata"):
+        block = request.get(key)
+        if isinstance(block, Mapping):
+            values.append(block.get("ciel_runtime_reasoning_effort" if key == "metadata" else "effort"))
+    return next((value.strip().lower() for value in values if isinstance(value, str) and value.strip()), None)
+
+
 def configuration_policy(**values: Any) -> ProviderConfigurationPolicy:
     status_fields = values.pop("status_fields", ROUTER_STATUS_FIELDS)
     return ProviderConfigurationPolicy(status_fields=status_fields, **values)

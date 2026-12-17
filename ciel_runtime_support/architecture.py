@@ -123,6 +123,7 @@ class ProviderCapabilities:
     repairs_anthropic_tool_input: bool = False
     reasoning_output_recovery: Literal["none", "omit", "disable", "minimum"] = "none"
     minimum_reasoning_effort: str | None = None
+    forwards_anthropic_thinking_control: bool = False
 
     @property
     def supported_protocols(self) -> frozenset[MessageProtocol]:
@@ -517,6 +518,14 @@ class ProviderAdapter(ABC):
         if configured is not None:
             return bool(configured)
         return self.capabilities(config).preserves_anthropic_thinking
+
+    def forwards_anthropic_thinking_control(
+        self, config: ProviderConfig, model: str
+    ) -> bool:
+        """Whether Messages accepts a thinking control without signed passback."""
+
+        del model
+        return self.capabilities(config).forwards_anthropic_thinking_control
 
     def openai_reasoning_passback_enabled(
         self, config: ProviderConfig, model: str | None = None

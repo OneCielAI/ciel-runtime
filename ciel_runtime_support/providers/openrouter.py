@@ -9,7 +9,7 @@ from ..architecture import (
     ProviderConfig,
     ProviderContextPolicy,
 )
-from .base import OpenAICompatibleProviderAdapter, provider_configuration
+from .base import OpenAICompatibleProviderAdapter, explicit_chat_effort, provider_configuration
 from .constants import DEFAULT_REQUEST_TIMEOUT_MS, PROVIDER_DEFAULT_BASE_URLS
 
 
@@ -137,14 +137,7 @@ class OpenRouterProviderAdapter(OpenAICompatibleProviderAdapter):
         request: Mapping[str, Any],
     ) -> str | None:
         del config, model
-        metadata = request.get("metadata")
-        hinted = (
-            metadata.get("ciel_runtime_reasoning_effort")
-            if isinstance(metadata, Mapping)
-            else None
-        )
-        value = str(request.get("reasoning_effort") or hinted or "").strip().casefold()
-        return value or None
+        return explicit_chat_effort(request)
 
 
 __all__ = [

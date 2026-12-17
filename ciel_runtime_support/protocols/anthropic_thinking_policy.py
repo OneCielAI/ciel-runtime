@@ -158,6 +158,7 @@ class ThinkingPolicyPorts:
     reasoning_passback_enabled: Callable[[str, dict[str, Any], dict[str, Any]], bool]
     suggestion_mode: Callable[[dict[str, Any]], bool]
     log: Callable[[str, str], None]
+    forwards_control: Callable[[str, dict[str, Any], dict[str, Any]], bool]
 
 
 @dataclass(frozen=True, slots=True)
@@ -260,6 +261,10 @@ class AnthropicThinkingPolicy:
             provider, config
         ):
             return body
+        if "thinking" in body and self._ports.forwards_control(provider, config, body):
+            # Accepting a request switch does not imply accepting a signed
+            # transcript or exposing upstream thinking blocks to the client.
+            return strip_thinking_blocks(body)
         if self._ports.reasoning_passback_enabled(provider, config, body):
             if not requested:
                 return body

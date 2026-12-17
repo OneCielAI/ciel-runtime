@@ -64,7 +64,7 @@ class ThinkingPassthroughTests(unittest.TestCase):
             )
         )
 
-    def test_strip_thinking_for_ciel_runtime_synthetic_tool_history(self):
+    def test_vllm_keeps_request_control_for_synthetic_tool_history(self):
         body = {
             "thinking": {"type": "enabled", "budget_tokens": 1024},
             "messages": [
@@ -88,8 +88,8 @@ class ThinkingPassthroughTests(unittest.TestCase):
             body,
         )
 
-        self.assertIn("thinking", body)
-        self.assertNotIn("thinking", out)
+        self.assertEqual(body["thinking"], out["thinking"])
+        self.assertEqual(body["messages"], out["messages"])
 
     def test_strip_thinking_for_tool_continuation_without_passback_blocks(self):
         body = {
@@ -274,7 +274,7 @@ class ThinkingPassthroughTests(unittest.TestCase):
         )
 
         self.assertIsNot(out, body)
-        self.assertNotIn("thinking", out)
+        self.assertEqual(body["thinking"], out["thinking"])
         self.assertEqual(0, ciel_runtime.anthropic_thinking_block_count(out))
         self.assertEqual(1, ciel_runtime.anthropic_thinking_block_count(body))
 

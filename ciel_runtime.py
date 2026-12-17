@@ -1115,6 +1115,15 @@ def should_defer_forced_tool_choice_for_thinking(provider: str, pcfg: dict[str, 
         return False
     return False
 
+def forwards_anthropic_thinking_control(provider: str, pcfg: dict[str, Any], body: dict[str, Any]) -> bool:
+    model = resolve_requested_model(provider, pcfg, body.get("model"))
+    if select_provider_protocol(provider, pcfg, "anthropic_messages", model) != "anthropic_messages":
+        return False
+    return configured_provider_adapter(provider, pcfg).forwards_anthropic_thinking_control(
+        provider_contract_config(provider, pcfg), model
+    )
+
+
 def anthropic_thinking_policy() -> AnthropicThinkingPolicy:
     """Compose protocol policy ports late to preserve facade monkeypatch support."""
     return AnthropicThinkingPolicy(
@@ -1123,6 +1132,7 @@ def anthropic_thinking_policy() -> AnthropicThinkingPolicy:
             reasoning_passback_enabled=openai_chat_reasoning_passback_enabled_for_body,
             suggestion_mode=latest_user_is_claude_code_suggestion_mode,
             log=router_log,
+            forwards_control=forwards_anthropic_thinking_control,
         ),
         SUPPRESSED_THINKING_REPOSITORY,
     )
@@ -1638,6 +1648,7 @@ def provider_wire_profile(provider: str, pcfg: dict[str, Any], body: dict[str, A
             provider_supports_tool_choice=provider_supports_tool_choice,
             resolve_requested_model=resolve_requested_model,
             select_provider_protocol=select_provider_protocol,
+            forwards_anthropic_thinking_control=forwards_anthropic_thinking_control,
         ),
     )
 

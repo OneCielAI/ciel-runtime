@@ -8,7 +8,7 @@ key when it runs without one (docs.sglang.io, Anthropic-Compatible API).
 """
 
 from dataclasses import dataclass, field, replace
-from typing import Literal
+from typing import Any, Literal, Mapping
 
 from ..architecture import (
     ProviderCapabilities,
@@ -16,7 +16,7 @@ from ..architecture import (
     ProviderContextPolicy,
     ProviderStatusPolicy,
 )
-from .base import OpenAICompatibleProviderAdapter, provider_configuration
+from .base import OpenAICompatibleProviderAdapter, explicit_chat_effort, provider_configuration
 from .constants import DEFAULT_REQUEST_TIMEOUT_MS, PROVIDER_DEFAULT_BASE_URLS
 
 
@@ -44,9 +44,16 @@ class SglangProviderAdapter(OpenAICompatibleProviderAdapter):
     send_placeholder_key: bool = True
     capabilities_value: ProviderCapabilities = field(
         default_factory=lambda: ProviderCapabilities(
-            upstream_protocol="openai_chat", local=True
+            upstream_protocol="openai_chat", local=True,
+            forwards_anthropic_thinking_control=True,
         )
     )
+
+    def openai_reasoning_effort(
+        self, config: ProviderConfig, model: str, request: Mapping[str, Any]
+    ) -> str | None:
+        del config, model
+        return explicit_chat_effort(request)
 
     def requires_catalog_model_selection(self, config: ProviderConfig) -> bool:
         del config

@@ -13,6 +13,19 @@ from ciel_runtime_support.providers.opencode import OPENCODE_CLIENT_VERSION
 
 
 class OpenCodeProviderTests(unittest.TestCase):
+    def test_claude_messages_forwards_thinking_control(self):
+        model = "claude-opus-4-6"
+        pcfg = self.opencode_cfg(current_model=model)["providers"]["opencode"]
+        body = {
+            "model": model,
+            "thinking": {"type": "adaptive"},
+            "output_config": {"effort": "low"},
+            "messages": [{"role": "user", "content": "hello"}],
+        }
+        out = ciel_runtime.normalize_request_for_provider_wire("opencode", pcfg, body)
+        self.assertEqual(body["thinking"], out["thinking"])
+        self.assertEqual(body["output_config"], out["output_config"])
+
     def test_go_routed_codex_session_header_is_preserved(self):
         go = self.opencode_go_cfg()["providers"]["opencode-go"]
         headers = ciel_runtime.provider_headers(

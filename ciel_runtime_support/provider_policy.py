@@ -12,6 +12,7 @@ class ProviderWireServices:
     provider_supports_tool_choice: Callable[..., Any]
     resolve_requested_model: Callable[..., Any]
     select_provider_protocol: Callable[..., Any]
+    forwards_anthropic_thinking_control: Callable[..., bool]
 
 
 def resolve_provider_wire_profile(provider: str, pcfg: dict[str, Any], body: dict[str, Any] | None = None,
@@ -43,6 +44,8 @@ def resolve_provider_wire_profile(provider: str, pcfg: dict[str, Any], body: dic
 
     if preserves_anthropic_thinking_contract(provider, pcfg):
         thinking_policy = "preserve"
+    elif upstream_format == "anthropic-messages" and services.forwards_anthropic_thinking_control(provider, pcfg, body or {}):
+        thinking_policy = "forward-control"
     elif (
         upstream_format == "openai-chat"
         and body is not None

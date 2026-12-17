@@ -758,6 +758,16 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
     ) -> frozenset[MessageProtocol]:
         return frozenset({self.select_protocol("anthropic_messages", config, model)})
 
+    def forwards_anthropic_thinking_control(
+        self, config: ProviderConfig, model: str
+    ) -> bool:
+        if not self._catalog_model_id(model).startswith("claude-"):
+            return False
+        reasoning = model_capabilities(
+            self.model_card(config, model), "anthropic_messages"
+        ).get("reasoning")
+        return isinstance(reasoning, Mapping) and reasoning.get("supported") is True
+
     def openai_reasoning_effort(
         self, config: ProviderConfig, model: str, request: Mapping[str, Any]
     ) -> str | None:
