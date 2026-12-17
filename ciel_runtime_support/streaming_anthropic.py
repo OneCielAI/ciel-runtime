@@ -934,6 +934,13 @@ def rebatch_anthropic_sse_text(
 
     def recover_hidden_only_response_if_needed() -> None:
         nonlocal next_content_index, saw_tool_use, emitted_tool_use, text_so_far, pending_message_delta
+        # Completion recovery must not turn an upstream budget exhaustion (or
+        # another explicit non-end_turn stop) into a successful empty turn/tool.
+        if pending_message_delta is not None:
+            pending = json.loads(pending_message_delta[1])
+            delta = pending.get("delta") if isinstance(pending.get("delta"), dict) else {}
+            if delta.get("stop_reason") not in (None, "", "end_turn"):
+                return
         recovery_reason = ""
         latest_names: list[str] = []
         synthetic_count = 0
@@ -1220,6 +1227,9 @@ def rebatch_anthropic_sse_text(
             delta = event.get("delta") if isinstance(event.get("delta"), dict) else {}
             stop_reason = str(delta.get("stop_reason") or "")
             tool_calls = [{"type": "tool_use"}] if emitted_tool_use else []
+            if stop_reason and stop_reason not in {"end_turn", "tool_use"}:
+                pending_message_delta = (event_type, data_str)
+                return
             if stop_reason == "tool_use" and not emitted_tool_use:
                 for index in list(text_buffers.keys()):
                     flush_buffer(index, force=True)
@@ -3021,7 +3031,7 @@ def forward_openai_chat_to_anthropic_sse(
             )
             emit("content_block_stop", {"type": "content_block_stop", "index": tool_index})
 
-        if not runaway_stopped and source_body is not None and should_auto_enter_plan_mode(source_body, text_so_far, tool_calls):
+        if finish_reason == "stop" and not runaway_stopped and source_body is not None and should_auto_enter_plan_mode(source_body, text_so_far, tool_calls):
             router_log("WARN", "auto-synthesized EnterPlanMode from short/empty upstream OpenAI stream")
             tool_index = next_content_index
             next_content_index += 1
@@ -3036,7 +3046,7 @@ def forward_openai_chat_to_anthropic_sse(
             )
             emit("content_block_delta", {"type": "content_block_delta", "index": tool_index, "delta": {"type": "input_json_delta", "partial_json": "{}"}})
             emit("content_block_stop", {"type": "content_block_stop", "index": tool_index})
-        elif not runaway_stopped and source_body is not None and should_recover_empty_end_turn_with_tasklist(source_body, text_so_far, tool_calls):
+        elif finish_reason == "stop" and not runaway_stopped and source_body is not None and should_recover_empty_end_turn_with_tasklist(source_body, text_so_far, tool_calls):
             router_log("WARN", "auto-synthesized TaskList from empty upstream end_turn OpenAI stream")
             tool_index = next_content_index
             next_content_index += 1
@@ -3054,7 +3064,7 @@ def forward_openai_chat_to_anthropic_sse(
         elif text_suppressed_for_plan and not text_started and text_so_far:
             emit_text_delta(text_so_far)
 
-        if not runaway_stopped and source_body is not None and should_keep_work_alive_with_tasklist(source_body, text_so_far, tool_calls):
+        if finish_reason == "stop" and not runaway_stopped and source_body is not None and should_keep_work_alive_with_tasklist(source_body, text_so_far, tool_calls):
             router_log("WARN", "auto-synthesized TaskList to keep work moving after OpenAI stream")
             tool_index = next_content_index
             next_content_index += 1
@@ -3070,7 +3080,7 @@ def forward_openai_chat_to_anthropic_sse(
             emit("content_block_delta", {"type": "content_block_delta", "index": tool_index, "delta": {"type": "input_json_delta", "partial_json": "{}"}})
             emit("content_block_stop", {"type": "content_block_stop", "index": tool_index})
 
-        if not runaway_stopped and source_body is not None and should_auto_continue_choice_question_with_tasklist(source_body, text_so_far, tool_calls):
+        if finish_reason == "stop" and not runaway_stopped and source_body is not None and should_auto_continue_choice_question_with_tasklist(source_body, text_so_far, tool_calls):
             router_log("WARN", "auto-synthesized TaskList after clarification question OpenAI stream")
             tool_index = next_content_index
             next_content_index += 1
@@ -3119,7 +3129,7 @@ def forward_openai_chat_to_anthropic_sse(
             )
             emit("content_block_delta", {"type": "content_block_delta", "index": tool_index, "delta": {"type": "input_json_delta", "partial_json": "{}"}})
             emit("content_block_stop", {"type": "content_block_stop", "index": tool_index})
-        if not runaway_stopped and not text_started and not tool_calls:
+        if finish_reason == "stop" and not runaway_stopped and not text_started and not tool_calls:
             text_so_far = empty_end_turn_notice_for_body(source_body) if source_body is not None else ""
             if source_body is not None:
                 router_log(
@@ -3131,7 +3141,7 @@ def forward_openai_chat_to_anthropic_sse(
             if text_index is not None:
                 emit("content_block_stop", {"type": "content_block_stop", "index": text_index})
                 text_stopped = True
-        stop_reason = "tool_use" if tool_calls else ("max_tokens" if finish_reason == "length" else "end_turn")
+        stop_reason = "max_tokens" if finish_reason == "length" else ("tool_use" if tool_calls else "end_turn")
         if runaway_stopped and not tool_calls:
             # Claude Code treats max_tokens as a continuation request. Once a
             # recovery has already looped, this is a deliberate terminal stop.

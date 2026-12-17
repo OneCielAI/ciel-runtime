@@ -1,5 +1,7 @@
 """SGLang provider: registration, wire policy, model selection and context discovery."""
 
+import io
+import json
 import unittest
 from unittest import mock
 
@@ -100,6 +102,118 @@ class SglangProviderTests(unittest.TestCase):
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         self.assertIn("sglang", module.NON_NATIVE_PROVIDERS)
+
+
+class SglangStopReasonTests(unittest.TestCase):
+    """Small protocol-shaped fixtures; no upstream model or credentials needed."""
+
+    def setUp(self):
+        ciel_runtime.clear_suppressed_thinking_passback_cache()
+        self.body = {
+            "messages": [{"role": "user", "content": "continue implementation"}],
+            "tools": [{"name": "TaskList", "input_schema": {"type": "object"}}],
+        }
+
+    @staticmethod
+    def events(raw):
+        return [
+            json.loads(line[6:])
+            for line in raw.decode().splitlines()
+            if line.startswith("data: ")
+        ]
+
+    @staticmethod
+    def native_message(stop_reason):
+        # Anthropic Message JSON shape served by SGLang's /v1/messages.
+        return {
+            "id": "msg_sglang_fixture", "type": "message", "role": "assistant",
+            "model": "fixture-model",
+            "content": [{"type": "thinking", "thinking": "private reasoning", "signature": ""}],
+            "stop_reason": stop_reason, "stop_sequence": None,
+            "usage": {"input_tokens": 11, "output_tokens": 32},
+        }
+
+    def test_native_json_preserves_exhaustion_after_thinking_normalization(self):
+        message = self.native_message("max_tokens")
+        normalized = ciel_runtime.normalize_response_thinking_for_non_anthropic_provider(
+            "sglang", {"native_compat": True}, message, "fixture-model"
+        )
+        with mock.patch.object(ciel_runtime, "should_auto_continue_choice_question_with_tasklist", return_value=True):
+            result = ciel_runtime.append_synthetic_tasklist_to_message(
+                normalized, "fixture-model", self.body, "native_json", provider="sglang"
+            )
+        self.assertEqual("max_tokens", result["stop_reason"])
+        self.assertFalse(any(block["type"] == "tool_use" for block in result["content"]))
+        self.assertNotIn("empty end_turn", json.dumps(result))
+        self.assertEqual(32, result["usage"]["output_tokens"])
+
+    def test_native_sse_preserves_non_end_turn_reasons_without_recovery(self):
+        for stop_reason in ("max_tokens", "stop_sequence", "pause_turn"):
+            for tools in ([], self.body["tools"]):
+                with self.subTest(stop_reason=stop_reason, tools=bool(tools)):
+                    message = self.native_message(stop_reason)
+                    upstream = io.BytesIO()
+                    handler = type("Handler", (), {"wfile": upstream})()
+                    ciel_runtime.anthropic_response_writer().blocks(handler, message["content"])
+                    ciel_runtime.anthropic_response_writer().stop(handler, message)
+                    downstream = type("Handler", (), {"wfile": io.BytesIO()})()
+                    ciel_runtime._rebatch_anthropic_sse_text(
+                        downstream, upstream.getvalue().splitlines(keepends=True), "fixture-model",
+                        word_chunking=False, source_body={**self.body, "tools": tools},
+                        preserve_thinking=False, normalize_tool_use=True, provider="sglang",
+                    )
+                    raw = downstream.wfile.getvalue()
+                    events = self.events(raw)
+                    final = [event for event in events if event["type"] == "message_delta"]
+                    self.assertEqual([stop_reason], [event["delta"]["stop_reason"] for event in final])
+                    self.assertEqual(32, final[0]["usage"]["output_tokens"])
+                    self.assertEqual("message_stop", events[-1]["type"])
+                    self.assertNotIn(b"empty end_turn", raw)
+                    self.assertNotIn(b"No active", raw)
+                    self.assertFalse(any(event["type"] == "content_block_start" and event["content_block"]["type"] == "tool_use" for event in events))
+
+    def test_openai_json_length_does_not_synthesize_empty_turn_tools(self):
+        for reasoning in ("private reasoning", ""):
+            with self.subTest(reasoning=bool(reasoning)):
+                result = ciel_runtime.openai_chat_to_anthropic({
+                    "choices": [{"message": {"content": "", "reasoning_content": reasoning}, "finish_reason": "length"}],
+                    "usage": {"prompt_tokens": 11, "completion_tokens": 32},
+                }, "fixture-model", source_body=self.body)
+                self.assertEqual("max_tokens", result["stop_reason"])
+                self.assertEqual(32, result["usage"]["output_tokens"])
+                self.assertNotIn("empty end_turn", json.dumps(result))
+                self.assertFalse(any(block["type"] == "tool_use" for block in result["content"]))
+
+    def test_openai_sse_partial_tool_call_length_keeps_exhaustion(self):
+        chunks = [{"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "call_fixture", "function": {"name": "TaskList", "arguments": "{}"}}]}, "finish_reason": "length"}], "usage": {"completion_tokens": 32}}]
+        handler = type("Handler", (), {"wfile": io.BytesIO()})()
+        with mock.patch.object(ciel_runtime, "write_router_activity"):
+            ciel_runtime.stream_openai_chat_to_anthropic_sse(
+                handler, [f"data: {json.dumps(chunks[0])}\n\n".encode(), b"data: [DONE]\n\n"],
+                "fixture-model", "sglang", source_body=self.body,
+            )
+        final = [event for event in self.events(handler.wfile.getvalue()) if event["type"] == "message_delta"]
+        self.assertEqual("max_tokens", final[0]["delta"]["stop_reason"])
+
+    def test_openai_sse_length_preserves_exhaustion_without_empty_turn_notice(self):
+        chunks = [
+            {"choices": [{"delta": {"reasoning_content": "private reasoning"}, "finish_reason": None}]},
+            {"choices": [{"delta": {}, "finish_reason": "length"}], "usage": {"prompt_tokens": 11, "completion_tokens": 32}},
+        ]
+        lines = [f"data: {json.dumps(chunk)}\n\n".encode() for chunk in chunks] + [b"data: [DONE]\n\n"]
+        handler = type("Handler", (), {"wfile": io.BytesIO()})()
+        with mock.patch.object(ciel_runtime, "write_router_activity"):
+            result = ciel_runtime.stream_openai_chat_to_anthropic_sse(
+                handler, lines, "fixture-model", "sglang", source_body=self.body
+            )
+        self.assertTrue(result)
+        raw = handler.wfile.getvalue()
+        events = self.events(raw)
+        final = [event for event in events if event["type"] == "message_delta"]
+        self.assertEqual(["max_tokens"], [event["delta"]["stop_reason"] for event in final])
+        self.assertEqual(32, final[0]["usage"]["output_tokens"])
+        self.assertNotIn(b"empty end_turn", raw)
+        self.assertFalse(any(event["type"] == "content_block_start" and event["content_block"]["type"] == "tool_use" for event in events))
 
 
 if __name__ == "__main__":

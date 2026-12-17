@@ -28,6 +28,8 @@ class SyntheticTasklistPolicy:
     ) -> dict[str, Any]:
         if not self.ports.provider_enabled(provider):
             return message
+        if message.get("stop_reason") not in (None, "", "end_turn"):
+            return message
         content = message.get("content")
         if not isinstance(content, list):
             content = [{"type": "text", "text": self.ports.content_to_text(content)}] if content else []

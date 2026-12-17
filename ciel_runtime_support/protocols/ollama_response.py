@@ -107,6 +107,7 @@ def project_ollama_response(
     recovered = None
     if (
         not remote_bridge
+        and decoded.done_reason != "length"
         and thinking_block is None
         and not repeated_completed_tool_dropped[0]
     ):
@@ -118,6 +119,7 @@ def project_ollama_response(
         and source_body is not None
         and not text.strip()
         and not emitted
+        and (thinking_block is not None or decoded.done_reason != "length")
     ):
         text = (
             services.text.reasoning_only_notice(decoded.done_reason)

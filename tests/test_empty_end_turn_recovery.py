@@ -1588,7 +1588,7 @@ class EmptyEndTurnRecoveryTests(unittest.TestCase):
             )
         )
 
-    def test_native_stream_empty_max_tokens_after_resume_synthesizes_tasklist(self):
+    def test_native_stream_empty_max_tokens_after_resume_preserves_stop_reason(self):
         body = body_with_tools("continue implementation", ["TaskList", "Read", "Bash"])
         body["messages"].append(
             {
@@ -1627,8 +1627,9 @@ class EmptyEndTurnRecoveryTests(unittest.TestCase):
         output = handler.wfile.getvalue().decode("utf-8")
 
         self.assertNotIn("private reasoning", output)
-        self.assertIn('"name": "TaskList"', output)
-        self.assertIn('"stop_reason": "tool_use"', output)
+        self.assertNotIn('"name": "TaskList"', output)
+        self.assertNotIn("empty end_turn", output)
+        self.assertIn('"stop_reason": "max_tokens"', output)
 
     def test_native_stream_hidden_only_response_without_tasklist_shows_notice(self):
         body = body_with_tools("continue implementation", ["Read", "Edit"])
