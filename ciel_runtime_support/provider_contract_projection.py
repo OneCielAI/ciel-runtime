@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .architecture import (
+    MessageProtocol,
     ProviderAdapter,
     ProviderConfig,
     ProviderConfigurationPolicy,
@@ -24,6 +25,7 @@ class ProviderContractProjectionApi:
     contract: Callable[[str, dict[str, Any]], ProviderConfig]
     request_base: Callable[[str, dict[str, Any]], str]
     join_url: Callable[[str, str], str]
+    resolve_model: Callable[[str, dict[str, Any], str | None], str] | None = None
 
     def _parts(self, provider: str, pcfg: dict[str, Any]) -> tuple[ProviderAdapter, ProviderConfig]:
         return self.adapter(provider, pcfg), self.contract(provider, pcfg)
@@ -48,6 +50,24 @@ class ProviderContractProjectionApi:
     def preserves_anthropic_thinking_contract(self, provider: str, pcfg: dict[str, Any]) -> bool:
         adapter, contract = self._parts(provider, pcfg)
         return adapter.preserves_anthropic_thinking(contract)
+
+    def select_protocol(
+        self, provider: str, pcfg: dict[str, Any], operation: MessageProtocol,
+        model: str | None = None,
+    ) -> MessageProtocol:
+        adapter, contract = self._parts(provider, pcfg)
+        return adapter.select_protocol(operation, contract, model)
+
+    def forwards_anthropic_thinking_control(
+        self, provider: str, pcfg: dict[str, Any], body: dict[str, Any]
+    ) -> bool:
+        adapter, contract = self._parts(provider, pcfg)
+        requested = body.get("model")
+        model = self.resolve_model(provider, pcfg, requested) if self.resolve_model else requested or contract.model
+        return (
+            adapter.select_protocol("anthropic_messages", contract, model) == "anthropic_messages"
+            and adapter.forwards_anthropic_thinking_control(contract, model)
+        )
 
     def context_compaction_available(self, provider: str, pcfg: dict[str, Any]) -> bool:
         adapter, contract = self._parts(provider, pcfg)

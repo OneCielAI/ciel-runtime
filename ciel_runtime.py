@@ -956,6 +956,7 @@ _PROVIDER_CONTRACT_API = ProviderContractProjectionApi(
     contract=provider_contract_config,
     request_base=lambda provider, pcfg: provider_upstream_request_base(provider, pcfg),
     join_url=join_url,
+    resolve_model=lambda provider, pcfg, requested: resolve_requested_model(provider, pcfg, requested),
 )
 provider_endpoint = _PROVIDER_CONTRACT_API.endpoint
 provider_model_paths = _PROVIDER_CONTRACT_API.model_paths
@@ -969,9 +970,7 @@ provider_model_panel_badge = _PROVIDER_CONTRACT_API.model_panel_badge
 provider_advisor_panel_notice = _PROVIDER_CONTRACT_API.advisor_panel_notice
 provider_advisor_model_badge = _PROVIDER_CONTRACT_API.advisor_model_badge
 
-def select_provider_protocol(provider: str, pcfg: dict[str, Any], operation: MessageProtocol, model: str | None = None) -> MessageProtocol:
-    adapter = configured_provider_adapter(provider, pcfg)
-    return adapter.select_protocol(operation, provider_contract_config(provider, pcfg), model)
+select_provider_protocol = _PROVIDER_CONTRACT_API.select_protocol
 
 def select_provider_catalog_entries(provider: str, pcfg: dict[str, Any], data: Any) -> Any: return configured_provider_adapter(provider, pcfg).select_model_catalog_entries(provider_contract_config(provider, pcfg), data)
 
@@ -1115,15 +1114,6 @@ def should_defer_forced_tool_choice_for_thinking(provider: str, pcfg: dict[str, 
         return False
     return False
 
-def forwards_anthropic_thinking_control(provider: str, pcfg: dict[str, Any], body: dict[str, Any]) -> bool:
-    model = resolve_requested_model(provider, pcfg, body.get("model"))
-    if select_provider_protocol(provider, pcfg, "anthropic_messages", model) != "anthropic_messages":
-        return False
-    return configured_provider_adapter(provider, pcfg).forwards_anthropic_thinking_control(
-        provider_contract_config(provider, pcfg), model
-    )
-
-
 def anthropic_thinking_policy() -> AnthropicThinkingPolicy:
     """Compose protocol policy ports late to preserve facade monkeypatch support."""
     return AnthropicThinkingPolicy(
@@ -1132,7 +1122,7 @@ def anthropic_thinking_policy() -> AnthropicThinkingPolicy:
             reasoning_passback_enabled=openai_chat_reasoning_passback_enabled_for_body,
             suggestion_mode=latest_user_is_claude_code_suggestion_mode,
             log=router_log,
-            forwards_control=forwards_anthropic_thinking_control,
+            forwards_control=_PROVIDER_CONTRACT_API.forwards_anthropic_thinking_control,
         ),
         SUPPRESSED_THINKING_REPOSITORY,
     )
@@ -1648,7 +1638,7 @@ def provider_wire_profile(provider: str, pcfg: dict[str, Any], body: dict[str, A
             provider_supports_tool_choice=provider_supports_tool_choice,
             resolve_requested_model=resolve_requested_model,
             select_provider_protocol=select_provider_protocol,
-            forwards_anthropic_thinking_control=forwards_anthropic_thinking_control,
+            forwards_anthropic_thinking_control=_PROVIDER_CONTRACT_API.forwards_anthropic_thinking_control,
         ),
     )
 
