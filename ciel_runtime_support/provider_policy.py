@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from .protocols.anthropic_content import project_tool_references
+
 
 @dataclass(frozen=True, slots=True)
 class ProviderWireServices:
@@ -76,6 +78,8 @@ class ProviderRequestServices:
     provider_wire_profile: Callable[..., Any]
     sanitize_assistant_pseudo_tool_text_history: Callable[..., Any]
     sanitize_invalid_anthropic_tool_history: Callable[..., Any]
+    accepts_anthropic_tool_reference: Callable[[str, dict[str, Any]], bool] = lambda provider, pcfg: True
+    log: Callable[[str, str], Any] = lambda level, message: None
 
 
 def normalize_provider_request(provider: str, pcfg: dict[str, Any], body: dict[str, Any],
@@ -107,6 +111,13 @@ def normalize_provider_request(provider: str, pcfg: dict[str, Any], body: dict[s
     out = normalize_anthropic_tool_turns_for_provider(provider, pcfg, out)
     if profile.get("upstream_format") == "anthropic-messages":
         out = normalize_anthropic_system_role_messages(provider, pcfg, out)
+        if not services.accepts_anthropic_tool_reference(provider, pcfg):
+            out, projected = project_tool_references(out)
+            if projected:
+                services.log(
+                    "INFO",
+                    f"projected tool_reference parts as tool names for provider={provider} parts={projected}",
+                )
     return out
 
 

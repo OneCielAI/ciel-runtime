@@ -124,6 +124,11 @@ class ProviderCapabilities:
     reasoning_output_recovery: Literal["none", "omit", "disable", "minimum"] = "none"
     minimum_reasoning_effort: str | None = None
     forwards_anthropic_thinking_control: bool = False
+    # Claude Code's tool search answers ToolSearch with `tool_reference` parts
+    # and marks loaded tools `defer_loading`. An upstream Messages endpoint
+    # without tool search refuses the part (SGLang: "unsupported content part
+    # type: 'tool_reference'"), so the router sends the tool names as text.
+    accepts_anthropic_tool_reference: bool = True
 
     @property
     def supported_protocols(self) -> frozenset[MessageProtocol]:
@@ -526,6 +531,11 @@ class ProviderAdapter(ABC):
 
         del model
         return self.capabilities(config).forwards_anthropic_thinking_control
+
+    def accepts_anthropic_tool_reference(self, config: ProviderConfig) -> bool:
+        """Whether the Messages upstream takes Claude Code's tool search parts."""
+
+        return self.capabilities(config).accepts_anthropic_tool_reference
 
     def openai_reasoning_passback_enabled(
         self, config: ProviderConfig, model: str | None = None

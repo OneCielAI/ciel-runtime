@@ -44,6 +44,72 @@ class SglangProviderTests(unittest.TestCase):
         )
         self.assertTrue(ciel_runtime.provider_native_compat_enabled("sglang", self.pcfg))
 
+    def test_tool_search_parts_reach_messages_upstream_as_tool_names(self):
+        # SGLang answered tool_reference with 400 "unsupported content part
+        # type: 'tool_reference'" in the live router log (2026-12-17/18).
+        body = {
+            "model": "served",
+            "tools": [
+                {"name": "ToolSearch", "input_schema": {"type": "object"}},
+                {"name": "NotebookEdit", "input_schema": {"type": "object"}, "defer_loading": True},
+            ],
+            "messages": [
+                {"role": "user", "content": "load a tool"},
+                {"role": "assistant", "content": [
+                    {"type": "tool_use", "id": "toolu_ts", "name": "ToolSearch", "input": {"query": "select:NotebookEdit,Monitor"}},
+                ]},
+                {"role": "user", "content": [
+                    {"type": "tool_result", "tool_use_id": "toolu_ts", "content": [
+                        {"type": "tool_reference", "tool_name": "NotebookEdit"},
+                        {"type": "tool_reference", "tool_name": "Monitor"},
+                    ]},
+                    {"type": "text", "text": "go on"},
+                ]},
+            ],
+        }
+        out = ciel_runtime.normalize_request_for_provider_wire("sglang", self.pcfg, body)
+        result = out["messages"][2]["content"][0]
+        self.assertEqual("toolu_ts", result["tool_use_id"])
+        self.assertEqual([{"type": "text", "text": "NotebookEdit\nMonitor"}], result["content"])
+        self.assertEqual({"type": "text", "text": "go on"}, out["messages"][2]["content"][1])
+        self.assertNotIn("tool_reference", json.dumps(out))
+        self.assertEqual(["ToolSearch", "NotebookEdit"], [tool["name"] for tool in out["tools"]])
+        self.assertFalse(any("defer_loading" in tool for tool in out["tools"]))
+        # The caller's body is not mutated.
+        self.assertEqual("tool_reference", body["messages"][2]["content"][0]["content"][0]["type"])
+        self.assertTrue(body["tools"][1]["defer_loading"])
+
+    def test_tool_search_parts_are_forwarded_where_the_upstream_takes_them(self):
+        body = {
+            "model": "claude-sonnet-5-5",
+            "tools": [{"name": "NotebookEdit", "input_schema": {"type": "object"}, "defer_loading": True}],
+            "messages": [
+                {"role": "assistant", "content": [
+                    {"type": "tool_use", "id": "toolu_ts", "name": "ToolSearch", "input": {"query": "x"}},
+                ]},
+                {"role": "user", "content": [
+                    {"type": "tool_result", "tool_use_id": "toolu_ts", "content": [
+                        {"type": "tool_reference", "tool_name": "NotebookEdit"},
+                    ]},
+                ]},
+            ],
+        }
+        anthropic = dict(ciel_runtime.DEFAULT_CONFIG["providers"]["anthropic"])
+        out = ciel_runtime.normalize_request_for_provider_wire("anthropic", anthropic, body)
+        self.assertEqual("tool_reference", out["messages"][1]["content"][0]["content"][0]["type"])
+        self.assertTrue(out["tools"][0]["defer_loading"])
+
+    def test_chat_projection_keeps_loaded_tool_names(self):
+        from ciel_runtime_support.protocols.anthropic_content import content_to_text
+
+        self.assertEqual(
+            "NotebookEdit\nMonitor",
+            content_to_text([
+                {"type": "tool_reference", "tool_name": "NotebookEdit"},
+                {"type": "tool_reference", "tool_name": "Monitor"},
+            ]),
+        )
+
     def test_messages_forwards_control_without_preserving_signed_history(self):
         body = {
             "model": "served",

@@ -46,6 +46,9 @@ class SglangProviderAdapter(OpenAICompatibleProviderAdapter):
         default_factory=lambda: ProviderCapabilities(
             upstream_protocol="openai_chat", local=True,
             forwards_anthropic_thinking_control=True,
+            # Its Messages endpoint answers a tool_reference part with 400
+            # "unsupported content part type" (router log, 2026-12-17/18).
+            accepts_anthropic_tool_reference=False,
         )
     )
 

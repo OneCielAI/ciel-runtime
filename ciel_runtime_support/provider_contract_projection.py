@@ -69,6 +69,10 @@ class ProviderContractProjectionApi:
             and adapter.forwards_anthropic_thinking_control(contract, model)
         )
 
+    def accepts_anthropic_tool_reference(self, provider: str, pcfg: dict[str, Any]) -> bool:
+        adapter, contract = self._parts(provider, pcfg)
+        return adapter.accepts_anthropic_tool_reference(contract)
+
     def context_compaction_available(self, provider: str, pcfg: dict[str, Any]) -> bool:
         adapter, contract = self._parts(provider, pcfg)
         return adapter.context_compaction_available(contract)

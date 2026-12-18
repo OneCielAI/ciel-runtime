@@ -2285,7 +2285,8 @@ def normalize_request_for_provider_wire(provider: str, pcfg: dict[str, Any], bod
             normalize_thinking_for_non_anthropic_provider=normalize_thinking_for_non_anthropic_provider,
             normalize_tool_choice_for_provider=normalize_tool_choice_for_provider,
             provider_wire_profile=provider_wire_profile,
-            sanitize_assistant_pseudo_tool_text_history=sanitize_assistant_pseudo_tool_text_history, sanitize_invalid_anthropic_tool_history=lambda body: sanitize_invalid_anthropic_tool_history(body, AnthropicToolTurnServices(log=router_log))
+            sanitize_assistant_pseudo_tool_text_history=sanitize_assistant_pseudo_tool_text_history, sanitize_invalid_anthropic_tool_history=lambda body: sanitize_invalid_anthropic_tool_history(body, AnthropicToolTurnServices(log=router_log)),
+            accepts_anthropic_tool_reference=_PROVIDER_CONTRACT_API.accepts_anthropic_tool_reference, log=router_log,
         ),
     )
 
