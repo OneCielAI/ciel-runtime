@@ -3115,7 +3115,7 @@ def credential_management_service() -> CredentialManagementService:
                                          nvidia_credential_repository().has_key, ensure_nvidia_hosted_base_url, NCP_ENV),
         presentation=CredentialPresentationPorts(mask_secret, secret_fingerprint),
         rotation=CredentialRotationRepository(_API_KEY_ROTATION_CURSOR, _API_KEY_ROTATION_LOCK),
-        config_location=CONFIG_PATH,
+        config_location=getattr(config_repository(), "credentials_path", CONFIG_PATH),
     )
 
 read_clipboard_text = terminal_platform_io.read_clipboard_text

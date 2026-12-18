@@ -88,6 +88,23 @@ The fork's own command ended every ciel-runtime router and launcher on the machi
 - `test_work_texts` passes.
 - `claude plugin test`: ciel-work 136/0 and ciel-work-gate 11/0, with two consecutive clean runs. One earlier run had a 5 s timing failure in an unrelated gate-checker test that did not reproduce.
 
+# Follow-up: real CLI path and saved-location wording (2026-12-18)
+
+The user asked again to make every setting workspace-independent, so the isolation was checked through the real module rather than the repository class alone.
+
+- **Setup:** a temp profile with two launch folders, A and B. Each set a different SGLang key through `ciel_runtime.store_api_key_config`, the CLI and menu entry point.
+- **Result:**
+  - Each workspace read back its own key fingerprint (A adc950f1, B 1fa7a66d).
+  - Each got its own `config.credentials.json`.
+  - No key appeared in either workspace's `config.json`, and no global file was created.
+- **Fix:** "Saved … in <path>" used to name the workspace `config.json`. It now names that workspace's `config.credentials.json`, where the key actually is.
+- **Remaining global reads are all first-load seeds or fallbacks, and nothing writes them back:**
+  - the workspace repository seed (`fallback_path`)
+  - the credential seed (`shared`)
+  - the statusline fallback when a workspace has no config
+  - the web-backend import read
+- **Tests:** credential_management, api_key_rotation, config_repository, architecture_contracts, compaction_binding and credentials pass on Windows and Linux.
+
 # Full suite
 
 - **Linux Python 3.11, every unit test file judged by exit code:** 685 files. The two real-backend suites are excluded.
