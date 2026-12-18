@@ -508,7 +508,8 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
             "total_limit": getattr(store, "total_limit", None),
             "leases": leases, "lease_counts": state_counts,
             "leases_truncated": len(open_rows) > lease_limit,
-            "takeovers": [{"lease_id": ident, "item_id": lease["item_id"],
+            # host_id lets the host stop a taken-over item's fork (user 2026-12-18).
+            "takeovers": [{"lease_id": ident, "item_id": lease["item_id"], "host_id": lease.get("host_id"),
                            "workspace": (lease.get("workspace") or {}).get("path"),
                            "started_at": (lease.get("terminal") or {}).get("observed_at"),
                            "reason": (lease.get("terminal") or {}).get("proof")}

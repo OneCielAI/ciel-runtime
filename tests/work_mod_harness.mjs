@@ -1402,6 +1402,116 @@ const scenarios = {
     const notices = appended.map(row => row?.message?.content?.[0]?.text || '').filter(text => text.includes('n283'))
     return { mode, notices, count:notices.length }
   },
+  // User 2026-12-18 (Test1 n324): a fork ended its turn without a report and
+  // without an error; the engine listed it waiting and Work waited forever.
+  async 'turn-ended-fork-notice'() {
+    const mode = process.argv[3] || 'waiting'
+    const leases = {
+      L1: { id:'L1', item_id:'n324', priority:'P3', role:'worker', state:'running', slot:true,
+        host_id:'fork-w', agent_name:'work-auto-fixture', owner_process:'own' },
+    }
+    const parallel = { version:20, active_device:1,
+      policy:{ enabled:true, paused:false, priority_limits:{ P1:5, P2:3, P3:3, P4:1, P5:1 }, launches_per_minute:4 }, leases,
+      coordination:{ runs:[{ lease_id:'L1', generation:1, agent_id:'fork-w', exit:null }] },
+      ...(mode === 'api-error' ? { fork_api_errors:{ L1:{ agent_id:'fork-w', retryable:false, status:500 } } } : {}),
+      forks:{ schema:'native-fork-evidence/1', available:true, evidence_version:7, confirmed_count:0,
+        confirmed:[], waiting:[], reservation:[], uncertain:[], validating:[], ended:[] } }
+    const appended = [], sent = []
+    const { $, state } = host(async (tool, args) => {
+      if (tool === 'work_parallel_status') return text(parallel)
+      if (tool === 'work_parallel_event' && args.event === 'native_observation')
+        return text({ evidence_version:8, changed:[], skipped:[] })
+      return text(snapshot())
+    })
+    $.session.append = async row => { appended.push(row); return { uuid:'append-fixture' } }
+    $.session.send = async args => { sent.push(args); return {} }
+    state.agents = [{ id:'fork-w', name:'work-auto-fixture', type:'fork', spawnedBy:'ciel-work', description:'Work n324',
+      status:mode === 'running' ? 'running' : 'waiting' }]
+    await handlers['session.start']($, { isInteractive:false }, next(undefined))
+    const show = async () => (await handlers['command.run']($, { args:'parallel' })).text || ''
+    await show()
+    later(61000)
+    await show()
+    later(61000)
+    await show()
+    if (mode === 'twice') {
+      state.agents[0].status = 'running'; await show()
+      state.agents[0].status = 'waiting'; await show(); later(61000); await show()
+      state.agents[0].status = 'running'; await show()
+      state.agents[0].status = 'waiting'; await show(); later(61000); await show()
+    }
+    const notices = appended.map(row => row?.message?.content?.[0]?.text || '')
+      .filter(text => text.includes('n324') && text.startsWith('Ciel Work: 아래 Work 포크의 턴이'))
+    // Only this feature's warning; a restart recovery resume is another message.
+    const warnings = sent.filter(row => row?.to?.agentId === 'fork-w').map(row => row.text || '')
+      .filter(text => text.startsWith('Ciel Work 경고'))
+    return { mode, notices:notices.length, warnings:warnings.length,
+      warning_names_lease:warnings.every(text => text.includes('L1')),
+      notice_names_takeover:notices.every(text => text.includes('main_takeover')) }
+  },
+  async 'takeover-list-stops-fork'() {
+    const parallel = { version:20, active_device:0,
+      policy:{ enabled:true, paused:false, priority_limits:{ P1:5, P2:3, P3:3, P4:1, P5:1 }, launches_per_minute:4 },
+      leases:{}, takeovers:[{ lease_id:'L9', item_id:'n294', host_id:null }],
+      coordination:{ runs:[{ lease_id:'L9', generation:2, agent_id:'fork-t', exit:null }] },
+      forks:{ schema:'native-fork-evidence/1', available:true, evidence_version:7, confirmed_count:0,
+        confirmed:[], waiting:[], reservation:[], uncertain:[], validating:[], ended:[] } }
+    const tools = []
+    const { $, state } = host(async (tool, args) => {
+      if (tool === 'work_parallel_status') return text(parallel)
+      if (tool === 'work_parallel_event' && args.event === 'native_observation')
+        return text({ evidence_version:8, changed:[], skipped:[] })
+      return text(snapshot())
+    })
+    $.tool.call = async args => { tools.push(args); return { result:{ success:true } } }
+    state.agents = [{ id:'fork-t', name:'work-rework-L9-a1', type:'fork', status:'waiting', spawnedBy:'ciel-work' },
+      { id:'fork-other', name:'work-auto-other', type:'fork', status:'running', spawnedBy:'ciel-work' }]
+    await handlers['session.start']($, { isInteractive:false }, next(undefined))
+    const show = async () => (await handlers['command.run']($, { args:'parallel' })).text || ''
+    await show(); later(5000); await show()
+    return { stops:tools.filter(row => row.tool === 'TaskStop').map(row => row.task_id) }
+  },
+  async 'ended-lease-forks-stop'() {
+    // Test1 2026-12-18: n294's run handed off, n324's lease closed done and
+    // its run archived; both forks stayed listed. Open leases keep theirs.
+    const parallel = { version:20, active_device:1,
+      policy:{ enabled:true, paused:false, priority_limits:{ P1:5, P2:3, P3:3, P4:1, P5:1 }, launches_per_minute:4 },
+      leases:{
+        L1:{ id:'L1', item_id:'n1', priority:'P3', role:'worker', state:'running', slot:true,
+          host_id:'fork-open', agent_name:'work-auto-open', owner_process:'own' },
+        R2:{ id:'R2', item_id:'n2', priority:'P3', role:'resume', state:'reserved', slot:true } },
+      coordination:{ runs:[
+        { lease_id:'L1', generation:1, agent_id:'fork-open', state:'active', exit:null },
+        { lease_id:'H9', generation:2, agent_id:'fork-handoff', state:'handed_off', exit:{ kind:'handoff' } }] },
+      forks:{ schema:'native-fork-evidence/1', available:true, evidence_version:7, confirmed_count:0,
+        confirmed:[], waiting:[], reservation:[], uncertain:[], validating:[], ended:[] } }
+    const tools = []
+    const { $, state } = host(async (tool, args) => {
+      if (tool === 'work_parallel_status') return text(parallel)
+      if (tool === 'work_parallel_event' && args.event === 'native_observation')
+        return text({ evidence_version:8, changed:[], skipped:[] })
+      return text(snapshot())
+    })
+    $.tool.call = async args => { tools.push(args); return { result:{ success:true } } }
+    state.agents = [
+      { id:'fork-open', name:'work-auto-open', type:'fork', status:'running', spawnedBy:'ciel-work' },
+      { id:'fork-handoff', name:'work-rework-H9-a1', type:'fork', status:'waiting', spawnedBy:'ciel-work' },
+      { id:'fork-closed', name:'work-auto-mxt3plq0-mg77rnm9o5l', type:'fork', status:'waiting', spawnedBy:'ciel-work' },
+      { id:'fork-rework', name:'work-rework-R2-a1', type:'fork', status:'running', spawnedBy:'ciel-work' },
+      { id:'fork-user', name:'research helper', type:'fork', status:'waiting' },
+      { id:'fork-done', name:'work-auto-finished', type:'fork', status:'completed', spawnedBy:'ciel-work' }]
+    await handlers['session.start']($, { isInteractive:false }, next(undefined))
+    const show = async () => (await handlers['command.run']($, { args:'parallel' })).text || ''
+    const stops = () => tools.filter(row => row.tool === 'TaskStop').map(row => row.task_id)
+    await show()
+    const first = stops()
+    later(30000); await show()
+    const midGrace = stops()
+    later(31000); await show()
+    const afterGrace = stops()
+    later(61000); await show()
+    return { first, mid_grace:midGrace, after_grace:afterGrace, final:stops() }
+  },
   async 'rework-review-label-parked'() {
     const parallel = { version:21, active_device:0,
       policy:{ enabled:true, paused:false, priority_limits:{ P1:5, P2:3, P3:1, P4:1, P5:1 }, launches_per_minute:4 },
@@ -4336,6 +4446,29 @@ const scenarios = {
       ? text({ version: 1, policy: { enabled: false }, leases: { L1: { id: 'L1', item_id: 'n2', state: 'running', host_id: 'worker' } } }) : text({}))
     const result = await handlers['classic.Stop']($, { session_id: 'S1' }, next({}))
     return { block: result?.block || '' }
+  },
+  async 'takeover-stops-fork'() {
+    // User 2026-12-18 (Test1 n294): main took the item over and its fork kept
+    // running and kept trying to report. Taking an item over ends its fork.
+    const status = process.argv[3] || 'running'
+    const events = []
+    const { $, state } = host(async (tool, args) => {
+      if (tool === 'work_parallel_event') {
+        events.push(args.event)
+        if (args.event === 'main_takeover') return text({ lease_id:'L1', item_id:'n1', takeover:'active',
+          state:'main_takeover', version:3, host_id:process.argv[4] === 'unbound' ? null : 'fork-a' })
+      }
+      return text(snapshot())
+    })
+    const tools = []
+    $.tool.call = async args => { tools.push(args); return { result:{ success:true } } }
+    state.agents = [{ id:'fork-a', name:'work-n1', type:'fork', status },
+      { id:'fork-b', name:'work-n2', type:'fork', status:'running' }]
+    const result = await handlers['tool.call']($, { tool:'mcp__ciel-runtime-router__work_parallel_event',
+      event:'main_takeover', lease_id:'L1', reason:'main does it' }, next({}))
+    const value = result?.result ? JSON.parse(result.result) : {}
+    return { events, deny:result?.deny || null, fork_stop:value.fork_stop ?? null,
+      stops:tools.filter(row => row.tool === 'TaskStop').map(row => row.task_id) }
   },
   async 'stop-goal-planning'() {
     // Test1 2026-12-18: a note edit returned active goal n1 to planning under

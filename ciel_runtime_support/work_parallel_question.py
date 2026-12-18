@@ -14,18 +14,6 @@ from . import work_plan_tree as tree
 from .work_parallel import WorkParallelConflict, WorkParallelError
 
 
-def _question_detail(lease, args, evidence):
-    """Return the unvalidated question body for the receipt validator."""
-    detail = args.get("detail")
-    if isinstance(detail, dict):
-        return copy.deepcopy(detail)
-    return {
-        "question": evidence,
-        "blocking_todos": [lease["item_id"]],
-        "decision_needed": evidence,
-    }
-
-
 def _validate_question_detail_before_write(detail):
     """Validate a question body before any durable write; return its hint."""
     from .work_parallel_receipts import _validate_detail
@@ -95,49 +83,29 @@ def _record_question_wait(board_store, lease, detail):
 
 
 def _worker_question(store, board_store, lease, coord, assignment, args, evidence):
-    """Persist a question, recording a paired external wait before parking."""
-    detail = _question_detail(lease, args, evidence)
-    raw = args.get("detail")
-    provided = raw if isinstance(raw, dict) else {}
-    top_level_wait = args.get("waiting_on")
-    top_level_hint = args.get("release_hint")
-    if "waiting_on" in detail or "release_hint" in detail:
-        supplied_wait = ((top_level_wait is not None
-                          and provided.get("waiting_on") != top_level_wait)
-                         or (top_level_hint is not None
-                             and provided.get("release_hint") != top_level_hint))
-        if supplied_wait:
-            raise WorkParallelError(
-                "question_wait requires detail.waiting_on/release_hint; "
-                "top-level wait fields are not recorded")
-        if "waiting_on" not in detail or "release_hint" not in detail:
-            raise WorkParallelError(
-                "question_wait requires waiting_on and a structured release_hint before parking")
-        detail["release_hint"] = _validate_question_detail_before_write(detail)
-    elif top_level_wait is not None or top_level_hint is not None:
-        raise WorkParallelError(
-            "question_wait requires waiting_on and a structured release_hint before parking; "
-            "put both in detail because top-level wait fields are not recorded")
+    """Deliver a question; record its external wait when that can be done.
 
-    # A missing coordination assignment cannot durably bind a structured
-    # question_wait back to this exact lease, so decline rather than fabricate
-    # a board wait or park a receipt that the side cannot trace.
-    if "waiting_on" in detail and assignment is None:
-        raise WorkParallelError(
-            "question_wait assignment is missing; structured question_wait refused before parking")
-
+    A question is never refused for its shape or for its wait (user
+    2026-12-18 "차단하지말라고"; Test1 n294's progress questions were refused
+    "already has a recorded wait" and never reached main). A wait that cannot
+    be recorded is left out and named in ``wait_warning``; the question and
+    its receipt are still delivered.
+    """
+    from .work_parallel_report_shape import question_report
+    detail, evidence, wait_warning = question_report(
+        lease, args, evidence, assignment_known=assignment is not None)
     has_wait = "waiting_on" in detail and "release_hint" in detail
+    if has_wait:
+        detail["release_hint"] = _validate_question_detail_before_write(detail)
     # Validate the receipt body before any board, coordination, or ledger write.
     _validate_question_detail_before_write(detail)
-    wait_warning = None
     if has_wait:
         try:
             _record_question_wait(board_store, lease, detail)
-        except WorkParallelError as error:
-            # Removal of an assigned node must not erase the worker's question.
-            # Keep its exact receipt; do not recreate the node or approve a resume.
-            if str(error) != "unknown assigned Work item":
-                raise
+        except (WorkParallelError, tree.WorkPlanError) as error:
+            # Removal of an assigned node, an existing wait or a board write
+            # failure must not erase the worker's question. Keep its exact
+            # receipt; do not recreate the node, replace the wait or approve a resume.
             wait_warning = str(error)
     if assignment is not None:
         cstate = coord.read()

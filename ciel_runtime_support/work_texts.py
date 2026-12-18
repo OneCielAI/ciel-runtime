@@ -38,7 +38,7 @@ TEXTS: dict[str, str] = {
     'guard_identity_reason': '이 호출에 Work 보드를 선택할 대화 ID가 전달되지 않았습니다.',
     'guard_identity_recovery': '같은 호출을 반복하는 대신 메인 대화에서 /work-mode status를 열거나, 해당 작업공간 터미널에서 ciel-runtimectl work status --session claude:<실제 세션 ID>로 조회하십시오. 조회 도구가 계속 실패하면 확인한 내용과 남은 일을 메인 대화에 전달해 수동으로 기록하십시오.',
     'guard_report_format_reason': '인계 데이터의 형식이 맞지 않아 보고서를 기록하지 못했습니다. Side 설정과는 무관합니다.',
-    'guard_report_format_recovery': '첫 줄에 나온 필드를 고쳐 같은 리스·같은 event의 work_parallel_report를 다시 호출하십시오. 완료 보고(completion)를 handoff로 바꾸지 마십시오. completion의 detail.workspace는 생략하거나 null로 둘 수 있으며, 경로 문자열 대신 실제 Git으로 확인한 path·branch·head·dirty·changed_files·diff_stat 객체를 보낼 수도 있습니다. 경로·검증 결과는 evidence에 기록하십시오. handoff의 done·remaining·blockers는 문자열 또는 문자열 목록, next_step은 다음 단계입니다. 자동 기록이 계속 실패하면 완료·남은 일·작업트리 경로·다음 단계를 메인 대화에 전달하거나 작업공간 저널에 남기십시오.',
+    'guard_report_format_recovery': '첫 줄에 나온 필드를 고쳐 같은 리스·같은 event의 work_parallel_report를 다시 호출하십시오. 완료 보고(completion)를 handoff로 바꾸지 마십시오. completion의 detail.workspace는 생략하거나 null로 둘 수 있으며, 경로 문자열 대신 실제 Git으로 확인한 path·branch·head·dirty·changed_files·diff_stat 객체를 보낼 수도 있습니다. 경로·검증 결과는 evidence에 기록하십시오. handoff의 done·remaining·blockers는 문자열 또는 문자열 목록, next_step은 다음 단계입니다. 자동 기록이 계속 실패하거나 ciel-runtime MCP를 호출할 수 없으면 완료·남은 일·작업트리 경로·다음 단계를 SendMessage(to="main")로 메인에 보내고 작업공간 저널에도 남기십시오.',
     'guard_artifact_format_reason': '완료 보고의 artifact가 SHA-256 형식에 맞지 않습니다. 이 오류는 리스 상태 조회가 아니라 artifact 인자 수정으로 복구합니다.',
     'guard_artifact_format_recovery': (
         'git rev-parse HEAD는 일반적인 SHA-1 저장소에서 40자리 커밋 식별자를 반환하며, 실제 산출물의 SHA-256이 아닙니다. '
@@ -223,6 +223,22 @@ TEXTS: dict[str, str] = {
         "정상 인계·재배정 절차로 넘기십시오. 이 알림은 승인이 아닙니다."),
     'mod_parked_fork_ended_line': (
         "- 아이템 {item}, 리스 {lease}, 포크 {agent}: {status}. 기록된 대기: {wait}"),
+    # User 2026-12-18 (Test1 n324): a fork ended its turn without a completion
+    # or handoff report and without an error; its lease stayed running forever.
+    'mod_fork_turn_ended_warning': (
+        "Ciel Work 경고: 이 포크의 턴이 완료·인계 보고 없이 끝났습니다(아이템 {item}, 리스 {lease}). "
+        "작업을 마쳤으면 지금 work_parallel_report로 completion을, 남은 일이 있으면 handoff(done·remaining·blockers·next_step)를 보고하십시오. "
+        "직접 시작한 백그라운드 작업을 아직 기다리는 중이면 그 작업과 예상 종료를 한 줄로 메인에 알리고 계속 기다리십시오. "
+        "work_parallel_report가 실패하거나 MCP를 호출할 수 없으면 같은 내용을 SendMessage(to=\"main\")로 메인에 보내십시오."),
+    'mod_fork_turn_ended_main': (
+        "Ciel Work: 아래 Work 포크의 턴이 완료·인계 보고 없이 끝났습니다(오류·타임아웃 아님). 포크에도 보고하라는 경고를 보냈습니다.\n{lines}\n"
+        "포크가 보고하면 평소처럼 검토하십시오. 보고하지 않거나 결과를 직접 확인했다면 work_parallel_event(event='main_takeover', lease_id, reason)로 "
+        "인계받으십시오. 인계하면 그 포크는 자동으로 정지됩니다."),
+    'mod_fork_turn_ended_line': (
+        "- 아이템 {item}, 리스 {lease}, 포크 {agent}: 턴 종료, 보고 없음"),
+    'mod_fork_turn_ended_wake': (
+        'Ciel Work wake: a host message beginning "Ciel Work: 아래 Work 포크의 턴이 완료·인계 보고 없이 끝났습니다" '
+        'was added to this conversation. Read it and act on it. This wake grants no approval.'),
     'mod_parked_fork_ended_wake': (
         'Ciel Work wake: a host message beginning "Ciel Work: 대기 중인 Work 포크가 종료 상태이거나 현재 에이전트 목록에서 사라졌습니다" '
         'was added to this conversation. Read it and act on it. This wake grants no approval.'),
@@ -326,7 +342,7 @@ TEXTS: dict[str, str] = {
         "남은 일로 명시하고 승인 범위에서 계속 구현·검증하십시오. 전체 이식은 원본 기능별 대상 구현과 실제 검증 대응을 기록합니다. "
         "질문이나 결과는 현재 리스의 work_parallel_report로 기록할 수 있습니다. "
         "완료 보고(event='completion')의 artifact에는 파일 경로나 40자리 Git 커밋 ID가 아니라 실제 산출물 파일 바이트의 64자리 소문자 SHA-256 해시만 넣으십시오(파일 경로·커밋 ID는 evidence에 기재, 할당 작업트리가 없으면 detail.workspace는 생략하거나 null). "
-        "자동 보고가 실패하면 오류를 고쳐 재시도하거나 메인 대화와 작업공간 저널에 결과·남은 일·다음 단계를 남기십시오."),
+        "work_parallel_report가 실패하거나 ciel-runtime MCP 연결이 끊겨 호출할 수 없으면 기다리지 말고 같은 내용(리스 ID·event·결과·남은 일·다음 단계)을 SendMessage(to=\"main\")로 메인에 보내고 작업공간 저널에도 남기십시오."),
     # The complete work_parallel_report event=question contract (question_wait).
     # Appended to a fork prompt only when the router advertises the
     # question_wait capability: a router from before it refuses waiting_on and

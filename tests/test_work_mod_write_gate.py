@@ -98,6 +98,48 @@ class WorkModWriteGateTests(unittest.TestCase):
             self.assertIn('next item is n3:', row['block'], row)
             self.assertIn('1 actionable unfinished', row['block'], row)
 
+    def test_a_fork_ending_its_turn_without_a_report_warns_it_and_tells_main(self):
+        # User 2026-12-18 (Test1 n324): no report, no error, waiting forever.
+        row = self.run_scenario('turn-ended-fork-notice', 'waiting')
+        self.assertEqual((1, 1), (row["warnings"], row["notices"]), row)
+        self.assertTrue(row["warning_names_lease"] and row["notice_names_takeover"], row)
+        self.assertEqual((2, 2), (self.run_scenario('turn-ended-fork-notice', 'twice')["warnings"],
+                                  self.run_scenario('turn-ended-fork-notice', 'twice')["notices"]))
+        for mode in ("running", "api-error"):
+            with self.subTest(mode=mode):
+                quiet = self.run_scenario('turn-ended-fork-notice', mode)
+                self.assertEqual((0, 0), (quiet["warnings"], quiet["notices"]), quiet)
+
+    def test_a_taken_over_items_fork_is_stopped_from_the_status_rows(self):
+        row = self.run_scenario('takeover-list-stops-fork')
+        self.assertEqual(["fork-t"], row["stops"])
+
+    def test_forks_of_ended_leases_are_stopped_and_open_leases_keep_theirs(self):
+        # User 2026-12-18 (Test1): n294 handed off and n324 closed done, both
+        # forks stayed listed and stuck. A handed-off run stops at once; a
+        # fork no open lease names stops after the spawn-to-bind grace.
+        row = self.run_scenario('ended-lease-forks-stop')
+        self.assertEqual(["fork-handoff"], row["first"], row)
+        self.assertEqual(["fork-handoff"], row["mid_grace"], row)
+        self.assertEqual(["fork-handoff", "fork-closed"], row["after_grace"], row)
+        self.assertEqual(["fork-handoff", "fork-closed"], row["final"], row)
+
+    def test_main_takeover_stops_the_items_fork(self):
+        # User 2026-12-18 (Test1 n294): main took n294 over, the fork kept running.
+        for status in ("running", "waiting", "pending"):
+            with self.subTest(status=status):
+                row = self.run_scenario('takeover-stops-fork', status)
+                self.assertIsNone(row["deny"])
+                self.assertEqual(["main_takeover"], row["events"][:1])
+                self.assertEqual(["fork-a"], row["stops"])
+                self.assertEqual({"agent_id": "fork-a", "stopped": True, "status": status}, row["fork_stop"])
+        ended = self.run_scenario('takeover-stops-fork', 'completed')
+        self.assertEqual([], ended["stops"])
+        self.assertEqual({"agent_id": "fork-a", "stopped": False, "status": "completed"}, ended["fork_stop"])
+        unbound = self.run_scenario('takeover-stops-fork', 'running', 'unbound')
+        self.assertEqual([], unbound["stops"])
+        self.assertIsNone(unbound["fork_stop"])
+
     def test_stop_names_work_execute_when_the_active_goal_is_back_in_planning(self):
         # Test1 2026-12-18 02:45Z: work_node_update(note=...) returned n218 to
         # planning; every later Stop block said only "next item is n222" and

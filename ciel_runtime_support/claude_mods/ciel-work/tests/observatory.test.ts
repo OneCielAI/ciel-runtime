@@ -484,7 +484,9 @@ test('a list with no running fork does not redraw on the pane clock', async ($, 
   await ui.unmount()
 })
 
-test('opening the observatory bounds slow router detail reads inside the 10s press budget', async ($, on) => {
+// The press itself is held to 7 s below; the kit's default 5 s for the whole
+// test (start, mount, press) cut it at 5,028 ms on a loaded host (2026-12-18).
+test('opening the observatory bounds slow router detail reads inside the 10s press budget', { timeoutMs: 20000 }, async ($, on) => {
   let opened = 0
   on('session.id', () => ({ value: 'session-a' }))
   on('env.get', (_, e) => ({ value: e.key === 'CLAUDE_CODE_SUBAGENT_MODEL_FORCE' ? '0' : 'fixture-host-token' }))

@@ -1814,6 +1814,26 @@ async function listNativeAgents($) {
   noteProcessAgents(rows)
   return rows
 }
+// User 2026-12-18 (Test1 n294): main took the item over, but its fork kept
+// running and kept trying to report. Taking an item over ends its fork: the
+// router names the lease's bound native agent, and a listed one still alive
+// in this process is stopped. The result says what was found.
+async function stopTakenOverFork($, value) {
+  const agentId = typeof value?.host_id === 'string' ? value.host_id : ''
+  if (!agentId) return null
+  let rows
+  try { rows = await listNativeAgents($) }
+  catch (error) { return {agent_id:agentId, stopped:false, reason:clipped(String(error?.message || error), 200)} }
+  const agent = (rows || []).find(row => row?.id === agentId)
+  if (!agent) return {agent_id:agentId, stopped:false, reason:'not listed in this process'}
+  if (!['pending','running','waiting'].includes(agent.status)) return {agent_id:agentId, stopped:false, status:agent.status}
+  try {
+    await $.tool.call({ tool:'TaskStop', task_id:agentId })
+    return {agent_id:agentId, stopped:true, status:agent.status}
+  } catch (error) {
+    return {agent_id:agentId, stopped:false, status:agent.status, reason:clipped(String(error?.message || error), 200)}
+  }
+}
 // Rework launches whose outcome is not yet bound, keyed by replacement lease.
 // Native names are unique and forks outlive a session.start in this process,
 // so this survives resetParallelHostState; only bind or a positive denial ends it.
@@ -3343,8 +3363,14 @@ async function parallelToolCall($, e, next) {
       } else if (e.event === 'ledger_takeover') args.reason = e.reason
       else if (e.event !== 'fork_diagnose') args.reason = String(e.reason || 'main takeover')
       if (['recover_ended_fork','main_takeover_release'].includes(e.event)) args.expected_version = e.expected_version
+      // An older router does not return the lease's agent: read it first.
+      let priorHost = null
+      if (e.event === 'main_takeover')
+        try { priorHost = (await hostStatus($))?.leases?.[e.lease_id]?.host_id || null } catch { /* Router answer only. */ }
       const value = await parallelCall($, 'work_parallel_event', args,
         await hostProcess($, {internal:true}))
+      if (['main_takeover','recover_ended_fork'].includes(e.event) && value && typeof value === 'object')
+        value.fork_stop = await stopTakenOverFork($, value.host_id ? value : {...value, host_id:priorHost})
       if (['recover_ended_fork','main_takeover_release'].includes(e.event)) await Promise.allSettled([refresh($), hostStatus($)])
       return {result:JSON.stringify(value)}
     } catch (error) { return {deny:String(error?.message || error)} }
@@ -4091,6 +4117,10 @@ async function parallelObserveNative($, observedAgents = null) {
     // Main can stay idle while a fork ends unreported and is dropped: the
     // periodic observation applies the same graced exit contract.
     try { await parallelSettleEndedForks($, state, agents, identity) } catch { /* Retried at the next observation. */ }
+    // A fork that ended its turn without a report and without an error.
+    try { await parallelNoticeTurnEndedForks($, state, agents, identity) } catch { /* Retried at the next observation. */ }
+    // A fork whose lease ended (taken over, handed off, closed) is stopped.
+    try { await parallelStopEndedLeaseForks($, state, agents) } catch { /* Retried at the next observation. */ }
     // A fork parked on a question that ended on its own is not still working.
     if (complete) try { await parallelNoticeEndedParked($, state, agents, identity) } catch { /* Retried at the next observation. */ }
     // A listed idle row of a submitted fork published its review (Andy n2505):
@@ -4604,6 +4634,101 @@ async function parallelSettleEndedForks($, state, agents, scope) {
     if (!row && !(absentForkSettleable(lease) && absentForkDue(lease))) continue
     await parallelEnsureExitContract($, state, lease, row || null, row ? 'native ' + row.status : 'native agent absent')
   }
+}
+// User 2026-12-18 (Test1 n324): a fork ended its turn without a completion or
+// handoff report and without an error. The engine lists such a fork as
+// waiting, which is not a terminal status, so its running lease kept its slot
+// and Work waited forever. A running lease of this process whose fork is
+// listed waiting past the grace, with no exit receipt and no API error, retry
+// or resume in flight, gets a warning to the fork and a notice to main, at
+// most twice each per lease in this process.
+const TURN_ENDED_GRACE_MS = 60000
+const TURN_ENDED_MAX_NOTICES = 2
+const turnEndedSince = new Map()
+const turnEndedCounts = new Map()
+async function parallelNoticeTurnEndedForks($, state, agents, scope) {
+  const lines = []
+  for (const lease of Object.values(state?.leases || {})) {
+    if (!lease || lease.state !== 'running' || !lease.host_id || !ownLeaseProcess(lease)
+        || lease.owner_process === 'gone') continue
+    const key = lease.id + ':' + lease.host_id
+    const row = agents.find(agent => agent?.id === lease.host_id)
+    const quiet = row?.status === 'waiting' && !parallelHasReceipt(state, lease) && !resumeObservation(lease.id)
+      && !parkedResumeInFlight.has(lease.id) && !forkApiRetryActive(scope, lease, state)
+      && !state?.fork_api_errors?.[lease.id]
+    if (!quiet) { turnEndedSince.delete(key); continue }
+    const since = turnEndedSince.get(key)
+    if (since === undefined) { turnEndedSince.set(key, Date.now()); continue }
+    const count = turnEndedCounts.get(key) || 0
+    if (Date.now() - since < TURN_ENDED_GRACE_MS || count >= TURN_ENDED_MAX_NOTICES) continue
+    turnEndedCounts.set(key, count + 1)
+    if (turnEndedCounts.size > 400) turnEndedCounts.delete(turnEndedCounts.keys().next().value)
+    // A new episode starts only after the fork leaves waiting again.
+    turnEndedSince.set(key, Infinity)
+    const values = { item:String(lease.item_id || ''), lease:String(lease.id),
+      agent:String(lease.agent_name || lease.host_id) }
+    try { await $.session.send({ to:{ agentId:lease.host_id }, text:T('mod_fork_turn_ended_warning', values) }) }
+    catch { /* Main is told either way. */ }
+    lines.push(T('mod_fork_turn_ended_line', values))
+  }
+  if (!lines.length) return 0
+  await hostNoticeToMain($, T('mod_fork_turn_ended_main', { lines:lines.join('\n') }),
+    'turn-ended:' + Math.floor(Date.now() / 60000), working ? '' : T('mod_fork_turn_ended_wake'))
+  return lines.length
+}
+// User 2026-12-18 (Test1 n294/n324): main took the items over, a handoff and
+// a board close ended both leases, and both forks stayed listed and stuck.
+// A listed Work fork no open lease names has nothing left to do and is
+// stopped once: at once when its lease was taken over or its run handed off
+// or was superseded; otherwise (closed lease, archived run) after it stayed
+// unnamed for the grace, which covers a fresh fork's spawn-to-bind gap. A
+// rework starts a new fork under the replacement lease's own name, so an
+// open lease always names a fork that still has work.
+const ORPHAN_FORK_GRACE_MS = 60000
+const WORK_FORK_NAME = /^work-(auto-|rework-|p0-|[0-9a-z]+-[0-9a-z]+$)/
+const endedLeaseStopped = new Set()
+const orphanForkSince = new Map()
+async function parallelStopEndedLeaseForks($, state, agents) {
+  if (!state?.leases || typeof state.leases !== 'object' || state.leases_truncated === true) return 0
+  const runs = Array.isArray(state?.coordination?.runs) ? state.coordination.runs : []
+  const open = Object.entries(state.leases)
+  const openNames = new Set(open.flatMap(([, lease]) => [lease?.host_id, lease?.agent_name, lease?.dispatch_name]).filter(Boolean))
+  const openIds = open.map(([id]) => id)
+  const takeovers = Array.isArray(state.takeovers) ? state.takeovers : []
+  const takenOver = new Set(takeovers.map(row => row?.lease_id).filter(Boolean))
+  const takeoverHosts = new Set(takeovers.map(row => row?.host_id).filter(Boolean))
+  const revivable = new Set((Array.isArray(state.restart_revivable) ? state.restart_revivable : [])
+    .flatMap(row => [row?.host_id, row?.agent_name]).filter(Boolean))
+  const launching = new Set([...parallelPending.keys(), ...[...reworkLaunches.values()].map(row => row?.name)])
+  const listed = new Set()
+  let stopped = 0
+  for (const agent of agents) {
+    if (!agent?.id || agent.type !== 'fork' || sideOwned(agent)) continue
+    const name = typeof agent.name === 'string' ? agent.name : ''
+    listed.add(agent.id)
+    const alive = ['pending','running','waiting'].includes(agent.status)
+    if (!alive || openNames.has(agent.id) || openNames.has(name) || openIds.some(id => name.includes(id))
+        || revivable.has(agent.id) || revivable.has(name) || launching.has(name) || endedLeaseStopped.has(agent.id)) {
+      orphanForkSince.delete(agent.id); continue
+    }
+    const own = runs.filter(run => run?.agent_id === agent.id)
+    if (own.some(run => ['reserved','bound','active','waiting'].includes(run?.state))) { orphanForkSince.delete(agent.id); continue }
+    const ended = takeoverHosts.has(agent.id) || [...takenOver].some(id => name.includes(id))
+      || own.some(run => takenOver.has(run.lease_id) || ['handed_off','superseded'].includes(run.state))
+    if (!ended) {
+      if (!WORK_FORK_NAME.test(name)) continue
+      const since = orphanForkSince.get(agent.id)
+      if (since === undefined) { orphanForkSince.set(agent.id, Date.now()); continue }
+      if (Date.now() - since < ORPHAN_FORK_GRACE_MS) continue
+    }
+    orphanForkSince.delete(agent.id)
+    endedLeaseStopped.add(agent.id)
+    if (endedLeaseStopped.size > 400) endedLeaseStopped.delete(endedLeaseStopped.values().next().value)
+    try { await $.tool.call({ tool:'TaskStop', task_id:agent.id }); stopped++ }
+    catch { endedLeaseStopped.delete(agent.id) }
+  }
+  for (const id of orphanForkSince.keys()) if (!listed.has(id)) orphanForkSince.delete(id)
+  return stopped
 }
 // A fork parked on a question (waiting_input, slot given back) whose native
 // session ended or left the agent list keeps its lease, but nothing works on the

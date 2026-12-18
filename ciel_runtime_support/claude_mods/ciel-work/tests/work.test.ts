@@ -636,7 +636,7 @@ function continuing(on, extra = {}) {
   on('classic.Stop', () => s.stopResult)
   return s
 }
-test('gate checker observes at a turn end and submits no prompt of its own', async ($, on) => {
+test('gate checker observes at a turn end and submits no prompt of its own', { timeoutMs: 30000 }, async ($, on) => {
   const s = continuing(on, { continuation: { actionable: 0, next: null,
     waiting: [{ id: 'n586', waiting_on: 'connector' }], blocked: 0 } })
   const clock = mock.clock(on)
@@ -665,7 +665,7 @@ test('gate checker observes at a turn end and submits no prompt of its own', asy
 })
 // User 2026-12-10 (Celly): a restarted CLI whose items are all waiting or blocked,
 // with main and the forks idle, gets the checker without a person turn.
-test('gate checker: a session start arms one deferred check, off the start phase', async ($, on) => {
+test('gate checker: a session start arms one deferred check, off the start phase', { timeoutMs: 30000 }, async ($, on) => {
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
   const clock = mock.clock(on)
   s.agents = []
@@ -692,7 +692,7 @@ test('gate checker: a session start arms one deferred check, off the start phase
 })
 // Ganti 2026-12-09: after a restart the host's epochs count from zero.
 const GATE_RESUME_STATUS = { ...HOST_REPLIES.work_parallel_status, capabilities:['gate_checker','gate_resume'] }
-test('gate checker: after a restart main is asked for instructions with no person turn', async ($, on) => {
+test('gate checker: after a restart main is asked for instructions with no person turn', { timeoutMs: 30000 }, async ($, on) => {
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
   const clock = mock.clock(on)
   const appends = []
@@ -718,7 +718,7 @@ test('gate checker: after a restart main is asked for instructions with no perso
   expect(polls()[1].args.host_start).toBeUndefined()
   expect(appends.filter(text => text.includes('Read every instruction inventory page.')).length).toBe(1)
 })
-test('gate checker: the start arm keeps a check a resumed main turn already armed', async ($, on) => {
+test('gate checker: the start arm keeps a check a resumed main turn already armed', { timeoutMs: 30000 }, async ($, on) => {
   // Celly 2026-12-10 04:55Z: a plugin wake turn ended before the start phase
   // finished; the start phase's arm must not replace that check.
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
@@ -756,7 +756,7 @@ test('gate checker: a router without gate_resume gets the start check but no hos
   expect(polls.length).toBe(1)
   expect(polls.some(e => 'host_start' in e.args || 'resume' in e.args)).toBe(false)
 })
-test('gate checker: a queued round starts the side pump without arming another check', async ($, on) => {
+test('gate checker: a queued round starts the side pump without arming another check', { timeoutMs: 30000 }, async ($, on) => {
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
   const clock = mock.clock(on)
   s.agents = []
@@ -775,7 +775,7 @@ test('gate checker: a queued round starts the side pump without arming another c
   // Admission is not completion: even a whole interval cannot retry it.
   expect(idlePolls().length).toBe(1)
 })
-test('gate checker: person input cancels the deferred check', async ($, on) => {
+test('gate checker: person input cancels the deferred check', { timeoutMs: 30000 }, async ($, on) => {
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
   const clock = mock.clock(on)
   s.agents = []
@@ -797,7 +797,10 @@ test('gate checker: person input cancels the deferred check', async ($, on) => {
   expect(idlePolls().length).toBe(2)
   expect(idlePolls()[1].args.activity_epoch).not.toBe(epoch)
 })
-test('gate checker: a compact while main is idle cancels the check and its end starts the idle clock again', async ($, on) => {
+// Its 20 mocked minutes run every 2 s side tick (600 claims), which outlasts
+// the kit's default 5 s of real time on a loaded host (measured 2026-12-18:
+// the hook finished, the test was cut at 5,013 ms).
+test('gate checker: a compact while main is idle cancels the check and its end starts the idle clock again', { timeoutMs: 30000 }, async ($, on) => {
   // Ganti 2026-12-09: a finished round's compact at 01:37 cancelled the check and
   // no round ran until a person's turn ended at 02:26.
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
@@ -828,7 +831,7 @@ test('gate checker: a compact while main is idle cancels the check and its end s
   await clock.advance(2000)
   expect(idlePolls().length).toBe(3)
 })
-test('gate checker: a compact inside a running turn leaves the arm to that turn\'s end', async ($, on) => {
+test('gate checker: a compact inside a running turn leaves the arm to that turn\'s end', { timeoutMs: 30000 }, async ($, on) => {
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
   const clock = mock.clock(on)
   const fixture = compactFixture(on)
@@ -864,7 +867,7 @@ test('gate checker: an operator\'s round queued out of band is started by the pe
   // operator's round needs none.
   expect(s.hostCalls.filter(e => e.tool === 'work_side_gate_check' && e.args.operation === 'poll').length).toBe(1)
 })
-test('gate checker: an older router without the capability gets no gate calls', async ($, on) => {
+test('gate checker: an older router without the capability gets no gate calls', { timeoutMs: 30000 }, async ($, on) => {
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
   const clock = mock.clock(on)
   s.parallelStatus = () => ({ version: 1, active_device: 0, leases: {}, policy: { max_active: 5, p1_reserved: 1 } })
@@ -903,7 +906,7 @@ test('gate checker counts native forks, not stale validating ledger work', async
   expect(polls.length).toBeGreaterThan(0)
   expect(polls.every(e => Array.isArray(e.args.forks) && e.args.forks.length === 0)).toBe(true)
 })
-test('gate checker asks main for instructions once per instruction epoch', async ($, on) => {
+test('gate checker asks main for instructions once per instruction epoch', { timeoutMs: 30000 }, async ($, on) => {
   const s = continuing(on, {continuation:{actionable:0,waiting:[{id:'n1',waiting_on:'CI'}]}})
   const clock = mock.clock(on)
   const appends = []
@@ -930,7 +933,7 @@ test('gate checker asks main for instructions once per instruction epoch', async
   await clock.advance(600000)
   expect(appends.filter(text => text.includes('Read every instruction inventory page.')).length).toBe(1)
 })
-test('gate checker withholds idle admission while a native fork is resuming', async ($, on) => {
+test('gate checker withholds idle admission while a native fork is resuming', { timeoutMs: 30000 }, async ($, on) => {
   const s = continuing(on, { continuation: { actionable: 0, waiting: [{id:'n1',waiting_on:'CI'}] } })
   const clock = mock.clock(on)
   s.liveSettings = [{key:'work_gate_check_minutes',value:10}]

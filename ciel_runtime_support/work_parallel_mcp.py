@@ -838,22 +838,18 @@ def _worker_event(store, board_store, lease, args):
     # assignment (user 2026-11-19; Celly lost 10 completions to it): main
     # reviews the result, which shows approval_changed.
     evidence = args.get("evidence")
-    # A question is communication, not a claim of completed work. Its body
-    # already supplies the text; do not demand a duplicate evidence argument.
-    if event == "question" and not evidence:
-        detail = args.get("detail")
-        if isinstance(detail, dict):
-            evidence = detail.get("question")
+    # A report is communication to main: its shape never refuses delivery
+    # (user 2026-12-18, Test1 n294 "handoff proof required"). The shaping is
+    # done before any write, so the ledger half always has its text and the
+    # Prody 2026-11-22 n1076 split (receipt stored, ledger refused) cannot recur.
+    from .work_parallel_report_shape import completion_detail, completion_report, handoff_report
+    shape_notes = []
+    if event in ("result", "completion"):
+        args, shape_notes = completion_report(lease, args, evidence)
+        evidence = args["evidence"]
+    elif event == "handoff":
+        handoff_body, evidence = handoff_report(lease, args.get("detail"), evidence)
     artifact = args.get("artifact")
-    # The ledger half of every report requires this text. Check it before the
-    # coordination receipt is written: Prody 2026-11-22 n1076 stored a handoff
-    # receipt, then the ledger refused "handoff proof required", leaving the
-    # lease running with its slot while the run read handed_off.
-    from .work_parallel_receipts import _require_text
-    kind, field, limit = (("handoff", "proof", 500) if event == "handoff" else
-                          ("question" if event == "question" else "completion", "evidence", 2000))
-    require(isinstance(evidence, str) and evidence != "", kind + " " + field + " required")
-    _require_text(evidence, kind, field, limit)
     coord = coordination(store)
     # The authenticated capability proves the ledger binding. Complete a
     # coordination bind lost between the two stores before any receipt below
@@ -862,11 +858,6 @@ def _worker_event(store, board_store, lease, args):
     assignment = coord.read().get("runs", {}).get(lease["id"])
     workflow_report = None
     if event in ("result", "completion", "review"):
-        if event != "review" and not digest(artifact):
-            # A path, or a path with its hash, was refused 154 times in one
-            # session (ciel-kimbob 2026-12-09) under the bare "SHA256 required".
-            raise WorkParallelError("completion artifact must be only the 64-character lowercase SHA-256 hex "
-                                    "digest of the result; put file paths in evidence")
         if event != "review":
             # Approval workflow (spec 4.6): a missing linked QA, a missing
             # evidence file or a wrong hash refuses the report before any write.
@@ -877,14 +868,12 @@ def _worker_event(store, board_store, lease, args):
                 raise WorkParallelError(str(error)) from None
         kind = "review" if event == "review" else "completion"
         if assignment is not None:
-            detail = args.get("detail") if workflow_report is None else workflow_report["receipt_detail"]
-            if not isinstance(detail, dict):
-                detail = ({"summary": evidence, "coverage": [{"item_id": lease["item_id"], "verified": True}],
-                           "verification": evidence, "workspace": None} if kind == "completion" else
-                          {"receipt_id": args.get("related_lease_id") or "legacy", "pass": True,
-                           "coverage": [lease["item_id"]], "findings": [], "verification": evidence})
-            if kind == "completion" and lease.get("workspace") is None and detail.get("workspace") is not None:
-                raise WorkParallelError("completion has no bound worktree; omit detail.workspace or set it to null")
+            if workflow_report is not None:
+                detail = workflow_report["receipt_detail"]
+            else:
+                detail, note = completion_detail(lease, args.get("detail"), evidence)
+                if note:
+                    shape_notes.append(note)
             cstate = coord.read()
             prior_exit = (cstate.get("runs", {}).get(lease["id"]) or {}).get("exit") or {}
             # Celly 2026-12-01 (n181/n192/n182): when a previous attempt wrote the
@@ -911,18 +900,13 @@ def _worker_event(store, board_store, lease, args):
     else:
         receipt_digest = args.get("detail_digest")
         if assignment is not None:
-            detail = args.get("detail")
-            if not isinstance(detail, dict):
-                raise WorkParallelError("structured handoff detail required")
-            from .work_parallel_receipts import normalize_worker_handoff
-            detail = normalize_worker_handoff(detail)
-            # An unfinished-work report is communication, not a verified Git
-            # completion. A missing snapshot must not prevent its delivery.
-            if lease.get("workspace") is None and detail.get("workspace") is not None:
-                raise WorkParallelError("handoff has no bound worktree; set detail.workspace to null")
             cstate = coord.read()
-            _, receipt_digest = coord.persist_receipt(lease["id"], "handoff", detail,
+            _, receipt_digest = coord.persist_receipt(lease["id"], "handoff", handoff_body,
                                                       expected_version=cstate["version"])
+        elif not digest(receipt_digest):
+            import hashlib
+            receipt_digest = hashlib.sha256(json.dumps(handoff_body, ensure_ascii=False, sort_keys=True)
+                                            .encode("utf-8")).hexdigest()
         if parked_handoff:
             d, _ = _retry_conflict(lambda: store.retire_parked(
                 lease["id"], proof=evidence, expected_version=store.read()["version"]))
@@ -933,8 +917,11 @@ def _worker_event(store, board_store, lease, args):
     if event == "handoff":
         side = p0_state(store)
         side.close_lease_intents(lease["id"], expected_version=side.read()["version"])
-    return {"lease_id": lease["id"], "version": d["version"], "item_id": lease["item_id"],
-            "state": d["leases"][lease["id"]]["state"], "slot_released": True}
+    result = {"lease_id": lease["id"], "version": d["version"], "item_id": lease["item_id"],
+              "state": d["leases"][lease["id"]]["state"], "slot_released": True}
+    if shape_notes:
+        result["notes"] = shape_notes
+    return result
 
 
 # The host binds a fork's lease only after $.agent.spawn returns its native id,
@@ -2369,6 +2356,8 @@ def _main_review(store, board_store, identity, host, args):
         require(text(evidence, 2000) and evidence.strip(), "close evidence required")
         closed = _retire_unjournaled_submitted_lease(
             store, identity, lease_id, how="was explicitly closed unreviewed by main (" + evidence[:1200] + ")")
+        if closed is None and _active_stranded(store, identity, lease_id) is not None:
+            closed = _close_active_stranded(store, identity, lease_id, evidence)
         require(closed is not None, "close requires an idle submitted lease without a review or stranded row")
         return {**closed, "decision": "close"}
 
@@ -2376,6 +2365,14 @@ def _main_review(store, board_store, identity, host, args):
     # host moved after main rendered it). Tombstone old_version is the exact
     # finalization version at which that captured row was removed.
     if _active_stranded(store, identity, lease_id) is not None:
+        if decision == "approve":
+            # Main approves a result it verified even when its worktree cannot be
+            # published, and even after an earlier rework decision (user
+            # 2026-12-18 "차단하지말라고"; ciel-barcode n79/n80 were refused
+            # "approve refused" and "already decided differently"). The worktree
+            # is kept as recorded; nothing is merged.
+            require(text(evidence, 2000) and evidence.strip(), "approve evidence required")
+            return {**_close_active_stranded(store, identity, lease_id, evidence), "decision": "approve"}
         _converge_legacy_review(store, lease_id)
         return _stranded_review(store, board_store, identity, host, args, reviews.read()["version"])
     # A terminal stranded row (done/superseded) with no active completion review
@@ -2869,6 +2866,43 @@ def _active_stranded(store, identity, lease_id):
     if row is None or row["scope"] != identity or row["state"] == "done":
         return None
     return row
+
+
+def _close_active_stranded(store, identity, lease_id, evidence):
+    """Main closes a stranded result it verified itself; nothing blocks the close.
+
+    ciel-barcode 2026-12-18 n79/n80: each fork's report named another worktree,
+    so approve was refused; the rework roll-forward then failed "stale root
+    approval" once the goal returned to planning, its replacement stayed
+    reserved, and main could neither approve, close nor take over (user: "리워크
+    배포 실패하는경우도있어", "차단하지말라고"). Closing ends the stranded row,
+    releases a replacement that never launched, and retires the submitted lease
+    with main's evidence. The board is not changed and the worktree is kept.
+    """
+    _converge_legacy_review(store, lease_id)
+    rows = stranded(store)
+    row = rows.read()["rows"][lease_id]
+    replacement_id = row.get("replacement_lease_id")
+    replacement = store.read()["leases"].get(replacement_id) if replacement_id else None
+    left = []
+    if replacement is not None and replacement["state"] == "reserved" and replacement["host_id"] is None:
+        with _p0_launch_lock(store):
+            intent = p0_state(store).approval_intent(replacement_id, scope=identity,
+                                                     item_id=replacement["item_id"])
+            left = _release_failed_reservation(
+                store, replacement_id, intent, reason=("main closed the stranded result: " + evidence)[:500])
+    _finalization_write(rows, lambda version: rows.done(lease_id, expected_version=version))
+    retired = _retire_orphaned_stranded_lease(store, identity, lease_id,
+                                              reason="closed by main: " + evidence[:1200])
+    lease = store.read()["leases"].get(lease_id)
+    result = retired or {"lease_id": lease_id, "item_id": row["item_id"],
+                         "state": lease["state"] if lease is not None else "absent", "stranded_state": "done"}
+    if replacement_id:
+        current = store.read()["leases"].get(replacement_id)
+        result["replacement"] = {"lease_id": replacement_id,
+                                 "state": current["state"] if current is not None else "released",
+                                 **({"not_released": left} if left else {})}
+    return result
 
 
 def _retire_orphaned_stranded_lease(store, identity, lease_id, *, reason=None):
@@ -4894,9 +4928,18 @@ def run(name, args, board_store, identity, config, save_config, log=None):
         return json.dumps({"launchable": False, "released": released, "pending": pending,
                            "lease_id": lease["id"], "item_id": lease["item_id"], "reason": refusal},
                           ensure_ascii=False)
-    if event == "ledger_takeover":
+    unbound_takeover = False
+    if event == "main_takeover" and actor is None and _internal_host(host):
+        # ciel-barcode 2026-12-18 n79/n80: main_takeover of a rework reservation
+        # that never launched failed "unknown run" (no coordination run to
+        # carry a receipt). An unbound reservation is taken over the way
+        # ledger_takeover does it, so main is never stuck behind it.
+        pending_lease = store.read()["leases"].get(args.get("lease_id"))
+        unbound_takeover = (pending_lease is not None and pending_lease["scope"] == identity
+                            and pending_lease["state"] == "reserved" and pending_lease["host_id"] is None)
+    if event == "ledger_takeover" or unbound_takeover:
         require(actor is None and _internal_host(host), "main session ledger takeover required")
-        require(text(args.get("reason"), 400) and args["reason"].strip(), "takeover reason required")
+        require(text(args.get("reason"), 2000) and args["reason"].strip(), "takeover reason required")
         current = store.read()
         lease = current["leases"].get(args.get("lease_id"))
         require(lease is not None and lease["scope"] == identity, "takeover lease is not this conversation's")
@@ -4910,7 +4953,7 @@ def run(name, args, board_store, identity, config, save_config, log=None):
             # again before main's following status=done commits (n3524). Keep
             # the existing slot-free main-takeover fence instead. Main may
             # finish the item or explicitly return it through takeover_release.
-            taken, _ = store.main_takeover(lease["id"], proof="main ledger recovery: " + args["reason"],
+            taken, _ = store.main_takeover(lease["id"], proof=("main ledger recovery: " + args["reason"])[:500],
                                            expected_version=current["version"])
             pending = []
             coord = coordination(store)
@@ -4925,7 +4968,7 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                                          expected_version=side.read()["version"])
         return json.dumps({"lease_id": lease["id"], "item_id": lease["item_id"], "released": True,
                            "pending": pending, "takeover": "active", "state": "main_takeover",
-                           "version": taken["version"]})
+                           "version": taken["version"], "host_id": None})
     if event in ("main_takeover", "main_takeover_done", "main_takeover_release", "recover_ended_fork"):
         if actor is not None or host.get("internal") is not True:
             raise WorkParallelError("main session takeover request required")

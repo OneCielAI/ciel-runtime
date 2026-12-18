@@ -87,7 +87,8 @@ def take_over(store, coord, identity, lease_id, reason, *, expected_version=None
         action = recovery_action(d, lease, run_row)
         if action["state"] == "already_taken_over":
             return {"lease_id": lease_id, "item_id": lease["item_id"], "state": "main_takeover",
-                    "takeover": "active", "version": d["version"], "replayed": True}
+                    "takeover": "active", "version": d["version"], "replayed": True,
+                    "host_id": lease.get("host_id")}
         if d["version"] != expected_version:
             raise WorkParallelConflict("Work ledger changed; diagnose again")
         require(action.get("event") == "recover_ended_fork", "lease cannot be recovered by takeover; diagnose again")
@@ -121,6 +122,9 @@ def take_over(store, coord, identity, lease_id, reason, *, expected_version=None
                                            expected_version=cstate["version"])
     d, _ = store.main_takeover(lease_id, proof=f"main takeover: {reason}"[:500],
                                expected_version=d["version"], recovery_scope=identity if pinned else None)
+    # host_id names the bound native fork so the main host stops it: taking an
+    # item over ends its fork (user 2026-12-18, Test1 n294).
     return {"lease_id": lease_id, "item_id": lease["item_id"],
             **({"receipt_digest": receipt} if receipt is not None else {}),
-            "takeover": "active", "state": "main_takeover", "version": d["version"], "workspace": workspace}
+            "takeover": "active", "state": "main_takeover", "version": d["version"], "workspace": workspace,
+            "host_id": lease.get("host_id")}

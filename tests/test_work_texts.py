@@ -120,7 +120,9 @@ class WorkTextsTests(unittest.TestCase):
                 self.assertIn(phrase, main)
         self.assertNotIn("파일 쓰기는 게이트가", main)
         fork = work_texts.TEXTS["mod_fork_rules"]
-        for phrase in ("할당 작업트리를 기본 작업 위치", "Claude의 기본 권한", "자동 보고가 실패하면"):
+        # User 2026-12-18: a failed report or a lost MCP goes to main over SendMessage.
+        for phrase in ("할당 작업트리를 기본 작업 위치", "Claude의 기본 권한", "work_parallel_report가 실패하거나",
+                       'SendMessage(to="main")'):
             with self.subTest(scope="fork", phrase=phrase):
                 self.assertIn(phrase, fork)
         self.assertNotIn("Agent(Explore 포함)와 TaskStop은 호출하지", fork)

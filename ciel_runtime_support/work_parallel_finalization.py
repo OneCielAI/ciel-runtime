@@ -980,10 +980,18 @@ class WorkParallelFinalizationStore:
 
 
 def bound_replacement_ended(row, leases):
-    """A durably bound replacement is no longer dispatchable after ledger retirement."""
+    """A durably bound replacement is no longer dispatchable after ledger retirement.
+
+    A replacement main took over is ended whatever its launch state: no fork
+    will run it, so its predecessor no longer waits for one (ciel-barcode
+    2026-12-18 n79/n80, a rework reservation that never launched).
+    """
+    replacement = leases.get(row["replacement_lease_id"])
+    if replacement is not None and str((replacement.get("terminal") or {}).get("reason") or "").startswith(
+            "main_takeover"):
+        return True
     if row["launch"]["state"] != "bound":
         return False
-    replacement = leases.get(row["replacement_lease_id"])
     return replacement is None or replacement["state"] in ("done", "orphaned", "unreported")
 
 

@@ -347,24 +347,53 @@ class SplitReportTests(unittest.TestCase):
     def coordination(self):
         return m.coordination(self.env.store).read()
 
-    def test_a_report_missing_its_evidence_writes_no_receipt(self):
-        a = self.env.launch("n1", "agent-a")
+    def test_a_report_missing_its_evidence_is_delivered_without_a_split(self):
+        """A report without `evidence` used to be refused (Prody n1076 split, then Test1
+        n294 "handoff proof required"). Now it is delivered: the receipt and the ledger
+        half are written together, so the run and the lease always agree."""
         completion = {"summary": "s", "coverage": [{"item_id": "n1", "verified": True}], "verification": "v"}
-        for event, extra, message in (("handoff", {"detail": HANDOFF}, "handoff proof required"),
-                                      ("completion", {"detail": completion, "artifact": "a" * 64},
-                                       "completion evidence required")):
+        for item, event, extra, state in (("n1", "handoff", {"detail": {"workspace": None}}, "unreported"),
+                                          ("n2", "completion", {"detail": completion, "artifact": "a" * 64},
+                                           "submitted")):
             with self.subTest(event):
-                with self.assertRaisesRegex(WorkParallelError, message):
-                    self.env.report(a, event=event, **extra)
-                coord = self.coordination()
-                self.assertIsNone(coord["runs"][a]["exit"])
-                self.assertEqual([], [r for r in coord["receipts"].values() if r["lease_id"] == a])
-        lease = self.env.store.read()["leases"][a]
-        self.assertEqual(("running", True), (lease["state"], lease["slot"]))
-        self.env.report(a, event="handoff", detail={**HANDOFF, "workspace": None},
-                        evidence="handed off: E2E remains")
+                a = self.env.launch(item, "agent-" + item)
+                self.env.report(a, event=event, **extra)
+                lease = self.env.store.read()["leases"][a]
+                self.assertEqual((state, False), (lease["state"], lease["slot"]))
+                self.assertTrue(lease["evidence"])
+                receipt = self.coordination()["runs"][a]["exit"]
+                self.assertEqual(event, receipt["kind"])
+
+    def test_handoff_detail_does_not_require_duplicate_evidence(self):
+        """Test1 2026-12-18 n294: the fork sent done/remaining/blockers/next_step and no
+        `evidence`, was refused "handoff proof required" twice and never told main."""
+        a = self.env.launch("n1", "agent-a")
+        detail = {"done": "Pallet 100%", "remaining": "BillingItem not started",
+                  "blockers": "script stops", "next_step": "main decides: manual run or debug"}
+        self.env.report(a, event="handoff", detail=detail)
         lease = self.env.store.read()["leases"][a]
         self.assertEqual(("unreported", False), (lease["state"], lease["slot"]))
+        self.assertTrue(lease["evidence"].endswith(": main decides: manual run or debug"))
+        coord = self.coordination()
+        receipt = coord["runs"][a]["exit"]
+        self.assertEqual("handoff", receipt["kind"])
+        self.assertEqual(["BillingItem not started"], coord["details"][receipt["digest"]]["body"]["remaining"])
+
+    def test_handoff_shape_is_filled_from_the_forks_own_words(self):
+        from ciel_runtime_support.work_parallel_report_shape import HANDOFF_PROOF_LIMIT, handoff_report
+        lease = {"item_id": "n9", "workspace": None}
+        body, proof = handoff_report(lease, {"next_step": "x" * (HANDOFF_PROOF_LIMIT + 50)}, None)
+        self.assertEqual(HANDOFF_PROOF_LIMIT, len(proof))
+        body, proof = handoff_report(lease, {"remaining": ["a", "b"], "workspace": "C:/repo", "note": "n"}, None)
+        self.assertEqual(("a; b", "a; b"), (proof, body["next_step"]))
+        self.assertEqual(["C:/repo", "note: n"], body["blockers"])
+        self.assertIsNone(body["workspace"])
+        body, proof = handoff_report(lease, "plain text handoff", None)
+        self.assertEqual((["plain text handoff"], "plain text handoff"), (body["remaining"], proof))
+        body, proof = handoff_report(lease, None, None)
+        self.assertEqual("handoff n9", proof)
+        from ciel_runtime_support.work_parallel_receipts import _validate_detail
+        _validate_detail("handoff", body)
 
     def test_question_body_does_not_require_duplicate_evidence(self):
         a = self.env.launch("n1", "agent-a")

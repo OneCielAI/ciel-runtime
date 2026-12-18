@@ -662,24 +662,27 @@ class MainReviewTests(unittest.TestCase):
                      self.board, self.config)
         return reserve
 
-    def test_unconfined_completion_rejects_worktree_claim_before_receipt(self):
+    def test_unconfined_completion_drops_an_unbound_worktree_claim(self):
+        # User 2026-12-18: a report is never refused for its shape. A completion
+        # that names a worktree this lease was never bound to is delivered with
+        # the claim dropped; main reviews the result.
         reserve = self.call("event", {"fork": True}, event="reserve", item_id=self.board.item, priority="P1")
         ident = reserve["lease_id"]
         self.assertIsNone(reserve["workspace"])
         self.call("event", {"host_id": "worker-1"}, event="bind", lease_id=ident)
-        before = self.store.read(), m.coordination(self.store).read()
         with patch.object(m, "ledger", return_value=self.store):
-            with self.assertRaisesRegex(WorkParallelError, "no bound worktree"):
-                m.report({"lease_id": ident, "worker_token": reserve["worker_token"],
-                          "event": "completion", "plan_version": self.board.read()["version"],
-                          "artifact": "b" * 64, "evidence": "posted",
-                          "detail": {"summary": "done", "coverage": [{"item_id": self.board.item,
-                                     "verified": True}], "verification": "posted", "workspace": {
-                              "path": str(self.tmp), "branch": "main", "head": "a" * 40,
-                              "dirty": False, "changed_files": [], "diff_stat": "clean"}}},
-                         self.board, self.config)
-        self.assertEqual(before, (self.store.read(), m.coordination(self.store).read()))
-        self.assertEqual("running", self.store.read()["leases"][ident]["state"])
+            result = json.loads(m.report({"lease_id": ident, "worker_token": reserve["worker_token"],
+                      "event": "completion", "plan_version": self.board.read()["version"],
+                      "artifact": "b" * 64, "evidence": "posted",
+                      "detail": {"summary": "done", "coverage": [{"item_id": self.board.item,
+                                 "verified": True}], "verification": "posted", "workspace": {
+                          "path": str(self.tmp), "branch": "main", "head": "a" * 40,
+                          "dirty": False, "changed_files": [], "diff_stat": "clean"}}},
+                     self.board, self.config))
+        self.assertEqual("submitted", result["state"])
+        self.assertIn("completion detail was adjusted to the receipt fields", result["notes"])
+        coord = m.coordination(self.store)
+        self.assertIsNone(coord.detail(coord.read()["runs"][ident]["exit"]["digest"])["workspace"])
 
     def test_review_accepts_normalized_path_and_unique_short_commit(self):
         reserve, workspace, artifact = self.completed()
@@ -739,9 +742,6 @@ class MainReviewTests(unittest.TestCase):
         # Republishing (another idle reconcile) keeps the one row.
         self.idle(ident)
         self.assertEqual(row, m.stranded(self.store).read()["rows"][ident])
-        with self.assertRaisesRegex(WorkParallelError, "workspace unavailable: the completion report names "
-                                                       "another worktree .*approve refused"):
-            self.review(ident, "approve", "approve-1")
         result = self.review(ident, "rework", "rework-1", evidence="recheck the merged result")
         self.assertEqual("rework_ready", result["state"])
         self.assertNotEqual(str(workspace), result["dispatch"]["workspace"])
@@ -750,17 +750,20 @@ class MainReviewTests(unittest.TestCase):
 
     def stranded_workspace_unavailable(self):
         """One submitted lease whose completion receipt names a nested worktree."""
+        return self.stranded_workspace_unavailable_on(self.board.item)
+
+    def stranded_workspace_unavailable_on(self, item_id):
         reserve = self.call("event", {"fork": True, "workspace_repo": str(self.repo)},
-                            event="reserve", item_id=self.board.item, priority="P1")
+                            event="reserve", item_id=item_id, priority="P1")
         ident = reserve["lease_id"]
-        self.call("event", {"host_id": "worker-1"}, event="bind", lease_id=ident)
+        self.call("event", {"host_id": "worker-" + item_id}, event="bind", lease_id=ident)
         workspace = Path(reserve["workspace"]["path"])
         nested = workspace / ".claude" / "worktrees" / "d0"
         with patch.object(m, "ledger", return_value=self.store):
             m.report({"lease_id": ident, "worker_token": reserve["worker_token"],
                       "event": "completion", "plan_version": self.board.read()["version"],
                       "artifact": "a" * 64, "evidence": "merged",
-                      "detail": {"summary": "done", "coverage": [{"item_id": self.board.item, "verified": True}],
+                      "detail": {"summary": "done", "coverage": [{"item_id": item_id, "verified": True}],
                                  "verification": "merged", "workspace": {
                                      "path": str(nested), "branch": "feat/qa-view-grant", "head": "e" * 40,
                                      "dirty": False, "changed_files": [], "diff_stat": "clean"}}},
@@ -769,6 +772,39 @@ class MainReviewTests(unittest.TestCase):
         row = m.stranded(self.store).read()["rows"][ident]
         self.assertEqual(("pending", "workspace_unavailable"), (row["state"], row["kind"]))
         return ident
+
+    def test_main_closes_a_decided_stranded_rework_that_cannot_launch(self):
+        # ciel-barcode 2026-12-18 n79/n80: approve was refused (report named another
+        # worktree), the rework replacement stayed reserved behind "stale root
+        # approval", and close/approve/takeover were all refused. Main's close ends it.
+        ident = self.stranded_workspace_unavailable()
+        result = self.review(ident, "rework", "rework-1", evidence="recheck the merged result")
+        replacement = result["dispatch"]["lease_id"]
+        self.assertEqual(("reserved", None), (self.store.read()["leases"][replacement]["state"],
+                                              self.store.read()["leases"][replacement]["host_id"]))
+        closed = self.call("item_review", {}, lease_id=ident, decision="close",
+                           evidence="item verified done on the board by main")
+        self.assertEqual("close", closed["decision"])
+        self.assertEqual("done", m.stranded(self.store).read()["rows"][ident]["state"])
+        self.assertEqual("done", self.store.read()["leases"][ident]["state"])
+        self.assertNotIn(replacement, self.store.read()["leases"])
+        self.assertEqual("released", closed["replacement"]["state"])
+        self.assertNotIn(ident, [row["lease_id"] for row in self.call("status", {})["review"]["pending"]])
+
+    def test_main_approves_a_stranded_result_it_verified(self):
+        # User 2026-12-18: main's approval is not refused because the reported
+        # worktree cannot be published; the worktree is kept as recorded.
+        ident = self.stranded_workspace_unavailable()
+        approved = self.review(ident, "approve", "approve-1", evidence="main ran the build and checked the screens")
+        self.assertEqual("approve", approved["decision"])
+        self.assertEqual("done", m.stranded(self.store).read()["rows"][ident]["state"])
+        self.assertEqual("done", self.store.read()["leases"][ident]["state"])
+        # Also after an earlier rework decision whose replacement never launched.
+        ident = self.stranded_workspace_unavailable_on(self.board.item2)
+        replacement = self.review(ident, "rework", "rework-2")["dispatch"]["lease_id"]
+        approved = self.review(ident, "approve", "approve-2", evidence="verified on the board")
+        self.assertEqual("done", self.store.read()["leases"][ident]["state"])
+        self.assertNotIn(replacement, self.store.read()["leases"])
 
     def test_closing_a_resolved_stranded_review_retires_its_submitted_lease(self):
         # Andy 2026-12-14 b247074b / n3622: closing the stranded row for a board
@@ -1336,20 +1372,22 @@ class MainReviewTests(unittest.TestCase):
         self.assertEqual(typed["target"], row["evidence"]["target"])
         self.assertFalse(self.store.read()["leases"][lease_id]["slot"])
 
-    def test_question_wait_refuses_invalid_explicit_check_before_any_write(self):
+    def test_question_with_an_invalid_check_is_delivered_without_its_wait(self):
         detail = {"question": "Which option?", "blocking_todos": [self.board.item],
                   "decision_needed": "Read the exact reply", "waiting_on": "Ticket 227 reply",
                   "release_hint": {"condition": "An explicit reply exists", "lookup": "Read message 228",
                                    "check": {"version": 1, "kind": "external", "source": "messages"}}}
         lease_id, base = self._question(detail=detail)
         board_before = self.board.read()
-        coord_before = m.coordination(self.store).read()
-        with patch.object(m, "ledger", return_value=self.store), \
-                self.assertRaisesRegex(WorkParallelError, "release_hint.check"):
-            m.report(base, self.board, self.config)
+        with patch.object(m, "ledger", return_value=self.store):
+            result = json.loads(m.report(base, self.board, self.config))
+        self.assertIn("release_hint.check", result["wait_warning"])
         self.assertEqual(board_before, self.board.read())
-        self.assertEqual(coord_before["receipts"], m.coordination(self.store).read()["receipts"])
-        self.assertEqual("running", self.store.read()["leases"][lease_id]["state"])
+        self.assertEqual(("waiting_input", False), (self.store.read()["leases"][lease_id]["state"],
+                                                    self.store.read()["leases"][lease_id]["slot"]))
+        body = m.coordination(self.store).detail(result["receipt_digest"])
+        self.assertEqual("Which option?", body["question"])
+        self.assertNotIn("waiting_on", body)
 
     def test_question_wait_is_not_faked_from_missing_or_malformed_detail(self):
         doc, item_three = self.board.transaction(
@@ -1366,7 +1404,7 @@ class MainReviewTests(unittest.TestCase):
                 "question": "Which ticket?", "blocking_todos": [self.board.item2],
                 "decision_needed": "Choose a ticket.",
                 "release_hint": {"condition": "Ticket answered", "lookup": "Read the ticket"},
-            }, "question_wait requires waiting_on and a structured release_hint before parking"),
+            }, "question_wait requires waiting_on and a structured release_hint"),
             ("malformed_hint", {
                 "question": "Which ticket?", "blocking_todos": [item_three],
                 "decision_needed": "Choose a ticket.",
@@ -1379,70 +1417,64 @@ class MainReviewTests(unittest.TestCase):
                 item_id = item_choices.get(name, item_three)
                 lease_id, base = self._question(item_id=item_id, detail=detail)
                 board_before = self.board.read()
-                coord_before = m.coordination(self.store).read()
                 with patch.object(m, "ledger", return_value=self.store):
-                    if expected is None:
-                        m.report(base, self.board, self.config)
-                        self.assertEqual(("waiting_input", False),
-                                         (self.store.read()["leases"][lease_id]["state"],
-                                          self.store.read()["leases"][lease_id]["slot"]))
-                        self.assertEqual(board_before, self.board.read())
-                        continue
-                    with self.assertRaisesRegex(WorkParallelError, expected):
-                        m.report(base, self.board, self.config)
-                self.assertEqual("running", self.store.read()["leases"][lease_id]["state"])
-                self.assertTrue(self.store.read()["leases"][lease_id]["slot"])
+                    result = json.loads(m.report(base, self.board, self.config))
+                # The question is always delivered; a wait that cannot be
+                # recorded is named, never faked onto the board.
+                self.assertEqual(("waiting_input", False),
+                                 (self.store.read()["leases"][lease_id]["state"],
+                                  self.store.read()["leases"][lease_id]["slot"]))
                 self.assertEqual(board_before, self.board.read())
-                self.assertEqual(coord_before["version"],
-                                 m.coordination(self.store).read()["version"])
+                if expected is None:
+                    self.assertNotIn("wait_warning", result)
+                else:
+                    self.assertRegex(result["wait_warning"], expected)
 
-    def test_question_wait_rejects_wrong_item_existing_wait_and_overlong_label(self):
+    def test_question_wait_problems_never_block_the_question(self):
         good_hint = {"condition": "Answer is recorded", "lookup": "Read the answer"}
-        # Reserve these assigned leaves before any stale wait is introduced.
+        # A wrong blocking_todos entry is replaced by the lease's own item.
         wrong_lease, wrong_base = self._question(item_id=self.board.item, detail={
             "question": "Which ticket?", "blocking_todos": [self.board.item2],
             "decision_needed": "Choose a ticket.", "waiting_on": "Ticket decision",
             "release_hint": good_hint,
         })
+        with patch.object(m, "ledger", return_value=self.store):
+            result = json.loads(m.report(wrong_base, self.board, self.config))
+        self.assertNotIn("wait_warning", result)
+        self.assertEqual("waiting_input", self.store.read()["leases"][wrong_lease]["state"])
+        self.assertEqual("Ticket decision", self.node()["waiting_on"])
+        self.assertEqual([self.board.item],
+                         m.coordination(self.store).detail(result["receipt_digest"])["blocking_todos"])
+
+        # An overlong wait label is named; the question is delivered without it.
         overlong_lease, overlong_base = self._question(item_id=self.board.item2, detail={
             "question": "Which ticket?", "blocking_todos": [self.board.item2],
             "decision_needed": "Choose a ticket.", "waiting_on": "x" * 121,
             "release_hint": good_hint,
         })
-        cases = (
-            ("wrong_item", wrong_lease, wrong_base, "assigned Work item"),
-            ("overlong_wait", overlong_lease, overlong_base,
-             "question_wait waiting_on: 121 chars exceeds max 120"),
-        )
-        for name, lease_id, base, expected in cases:
-            with self.subTest(case=name):
-                board_before = self.board.read()
-                with patch.object(m, "ledger", return_value=self.store):
-                    with self.assertRaisesRegex(WorkParallelError, expected):
-                        m.report(base, self.board, self.config)
-                self.assertEqual("running", self.store.read()["leases"][lease_id]["state"])
-                self.assertTrue(self.store.read()["leases"][lease_id]["slot"])
-                self.assertEqual(board_before, self.board.read())
+        board_before = self.board.read()
+        with patch.object(m, "ledger", return_value=self.store):
+            result = json.loads(m.report(overlong_base, self.board, self.config))
+        self.assertIn("question_wait waiting_on: 121 chars exceeds max 120", result["wait_warning"])
+        self.assertEqual("waiting_input", self.store.read()["leases"][overlong_lease]["state"])
+        self.assertEqual(board_before, self.board.read())
 
-        existing_wait_item = self.board.item2
-        lease_id = overlong_lease
-        base = {**overlong_base, "detail": {
-            "question": "Which ticket?", "blocking_todos": [existing_wait_item],
-            "decision_needed": "Choose a ticket.", "waiting_on": "Ticket decision",
-            "release_hint": good_hint,
-        }}
+        # An existing wait is kept, and the new question is still delivered.
         self.board.transaction(lambda d: tree.update_node(
-            d, existing_wait_item, waiting_on="Existing approval"),
+            d, self.board.item2, waiting_on="Existing approval"),
             expected_version=self.board.read()["version"])
         board_before = self.board.read()
         with patch.object(m, "ledger", return_value=self.store):
-            with self.assertRaisesRegex(WorkParallelError, "already has a recorded wait"):
-                m.report(base, self.board, self.config)
-        self.assertEqual("running", self.store.read()["leases"][lease_id]["state"])
-        self.assertTrue(self.store.read()["leases"][lease_id]["slot"])
+            result = json.loads(m.report({**overlong_base, "detail": {
+                "question": "Which ticket now?", "blocking_todos": [self.board.item2],
+                "decision_needed": "Choose a ticket.", "waiting_on": "Ticket decision",
+                "release_hint": good_hint}}, self.board, self.config))
+        self.assertIn("already has a recorded wait", result["wait_warning"])
         self.assertEqual(board_before, self.board.read())
+        self.assertEqual("Which ticket now?",
+                         m.coordination(self.store).detail(result["receipt_digest"])["question"])
 
-    def test_question_wait_board_write_happens_before_receipt_or_lease_parking(self):
+    def test_a_failed_wait_write_still_delivers_the_question(self):
         detail = {
             "question": "Which ticket?", "blocking_todos": [self.board.item],
             "decision_needed": "Choose a ticket.", "waiting_on": "Ticket decision",
@@ -1462,14 +1494,13 @@ class MainReviewTests(unittest.TestCase):
                 raise tree.WorkPlanError("simulated board write failure")
 
         with patch.object(m, "ledger", return_value=self.store):
-            with self.assertRaises(tree.WorkPlanError) as refused:
-                m.report(base, BoardWriteFails(self.board), self.config)
-        self.assertEqual("simulated board write failure", str(refused.exception))
-        self.assertEqual("running", self.store.read()["leases"][lease_id]["state"])
-        self.assertTrue(self.store.read()["leases"][lease_id]["slot"])
-        self.assertEqual(coord_before, m.coordination(self.store).read()["version"])
+            result = json.loads(m.report(base, BoardWriteFails(self.board), self.config))
+        self.assertEqual("simulated board write failure", result["wait_warning"])
+        self.assertEqual(("waiting_input", False), (self.store.read()["leases"][lease_id]["state"],
+                                                    self.store.read()["leases"][lease_id]["slot"]))
+        self.assertGreater(m.coordination(self.store).read()["version"], coord_before)
 
-    def test_question_wait_is_one_shot_and_conflict_keeps_the_original_wait(self):
+    def test_question_wait_is_one_shot_and_a_later_question_keeps_the_original_wait(self):
         detail = {
             "question": "Which ticket?", "blocking_todos": [self.board.item],
             "decision_needed": "Choose a ticket.", "waiting_on": "Ticket decision",
@@ -1479,26 +1510,21 @@ class MainReviewTests(unittest.TestCase):
         with patch.object(m, "ledger", return_value=self.store):
             m.report(first, self.board, self.config)
         before = self.board.read()
-        coord_after_first = m.coordination(self.store).read()["version"]
 
-        # Parked workers may report without a slot, but cannot overwrite a
-        # recorded wait. The conflict must preserve the original wait/receipt.
+        # Test1 2026-12-18 n294: a parked worker's progress update was refused
+        # "already has a recorded wait" and never reached main. It is delivered;
+        # the recorded wait is not replaced.
         with patch.object(m, "ledger", return_value=self.store):
-            with self.assertRaisesRegex(WorkParallelError, "assigned Work item already has a recorded wait"):
-                m.report({**first, "detail": {**detail, "waiting_on": "Other decision"}},
-                         self.board, self.config)
-
-        # A second lease for this same item cannot be created while either the
-        # parked lease or the recorded wait remains. The one-shot guarantee
-        # above (plus the existing-wall refusal test) is therefore the proof;
-        # do not fabricate a second lease around those fences.
+            result = json.loads(m.report({**first, "detail": {**detail, "question": "Progress: 92%",
+                                                              "waiting_on": "Other decision"}},
+                                         self.board, self.config))
+        self.assertIn("assigned Work item already has a recorded wait", result["wait_warning"])
         self.assertEqual(("waiting_input", False),
                          (self.store.read()["leases"][first_lease]["state"],
                           self.store.read()["leases"][first_lease]["slot"]))
         self.assertEqual(before, self.board.read())
-        self.assertEqual(coord_after_first,
-                         m.coordination(self.store).read()["version"])
         self.assertEqual("Ticket decision", self.node()["waiting_on"])
+        self.assertEqual("Progress: 92%", m.coordination(self.store).detail(result["receipt_digest"])["question"])
 
     def test_question_wait_does_not_move_blocked_status_or_ancestors(self):
         self.board.transaction(lambda d: tree.update_node(
@@ -1539,7 +1565,7 @@ class MainReviewTests(unittest.TestCase):
         self.assertEqual(detail, coord["details"][result["receipt_digest"]]["body"])
         self.assertEqual(before, self.board.read())
 
-    def test_question_wait_refuses_root_item_and_its_ancestors_stay_unchanged(self):
+    def test_question_wait_on_a_root_item_is_named_and_its_ancestors_stay_unchanged(self):
         detail = {
             "question": "Which ticket?", "blocking_todos": [self.board.root],
             "decision_needed": "Choose a ticket.", "waiting_on": "Ticket decision",
@@ -1548,14 +1574,14 @@ class MainReviewTests(unittest.TestCase):
         lease_id, base = self._question(item_id=self.board.root, detail=detail)
         before = self.board.read()
         with patch.object(m, "ledger", return_value=self.store):
-            with self.assertRaisesRegex(WorkParallelError, "must be recorded on a leaf"):
-                m.report(base, self.board, self.config)
-        self.assertEqual("running", self.store.read()["leases"][lease_id]["state"])
+            result = json.loads(m.report(base, self.board, self.config))
+        self.assertIn("must be recorded on a leaf", result["wait_warning"])
+        self.assertEqual("waiting_input", self.store.read()["leases"][lease_id]["state"])
         self.assertEqual(before, self.board.read())
 
-    def test_a_wrong_question_detail_names_the_required_fields_and_keeps_the_lease(self):
-        # Andy 2026-11-21: a fork sent detail={"reason": ...} with event=question and
-        # got only "question fields", so it could not tell what the report needs.
+    def test_a_wrong_question_detail_is_delivered_with_its_text(self):
+        # Andy 2026-11-21: a fork sent detail={"reason": ...} with event=question.
+        # User 2026-12-18: the question is delivered with every word it sent.
         reserve = self.call("event", {"fork": True, "workspace_repo": str(self.repo)},
                             event="reserve", item_id=self.board.item, priority="P1")
         self.call("event", {"host_id": "worker-1"}, event="bind", lease_id=reserve["lease_id"])
@@ -1563,17 +1589,13 @@ class MainReviewTests(unittest.TestCase):
                 "event": "question", "plan_version": self.board.read()["version"],
                 "evidence": "which file?"}
         with patch.object(m, "ledger", return_value=self.store):
-            with self.assertRaises(WorkParallelError) as refused:
-                m.report({**base, "detail": {"reason": "which file?"}}, self.board, self.config)
-            message = str(refused.exception)
-            for field in ("question", "blocking_todos", "decision_needed"):
-                self.assertIn(field, message)
-            self.assertIn("reason", message)
-            # Nothing was written: the same capability reports the corrected shape.
-            self.assertEqual("running", self.store.read()["leases"][reserve["lease_id"]]["state"])
-            m.report({**base, "detail": {"question": "which file?", "blocking_todos": [self.board.item],
-                                          "decision_needed": "pick the file"}}, self.board, self.config)
+            result = json.loads(m.report({**base, "detail": {"reason": "pick one of two"}},
+                                         self.board, self.config))
         self.assertEqual("waiting_input", self.store.read()["leases"][reserve["lease_id"]]["state"])
+        body = m.coordination(self.store).detail(result["receipt_digest"])
+        self.assertIn("which file?", body["question"])
+        self.assertIn("reason: pick one of two", body["question"])
+        self.assertEqual([self.board.item], body["blocking_todos"])
 
     def test_wrong_completion_and_handoff_details_name_their_required_fields(self):
         from ciel_runtime_support.work_parallel_receipts import _validate_detail
@@ -1603,25 +1625,19 @@ class MainReviewTests(unittest.TestCase):
         for field in ("item_id", "verified", "evidence_digest"):
             self.assertIn(field, str(coverage.exception))
 
-    def test_oversized_question_text_names_the_limit_and_keeps_the_lease(self):
+    def test_oversized_question_text_is_delivered_within_the_limit(self):
         # Andy n2531 / Celly n1229 2026-11-21: a worker sent >2000-char evidence
-        # with event=question and received only "question text".
+        # with event=question. It is delivered, bounded to the 2000-char limit.
         reserve = self.call("event", {"fork": True, "workspace_repo": str(self.repo)},
                             event="reserve", item_id=self.board.item, priority="P1")
         self.call("event", {"host_id": "worker-1"}, event="bind", lease_id=reserve["lease_id"])
         base = {"lease_id": reserve["lease_id"], "worker_token": reserve["worker_token"],
                 "event": "question", "plan_version": self.board.read()["version"]}
         with patch.object(m, "ledger", return_value=self.store):
-            with self.assertRaises(WorkParallelError) as refused:
-                m.report({**base, "evidence": "x" * 2216}, self.board, self.config)
-            message = str(refused.exception)
-            self.assertIn("2000", message)
-            self.assertIn("2216", message)
-            self.assertIn("question", message)
-            self.assertEqual("running", self.store.read()["leases"][reserve["lease_id"]]["state"])
-            # Shortening to within the reported limit succeeds with the same token.
-            m.report({**base, "evidence": "x" * 1800}, self.board, self.config)
-        self.assertEqual("waiting_input", self.store.read()["leases"][reserve["lease_id"]]["state"])
+            m.report({**base, "evidence": "x" * 2216}, self.board, self.config)
+        lease = self.store.read()["leases"][reserve["lease_id"]]
+        self.assertEqual("waiting_input", lease["state"])
+        self.assertEqual(2000, len(lease["evidence"]))
 
     def test_main_resumes_a_parked_worker_after_a_scope_edit(self):
         # KOBE 2026-11-19: "could not return to running: Work approval scope changed".
@@ -1797,6 +1813,29 @@ class MainReviewTests(unittest.TestCase):
         self.call("event", {"host_id": "worker-restored", "agent_name": "resume-restored"},
                   event="bind", lease_id=replacement)
         self.assertEqual("running", self.store.read()["leases"][replacement]["state"])
+
+    def test_main_takes_over_a_rework_reservation_that_never_launched(self):
+        # ciel-barcode 2026-12-18 n79/n80: the rework replacement stayed reserved,
+        # and main_takeover failed "unknown run" because no coordination run
+        # existed to carry a receipt. Main is never stuck behind a reservation.
+        reserve, _, _ = self.completed()
+        predecessor = reserve["lease_id"]
+        self.idle(predecessor)
+        replacement = self.review(predecessor, "rework", decision_id="never-launched")["dispatch"]["lease_id"]
+        self.assertEqual(("reserved", None), (self.store.read()["leases"][replacement]["state"],
+                                              self.store.read()["leases"][replacement]["host_id"]))
+        taken = self.call("event", {"internal": True}, event="main_takeover", lease_id=replacement,
+                          reason="items already done on the board; main closes the rework")
+        self.assertEqual(("active", "main_takeover"), (taken["takeover"], taken["state"]))
+        lease = self.store.read()["leases"][replacement]
+        self.assertEqual(("unreported", False), (lease["state"], lease["slot"]))
+        self.assertEqual("main_takeover", lease["terminal"]["reason"])
+        done = self.call("event", {"internal": True}, event="main_takeover_done", lease_id=replacement,
+                         reason="verified on the board")
+        self.assertEqual("done", done["takeover"])
+        # The predecessor no longer waits for a fork that will never run.
+        self.assertNotIn(predecessor, self._projected_ids())
+        self.assertNotIn(replacement, self._projected_ids())
 
     def test_ended_bound_replacement_no_longer_occupies_review_queue(self):
         reserve, _, _ = self.completed()

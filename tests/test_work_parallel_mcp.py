@@ -821,28 +821,35 @@ class WorkParallelMCPTests(unittest.TestCase):
         import copy
         store, board, config, run = self.env
         run("configure", {}, changes={"enabled": True})
+        class Board:
+            def read(_self): return board
+        # An unbound lease that names a worktree snapshot is still delivered
+        # (user 2026-12-18): the claim becomes a note, not a refusal.
         reserved = run("event", {"fork": True}, event="reserve", item_id="n1", priority="P1")
         ident = reserved["lease_id"]
         run("event", {"host_id": "agent-1", "agent_name": "work-auto-fixture"}, event="bind", lease_id=ident)
-        class Board:
-            def read(_self): return board
         snapshot = {"path": "C:/not-assigned", "branch": "work/other", "head": "abc",
                     "dirty": False, "changed_files": [], "diff_stat": "clean"}
         detail = {"done": [], "remaining": ["n1"], "blockers": [],
                   "workspace": snapshot, "next_step": "Requeue"}
-        args = {"lease_id": ident, "event": "handoff", "evidence": "No writes", "detail": detail}
-        before = m.coordination(store).read()
-        with self.assertRaisesRegex(WorkParallelError, "no bound worktree"):
-            m._worker_event(store, Board(), store.read()["leases"][ident], args)
-        bound = copy.deepcopy(store.read()["leases"][ident])
-        bound["workspace"] = {"path": "C:/assigned", "repo": "C:/repo"}
-        self.assertEqual(before, m.coordination(store).read())
-        self.assertEqual("running", store.read()["leases"][ident]["state"])
-        args["detail"] = {**detail, "done": "Inspected source, no code written",
-                          "remaining": "n1", "blockers": "Need fixture", "workspace": "C:/assigned"}
-        result = m._worker_event(store, Board(), bound, args)
+        result = m._worker_event(store, Board(), store.read()["leases"][ident],
+                                 {"lease_id": ident, "event": "handoff", "evidence": "No writes", "detail": detail})
         self.assertTrue(result["slot_released"])
         coord = m.coordination(store)
+        stored = coord.detail(coord.read()["runs"][ident]["exit"]["digest"])
+        self.assertIsNone(stored["workspace"])
+        self.assertTrue(any("C:/not-assigned" in note for note in stored["blockers"]))
+        # A bound lease's path string stays a note: no snapshot is manufactured.
+        reserved = run("event", {"fork": True}, event="reserve", item_id="n2", priority="P1")
+        ident = reserved["lease_id"]
+        run("event", {"host_id": "agent-2", "agent_name": "work-auto-fixture-2"}, event="bind", lease_id=ident)
+        bound = copy.deepcopy(store.read()["leases"][ident])
+        bound["workspace"] = {"path": "C:/assigned", "repo": "C:/repo"}
+        args = {"lease_id": ident, "event": "handoff", "evidence": "No writes",
+                "detail": {**detail, "done": "Inspected source, no code written",
+                           "remaining": "n1", "blockers": "Need fixture", "workspace": "C:/assigned"}}
+        result = m._worker_event(store, Board(), bound, args)
+        self.assertTrue(result["slot_released"])
         exit_row = coord.read()["runs"][ident]["exit"]
         self.assertEqual("handoff", exit_row["kind"])
         stored = coord.detail(exit_row["digest"])
@@ -871,59 +878,59 @@ class WorkParallelMCPTests(unittest.TestCase):
         self.assertEqual("submitted", result["state"])
         self.assertTrue(result["slot_released"])
 
-    def test_a_path_artifact_is_refused_with_the_digest_format(self):
-        # ciel-kimbob 2026-12-09: forks retried "mockups/R10-mobile-first.html",
-        # "... sha256:<hex>" and an extra artifact_sha256 field under the bare
-        # "completion artifact SHA256 required". The lease stays running.
+    def test_a_path_artifact_is_recorded_under_a_router_digest(self):
+        # ciel-kimbob 2026-12-09: forks retried "mockups/R10-mobile-first.html" and
+        # "... sha256:<hex>" 154 times under a refusal. User 2026-12-18: never refuse
+        # a report for its shape. The router records the digest of the report and
+        # keeps what was sent in the evidence; main reviews the result.
         store, board, config, run = self.env
-        reserved = run("event", {"fork": True}, event="reserve", item_id="n3", priority="P1")
-        run("event", {"host_id": "agent-1"}, event="bind", lease_id=reserved["lease_id"])
-        with patch.object(m, "ledger", return_value=store):
-            class Board:
-                def read(_self): return board
-            for artifact in ("mockups/R10-mobile-first.html", "mockups/R10-mobile-first.html sha256:" + "c" * 64):
-                with self.subTest(artifact=artifact):
-                    with self.assertRaisesRegex(WorkParallelError, "64-character lowercase SHA-256 hex digest.*"
-                                                                   "file paths in evidence"):
-                        m.report({"lease_id": reserved["lease_id"], "worker_token": reserved["worker_token"],
-                                  "event": "completion", "artifact": artifact, "evidence": "mockup done"},
-                                 Board(), config)
-            self.assertEqual("running", store.read()["leases"][reserved["lease_id"]]["state"])
-            result = json.loads(m.report({"lease_id": reserved["lease_id"], "worker_token": reserved["worker_token"],
-                                          "event": "completion", "artifact": "c" * 64, "evidence": "mockup done"},
-                                         Board(), config))
-        self.assertEqual("submitted", result["state"])
+        class Board:
+            def read(_self): return board
+        for item, artifact in (("n3", "mockups/R10-mobile-first.html"),
+                               ("n2", "mockups/R10-mobile-first.html sha256:" + "c" * 64)):
+            with self.subTest(artifact=artifact):
+                reserved = run("event", {"fork": True}, event="reserve", item_id=item, priority="P1")
+                run("event", {"host_id": "agent-" + item}, event="bind", lease_id=reserved["lease_id"])
+                with patch.object(m, "ledger", return_value=store):
+                    result = json.loads(m.report({"lease_id": reserved["lease_id"],
+                                                  "worker_token": reserved["worker_token"], "event": "completion",
+                                                  "artifact": artifact, "evidence": "mockup done"}, Board(), config))
+                self.assertEqual("submitted", result["state"])
+                lease = store.read()["leases"][reserved["lease_id"]]
+                self.assertRegex(lease["artifact"], "^[0-9a-f]{64}$")
+                self.assertIn("artifact as sent: " + artifact[:40], lease["evidence"])
+                self.assertTrue(any("not a SHA-256" in note for note in result["notes"]))
 
-    def test_git_sha1_artifact_self_repairs_with_actual_file_sha256(self):
+    def test_git_sha1_artifact_is_delivered_and_a_file_sha256_is_kept(self):
         import hashlib
-        from ciel_runtime_support.work_guard_diagnostics import diagnose_exception, format_diagnostic
-
         store, board, config, run = self.env
+        class Board:
+            def read(_self): return board
+        sha1 = "350eccc802ed68dc3f57ed387f69c95541e5507a"
         reserved = run("event", {"fork": True}, event="reserve", item_id="n3", priority="P1")
         run("event", {"host_id": "agent-1"}, event="bind", lease_id=reserved["lease_id"])
         args = {"lease_id": reserved["lease_id"], "worker_token": reserved["worker_token"],
-                "event": "completion", "artifact": "350eccc802ed68dc3f57ed387f69c95541e5507a",
+                "event": "completion", "artifact": sha1,
                 "evidence": "Fixture report verified; commit recorded as identifier, not content proof"}
         with patch.object(m, "ledger", return_value=store):
-            class Board:
-                def read(_self): return board
-
-            before = store.read()
-            with self.assertRaises(WorkParallelError) as caught:
-                m.report(args, Board(), config)
-            diagnostic = diagnose_exception(caught.exception)
-            self.assertEqual("work_guard_artifact_format", diagnostic.code)
-            self.assertIn("Get-FileHash", format_diagnostic(diagnostic))
-            self.assertEqual((), diagnostic.recovery_tools)
-            self.assertEqual(before, store.read())
-            report_file = self.tmp_path / "verified-result.txt"
-            report_file.write_bytes(b"Fixture: checked actual result bytes.\n")
-            args["artifact"] = hashlib.sha256(report_file.read_bytes()).hexdigest()
-            args["evidence"] += "; file: " + str(report_file)
             result = json.loads(m.report(args, Board(), config))
         self.assertEqual("submitted", result["state"])
-        self.assertTrue(result["slot_released"])
-        self.assertEqual(args["artifact"], store.read()["leases"][reserved["lease_id"]]["artifact"])
+        lease = store.read()["leases"][reserved["lease_id"]]
+        self.assertNotEqual(sha1, lease["artifact"])
+        self.assertIn(sha1, lease["evidence"])
+        # A real file digest is kept exactly as sent.
+        report_file = self.tmp_path / "verified-result.txt"
+        report_file.write_bytes(b"Fixture: checked actual result bytes.\n")
+        digest = hashlib.sha256(report_file.read_bytes()).hexdigest()
+        reserved = run("event", {"fork": True}, event="reserve", item_id="n2", priority="P1")
+        run("event", {"host_id": "agent-2"}, event="bind", lease_id=reserved["lease_id"])
+        with patch.object(m, "ledger", return_value=store):
+            result = json.loads(m.report({**args, "lease_id": reserved["lease_id"],
+                                          "worker_token": reserved["worker_token"], "artifact": digest},
+                                         Board(), config))
+        self.assertEqual("submitted", result["state"])
+        self.assertNotIn("notes", result)
+        self.assertEqual(digest, store.read()["leases"][reserved["lease_id"]]["artifact"])
 
     def test_assigned_scope_change_keeps_the_result_for_main_review(self):
         store, board, config, run = self.env
