@@ -99,6 +99,28 @@ So in this window no fork could be dispatched: the goal was in planning. This is
   - Engine: ciel-work 136/0, ciel-work-gate 11/0
 - Real Claude Code 2.1.352 load: both modules loaded, 0 `failed to load`. `register.js` sha256 is `78999b06…11eb`.
 
+# Deployment
+
+- **`deb623c`** (fork in-flight retry hold, artifact/scheduled guidance):
+  - theta publish run 50212229729 succeeded
+  - npm theta is `0.2.51-theta.20261218-030629.deb623c`, gitHead `deb623ca…800f`
+- **`b394669`** (planning-goal guidance):
+  - installed first, because the user asked for the fastest deploy
+  - the version is `0.2.51-hotfix.b394669`, installed to the registered home, global npm, Celly and Grant (elevated) with three-way overlay preservation
+  - no session was restarted
+- **Installed smoke `installed_smoke_1218.py`:** 10/10 checks pass on all four targets (Grant elevated):
+  - version and load path
+  - the observer tracks a fork request and clears it
+  - retry `upstream_in_flight`
+  - mod wait
+  - artifact SHA guidance
+  - scheduled and planning registry texts
+  - `scope_planning` call
+  - gate texts identical
+- **Real load:** the installed home mods loaded in Claude Code 2.1.352, 0 `failed to load`.
+- **Theta:** `b394669` was pushed to theta, publish run 50215655368.
+- **Sessions:** running routers and sessions keep the old code until they restart. The Test1 main reads the new Stop text only after its Work module reloads or the session restarts.
+
 # Not claimed
 
 - The SGLang latency itself is outside this change, and no timeout was changed.
