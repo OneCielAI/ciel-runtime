@@ -3331,6 +3331,34 @@ const scenarios = {
     await fireRetry(); const afterTwoWindows = sends()  // counted as attempt 2
     return { afterOneWindow, afterTwoWindows, logs:state.logs.filter(line => /fork API/.test(line)) }
   },
+  async 'fork-api-retry-waits-while-upstream-in-flight'() {
+    const leases = { L1: { id:'L1', item_id:'n107', role:'worker', state:'running', host_id:'agent-f', slot:true, plan_version:7 } }
+    let apiErr = { agent_id:'agent-f', retryable:true, error_uuid:'err-1', last_progress_uuid:'prog-0', kind:'server_error 503', compaction:false }
+    const { $, state } = host(async tool => {
+      if (tool === 'work_status') return text(snapshot())
+      if (tool === 'work_parallel_status') return text({ version:9, active_device:1,
+        policy:{enabled:true,paused:false,priority_limits:{P1:5,P2:3,P3:1,P4:1,P5:1}}, leases,
+        coordination:{runs:[{lease_id:'L1',exit:null}],receipts:[]}, fork_api_errors:{ L1:apiErr } })
+      return text({})
+    })
+    const timers = []
+    $.clock.after = (ms, fn) => { const t = { ms, fn, cancelled:false }; timers.push(t); return { cancel() { t.cancelled = true } } }
+    const fireRetry = async () => {
+      for (const t of timers.splice(0)) { if (t.cancelled) continue; if (t.ms === 60000) await t.fn(); else timers.push(t) }
+    }
+    state.agents = [{ id:'agent-f', status:'running', type:'fork', spawnedBy:'ciel-work', name:'work-n107' }]
+    await handlers['session.start']($, { isInteractive:false }, next(undefined))
+    await handlers['turn.complete']($, { reason:'answer' }, next(undefined))
+    await fireRetry()                                   // attempt 1 sent
+    apiErr = { ...apiErr, retryable:false, awaiting:true, upstream_in_flight:true }
+    const sends = () => (state.sent || []).filter(s => s.to?.agentId === 'agent-f').length
+    await fireRetry(); await fireRetry(); await fireRetry()
+    const whileInFlight = sends()                       // still 1, never stacked
+    apiErr = { agent_id:'agent-f', retryable:false, awaiting:true, error_uuid:'err-1', last_progress_uuid:'prog-0', kind:'server_error 503', compaction:false }
+    await fireRetry(); const afterDropOne = sends()     // 1 silent window after request left flight
+    await fireRetry(); const afterDropTwo = sends()     // 2nd silent window sends attempt 2
+    return { whileInFlight, afterDropOne, afterDropTwo, logs:state.logs.filter(line => /fork API/.test(line)) }
+  },
   async 'parallel-second-missing-exit-salvages-before-stop'() {
     const leases = { L1: { id:'L1', item_id:'n2', role:'worker', state:'running', host_id:'agent-old', slot:true, plan_version:7 } }
     const calls = [], tools = []

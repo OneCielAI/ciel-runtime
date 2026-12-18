@@ -686,7 +686,8 @@ def public_projection(projected, identity):
                 "item_id": (projected.get("leases", {}).get(lease_id) or {}).get("item_id"),
                 **{key: row.get(key) for key in ("agent_id", "kind", "status_code", "reason", "record_at",
                                                "last_progress_at", "retryable", "awaiting", "automatic_retry",
-                                               "alternatives")}}
+                                               "alternatives")},
+                **({"upstream_in_flight": True} if row.get("upstream_in_flight") is True else {})}
                 for lease_id, row in (projected.get("fork_api_errors") or {}).items()}}
 
 

@@ -36,6 +36,12 @@ Messages에서 `native_compat`는 경로만 고른다. `anthropic_thinking_polic
 - 수정 후 14개 경로, 28개 루프백 HTTP 검증 통과. Windows와 Linux 회귀 실행 및 설치 검증을 별도로 기록한다.
 - 설치된 SGLang `0.5.24.dev1+gcd1dc28` 프로토콜 소스에서 `adaptive` 활성화와 `output_config.effort` 해석을 확인했다. reasoning parser가 없거나 요청한 모드를 지원하지 않으면 서버가 거절할 수 있다. SGLang 자체의 모델별 추론 성능이나 실제 서비스의 강도 적용은 이 루프백 검증 범위가 아니다.
 
+## 배포 QA
+
+- Windows 프로바이더 회귀 176 통과, 1 skip, 24 subtests. Linux 프로바이더/아키텍처 회귀 395 통과, 43 skip, 765 subtests.
+- 첫 CI `50128887522`의 unit 3/3은 facade 4,990줄이 기존 4,980줄 제한을 넘겨 실패했다. 로직을 기존 provider contract projection 모듈로 이동한 `51276ff`에서 4,980줄 및 Linux 대상 테스트 25개, 루프백 28개를 재검증했다. 두 번째 CI `50132246631`에서 unit 3/3을 포함한 10개 작업 및 게시가 모두 성공했다. npm `theta`의 `0.2.51-theta.20261217-191548.51276ff`와 `gitHead=51276fffdacf671f3f46a53a014b8eef4428f161`를 확인했다.
+- 등록 홈, global npm, Celly, Grant에 `0.2.51-hotfix.51276ff` 설치. 각 설치본에서 루프백 14개 경로 × 2가지 effort 통과. 기존 세션을 재시작하지 않았다.
+
 ## Citations
 
 1. [SGLang Anthropic-Compatible API](https://docs.sglang.io/docs/basic_usage/anthropic_api#parameters)

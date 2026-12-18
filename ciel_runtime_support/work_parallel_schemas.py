@@ -84,7 +84,7 @@ TOOL_OVERRIDES = {
                                     "proof. Calculate the actual file SHA-256; put file paths in evidence, along with commit IDs. "
                                     "On format errors, correct artifact and retry the same lease and event, not the same invalid call."},
         "detail": {"type": "object", "description": (
-            "completion: {summary, coverage: [{item_id, verified}], verification, workspace (optional)}; "
+            "completion: {summary, coverage: [{item_id, verified}], verification, workspace (omit or null when no worktree is bound)}; "
             "handoff: {done, remaining, blockers, next_step, workspace}; done/remaining/blockers accept "
             "a string or an array of strings. workspace may be a path string, a Git snapshot object or null; "
             "a path alone is kept as an unverified note, not a clean/verified snapshot. "

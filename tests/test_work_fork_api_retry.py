@@ -210,6 +210,55 @@ class WorkForkApiRetryTests(unittest.TestCase):
             self.assertEqual(503, diagnosed[lease_id]['status_code'])
             self.assertNotIn('SECRET_BODY', json.dumps(diagnosed))
 
+    def test_awaiting_fork_marks_upstream_in_flight_only_while_router_holds_request(self):
+        import io
+        from types import SimpleNamespace
+        from ciel_runtime_support.work_parallel_mcp import public_projection
+        from ciel_runtime_support.work_runtime_observer import WorkRuntimeObserver
+
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            claude_cfg = root / "claude-cfg"
+            workspace = root / "repo"
+            workspace.mkdir()
+            pstore = WorkParallelStore(root / "work-parallel.json")
+            pstore.configure({"enabled": True}, capability_ready=True, expected_version=pstore.read()["version"])
+            cand = {
+                "item_id": "n11", "priority": "P1", "created_at": 100.0, "approved": True,
+                "focused": False, "dependencies_done": True, "plan_version": 1,
+                "usage": 0, "role": "worker", "mode": "fork",
+            }
+            _, lease_id = pstore.reserve([cand], scope=IDENTITY, expected_version=pstore.read()["version"])
+            pstore.bind(lease_id, "agent-slow-1", expected_version=pstore.read()["version"])
+            sub = subagents_dir(claude_cfg, workspace, SESSION_ID)
+            _write_jsonl(sub / "agent-agent-slow-1.jsonl", [
+                {"type": "assistant", "uuid": "prog-1", "message": {"content": [{"type": "text", "text": "step"}]}},
+                {"type": "assistant", "uuid": "err-503", "isApiErrorMessage": True,
+                 "error": "server_error", "apiErrorStatus": 503, "timestamp": "2026-11-22T07:10:00Z"},
+                {"type": "user", "uuid": "retry-1", "isMeta": True,
+                 "message": {"content": "[ciel-runtime 포크 재시도 1/20]"}},
+            ])
+            fake_scope = {"runtime": "claude", "session_id": SESSION_ID,
+                          "cwd": str(workspace), "claude_config_dir": str(claude_cfg)}
+            observer = WorkRuntimeObserver()
+            unbound = SimpleNamespace(request_scope=lambda *_a: None)
+            handler = SimpleNamespace(
+                headers={"x-claude-code-session-id": SESSION_ID, "x-claude-code-agent-id": "agent-slow-1"},
+                wfile=io.BytesIO(),
+                _ciel_runtime_response_status=200,
+            )
+            with patch("ciel_runtime_support.work_fork_api_retry._active_claude_scope", return_value=fake_scope):
+                before = project_parallel(pstore, IDENTITY, host_view=True)
+                self.assertTrue(before["fork_api_errors"][lease_id]["awaiting"])
+                self.assertNotIn("upstream_in_flight", before["fork_api_errors"][lease_id])
+                self.assertNotIn("upstream_in_flight", public_projection(before, IDENTITY)["fork_api_errors"][lease_id])
+                with observer.observe(handler, "/v1/messages", "gw", "m", {}, unbound):
+                    during = project_parallel(pstore, IDENTITY, host_view=True)
+                    self.assertTrue(during["fork_api_errors"][lease_id].get("upstream_in_flight"))
+                    self.assertTrue(public_projection(during, IDENTITY)["fork_api_errors"][lease_id].get("upstream_in_flight"))
+                after = project_parallel(pstore, IDENTITY, host_view=True)
+                self.assertNotIn("upstream_in_flight", after["fork_api_errors"][lease_id])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -50,3 +50,24 @@ class WorkRuntimeObserverTests(unittest.TestCase):
                 raise TimeoutError()
         self.assertEqual([], self.observer.snapshot(self.scope)["in_flight"])
         self.assertEqual("timeout",self.observer.snapshot(self.scope)["last_error"]["category"])
+
+    def test_fork_request_in_flight_tracks_subagent_even_when_unbound(self):
+        from ciel_runtime_support.work_runtime_observer import is_fork_request_in_flight
+
+        unbound = SimpleNamespace(request_scope=lambda *_a: None)
+        fork_handler = SimpleNamespace(
+            headers={"X-Claude-Code-Session-Id": "sess-1", "X-Claude-Code-Agent-Id": "agent-a"},
+            wfile=io.BytesIO(),
+            _ciel_runtime_response_status=200,
+        )
+        self.assertFalse(is_fork_request_in_flight("claude:sess-1", "agent-a"))
+        with self.observer.observe(fork_handler, "/v1/messages", "g", "m", {}, unbound):
+            self.assertTrue(is_fork_request_in_flight("claude:sess-1", "agent-a"))
+            self.assertFalse(is_fork_request_in_flight("claude:sess-1", "agent-b"))
+            self.assertFalse(is_fork_request_in_flight("claude:sess-2", "agent-a"))
+        self.assertFalse(is_fork_request_in_flight("claude:sess-1", "agent-a"))
+        with self.assertRaises(RuntimeError):
+            with self.observer.observe(fork_handler, "/v1/messages", "g", "m", {}, unbound):
+                self.assertTrue(is_fork_request_in_flight("claude:sess-1", "agent-a"))
+                raise RuntimeError("boom")
+        self.assertFalse(is_fork_request_in_flight("claude:sess-1", "agent-a"))

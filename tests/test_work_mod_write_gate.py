@@ -1163,6 +1163,13 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual([], [line for line in result["logs"] if "recovered" in line], result["logs"])
         self.assertIn("Work fork API retry 2/20 (server_error 503) → n107 (agent-f)", result["logs"])
 
+    def test_a_fork_with_upstream_in_flight_does_not_stack_retries(self):
+        result = self.run_scenario("fork-api-retry-waits-while-upstream-in-flight")
+        self.assertEqual((1, 1, 2), (result["whileInFlight"], result["afterDropOne"], result["afterDropTwo"]),
+                         result["logs"])
+        self.assertEqual([], [line for line in result["logs"] if "recovered" in line], result["logs"])
+        self.assertIn("Work fork API retry 2/20 (server_error 503) → n107 (agent-f)", result["logs"])
+
     def test_ask_approval_of_a_queued_goal_shows_and_records_that_goal(self):
         result = self.run_scenario("execute-approval-queued-root")
         self.assertEqual({"result": "Plan approved; Work is in the executing phase."}, result["result"])
@@ -1520,6 +1527,17 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual("scheduled", result["run"]["dispatch"], result)
         self.assertEqual((300, "P3", "L9"), (result["run"]["start_delay_seconds"], result["run"]["priority"],
                                              result["run"]["lease_id"]), result)
+        # Test1 2026-12-17: main implemented and completed n159/n158 within the
+        # 300 s delay, so both reservations were released unlaunched. The reply
+        # comes from the managed registry and tells main the delay is not a
+        # fault and how to release the reservation before doing it itself.
+        instruction = result["run"]["instruction"]
+        self.assertIn("L9", instruction)
+        self.assertIn("300", instruction)
+        self.assertIn("P3", instruction)
+        self.assertIn(result["run"]["start_at"], instruction)
+        self.assertIn("ledger_takeover", instruction)
+        self.assertNotRegex(instruction, r"\{(item|lease|name|priority|seconds|start_at)\}")
         self.assertEqual((0, ["reserve"]), (result["before"]["spawns"],
                                             [c for c in result["before"]["calls"] if c != "gate_presence"]), result)
         self.assertEqual(1, result["delayedTimers"], result)

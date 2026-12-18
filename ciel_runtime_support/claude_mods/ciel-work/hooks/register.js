@@ -3783,11 +3783,11 @@ async function scheduleDelayedLaunch($, key, request, r, scope, delayMs, intent 
   delayedLaunches.set(key, entry)
   armDelayedLaunch($, key, entry, delayMs)
   const seconds = Math.round(delayMs / 1000)
+  const startIso = new Date(startAt).toISOString()
   return { result: JSON.stringify({ dispatch: 'scheduled', item_id: request.item_id, lease_id: request.lease_id,
-    priority, name: key, start_delay_seconds: seconds, start_at: new Date(startAt).toISOString(),
-    instruction: 'Work item ' + request.item_id + ' is reserved under lease ' + request.lease_id + ' and its fork '
-      + key + ' starts after its ' + priority + ' start delay of ' + seconds
-      + ' s. Do not call Agent for this item; the host starts the fork itself.' }) }
+    priority, name: key, start_delay_seconds: seconds, start_at: startIso,
+    instruction: T('mod_dispatch_scheduled', { item: request.item_id, lease: request.lease_id, name: key,
+      priority, seconds, start_at: startIso }) }) }
 }
 function armDelayedLaunch($, key, entry, delayMs) {
   const { request, reservation:r, scope, priority } = entry
@@ -4317,6 +4317,13 @@ function armForkApiRetryTimer($, scope, key, chain, delayMs) {
     }
     const apiErr = fresh.fork_api_errors?.[chain.leaseId]
     if (forkApiAwaiting(apiErr, chain)) {
+      if (apiErr.upstream_in_flight === true) {
+        // The fork already has an active /v1/messages request in flight on this
+        // router (e.g. a long reasoning turn). Wait without stacking retries.
+        chain.awaitingWindows = 0
+        armForkApiRetryTimer($, scope, key, chain, forkApiNextDelay(chain.attempts))
+        return
+      }
       // The fork has the last retry. Wait one more window for its answer; a
       // second silent window counts as an attempt, so the 20-attempt bound holds.
       chain.awaitingWindows = (chain.awaitingWindows || 0) + 1

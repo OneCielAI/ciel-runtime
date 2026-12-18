@@ -237,10 +237,15 @@ def inspect_running_forks(leases: dict[str, Any], scope: str, *,
     directory = _subagents_for(session_id, running, claude_config_dir=claude_config_dir, cwd=cwd)
     if directory is None or not directory.is_dir():
         return {}
+    from .work_runtime_observer import is_fork_request_in_flight
+
     out: dict[str, dict[str, Any]] = {}
     for lease_id, lease in running.items():
         agent_id = lease["host_id"]
         info = classify_fork_transcript(directory / f"agent-{agent_id}.jsonl", include_nonretryable=True)
         if info is not None:
-            out[lease_id] = {"agent_id": agent_id, **info}
+            row = {"agent_id": agent_id, **info}
+            if info.get("awaiting") is True and is_fork_request_in_flight(scope, agent_id):
+                row["upstream_in_flight"] = True
+            out[lease_id] = row
     return out

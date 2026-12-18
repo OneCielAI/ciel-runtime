@@ -107,6 +107,13 @@ TEXTS: dict[str, str] = {
         'The latest host state already has this item assigned. This call did not start another fork. '
         'Read the returned lease and native evidence before reporting a failure or capacity leak. '
         'A slot reservation alone is not proof of processing; do not add a wait merely because this duplicate dispatch did not start.'),
+    # Returned to main when a dispatched fork waits its priority start delay.
+    'mod_dispatch_scheduled': (
+        "Work 아이템 {item}은 lease {lease}로 예약됐고 포크 {name}은 {priority} 시작 지연 {seconds}초 뒤({start_at}) "
+        "호스트가 직접 시작합니다. 이 아이템에 Agent를 호출하지 마십시오. 시작 지연은 고장이 아닙니다. "
+        "대기 중에 메인이 이 아이템을 대신 구현하거나 완료 처리하지 말고, 다른 독립 작업을 하거나 할 일이 없으면 턴을 끝내십시오. "
+        "포크 시작과 보고는 호스트가 알립니다. 메인이 꼭 직접 처리해야 하면 먼저 "
+        "work_parallel_event(event=ledger_takeover,lease_id={lease},reason=<이유>)로 이 예약을 해제한 뒤 진행하십시오."),
     'mod_status_unavailable': (
         "Work status unavailable: router connection or snapshot could not be verified."),
     'mod_completion_advice': (
@@ -309,6 +316,7 @@ TEXTS: dict[str, str] = {
         "구현 요청을 분석·뼈대·함수 존재·빌드 통과만으로 완료 보고하지 마십시오. UI 연결·실제 호출·검증되지 않은 기능은 "
         "남은 일로 명시하고 승인 범위에서 계속 구현·검증하십시오. 전체 이식은 원본 기능별 대상 구현과 실제 검증 대응을 기록합니다. "
         "질문이나 결과는 현재 리스의 work_parallel_report로 기록할 수 있습니다. "
+        "완료 보고(event='completion')의 artifact에는 파일 경로나 40자리 Git 커밋 ID가 아니라 실제 산출물 파일 바이트의 64자리 소문자 SHA-256 해시만 넣으십시오(파일 경로·커밋 ID는 evidence에 기재, 할당 작업트리가 없으면 detail.workspace는 생략하거나 null). "
         "자동 보고가 실패하면 오류를 고쳐 재시도하거나 메인 대화와 작업공간 저널에 결과·남은 일·다음 단계를 남기십시오."),
     # The complete work_parallel_report event=question contract (question_wait).
     # Appended to a fork prompt only when the router advertises the
