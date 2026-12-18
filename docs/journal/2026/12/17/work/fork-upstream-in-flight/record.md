@@ -47,6 +47,10 @@ Screenshots #101 (Test1) and #102 (Kimbop). Fix the defects that were measured, 
   - write-gate start-delay 10
   - write-gate retry/upstream 14 (2 skipped as retired)
 - **Linux Python 3.11 container:** the same modules plus test_work_fork_start_delay (5) and test_work_fork_start_trace (8) pass. The write-gate subset ran 24, all passing (2 skipped).
+- **Full suites:**
+  - test_work_mod_write_gate: Windows 232 OK (32 skipped), Linux 232 OK (32 skipped)
+  - test_work_mod_real_backend: Linux on the final bytes 121 OK (4 skipped); Windows 121 OK (3 skipped), but that run started before the last `register.js` text edit
+  - ruff and `git diff --check` clean
 - **New regressions:**
   - observer tracks an unbound subagent
   - retry inspection flags in-flight only while the router holds the request
