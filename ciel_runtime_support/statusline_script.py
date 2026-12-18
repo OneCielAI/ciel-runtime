@@ -526,6 +526,11 @@ def main():
         return
     cfg = load_json(CONFIG_PATH, {})
     providers = cfg.get("providers") if isinstance(cfg.get("providers"), dict) else {}
+    # This workspace's own API keys live beside its config (key rotation counts).
+    stored = load_json(WORKSPACE_STATE_DIR / "config.credentials.json", {}).get("providers")
+    if isinstance(stored, dict):
+        providers = {name: ({**value, **stored[name]} if isinstance(value, dict) and isinstance(stored.get(name), dict)
+                            else value) for name, value in providers.items()}
     provider = str(cfg.get("current_provider") or "")
     pcfg = providers.get(provider) if isinstance(providers.get(provider), dict) else {}
     # Provider fallback: the backup serving this workspace's requests is what the

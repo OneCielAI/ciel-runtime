@@ -33,8 +33,9 @@ Codex 자식 프로세스가 같은 위치를 쓴다. 저장소 안의 프로젝
 
 | 파일 | 용도 |
 |------|------|
-| `config.json` | 모든 workspace가 공유하는 API key, OAuth token, authorization 등 인증 정보의 원본. 기존 설치에서는 새 workspace 설정의 최초 migration seed로도 사용 |
+| `config.json` | 전역 seed. 새 workspace가 처음 열릴 때 설정과 인증 정보를 한 번 복사해 오는 원본이며, workspace에서 바꾼 값은 여기에 기록되지 않음 |
 | `workspaces/<workspace-id>/config.json` | workspace별 provider/model 선택, 모델 옵션, Web/Event/Speech 설정 등 비인증 설정. 인증 값은 기록하지 않음 |
+| `workspaces/<workspace-id>/config.credentials.json` | workspace별 API key, token, authorization, secret (`0600` 시도). 세션 백업에서는 비밀 파일로 분리됨 |
 | `router.log` | 라우터 로그 |
 | `log-level` | 로그 레벨 파일 |
 | `router.pid` | 라우터 프로세스 PID |
@@ -60,8 +61,11 @@ Codex 자식 프로세스가 같은 위치를 쓴다. 저장소 안의 프로젝
 각 workspace 설정은 최초 접근 시 기존 전역 `config.json`을 seed로 생성된다. 이때
 `launch-state.json`에 해당 폴더의 마지막 provider/model 기록이 있으면 그 선택을 우선
 복원한다. 이후 provider/model 변경은 해당 workspace 파일에만 저장되며 다른 폴더에서
-실행 중인 라우터에 영향을 주지 않는다. 반대로 API key, token, authorization, secret은
-전역 `config.json`에만 저장되고 모든 workspace가 최신 값을 함께 사용한다.
+실행 중인 라우터에 영향을 주지 않는다. API key, token, authorization, secret도
+workspace별로 독립이다(2026-12-18). 각 workspace의 `config.credentials.json`에 저장되며,
+이 파일이 없는 workspace는 처음 열릴 때 전역 `config.json`의 인증 값을 한 번 복사해
+시작한다. 이후 한 workspace에서 SGLang 등 provider의 API key를 바꿔도 다른 workspace에는
+영향이 없다.
 
 ---
 

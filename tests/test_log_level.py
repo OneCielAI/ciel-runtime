@@ -33,7 +33,7 @@ class LogLevelTests(unittest.TestCase):
     def test_set_log_level_writes_file_and_updates_effective_level(self):
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "log-level"
-            with mock.patch.object(ciel_runtime, "LOG_LEVEL_PATH", path), mock.patch.object(ciel_runtime, "CONFIG_DIR", Path(td)):
+            with mock.patch.object(ciel_runtime, "LOG_LEVEL_PATH", path), mock.patch.object(ciel_runtime, "WORKSPACE_LOG_LEVEL_PATH", path), mock.patch.object(ciel_runtime, "CONFIG_DIR", Path(td)):
                 lines = ciel_runtime.set_log_level_config("debug")
                 self.assertEqual(["Log level set to DEBUG."], lines)
                 self.assertEqual("DEBUG", path.read_text(encoding="utf-8").strip())
@@ -45,6 +45,7 @@ class LogLevelTests(unittest.TestCase):
             path.write_text("TRACE\n", encoding="utf-8")
             with (
                 mock.patch.object(ciel_runtime, "LOG_LEVEL_PATH", path),
+                mock.patch.object(ciel_runtime, "WORKSPACE_LOG_LEVEL_PATH", path),
                 mock.patch.object(ciel_runtime, "CONFIG_DIR", Path(td)),
                 mock.patch.dict(ciel_runtime.os.environ, {"CIEL_RUNTIME_LOG_LEVEL": ""}, clear=False),
             ):
@@ -59,6 +60,7 @@ class LogLevelTests(unittest.TestCase):
             path = Path(td) / "log-level"
             with (
                 mock.patch.object(ciel_runtime, "LOG_LEVEL_PATH", path),
+                mock.patch.object(ciel_runtime, "WORKSPACE_LOG_LEVEL_PATH", path),
                 mock.patch.object(ciel_runtime, "CONFIG_DIR", Path(td)),
                 mock.patch.object(ciel_runtime, "CONFIG_PATH", Path(td) / "config.json"),
                 mock.patch.object(ciel_runtime, "launch_claude") as launch,

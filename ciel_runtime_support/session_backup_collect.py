@@ -493,8 +493,9 @@ class SessionCollector:
             return True
         if root in ("ciel", "ciel_ws") and name.endswith(CIEL_SECRET_SUFFIXES):
             return True
+        # config.credentials.json: this workspace's API keys and tokens (2026-12-18).
         return root == "ciel_ws" and name in (
-            "router-external-token", "remote-bridge-token", "work-p0-assignment.key")
+            "router-external-token", "remote-bridge-token", "work-p0-assignment.key", "config.credentials.json")
 
     def add_tree(self, root: str, base: Path, *, skip_dirs: set[str] = frozenset(), excludes: tuple[str, ...] = (),
                  skip_top: set[str] = frozenset(), skip_worktrees: bool = False) -> None:

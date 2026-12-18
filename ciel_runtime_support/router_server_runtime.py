@@ -73,6 +73,8 @@ class RouterServerConfig:
     log_level_path: Path
     log_level_names: dict[Any, Any]
     handler: Any
+    # The global seed this workspace's log level falls back to (2026-12-18).
+    log_level_fallback_path: Path | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,6 +171,9 @@ class RouterServerRuntime:
     def _log_level_source(self) -> str:
         if self.config.log_level_path.exists():
             return "file"
+        fallback = self.config.log_level_fallback_path
+        if fallback is not None and fallback.exists():
+            return "global file"
         if self.state.env_value("CIEL_RUNTIME_LOG_LEVEL"):
             return "env"
         return "default"

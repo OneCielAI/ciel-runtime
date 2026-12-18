@@ -182,7 +182,13 @@ ROUTED_COMPAT_PROMPT = (
     "TaskList: no input. TaskUpdate: taskId (string), optional status enum exactly one of pending, in_progress, completed, deleted. CronCreate: cron (standard 5-field local-time cron string), "
     "prompt (string), optional recurring (boolean), optional durable (boolean). CronDelete: id (string returned by CronCreate). CronList: no input. Do not call WaitForMcpServers; it is a Claude Code lifecycle tool "
     "that may exist but is often not enabled in the current routed context. If an MCP server appears disconnected, use only tools present in the current tool list, retry ordinary MCP tools when available, "
-    "or report the concrete connection state. Never write pseudo tool calls, partial JSON, or markdown code fences when a real Claude Code tool call is required."
+    "or report the concrete connection state. Never write pseudo tool calls, partial JSON, or markdown code fences when a real Claude Code tool call is required. "
+    # Test1 2026-12-18 05:55Z: a fork ran `Get-Process python* | Where-Object
+    # {... -or $true} | Stop-Process -Force` and every ciel-runtime router,
+    # launcher and session on the machine exited together.
+    "Stop only processes you started, by their PID or background task ID; never stop processes by a name pattern such as python*, node* or claude*, "
+    "or with an always-true filter: the ciel-runtime router, launcher, MCP servers and other workspaces' sessions are python/node processes too, "
+    "and killing them ends this session and every other one."
 )
 NON_ANTHROPIC_COMPAT_PROMPT = ROUTED_COMPAT_PROMPT
 # ROUTED_COMPAT_PROMPT is Claude Code specific -- it names Claude Code tools and

@@ -240,6 +240,8 @@ MIGRATED_LEGACY_INSTANCE_ID = (
 )
 LOG_PATH = ROUTER_INSTANCE_DIR / "router.log"
 LOG_LEVEL_PATH = CONFIG_DIR / "log-level"
+# This workspace's own log level; LOG_LEVEL_PATH is only its seed (2026-12-18).
+WORKSPACE_LOG_LEVEL_PATH = WORKSPACE_STATE_DIR / "log-level"
 REQUEST_DUMP_PATH = ROUTER_INSTANCE_DIR / "requests.jsonl"
 RESPONSE_DUMP_PATH = ROUTER_INSTANCE_DIR / "responses.jsonl"
 USAGE_EVENTS_PATH = ROUTER_INSTANCE_DIR / "usage-events.jsonl"

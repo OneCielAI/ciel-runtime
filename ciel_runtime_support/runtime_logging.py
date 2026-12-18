@@ -43,6 +43,18 @@ class LogLevelRepository:
     cache: dict[str, Any]
     default_level: int
     environ: dict[str, str]
+    # User requirement 2026-12-18: every setting is independent per workspace.
+    # ``path`` is this workspace's file; the global file is only read while a
+    # workspace has never set its own level. DEFAULT in the workspace file is
+    # an explicit reset that does not fall back to the global file.
+    fallback_path: Path | None = None
+
+    def _effective_path(self) -> Path | None:
+        if self.path.exists():
+            return self.path
+        if self.fallback_path is not None and self.fallback_path.exists():
+            return self.fallback_path
+        return None
 
     def current(self) -> int:
         now = time.time()
@@ -62,14 +74,17 @@ class LogLevelRepository:
 
     def _file_level(self, now: float) -> int | None:
         try:
-            if not self.path.exists():
+            path = self._effective_path()
+            if path is None:
                 return None
-            modified = self.path.stat().st_mtime
+            modified = (str(path), path.stat().st_mtime) if path != self.path else path.stat().st_mtime
             if self.cache["value"] is not None and modified == self.cache["file_mtime"]:
                 self.cache["checked_at"] = now
                 return int(self.cache["value"])
-            text = self.path.read_text(encoding="utf-8").strip().upper()
+            text = path.read_text(encoding="utf-8").strip().upper()
             self.cache["file_mtime"] = modified
+            if text == "DEFAULT":
+                return None
             if text in LOG_LEVELS:
                 return LOG_LEVELS[text]
             if text.isdigit():
@@ -97,8 +112,14 @@ class LogLevelRepository:
         return str(LOG_LEVEL_NAMES.get(int(effective), effective))
 
     def source(self) -> str:
-        if self.path.exists():
-            return "file"
+        path = self._effective_path()
+        if path is not None:
+            try:
+                explicit_default = path.read_text(encoding="utf-8").strip().upper() == "DEFAULT"
+            except OSError:
+                explicit_default = False
+            if not explicit_default:
+                return "file" if path == self.path else "global file"
         if self.environ.get("CIEL_RUNTIME_LOG_LEVEL", "").strip():
             return "env"
         return "default"
@@ -112,11 +133,16 @@ class LogLevelRepository:
         except ValueError as error:
             return [f"{error}. Known levels: {', '.join(LOG_LEVELS)}, DEFAULT."]
         self.config_dir.mkdir(parents=True, exist_ok=True)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         if level is None:
-            try:
-                self.path.unlink()
-            except FileNotFoundError:
-                pass
+            if self.fallback_path is not None and self.fallback_path.exists():
+                # Keep this workspace on the default instead of the global seed.
+                self.path.write_text("DEFAULT\n", encoding="utf-8")
+            else:
+                try:
+                    self.path.unlink()
+                except FileNotFoundError:
+                    pass
             self.reset_cache()
             return [f"Log level reset to {self.status()}."]
         self.path.write_text(level + "\n", encoding="utf-8")

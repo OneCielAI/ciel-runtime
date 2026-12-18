@@ -457,7 +457,7 @@ from ciel_runtime_support.runtime_paths import (CHANNEL_COMPACT_REQUEST_PATH,  #
                                                 CLAUDE_SETTINGS_PATH, CODEX_PROCESS_DIR,
                                                 CODEX_PROMPTS_DIR_NAME, CONFIG_DIR, CONFIG_PATH, LEGACY_CONFIG_PATH,
                                                 CONTEXT_COMPACT_ACTIVITY_PATH, CONTEXT_USAGE_PATH,
-                                                DUCKDUCKGO_MCP_CONFIG, HOME, LAUNCH_STATE_PATH, LOG_LEVEL_PATH,
+                                                DUCKDUCKGO_MCP_CONFIG, HOME, LAUNCH_STATE_PATH, LOG_LEVEL_PATH, WORKSPACE_LOG_LEVEL_PATH,
                                                 LOG_PATH, MENU_KEY_DEBUG_PATH, MODEL_LIST_CACHE_PATH,
                                                 MODEL_REGISTRY_PATH, NCP_ENV, NCP_LOG,
                                                 OLLAMA_MODEL_CATALOG_PATH, PID_PATH, PLAN_ARTIFACTS_DIR,
@@ -1063,7 +1063,7 @@ def http_json(url: str, headers: dict[str, str] | None = None, timeout: float = 
     with provider_urlopen(req, timeout=timeout, provider=provider, pcfg=pcfg) as r:
         return json.loads(r.read().decode("utf-8"))
 
-def log_level_repository() -> LogLevelRepository: return LogLevelRepository(CONFIG_DIR, LOG_LEVEL_PATH, _LOG_LEVEL_CACHE, LOG_LEVEL_DEFAULT, os.environ)
+def log_level_repository() -> LogLevelRepository: return LogLevelRepository(CONFIG_DIR, WORKSPACE_LOG_LEVEL_PATH, _LOG_LEVEL_CACHE, LOG_LEVEL_DEFAULT, os.environ, fallback_path=LOG_LEVEL_PATH if WORKSPACE_LOG_LEVEL_PATH != LOG_LEVEL_PATH else None)
 _LOG_LEVEL_API = LogLevelApi(log_level_repository)
 current_log_level = _LOG_LEVEL_API.current
 reset_log_level_cache = _LOG_LEVEL_API.reset_cache
@@ -3009,7 +3009,7 @@ def _router_server_context() -> RouterServerContext:
         files=RouterHttpFileEndpoints(provider_files.get, provider_files.post, provider_files.delete), access=(access_controller := web_access_http.default_controller(write_json, write_text_response, _ROUTER_EXTERNAL_TOKEN_REPOSITORY, router_external_access_enabled, remote_management_http.RemoteManagementController(remote_management_http.ManagementPorts(load_config, save_config, get_current_provider, normalize_provider_choice, set_provider_choice_config, set_model_config, store_api_keys_config, clear_api_key_config, provider_config_api_keys, mask_secret, secret_fingerprint, lambda: WORKSPACE_STATE_DIR, write_json, clear_model_cache, VERSION)))), session_keys_http=_SESSION_API_KEYS.http_controller(write_json, access_controller.session_allowed, write_text_response, lambda: WORKSPACE_STATE_DIR, lambda: get_current_provider(load_config())[0]),
     )
     server_runtime = router_server_runtime.RouterServerRuntime(
-        router_server_runtime.RouterServerConfig(ROUTER_INSTANCE_DIR, PID_PATH, ROUTER_PORT, ROUTER_BASE, LOG_LEVEL_PATH, LOG_LEVEL_NAMES, RouterHandler),
+        router_server_runtime.RouterServerConfig(ROUTER_INSTANCE_DIR, PID_PATH, ROUTER_PORT, ROUTER_BASE, WORKSPACE_LOG_LEVEL_PATH, LOG_LEVEL_NAMES, RouterHandler, LOG_LEVEL_PATH),
         router_server_runtime.RouterServerStatePorts(load_config, reset_api_key_cooldowns_for_router_start, router_bind_host, current_log_level, os.getpid, os.environ.get, _ROUTER_ACCESS_POLICY.administrative_external_access_enabled, _REMOTE_BRIDGE.enabled, ensure_router_external_access_token, ensure_remote_bridge_access_token),
         router_server_runtime.RouterServerEffects(os.chmod, sys.stderr, router_server_runtime.logging_request_errors(ThreadingHTTPServer, router_log), start_managed_router_lifetime_watchdog,  # RouterServerRuntime raises the listen backlog to ROUTER_REQUEST_QUEUE_SIZE
                                                   lambda bind_host: configure_requested_web_endpoints(ROUTER_PORT, ROUTER_HOST, bind_host,

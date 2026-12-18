@@ -315,6 +315,7 @@ TEXTS: dict[str, str] = {
         "Another live Work host owns this launch attempt; waiting for that host."),
     # Rules every Work fork prompt carries: OKF records.
     'mod_fork_rules': (
+        "프로세스 종료는 직접 시작한 프로세스만 그 PID나 백그라운드 작업 ID로 하십시오. python*·node*·claude* 같은 이름 패턴이나 항상 참인 조건(-or $true 등)으로 일괄 종료하지 마십시오. ciel-runtime 라우터·런처·MCP 서버와 다른 작업공간의 세션도 같은 python/node 프로세스여서 이 세션과 다른 모든 세션이 함께 종료됩니다. "
         "작업 기록 (필수 규칙): 작업 중간의 마일스톤마다, 그리고 마무리할 때 OKF 문서를 갱신하십시오. 작업 공간의 docs 아래 OKF 계층 구조(저널)에 이 아"
         "이템의 문서를 두고, 마일스톤마다 무엇을 했는지, 근거(명령, 출력, 파일), 결과, 남은 일과 다음 단계를 적습니다. 문서를 갱신하지 않은 채 완료를 보고하지 "
         "마십시오. 완료 보고의 증거에 그 문서의 경로를 포함하십시오. "

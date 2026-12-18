@@ -405,6 +405,10 @@ class JsonConfigRepository:
     def path(self) -> Path:
         return self._path
 
+    @property
+    def defaults(self) -> dict[str, Any]:
+        return copy.deepcopy(self._defaults)
+
     def read_persisted(self) -> dict[str, Any]:
         """Read and normalize the current file without consulting the cache."""
 
@@ -491,58 +495,144 @@ class ConfigRepositoryProvider:
         return self._repository
 
 
+WORKSPACE_CREDENTIALS_FILE = "config.credentials.json"
+
+
+def _non_empty(value: Any) -> Any:
+    """Credential tree without empty strings, lists or branches."""
+    if isinstance(value, dict):
+        kept = {key: _non_empty(item) for key, item in value.items()}
+        return {key: item for key, item in kept.items() if item not in ("", None, [], {})}
+    return copy.deepcopy(value)
+
+
 class WorkspaceConfigRepository:
-    """Workspace selections layered with credentials from one shared repository."""
+    """Workspace settings and credentials, both private to one workspace.
+
+    User requirement 2026-12-18: every setting is independent per workspace,
+    credentials included. Choosing SGLang and entering its API key in one
+    workspace changed the key of every other workspace, because credentials
+    lived only in the global ``config.json``. Credentials now live in this
+    workspace's ``config.credentials.json`` (kept out of ``config.json``). The
+    global file is read once, to seed a workspace that has no credentials file
+    yet, and is never written from a workspace.
+    """
 
     def __init__(
         self,
         *,
         workspace: JsonConfigRepository,
         shared: JsonConfigRepository,
+        credentials_path: Path | None = None,
     ) -> None:
         self._workspace = workspace
         self._shared = shared
+        self._credentials_path = credentials_path or workspace.path.with_name(WORKSPACE_CREDENTIALS_FILE)
         self._loaded_credentials: dict[str, Any] | None = None
+        self._credentials_cache: tuple[tuple[int, int], dict[str, Any]] | None = None
 
     @property
     def path(self) -> Path:
         return self._workspace.path
 
+    @property
+    def credentials_path(self) -> Path:
+        return self._credentials_path
+
+    def _lock_target(self) -> Path:
+        return self._credentials_path.with_name(self._credentials_path.name + ".lock")
+
+    def _read_credentials(self) -> dict[str, Any] | None:
+        """This workspace's stored credentials; None when it has none yet."""
+        try:
+            stat = self._credentials_path.stat()
+        except FileNotFoundError:
+            return None
+        except OSError as error:
+            raise ConfigReadError(self._credentials_path) from error
+        stamp = (stat.st_mtime_ns, stat.st_size)
+        cached = self._credentials_cache
+        if cached is not None and cached[0] == stamp:
+            return copy.deepcopy(cached[1])
+        data = shared_credentials(_read_config_object(self._credentials_path))
+        self._credentials_cache = (stamp, copy.deepcopy(data))
+        return data
+
+    def _write_credentials(self, credentials: dict[str, Any]) -> None:
+        path = self._credentials_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_name(f"{path.name}.{os.getpid()}.{time.time_ns()}.tmp")
+        temporary.write_text(json.dumps(credentials, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        os.chmod(temporary, 0o600)
+        temporary.replace(path)
+        self._credentials_cache = None
+
+    def _stored_credentials(self, workspace_config: dict[str, Any]) -> dict[str, Any]:
+        """Read this workspace's credentials, seeding them once if absent.
+
+        The seed is the global file's credentials (what this workspace used
+        until now) overlaid with any credential persisted in this workspace's
+        config.json, so no workspace loses a working key when it upgrades.
+        """
+        current = self._read_credentials()
+        # Only non-empty values persisted in the file count; an empty
+        # placeholder from merged defaults must never overwrite a stored key.
+        from_config = (_non_empty(shared_credentials(_read_config_object(self._workspace.path)))
+                       if shared_credentials(workspace_config) else {})
+        if current is not None and not from_config:
+            return current
+        with exclusive_file_lock(self._lock_target()):
+            current = self._read_credentials()
+            if current is None:
+                current = overlay_config(shared_credentials(self._shared.read_persisted()), from_config)
+                self._write_credentials(current)
+            elif from_config:
+                # A credential written into config.json by hand or an older
+                # build belongs to this workspace, not the global file.
+                current = overlay_config(current, from_config)
+                self._write_credentials(current)
+        return current
+
     def load(self) -> dict[str, Any]:
         workspace_config = self._workspace.load()
+        stored = self._stored_credentials(workspace_config)
         sanitized = without_shared_credentials(workspace_config)
         if workspace_config != sanitized:
             self._workspace.save(sanitized)
-        credentials = shared_credentials(self._shared.load())
+        # Built-in credential defaults (a local server's placeholder key)
+        # still apply to a provider this workspace never stored a key for.
+        credentials = overlay_config(shared_credentials(self._shared.defaults), stored)
         self._loaded_credentials = copy.deepcopy(credentials)
         return overlay_config(sanitized, credentials)
 
     def save(self, config: dict[str, Any]) -> None:
         incoming_credentials = shared_credentials(config)
-        lock_target = self._shared.path.with_name(self._shared.path.name + ".credentials")
-        with exclusive_file_lock(lock_target):
-            # Bypass the repository cache inside the lock: another process may
-            # have rotated a key since this repository's last load.
-            shared_config = self._shared.read_persisted()
-            current_credentials = shared_credentials(shared_config)
+        with exclusive_file_lock(self._lock_target()):
+            # Bypass the cache inside the lock: another process of this
+            # workspace may have rotated a key since this repository's load.
+            self._credentials_cache = None
+            current_credentials = self._read_credentials()
+            if current_credentials is None:
+                current_credentials = shared_credentials(self._shared.read_persisted())
+                self._write_credentials(current_credentials)
             updated_credentials = merge_changed_credentials(
                 current_credentials,
                 incoming_credentials,
                 self._loaded_credentials,
             )
             # Preserve every credential omitted by a partial config. Write the
-            # shared file only when this caller actually changed credentials.
+            # file only when this caller actually changed credentials.
             if updated_credentials != current_credentials:
-                self._shared.save(
-                    overlay_config(without_shared_credentials(shared_config), updated_credentials)
-                )
+                self._write_credentials(updated_credentials)
         self._workspace.save(without_shared_credentials(config))
-        self._loaded_credentials = copy.deepcopy(updated_credentials)
+        self._loaded_credentials = copy.deepcopy(
+            overlay_config(shared_credentials(self._shared.defaults), updated_credentials))
 
     def invalidate(self) -> None:
         self._workspace.invalidate()
         self._shared.invalidate()
         self._loaded_credentials = None
+        self._credentials_cache = None
 
 
 __all__ = [
@@ -550,6 +640,7 @@ __all__ = [
     "ConfigRepositoryProvider",
     "JsonConfigRepository",
     "StaleCredentialWriteError",
+    "WORKSPACE_CREDENTIALS_FILE",
     "WorkspaceConfigRepository",
     "build_default_config",
     "deep_merge",

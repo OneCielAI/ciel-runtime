@@ -209,86 +209,73 @@ class ConfigRepositoryTest(unittest.TestCase):
             persisted = json.loads(workspace.read_text(encoding="utf-8"))
             self.assertEqual("kimi", persisted["current_provider"])
 
-    def test_partial_workspace_save_preserves_every_shared_credential(self):
+    def _callbacks(self, defaults):
+        return {"defaults": defaults, "merge": deep_merge,
+                "migrate": lambda config: None, "normalize": lambda config: None}
+
+    def _workspace(self, root, name, shared, callbacks):
+        return WorkspaceConfigRepository(
+            workspace=ConfigRepositoryProvider().get(
+                path=root / "workspaces" / name / "config.json", **callbacks),
+            shared=shared,
+        )
+
+    def _stored(self, root, name):
+        return json.loads((root / "workspaces" / name / "config.credentials.json").read_text(encoding="utf-8"))
+
+    def test_partial_workspace_save_preserves_every_workspace_credential(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            defaults = {"providers": {"kimi": {}, "alitoken": {}}, "work_mode": True}
-            callbacks = {
-                "defaults": defaults,
-                "merge": deep_merge,
-                "migrate": lambda config: None,
-                "normalize": lambda config: None,
-            }
+            callbacks = self._callbacks({"providers": {"kimi": {}, "alitoken": {}}, "work_mode": True})
             shared_path = root / "config.json"
             shared_path.write_text(json.dumps({"providers": {
                 "kimi": {"api_key": "keep-kimi"},
                 "alitoken": {"api_keys": ["keep-ali"]},
             }}), encoding="utf-8")
-            repository = WorkspaceConfigRepository(
-                workspace=ConfigRepositoryProvider().get(
-                    path=root / "workspaces" / "alpha" / "config.json", **callbacks
-                ),
-                shared=ConfigRepositoryProvider().get(path=shared_path, **callbacks),
-            )
+            repository = self._workspace(root, "alpha", ConfigRepositoryProvider().get(path=shared_path, **callbacks),
+                                         callbacks)
 
             repository.save({"current_provider": "codex", "work_mode": False,
                              "providers": {"codex": {"current_model": ""}}})
 
-            persisted = json.loads(shared_path.read_text(encoding="utf-8"))
-            self.assertEqual("keep-kimi", persisted["providers"]["kimi"]["api_key"])
-            self.assertEqual(["keep-ali"], persisted["providers"]["alitoken"]["api_keys"])
+            stored = self._stored(root, "alpha")
+            self.assertEqual("keep-kimi", stored["providers"]["kimi"]["api_key"])
+            self.assertEqual(["keep-ali"], stored["providers"]["alitoken"]["api_keys"])
+            persisted = json.loads((root / "workspaces" / "alpha" / "config.json").read_text(encoding="utf-8"))
+            self.assertNotIn("api_key", json.dumps(persisted))
 
     def test_loaded_credential_can_be_explicitly_deleted(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            defaults = {"providers": {"kimi": {}}}
-            callbacks = {"defaults": defaults, "merge": deep_merge,
-                         "migrate": lambda config: None, "normalize": lambda config: None}
+            callbacks = self._callbacks({"providers": {"kimi": {}}})
             shared_path = root / "config.json"
             shared_path.write_text(
                 json.dumps({"providers": {"kimi": {"api_key": "old", "api_keys": ["old"]}}}),
                 encoding="utf-8",
             )
-            repository = WorkspaceConfigRepository(
-                workspace=ConfigRepositoryProvider().get(
-                    path=root / "workspaces" / "alpha" / "config.json", **callbacks
-                ),
-                shared=ConfigRepositoryProvider().get(path=shared_path, **callbacks),
-            )
+            repository = self._workspace(root, "alpha", ConfigRepositoryProvider().get(path=shared_path, **callbacks),
+                                         callbacks)
             config = repository.load()
             config["providers"]["kimi"].pop("api_key")
             config["providers"]["kimi"].pop("api_keys")
             repository.save(config)
 
-            persisted = json.loads(shared_path.read_text(encoding="utf-8"))
-            self.assertNotIn("api_key", persisted["providers"]["kimi"])
-            self.assertNotIn("api_keys", persisted["providers"]["kimi"])
+            stored = self._stored(root, "alpha").get("providers", {}).get("kimi", {})
+            self.assertNotIn("api_key", stored)
+            self.assertNotIn("api_keys", stored)
+            # The global seed is never written from a workspace.
+            self.assertEqual("old", json.loads(shared_path.read_text(encoding="utf-8"))["providers"]["kimi"]["api_key"])
 
-    def test_stale_full_save_preserves_newer_credential_rotation(self):
+    def test_stale_full_save_in_one_workspace_preserves_its_newer_rotation(self):
+        # Two processes of the same workspace (router and menu) share its file.
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            defaults = {"providers": {"kimi": {}}}
-            callbacks = {
-                "defaults": defaults,
-                "merge": deep_merge,
-                "migrate": lambda config: None,
-                "normalize": lambda config: None,
-            }
+            callbacks = self._callbacks({"providers": {"kimi": {}}})
             shared_path = root / "config.json"
-            shared_path.write_text(
-                json.dumps({"providers": {"kimi": {"api_key": "old"}}}), encoding="utf-8"
-            )
+            shared_path.write_text(json.dumps({"providers": {"kimi": {"api_key": "old"}}}), encoding="utf-8")
             shared = ConfigRepositoryProvider().get(path=shared_path, **callbacks)
-            stale = WorkspaceConfigRepository(
-                workspace=ConfigRepositoryProvider().get(
-                    path=root / "workspaces" / "stale" / "config.json", **callbacks
-                ), shared=shared,
-            )
-            rotating = WorkspaceConfigRepository(
-                workspace=ConfigRepositoryProvider().get(
-                    path=root / "workspaces" / "rotating" / "config.json", **callbacks
-                ), shared=shared,
-            )
+            stale = self._workspace(root, "alpha", shared, callbacks)
+            rotating = self._workspace(root, "alpha", shared, callbacks)
             stale_config = stale.load()
             rotating_config = rotating.load()
             rotating_config["providers"]["kimi"]["api_key"] = "new"
@@ -296,30 +283,17 @@ class ConfigRepositoryTest(unittest.TestCase):
             stale_config["work_mode"] = False
             stale.save(stale_config)
 
-            persisted = json.loads(shared_path.read_text(encoding="utf-8"))
-            self.assertEqual("new", persisted["providers"]["kimi"]["api_key"])
+            self.assertEqual("new", self._stored(root, "alpha")["providers"]["kimi"]["api_key"])
 
-    def test_conflicting_stale_credential_edit_fails_closed(self):
+    def test_conflicting_stale_credential_edit_in_one_workspace_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            defaults = {"providers": {"kimi": {}}}
-            callbacks = {"defaults": defaults, "merge": deep_merge,
-                         "migrate": lambda config: None, "normalize": lambda config: None}
+            callbacks = self._callbacks({"providers": {"kimi": {}}})
             shared_path = root / "config.json"
-            shared_path.write_text(
-                json.dumps({"providers": {"kimi": {"api_key": "old"}}}), encoding="utf-8"
-            )
+            shared_path.write_text(json.dumps({"providers": {"kimi": {"api_key": "old"}}}), encoding="utf-8")
             shared = ConfigRepositoryProvider().get(path=shared_path, **callbacks)
-            first = WorkspaceConfigRepository(
-                workspace=ConfigRepositoryProvider().get(
-                    path=root / "workspaces" / "first" / "config.json", **callbacks
-                ), shared=shared,
-            )
-            second = WorkspaceConfigRepository(
-                workspace=ConfigRepositoryProvider().get(
-                    path=root / "workspaces" / "second" / "config.json", **callbacks
-                ), shared=shared,
-            )
+            first = self._workspace(root, "alpha", shared, callbacks)
+            second = self._workspace(root, "alpha", shared, callbacks)
             first_config, second_config = first.load(), second.load()
             first_config["providers"]["kimi"]["api_key"] = "first"
             first.save(first_config)
@@ -327,94 +301,77 @@ class ConfigRepositoryTest(unittest.TestCase):
 
             with self.assertRaisesRegex(StaleCredentialWriteError, "providers.kimi.api_key"):
                 second.save(second_config)
-            persisted = json.loads(shared_path.read_text(encoding="utf-8"))
-            self.assertEqual("first", persisted["providers"]["kimi"]["api_key"])
+            self.assertEqual("first", self._stored(root, "alpha")["providers"]["kimi"]["api_key"])
 
-    def test_workspace_selections_are_isolated_while_credentials_are_shared(self):
+    def test_every_setting_and_credential_is_independent_per_workspace(self):
+        # User 2026-12-18: choosing SGLang and entering its API key in one
+        # workspace changed the SGLang key of every other workspace.
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             defaults = {
                 "current_provider": "default",
                 "providers": {
-                    "kimi": {"current_model": "", "api_key": ""},
-                    "alitoken": {"current_model": "", "api_key": ""},
+                    "sglang": {"current_model": "", "base_url": "", "api_key": ""},
+                    "vllm": {"current_model": "", "api_key": "dummy"},
                 },
             }
             shared_path = root / "config.json"
-            shared_path.write_text(
-                json.dumps(
-                    {
-                        "current_provider": "alitoken",
-                        "providers": {
-                            "kimi": {"api_key": "shared-kimi"},
-                            "alitoken": {"api_key": "shared-ali"},
-                        },
-                    }
-                ),
-                encoding="utf-8",
-            )
+            shared_path.write_text(json.dumps({"current_provider": "sglang", "providers": {
+                "sglang": {"api_key": "seed-key"}}}), encoding="utf-8")
             alpha_path = root / "workspaces" / "alpha" / "config.json"
             beta_path = root / "workspaces" / "beta" / "config.json"
-            alpha_path.parent.mkdir(parents=True)
-            beta_path.parent.mkdir(parents=True)
-            alpha_path.write_text(
-                json.dumps(
-                    {
-                        "current_provider": "kimi",
-                        "providers": {"kimi": {"current_model": "k3[1m]"}},
-                    }
-                ),
-                encoding="utf-8",
-            )
-            beta_path.write_text(
-                json.dumps(
-                    {
-                        "current_provider": "alitoken",
-                        "providers": {"alitoken": {"current_model": "qwen3.8-max"}},
-                    }
-                ),
-                encoding="utf-8",
-            )
-            callbacks = {
-                "defaults": defaults,
-                "merge": deep_merge,
-                "migrate": lambda config: None,
-                "normalize": lambda config: None,
-            }
+            for path, url in ((alpha_path, "http://127.0.0.1:30000/v1"), (beta_path, "http://127.0.0.1:33000/v1")):
+                path.parent.mkdir(parents=True)
+                path.write_text(json.dumps({"current_provider": "sglang", "providers": {
+                    "sglang": {"current_model": "m", "base_url": url}}}), encoding="utf-8")
+            callbacks = self._callbacks(defaults)
             shared = ConfigRepositoryProvider().get(path=shared_path, **callbacks)
-            alpha = WorkspaceConfigRepository(
-                workspace=ConfigRepositoryProvider().get(path=alpha_path, **callbacks),
-                shared=shared,
-            )
-            beta = WorkspaceConfigRepository(
-                workspace=ConfigRepositoryProvider().get(path=beta_path, **callbacks),
-                shared=shared,
-            )
+            alpha = self._workspace(root, "alpha", shared, callbacks)
+            beta = self._workspace(root, "beta", shared, callbacks)
 
-            alpha_config = alpha.load()
-            beta_config = beta.load()
-            self.assertEqual("kimi", alpha_config["current_provider"])
-            self.assertEqual("k3[1m]", alpha_config["providers"]["kimi"]["current_model"])
-            self.assertEqual("alitoken", beta_config["current_provider"])
-            self.assertEqual("qwen3.8-max", beta_config["providers"]["alitoken"]["current_model"])
-            self.assertEqual("shared-kimi", alpha_config["providers"]["kimi"]["api_key"])
-            self.assertEqual("shared-kimi", beta_config["providers"]["kimi"]["api_key"])
+            alpha_config, beta_config = alpha.load(), beta.load()
+            # An upgraded workspace keeps the key it used until now, and a
+            # built-in placeholder key still applies.
+            self.assertEqual("seed-key", alpha_config["providers"]["sglang"]["api_key"])
+            self.assertEqual("seed-key", beta_config["providers"]["sglang"]["api_key"])
+            self.assertEqual("dummy", beta_config["providers"]["vllm"]["api_key"])
 
-            alpha_config["providers"]["kimi"]["api_key"] = "rotated-kimi"
-            alpha_config["providers"]["kimi"]["current_model"] = "k3-new"
+            alpha_config["providers"]["sglang"]["api_key"] = "alpha-only"
+            alpha_config["providers"]["sglang"]["current_model"] = "alpha-model"
             alpha.save(alpha_config)
             beta.invalidate()
             reloaded_beta = beta.load()
+            alpha.invalidate()
 
-            self.assertEqual("rotated-kimi", reloaded_beta["providers"]["kimi"]["api_key"])
-            self.assertEqual("qwen3.8-max", reloaded_beta["providers"]["alitoken"]["current_model"])
+            self.assertEqual("alpha-only", alpha.load()["providers"]["sglang"]["api_key"])
+            self.assertEqual("seed-key", reloaded_beta["providers"]["sglang"]["api_key"])
+            self.assertEqual("m", reloaded_beta["providers"]["sglang"]["current_model"])
+            self.assertEqual("http://127.0.0.1:33000/v1", reloaded_beta["providers"]["sglang"]["base_url"])
             persisted_global = json.loads(shared_path.read_text(encoding="utf-8"))
             persisted_alpha = json.loads(alpha_path.read_text(encoding="utf-8"))
-            self.assertEqual("alitoken", persisted_global["current_provider"])
-            self.assertEqual("rotated-kimi", persisted_global["providers"]["kimi"]["api_key"])
-            self.assertNotIn("api_key", persisted_alpha["providers"]["kimi"])
-            self.assertEqual("k3-new", persisted_alpha["providers"]["kimi"]["current_model"])
+            self.assertEqual("seed-key", persisted_global["providers"]["sglang"]["api_key"])
+            self.assertNotIn("api_key", persisted_alpha["providers"]["sglang"])
+            self.assertEqual("alpha-model", persisted_alpha["providers"]["sglang"]["current_model"])
+            # A workspace opened later seeds from the global file, not from alpha.
+            gamma = self._workspace(root, "gamma", shared, callbacks)
+            self.assertEqual("seed-key", gamma.load()["providers"]["sglang"]["api_key"])
 
+    def test_a_credential_left_in_workspace_config_moves_to_its_own_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            callbacks = self._callbacks({"providers": {"sglang": {}}})
+            shared_path = root / "config.json"
+            shared_path.write_text(json.dumps({"providers": {"sglang": {"api_key": "seed"}}}), encoding="utf-8")
+            alpha_path = root / "workspaces" / "alpha" / "config.json"
+            alpha_path.parent.mkdir(parents=True)
+            alpha_path.write_text(json.dumps({"providers": {"sglang": {"api_key": "hand-edited"}}}), encoding="utf-8")
+            alpha = self._workspace(root, "alpha", ConfigRepositoryProvider().get(path=shared_path, **callbacks),
+                                    callbacks)
+
+            self.assertEqual("hand-edited", alpha.load()["providers"]["sglang"]["api_key"])
+            self.assertEqual("hand-edited", self._stored(root, "alpha")["providers"]["sglang"]["api_key"])
+            self.assertNotIn("api_key", json.loads(alpha_path.read_text(encoding="utf-8"))["providers"]["sglang"])
+            self.assertEqual("seed", json.loads(shared_path.read_text(encoding="utf-8"))["providers"]["sglang"]["api_key"])
 
 if __name__ == "__main__":
     unittest.main()
