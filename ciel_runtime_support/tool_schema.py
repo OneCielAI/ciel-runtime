@@ -537,10 +537,46 @@ def _missing_required_tool_fields(tool_name: str, input_dict: dict[str, Any], so
             missing.append(field)
     return missing
 
+
+def forward_incomplete_tool_call(tool_name: str, tool_input: dict[str, Any], raw_name: str = "",
+                                 source_body: dict[str, Any] | None = None,
+                                 supplied_input: dict[str, Any] | None = None, *,
+                                 log: Any = None, record: Any = None) -> list[str]:
+    """Keep a call that left out required fields, with those fields absent.
+
+    Judge completeness against what the model actually emitted: ``tool_input``
+    has been through ``_validate_and_fix_tool_input``, which injects a typed
+    empty value for every absent required field.
+
+    User 2026-12-18: an incomplete call is no longer dropped. Dropping left the
+    reply without a tool call, the turn ended, and the Stop hook sent main back
+    (Test1 01:26:43, work_parallel_item_review without lease_id). The call is
+    forwarded with the absent fields still absent, never with a placeholder:
+    Claude Code 2.1.352 answers a built-in call missing a required field with an
+    InputValidationError tool_result and the turn continues (measured: Write
+    without content wrote nothing), and an MCP call reaches its server, whose
+    own validation answers. Edits ``tool_input`` in place and returns [] (keep).
+    """
+    missing = _missing_required_tool_fields(tool_name, tool_input if supplied_input is None else supplied_input, source_body)
+    if not missing:
+        return []
+    for field in missing:
+        tool_input.pop(field, None)
+    (log or _noop_log)(
+        "WARN",
+        f"forwarded incomplete tool call for client validation raw_name={raw_name or tool_name!r} "
+        f"matched_name={tool_name!r} fields={','.join(missing)}",
+    )
+    if record is not None:
+        record("incomplete_tool_call_forwarded", {"raw_name": raw_name or tool_name, "matched_name": tool_name,
+                                                  "missing_required": missing, "emitted_input": tool_input})
+    return []
+
 __all__ = [
     "_fuzzy_match_tool_name",
     "_lookup_tool_schema",
     "_missing_required_tool_fields",
+    "forward_incomplete_tool_call",
     "_update_tool_schema_registry",
     "request_tool_schema_scope",
     "_validate_and_fix_tool_input",

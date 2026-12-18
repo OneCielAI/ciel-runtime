@@ -518,7 +518,7 @@ from ciel_runtime_support.tool_guard_hooks import TOOL_GUARD_EVENTS_WITH_TOOL_MA
 from ciel_runtime_support.tool_guard_hooks import TOOL_GUARD_EVENTS_WITHOUT_MATCHER  # noqa: F401 - compatibility export
 from ciel_runtime_support.tool_guard_hooks import ToolGuardHookPolicy  # noqa: F401 - compatibility export
 from ciel_runtime_support.tool_request_projection import UltracodeSessionPolicy, forced_tool_choice_name, has_tool, synthetic_tool_use_response, tool_names_in_body
-from ciel_runtime_support.tool_schema import _fuzzy_match_tool_name, _lookup_tool_schema, _missing_required_tool_fields, _update_tool_schema_registry
+from ciel_runtime_support.tool_schema import _fuzzy_match_tool_name, _lookup_tool_schema, _update_tool_schema_registry, forward_incomplete_tool_call
 from ciel_runtime_support.tool_schema import _validate_and_fix_tool_input as _tool_schema_validate_and_fix
 from ciel_runtime_support.tool_schema import tool_schema_in_body
 from ciel_runtime_support.tool_side_effect_dedupe import ToolSideEffectDedupePolicy, ToolSideEffectDedupePorts, ToolSideEffectDedupeRepository, ToolSideEffectDedupeService
@@ -714,29 +714,8 @@ def _validate_and_fix_tool_input(tool_name: str, input_dict: dict[str, Any], sou
     )
     return dict(dialect.repair_tool_input(tool_name, input_dict))
 def should_drop_emitted_tool_call(tool_name: str, tool_input: dict[str, Any], raw_name: str = "", source_body: dict[str, Any] | None = None, supplied_input: dict[str, Any] | None = None) -> list[str]:
-    # Judge completeness against what the model actually emitted. `tool_input`
-    # has already been through _validate_and_fix_tool_input, which injects a
-    # typed empty value for every absent required field, so checking it here
-    # would only ever re-detect the repair layer's own placeholders.
-    # Returns the missing required fields (empty: keep the call).
-    missing = _missing_required_tool_fields(tool_name, tool_input if supplied_input is None else supplied_input, source_body)
-    if not missing:
-        return []
-    router_log(
-        "WARN",
-        f"dropped emitted tool call with missing required fields raw_name={raw_name or tool_name!r} "
-        f"matched_name={tool_name!r} fields={','.join(missing)}",
-    )
-    append_tool_call_log(
-        "dropped_tool_call_missing_required",
-        {
-            "raw_name": raw_name or tool_name,
-            "matched_name": tool_name,
-            "missing_required": missing,
-            "emitted_input": tool_input,
-        },
-    )
-    return list(missing)
+    # Incomplete calls are forwarded for client validation (tool_schema.forward_incomplete_tool_call).
+    return forward_incomplete_tool_call(tool_name, tool_input, raw_name, source_body, supplied_input, log=router_log, record=append_tool_call_log)
 
 def side_effect_tool_call_dedupe_key(tool_name: str, tool_input: dict[str, Any]) -> str | None: return tool_side_effect_dedupe_service().key(tool_name, tool_input)
 def should_drop_duplicate_side_effect_tool_call(tool_name: str, tool_input: dict[str, Any], raw_name: str = "", source_body: dict[str, Any] | None = None) -> bool: return tool_side_effect_dedupe_service().should_drop(tool_name, tool_input, raw_name, source_body)

@@ -1,3 +1,4 @@
+import json
 import unittest
 
 import ciel_runtime
@@ -48,7 +49,9 @@ class ToolNameCanonicalizationTests(unittest.TestCase):
             ciel_runtime._match_available_tool_name("web-fetch", available),
         )
 
-    def test_ollama_nonstream_drops_tool_call_missing_required_input(self):
+    def test_ollama_nonstream_forwards_tool_call_missing_required_input(self):
+        # User 2026-12-18: a dropped call ended the turn. It is forwarded with
+        # the required field still absent; the client's validation answers.
         source_body = {
             "model": "ciel-runtime-ollama-qwen",
             "tools": [
@@ -74,10 +77,10 @@ class ToolNameCanonicalizationTests(unittest.TestCase):
 
         out = ciel_runtime.ollama_chat_to_anthropic(data, "qwen", source_body)
 
-        self.assertEqual("end_turn", out["stop_reason"])
-        self.assertFalse(
-            any(block.get("type") == "tool_use" for block in out["content"])
-        )
+        self.assertEqual("tool_use", out["stop_reason"])
+        calls = [block for block in out["content"] if block.get("type") == "tool_use"]
+        self.assertEqual(["WebSearch"], [call["name"] for call in calls])
+        self.assertNotIn("query", calls[0]["input"])
 
     def test_ollama_nonstream_keeps_tool_call_with_required_input(self):
         source_body = {
@@ -180,10 +183,12 @@ class ToolNameCanonicalizationTests(unittest.TestCase):
 
         out = ciel_runtime.ollama_chat_to_anthropic(data, "kimi-k3", source_body)
 
-        self.assertEqual("end_turn", out["stop_reason"])
-        self.assertFalse(
-            any(block.get("type") == "tool_use" for block in out["content"])
-        )
+        # The JavaScript never becomes a shell command: the call is forwarded
+        # with `cmd` absent, so the client rejects it instead of running it.
+        calls = [block for block in out["content"] if block.get("type") == "tool_use"]
+        self.assertEqual(["exec_command"], [call["name"] for call in calls])
+        self.assertNotIn("cmd", calls[0]["input"])
+        self.assertNotIn("await inspectWorkspace()", json.dumps(calls[0]["input"].get("cmd", "")))
 
     def test_ollama_nonstream_emits_available_mcp_tool_name(self):
         source_body = {

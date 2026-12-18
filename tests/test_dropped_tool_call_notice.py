@@ -4,7 +4,8 @@ kimbob 2026-12-08 (router 9466, sglang Qwen4): the model called
 work_parallel_item_review without decision_id 59 times. The router dropped
 each call before emit and rewrote stop_reason tool_use to end_turn, so the
 client saw only "검수 승인합니다" and the Stop hook sent the model back to repeat
-the same call. The router now tells the model which call was not run and why.
+the same call. Since 2026-12-18 the call is forwarded with the absent fields
+still absent, so the client's own validation answers and the turn continues.
 
 Also: suppressed thinking is handed back only to the reply it came with. The
 router stored every reply's thinking in one per-provider list and attached the
@@ -94,15 +95,24 @@ class DroppedToolCallNoticeTests(unittest.TestCase):
     def setUp(self):
         ciel_runtime.clear_suppressed_thinking_passback_cache()
 
-    def test_dropped_incomplete_call_is_reported_to_the_model(self):
-        payloads = relay(review_stream({"lease_id": "L", "decision": "approve", "evidence": "ok"}), BODY)
-        text = text_of(payloads)
-        self.assertEqual("end_turn", stop_reason(payloads))
-        self.assertIn("n17 검수 승인합니다.", text)
-        self.assertIn("[ciel-runtime] Not run:", text)
-        self.assertIn(REVIEW + ": missing decision_id", text)
-        self.assertFalse(any(p.get("type") == "content_block_start"
-                             and p["content_block"].get("type") == "tool_use" for p in payloads))
+    def test_incomplete_call_is_forwarded_so_the_turn_continues(self):
+        # User 2026-12-18 (Test1 01:26:43): a dropped call ended main's turn and
+        # the Stop hook fired. The call now reaches the client with the absent
+        # field still absent; the client's or MCP server's validation answers
+        # with an error result and the model retries in the same turn.
+        payloads = relay(review_stream({"decision": "approve", "evidence": "ok"}), BODY)
+        self.assertEqual("tool_use", stop_reason(payloads))
+        self.assertIn("n17 검수 승인합니다.", text_of(payloads))
+        self.assertNotIn("[ciel-runtime] Not run:", text_of(payloads))
+        starts = [p for p in payloads if p.get("type") == "content_block_start"
+                  and p["content_block"].get("type") == "tool_use"]
+        self.assertEqual([REVIEW], [p["content_block"]["name"] for p in starts])
+        sent = json.loads("".join(p["delta"]["partial_json"] for p in payloads
+                                  if p.get("type") == "content_block_delta"
+                                  and p["delta"].get("type") == "input_json_delta") or "{}")
+        self.assertNotIn("lease_id", sent)
+        self.assertNotIn("decision_id", sent)
+        self.assertEqual("approve", sent["decision"])
 
     def test_complete_call_is_relayed_without_a_notice(self):
         payloads = relay(review_stream({"lease_id": "L", "decision": "approve", "decision_id": "d",
@@ -128,17 +138,20 @@ class ThinkingPassbackScopeTests(unittest.TestCase):
             "sglang", {"native_compat": True}, {"messages": messages})
 
     def test_thinking_returns_only_to_the_reply_it_came_with(self):
-        # The relayed reply's thinking is keyed by what the client received
-        # (its text plus the router's notice).
+        # The relayed reply's thinking is keyed by what the client received:
+        # its text and the forwarded tool call.
         payloads = relay(review_stream({"lease_id": "L", "decision": "approve", "evidence": "ok"}, "main reasoning"),
                          BODY)
-        main_reply = text_of(payloads)
+        tool_ids = [p["content_block"]["id"] for p in payloads if p.get("type") == "content_block_start"
+                    and p["content_block"].get("type") == "tool_use"]
+        self.assertEqual(1, len(tool_ids))
         ciel_runtime.remember_suppressed_thinking_passback(
             "sglang", "model", [{"type": "thinking", "thinking": "fork reasoning"}],
             [{"type": "tool_use", "id": "fork_call"}])
         out = self.rehydrate([
             {"role": "user", "content": "review n17"},
-            {"role": "assistant", "content": [{"type": "text", "text": main_reply}]},
+            {"role": "assistant", "content": [{"type": "text", "text": text_of(payloads)},
+                                              {"type": "tool_use", "id": tool_ids[0], "name": REVIEW, "input": {}}]},
             {"role": "user", "content": "continue"},
             {"role": "assistant", "content": [{"type": "text", "text": "unrelated reply"}]},
         ])

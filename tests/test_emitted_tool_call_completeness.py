@@ -55,15 +55,22 @@ class DropEmittedToolCallTests(unittest.TestCase):
             )
         )
 
-    def test_drops_edit_that_never_supplied_new_string(self):
+    def test_forwards_edit_that_never_supplied_new_string_without_a_placeholder(self):
+        # User 2026-12-18: dropping the call ended the turn. It is forwarded
+        # with new_string still absent, so Claude Code's own validation
+        # answers with an error result instead of deleting text.
         omitted = {"file_path": "/tmp/a.txt", "old_string": "abc"}
         repaired = _validate_and_fix_tool_input("Edit", dict(omitted))
+        self.assertEqual("", repaired["new_string"])
 
-        self.assertTrue(
+        self.assertEqual(
+            [],
             ciel_runtime.should_drop_emitted_tool_call(
                 "Edit", repaired, "Edit", None, omitted
-            )
+            ),
         )
+        self.assertNotIn("new_string", repaired)
+        self.assertEqual("abc", repaired["old_string"])
 
     def test_without_supplied_input_repaired_call_is_still_kept(self):
         repaired = _validate_and_fix_tool_input("Edit", dict(DELETE_LINE_EDIT))
