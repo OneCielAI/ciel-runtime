@@ -6160,8 +6160,10 @@ async function workStop($, e, next) {
     return discoveryNotice($, identity, s, reason) || result
   }
   const c = s.continuation
+  const sameGoalPlanning = c.next?.phase === 'planning' && c.next?.root_id && c.next.root_id === s.active_root?.id
   return { ...result, block: 'Ciel Work has ' + c.actionable + ' actionable unfinished item(s). '
     + 'The next item is ' + clipped(c.next?.id, 64) + ': ' + itemTitle(c.next || {}, 400) + '. '
+    + (sameGoalPlanning ? T('mod_stop_goal_planning', { root: clipped(c.next.root_id, 64) }) : '')
     + (c.next?.root_id && c.next.root_id !== s.active_root?.id
       ? 'Every unfinished step of the active goal ' + clipped(s.active_root?.id, 64) + ' waits or is blocked, so continue with queued goal '
         + clipped(c.next.root_id, 64) + ': call work_select with root_id ' + clipped(c.next.root_id, 64)

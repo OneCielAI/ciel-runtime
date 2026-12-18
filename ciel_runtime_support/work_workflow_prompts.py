@@ -211,8 +211,10 @@ DEFAULTS: dict[str, str] = {
     # goal to planning (Andy_Main 2026-11-27, n2976: no fork, no word of why).
     "scope_planning": (
         "PLANNING: goal {root} returned to the planning phase because its approved scope (a title or note) "
-        "changed. No Work fork is assigned to it until work_execute approves the plan again. Implementation, "
-        "CI, review and cleanup narrative belongs in progress, which keeps the approval."),
+        "changed. No Work fork is assigned to it until work_execute approves the plan again: call "
+        "work_execute(root_id={root}) once the plan is right. The next runnable item below is not dispatched "
+        "to a fork while the goal plans. Implementation, CI, review and cleanup narrative belongs in progress, "
+        "which keeps the approval."),
     "rework": (
         "QA {failed_qa}에 대해 재작업이 요청되었습니다. 관측: {observed}. 수정: {fix}. 다음 증거와 함께 "
         "다시 제출하십시오: {evidence_required}. 같은 작업 공간에서 이어서 하고, 전체 보고 형식으로 다시 "

@@ -98,6 +98,18 @@ class WorkModWriteGateTests(unittest.TestCase):
             self.assertIn('next item is n3:', row['block'], row)
             self.assertIn('1 actionable unfinished', row['block'], row)
 
+    def test_stop_names_work_execute_when_the_active_goal_is_back_in_planning(self):
+        # Test1 2026-12-18 02:45Z: work_node_update(note=...) returned n218 to
+        # planning; every later Stop block said only "next item is n222" and
+        # main implemented the steps itself, so no Work fork was dispatched.
+        row = self.run_scenario('stop-goal-planning')
+        self.assertIn('next item is n2:', row['block'], row)
+        self.assertIn('work_execute(root_id=n1)', row['block'], row)
+        self.assertNotRegex(row['block'], r'\{root\}')
+        executing = self.run_scenario('stop-goal-planning', 'executing')
+        self.assertIn('next item is n2:', executing['block'], executing)
+        self.assertNotIn('work_execute(root_id=n1)', executing['block'], executing)
+
     def test_p0_outcomes_reach_main_once_with_the_exact_reason(self):
         row = self.run_scenario("parallel-p0-outcome-notices")
         self.assertEqual(1, len(row["notices"]), row)

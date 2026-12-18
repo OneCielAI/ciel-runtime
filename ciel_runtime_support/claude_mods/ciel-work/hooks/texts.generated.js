@@ -44,6 +44,7 @@ export const TEXTS = {
  "mod_side_wait_items": "wait_items는 이 이벤트와 관련된, 대기 중인 Work 항목입니다. 답하기 전에 항목마다 release_hint.lookup을 읽기 전용으로 조회하십시오(없으면 waiting_on 상태를 보여 주는 Walkie 글·승인·접근 상태 조회). 그리고 이 이벤트와 조회 결과로 release_hint.condition(없으면 waiting_on)이 지금 충족됐는지 판정하십시오. 결과는 최상위 \"wait_checks\": [{\"id\":\"<항목 id>\",\"lookup\":\"<무엇을 조회했는지>\",\"observed\":\"<본 상태>\",\"met\":true 또는 false}]에 항목마다 적습니다. met이 true이면 decision.release_waits에 {\"id\",\"waiting_on\"}(waiting_on은 wait_items에 적힌 그대로)을 넣어 대기를 푸십시오. 확인 결과 없이 답하면 호스트가 거부합니다.",
  "mod_status_unavailable": "Work status unavailable: router connection or snapshot could not be verified.",
  "mod_stop_approval": "Ciel Work stopped: the plan is ready and waits for your approval before execution. Ask the model to execute it (you approve in the Work dialog) or request changes. /work-mode tree",
+ "mod_stop_goal_planning": "목표 {root}은 지금 planning 단계입니다(승인된 범위의 제목·노트가 바뀌었거나 아직 실행되지 않음). planning 단계의 목표에는 Work 포크가 배정되지 않습니다. 계획을 확인한 뒤 work_execute(root_id={root})를 호출해 실행 단계로 바꾸면 호스트가 실행 가능한 스텝을 우선순위와 슬롯에 따라 포크에 배정합니다. 진행 기록은 note가 아니라 progress·evidence에 적으십시오(note 변경은 목표를 다시 planning으로 돌립니다). ",
  "mod_stop_unavailable": "Ciel Work auto continue could not read the Work status, so unfinished items were not checked. /work-mode status",
  "mod_workflow_wake": "Ciel Work workflow wake: a host message beginning \"Ciel Work workflow\" was added to this conversation. Read it and do what it asks. This wake holds none of it and grants no approval."
 }

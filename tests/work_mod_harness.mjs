@@ -4337,6 +4337,18 @@ const scenarios = {
     const result = await handlers['classic.Stop']($, { session_id: 'S1' }, next({}))
     return { block: result?.block || '' }
   },
+  async 'stop-goal-planning'() {
+    // Test1 2026-12-18: a note edit returned active goal n1 to planning under
+    // auto approval; the Stop block named only the next item, so main did the
+    // steps itself and no fork was dispatched. The block must name work_execute.
+    const phase = process.argv[3] === 'executing' ? 'executing' : 'planning'
+    const step = { id: 'n2', title: 'step', root_id: 'n1', phase }
+    const ready = { ...snapshot(phase), ready: true, continuation: { actionable: 1, next: step, candidates: [step], waiting: [] } }
+    const { $ } = host(async tool => tool === 'work_status' ? text(ready) : tool === 'work_parallel_status'
+      ? text({ version: 1, policy: { enabled: true }, leases: {} }) : text({}))
+    const result = await handlers['classic.Stop']($, { session_id: 'S1' }, next({}))
+    return { block: result?.block || '' }
+  },
   async 'stop-continues'() {
     const ready = { ...snapshot(), continuation: { actionable: 1, next: { id: 'n2', title: 'x', root_id: 'n1' }, waiting: [] } }
     const { $ } = host(async () => text(ready))

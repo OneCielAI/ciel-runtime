@@ -114,6 +114,14 @@ TEXTS: dict[str, str] = {
         "대기 중에 메인이 이 아이템을 대신 구현하거나 완료 처리하지 말고, 다른 독립 작업을 하거나 할 일이 없으면 턴을 끝내십시오. "
         "포크 시작과 보고는 호스트가 알립니다. 메인이 꼭 직접 처리해야 하면 먼저 "
         "work_parallel_event(event=ledger_takeover,lease_id={lease},reason=<이유>)로 이 예약을 해제한 뒤 진행하십시오."),
+    # Stop continuation when the next item's goal is in the planning phase
+    # (Test1 2026-12-18: a note edit returned n218 to planning; main then did
+    # the steps itself for 15 minutes and no Work fork was ever dispatched).
+    'mod_stop_goal_planning': (
+        "목표 {root}은 지금 planning 단계입니다(승인된 범위의 제목·노트가 바뀌었거나 아직 실행되지 않음). "
+        "planning 단계의 목표에는 Work 포크가 배정되지 않습니다. 계획을 확인한 뒤 work_execute(root_id={root})를 호출해 "
+        "실행 단계로 바꾸면 호스트가 실행 가능한 스텝을 우선순위와 슬롯에 따라 포크에 배정합니다. "
+        "진행 기록은 note가 아니라 progress·evidence에 적으십시오(note 변경은 목표를 다시 planning으로 돌립니다). "),
     'mod_status_unavailable': (
         "Work status unavailable: router connection or snapshot could not be verified."),
     'mod_completion_advice': (

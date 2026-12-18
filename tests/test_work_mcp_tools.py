@@ -56,6 +56,9 @@ class WorkMcpToolsTests(unittest.TestCase):
         self.assertIn("PLANNING:", result["text"])
         self.assertIn("n1", result["text"])
         self.assertIn("work_execute", result["text"])
+        # Test1 2026-12-18: the reply also listed the "Next runnable item" and
+        # main ran it itself; the exact execute call is named for this goal.
+        self.assertIn("work_execute(root_id=n1)", result["text"])
         # A progress note keeps approval and says nothing about planning.
         again = self.call("work_execute", expected_version=self.store.read()["version"])
         self.assertFalse(again["error"], again)

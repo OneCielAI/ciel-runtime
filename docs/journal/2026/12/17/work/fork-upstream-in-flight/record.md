@@ -57,6 +57,48 @@ Screenshots #101 (Test1) and #102 (Kimbop). Fix the defects that were measured, 
   - harness scenario `fork-api-retry-waits-while-upstream-in-flight`
   - the scheduled reply carries the registry text with every placeholder filled
 
+# Test1 follow-up: goal sent back to planning (2026-12-18)
+
+The user reported that Test1 still did not dispatch forks after `deb623c` was installed.
+
+## Measured
+
+Session `ea91d74c…`, read only:
+
+- `ciel-runtimectl work capacity`:
+  - P3 slot free (0/1), total 0/2
+  - `no_candidates`: "free slot but no runnable item (goal in planning 15)"
+  - `launches: []`
+- Coordination archive in the current scope:
+  - the last forks are n176/n177/n178, all `main accepted` or closed by 22:15Z
+  - nothing was reserved after that
+- Main transcript:
+  - 02:45:36Z `work_plan_set` n218 (17 steps), then 02:45:40Z `work_execute` → executing.
+  - 02:45:46Z `work_node_update(n220, status=in_progress, note=…)`. The note change returned n218 to planning, and the reply carried the `scope_planning` text plus "Next runnable item: n221".
+  - Main then did n220–n222 itself (Playwright, `work_node_update` done/in_progress).
+  - Every Stop block said only "next item is n222". It never said the goal was in planning or that `work_execute` was required.
+  - From 02:59Z main repeats the same four Bash commands in a loop.
+
+So in this window no fork could be dispatched: the goal was in planning. This is the cause for the present session. It is not the start-delay case from n159/n158.
+
+## Change
+
+- `register.js` Stop continuation: when the next item's goal is the active goal and is in planning, the block now carries the new managed text `mod_stop_goal_planning`. That text names `work_execute(root_id=<goal>)` and says a note change returns the goal to planning.
+- `work_workflow_prompts.scope_planning` now names `work_execute(root_id={root})` and says the listed next item is not dispatched while the goal plans.
+- No block, approval or setting was added. Auto approval is unchanged. The guidance only names the existing call.
+
+## QA
+
+- New `stop-goal-planning` harness scenario:
+  - planning: the block names `work_execute(root_id=n1)` and leaves no unfilled placeholder
+  - executing: the call is absent
+- `test_work_mcp_tools` asserts the exact call in the scope reply.
+- Results:
+  - Windows: stop subset 32 OK (13 skipped as retired), test_work_mcp_tools 38, test_work_texts 13
+  - Linux: test_work_mod_write_gate 233 OK (32 skipped); test_work_mcp_tools, test_work_texts, test_work_fork_api_retry and test_work_runtime_observer OK
+  - Engine: ciel-work 136/0, ciel-work-gate 11/0
+- Real Claude Code 2.1.352 load: both modules loaded, 0 `failed to load`. `register.js` sha256 is `78999b06…11eb`.
+
 # Not claimed
 
 - The SGLang latency itself is outside this change, and no timeout was changed.
