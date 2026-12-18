@@ -174,6 +174,23 @@ Both native forks were still listed.
 - **`claude plugin test`:** ciel-work 136/136 and ciel-work-gate 11/11.
 - **Real `claude.exe` 2.1.352 load gate** (`--plugin-dir`, stub upstream): no refusal line. The ciel-work hooks ran (session.start, prompt.submit, agent.offer). register.js sha256 is `24fde81f…`.
 
+# Deploy
+
+**Publish.** theta CI on ced3725 failed with the 8 tests described above. 61284f9 published `0.2.51-theta.20261218-175018.61284f9`, and npm's gitHead matches.
+
+**Installs.** `0.2.51-hotfix.61284f9` went to four targets: home, the npm global, G: and Grant (elevated). `installed_smoke_fork_report.py` gave ok=true on all four. That covers:
+- handoff without evidence;
+- the question wait warning;
+- the path artifact digest;
+- workflow detail passing as sent;
+- the registry texts;
+- the register.js sha.
+
+**Live, Test1 at 17:33Z after the mod reloaded:**
+- Main's `main_takeover` of n331 returned `fork_stop: agent a992f4013231137f0 stopped`.
+- The turn-ended notice for n331 (lease 8b51c264) reached main once.
+- The n294 and n324 forks have been missing from the native agent list since 15:49Z and 15:45Z. That is the router's native evidence `missing_since`, and their meta files say `finished: true`. So there was no running agent left to stop. What the user's screen still shows for them was not verified.
+
 # Not claimed
 
 - A report from a lease that is no longer active, for example after a takeover, is still refused by the ledger ("worker lease is not active"). That fork now has `SendMessage(to="main")` as its path.
