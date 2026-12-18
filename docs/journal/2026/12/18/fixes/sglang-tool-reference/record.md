@@ -52,6 +52,22 @@ Done means:
   - `content_to_text` keeps the names.
 - **Related suites:** sglang_provider, architecture_contracts, runtime_compaction_binding and provider_contract_matrix pass on Windows. `ruff` is clean. The facade is 4960 lines, under its 4980-line cap.
 
+# Deploy
+
+- **Linux full suite** (container `ciel-runtime-test-py311`, 685 files): 0 failures.
+- **Release:** pushed to theta as 62d9840 and installed with `0.2.51-hotfix.62d9840` (three-way merge, no restart) on:
+  - home
+  - npm global
+  - Celly (`G:/ciel-bridge-service`)
+  - Grant (elevated install, EXIT=0)
+- **Installed smoke** (`installed_smoke_62d9840.py`) on all 4 targets:
+  - the SGLang request gets the tool names, with no `defer_loading`;
+  - Anthropic keeps the tool_reference parts and `defer_loading`;
+  - the version and import path match the target.
+- **Workspace credential isolation smoke** (`installed_smoke_3f0fb8e.py`) passes on all 4 targets with the new version.
+- **Tool search E2E against the installed home:** passes and reaches `FINAL_AFTER_TOOL_SEARCH`.
+- **Running routers** keep the old code until they restart. No session was restarted.
+
 # Not claimed
 
 - **vLLM, LM Studio and Ollama Messages endpoints:** no log evidence for any of them, so they keep forwarding the part. If one of them shows the same 400, set the same capability for it.

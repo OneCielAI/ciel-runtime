@@ -104,6 +104,14 @@ The user asked again to make every setting workspace-independent, so the isolati
   - the statusline fallback when a workspace has no config
   - the web-backend import read
 - **Tests:** credential_management, api_key_rotation, config_repository, architecture_contracts, compaction_binding and credentials pass on Windows and Linux.
+- **Deploy:** 3f0fb8e was published to npm theta as `0.2.51-theta.20261218-085447.3f0fb8e`; the gitHead matches.
+- **Installed:** home, npm global, Celly and Grant (elevated).
+- **Installed smoke** (`installed_smoke_3f0fb8e.py`, run as real child processes in two launch folders) passed all 9 checks on every target:
+  - distinct workspaces and distinct keys;
+  - A's key survives B's write;
+  - two credential files;
+  - no key in either `config.json` or the global file;
+  - the "Saved" line names the credential file.
 
 # Full suite
 
