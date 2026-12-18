@@ -2365,14 +2365,6 @@ def _main_review(store, board_store, identity, host, args):
     # host moved after main rendered it). Tombstone old_version is the exact
     # finalization version at which that captured row was removed.
     if _active_stranded(store, identity, lease_id) is not None:
-        if decision == "approve":
-            # Main approves a result it verified even when its worktree cannot be
-            # published, and even after an earlier rework decision (user
-            # 2026-12-18 "차단하지말라고"; ciel-barcode n79/n80 were refused
-            # "approve refused" and "already decided differently"). The worktree
-            # is kept as recorded; nothing is merged.
-            require(text(evidence, 2000) and evidence.strip(), "approve evidence required")
-            return {**_close_active_stranded(store, identity, lease_id, evidence), "decision": "approve"}
         _converge_legacy_review(store, lease_id)
         return _stranded_review(store, board_store, identity, host, args, reviews.read()["version"])
     # A terminal stranded row (done/superseded) with no active completion review

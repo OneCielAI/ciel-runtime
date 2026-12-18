@@ -91,7 +91,7 @@ The user reported "리워크 배포 실패하는겨웅도있어." This was measu
   - marks the stranded row done;
   - retires the submitted lease with main's evidence.
   The board is not changed and the worktree is kept.
-- **Approve on a stranded row:** `item_review decision=approve` on an active stranded row takes the same path, including after an earlier rework decision. Main's verified approval is not refused because the reported worktree cannot be published.
+- **Approve on a stranded row stays refused.** The first push (ced3725) also let `approve` close an active stranded row. Theta CI then failed 8 tests across `rework_worktree`, `review_pin` and `slot_free_reports`. The pane text and the real-backend tests also state "approve refused; rework creates a fresh workspace". That approve change was taken back, because `close` and `main_takeover` already give main the way out that n79/n80 lacked. `slot_free_reports` now asserts delivery of an empty-evidence, path-artifact completion.
 
 # Turn ended without a report (Test1 n324)
 

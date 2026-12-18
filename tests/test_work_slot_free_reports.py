@@ -68,14 +68,23 @@ class SlotFreeReportTests(unittest.TestCase):
         with self.assertRaisesRegex(WorkParallelError, "invalid or revoked worker capability"):
             self.report("completion", artifact="a" * 64)
 
-    def test_bad_token_or_evidence_writes_no_ledger_or_receipt(self):
+    def test_bad_token_writes_no_ledger_or_receipt(self):
         before = self.store.read()
         coordination_before = m.coordination(self.store).read()
-        for args in ({"worker_token": "wrong"}, {"evidence": ""}, {"artifact": "not-a-digest"}):
-            with self.subTest(args=args), self.assertRaises(WorkParallelError):
-                self.report("completion", **{"artifact": "a" * 64, **args})
-            self.assertEqual(before, self.store.read())
-            self.assertEqual(coordination_before, m.coordination(self.store).read())
+        with self.assertRaises(WorkParallelError):
+            self.report("completion", artifact="a" * 64, worker_token="wrong")
+        self.assertEqual(before, self.store.read())
+        self.assertEqual(coordination_before, m.coordination(self.store).read())
+
+    def test_empty_evidence_and_a_path_artifact_are_delivered(self):
+        # User 2026-12-18 ("차단하지말라고"): a report's shape never refuses it.
+        result = self.report("completion", artifact="not-a-digest", evidence="")
+        lease = self.store.read()["leases"][self.ident]
+        self.assertEqual("submitted", lease["state"])
+        self.assertRegex(lease["artifact"], "^[0-9a-f]{64}$")
+        self.assertIn("artifact as sent: not-a-digest", lease["evidence"])
+        self.assertTrue(result["notes"])
+        self.assert_no_admission()
 
     def test_completion_workflow_verification_remains_required_before_writes(self):
         before = self.store.read()

@@ -742,6 +742,9 @@ class MainReviewTests(unittest.TestCase):
         # Republishing (another idle reconcile) keeps the one row.
         self.idle(ident)
         self.assertEqual(row, m.stranded(self.store).read()["rows"][ident])
+        with self.assertRaisesRegex(WorkParallelError, "workspace unavailable: the completion report names "
+                                                       "another worktree .*approve refused"):
+            self.review(ident, "approve", "approve-1")
         result = self.review(ident, "rework", "rework-1", evidence="recheck the merged result")
         self.assertEqual("rework_ready", result["state"])
         self.assertNotEqual(str(workspace), result["dispatch"]["workspace"])
@@ -791,20 +794,15 @@ class MainReviewTests(unittest.TestCase):
         self.assertEqual("released", closed["replacement"]["state"])
         self.assertNotIn(ident, [row["lease_id"] for row in self.call("status", {})["review"]["pending"]])
 
-    def test_main_approves_a_stranded_result_it_verified(self):
-        # User 2026-12-18: main's approval is not refused because the reported
-        # worktree cannot be published; the worktree is kept as recorded.
+    def test_main_closes_an_undecided_stranded_result_it_verified(self):
+        # ciel-barcode 2026-12-18: approve of a stranded row stays refused (its
+        # worktree cannot be published); main's close ends it with its evidence.
         ident = self.stranded_workspace_unavailable()
-        approved = self.review(ident, "approve", "approve-1", evidence="main ran the build and checked the screens")
-        self.assertEqual("approve", approved["decision"])
+        closed = self.call("item_review", {}, lease_id=ident, decision="close",
+                           evidence="main ran the build and checked the screens")
+        self.assertEqual("close", closed["decision"])
         self.assertEqual("done", m.stranded(self.store).read()["rows"][ident]["state"])
         self.assertEqual("done", self.store.read()["leases"][ident]["state"])
-        # Also after an earlier rework decision whose replacement never launched.
-        ident = self.stranded_workspace_unavailable_on(self.board.item2)
-        replacement = self.review(ident, "rework", "rework-2")["dispatch"]["lease_id"]
-        approved = self.review(ident, "approve", "approve-2", evidence="verified on the board")
-        self.assertEqual("done", self.store.read()["leases"][ident]["state"])
-        self.assertNotIn(replacement, self.store.read()["leases"])
 
     def test_closing_a_resolved_stranded_review_retires_its_submitted_lease(self):
         # Andy 2026-12-14 b247074b / n3622: closing the stranded row for a board
