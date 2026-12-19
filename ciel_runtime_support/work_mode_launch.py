@@ -52,6 +52,7 @@ WORK_TOOL_NAMES = (
     "work_reorder",
     "work_urgent",
     "work_focus",
+    "work_sow",
     WORK_MODE_SWITCH_TOOL,
 )
 

@@ -129,6 +129,71 @@ TEXTS: dict[str, str] = {
         "보드 표시 변경만으로 결과 검증이나 정리가 완료되는 것은 아닙니다. "
         "분석·함수 생성·빌드 성공을 기능 동작 검증과 혼동하지 마십시오. 미구현·미연결·미검증이 남아 있으면 "
         "그 사실을 progress에 남기고 해당 항목을 pending 또는 in_progress로 정정하십시오."),
+    # Statement of Work (work_sow, user 2026-12-18). Guidance only: no SOW text
+    # here may hold a dispatch, report or review ("차단게이트가되어서는 안댐").
+    'sow_tool_description': (
+        "Statement of Work (SOW) for a Work item: the document a fork works and is reviewed against. "
+        "create: makes '<SOW folder>/<id> <title>/sow.md' from the template (overview, goals/non-goals, scope and "
+        "constraints, implementation plan down to the files to change, QA verification methods the fork runs in full, "
+        "acceptance criteria, risks, deliverables) and attaches it; then fill it with Write/Edit before the item runs. "
+        "attach: an existing SOW file. waive: a simple task needs no SOW; give the reason. Hint for waive: one or two "
+        "files, no interface or data change, verified by one command, or a doc/config/typo fix or a read-only "
+        "investigation. clear: remove the SOW link. status: each goal's SOW state and the new items still without one. "
+        "Steps inherit their goal's SOW. The fork's QA report and main's review are written next to the SOW. "
+        "A missing SOW never holds dispatch, reports or reviews; it is a reminder only."),
+    'sow_created_next': (
+        "SOW 템플릿을 만들었습니다. 포크가 이 파일만 보고 일하고 검수받을 수 있도록 각 섹션을 채우십시오: 오버뷰, 목표/비목표, "
+        "범위와 제약, 구현 구체화(수정할 파일·함수·변경·이유 표와 S-n 단계), QA 검증 방법(QA-n마다 방법·절차·기대 결과·증거 경로), "
+        "인수 기준, 위험과 롤백, 산출물."),
+    'sow_reminder': (
+        "SOW 알림(배정은 막지 않음): 다음 새 아이템에 SOW가 없습니다: {items}. work_sow(action=create, item_id)로 SOW를 만들어 "
+        "채우거나, 간단한 업무면 work_sow(action=waive, item_id, reason)로 표시하십시오. 하위 스텝은 목표의 SOW를 이어받습니다."),
+    'sow_template': (
+        "---\n"
+        "type: sow\n"
+        "id: {sow_id}\n"
+        "item_id: {item_id}\n"
+        "title: {title}\n"
+        "goal: {goal_title}\n"
+        "version: 1\n"
+        "status: draft\n"
+        "author: main\n"
+        "created: {created}\n"
+        "updated: {created}\n"
+        "workspace: {workspace}\n"
+        "---\n"
+        "# {title}\n\n"
+        "## 1. 오버뷰\n"
+        "{overview}\n\n"
+        "## 2. 목표 / 비목표\n"
+        "- G-1: (측정 가능한 결과)\n"
+        "- 비목표: (이번에 하지 않는 것)\n\n"
+        "## 3. 범위와 제약\n"
+        "- 바꾸면 안 되는 것 (인터페이스, 파일, 데이터):\n"
+        "- 적용 규칙 (저장소 규칙, 코딩 표준):\n"
+        "- 선행 조건·대기:\n\n"
+        "## 4. 구현 구체화 (메인 검수 기준)\n"
+        "| # | 파일 | 함수·위치 | 변경 | 이유 |\n"
+        "|---|---|---|---|---|\n"
+        "| F-1 | | | | |\n\n"
+        "단계:\n"
+        "{steps}\n\n"
+        "인터페이스·데이터 변경:\n\n"
+        "고려한 대안과 선택 이유:\n\n"
+        "## 5. QA 검증 방법 (포크는 전부 수행)\n"
+        "| QA | 검증 대상 | 방법 | 절차 (명령·입력) | 기대 결과 | 증거 경로 | 수정 전 실패 확인 |\n"
+        "|---|---|---|---|---|---|---|\n"
+        "| QA-1 | | command | | | evidence/QA-1.log | yes |\n\n"
+        "방법: command · e2e · screenshot · log · manual (시험·시연·검사·분석). 동작 시나리오는 Given / When / Then으로 적을 수 있습니다.\n\n"
+        "## 6. 인수 기준 (완료 정의)\n"
+        "- 모든 QA 통과, 증거 파일 존재\n"
+        "- 구현 구체화 밖의 파일 변경은 사유 기재\n"
+        "- 지정 회귀 테스트 통과\n\n"
+        "## 7. 위험과 롤백\n\n"
+        "## 8. 산출물\n"
+        "코드, 테스트, 문서, 증거\n\n"
+        "## 9. 변경 이력\n"
+        "- v1 {created} 초안\n"),
     # One line for the person at session start.
     'mod_notice': (
         "Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing appro"
@@ -138,10 +203,11 @@ TEXTS: dict[str, str] = {
     'mod_instructions': (
         "Ciel Work 모드는 아이템 단위로 계획하고 실행하는 방식이며, 네이티브 Plan Mode가 아닙니다.\n\n메인의 역할 (필수 규칙).\n메인은 계획자이자 검수자"
         "입니다. 실행은 기본적으로 Work 포크가 합니다. 메인의 컨텍스트는 요청 이해, 분석, 설계, 검수에 씁니다. 필요하면 메인이 직접 코드를 고칠 수 있습니다.\n- 새"
-        " Work 아이템을 만들거나 받을 때, 포크가 그것만 보고 일할 수 있도록 다음을 보드에 적습니다(목표와 각 leaf의 note, work_plan_set / w"
-        "ork_node_add / work_node_update).\n  1. 관련 코드: 파일 경로, 함수·클래스, 읽은 근거.\n  2. 기술 스펙: 범위, 바꾸면 안 "
+        " Work 아이템을 만들거나 받을 때, 포크가 그것만 보고 일할 수 있도록 다음을 보드(목표와 각 leaf의 note, work_plan_set / w"
+        "ork_node_add / work_node_update)와 SOW(work_sow create, 간단하면 waive)에 적습니다.\n  1. 관련 코드: 파일 경로, 함수·클래스, 읽은 근거.\n  2. 기술 스펙: 범위, 바꾸면 안 "
         "되는 것, 인터페이스, 제약.\n  3. 분석: 현재 동작, 원인 또는 설계 근거.\n  4. 수정·개발 계획: 순서가 있는 구체적인 스텝. 스텝 하나는 포크 하나가"
-        " 끝내고 검증할 수 있는 크기.\n  5. 검수 조건: 스텝마다 통과 조건과 테스트 방법(명령, 기대 결과, 남길 증거).\n- 계획이 준비되면 work_execut"
+        " 끝내고 검증할 수 있는 크기.\n  5. 검수 조건: 스텝마다 통과 조건과 테스트 방법(명령, 기대 결과, 남길 증거).\n"
+        "- 계획이 준비되면 work_execut"
         "e를 호출합니다. 실행 가능한 leaf는 호스트가 우선순위와 슬롯에 따라 포크에 배정합니다.\n- 포크가 결과를 내면 증거를"
         " 직접 열어 보고 work_parallel_item_review로 승인하거나 재작업을 요청합니다. 포크가 쓴 'pass'는 증거가 아닙니다.\n"
         "- 구현 항목을 분석만 한 결과로 완료하지 마십시오. 버튼·호출부에 연결되지 않은 함수나 placeholder는 미완료입니다. "
@@ -163,8 +229,8 @@ TEXTS: dict[str, str] = {
         "긴 질문이면 스펙을 고칩니다.\n\n계획.\n승인되지 않은 목표에 대해 수정이나 상태를 바꾸는 명령을 하기 전에 work_plan_set을 씁니다: 목표 -> 단계 -"
         "> 작업 -> 검증 가능한 구체적 스텝. 새 사용자 요청은 먼저 분류합니다. 독립된 요청은 자체 목표(루트 아이템)가 되고, 제목은 가능하면 항목 번호로 시작합니"
         "다(\"1. ...\", \"2. ...\"). 기존 아이템을 바꾸거나 넓히는 요청은 그 아이템의 자식으로 넣습니다(work_node_add, parent_id). 새 "
-        "목표는 끝나지 않은 활성 목표 뒤에 줄을 서고, 활성 목표가 끝나면 활성이 됩니다. 활성 목표는 계속 진행합니다. 계획 중에도 읽기 전용 조사는 허용됩니다. 준비"
-        "되면 work_execute를 호출합니다. 자동 승인이 기본이고, ask 승인으로 설정돼 있으면 Work 대화상자를 씁니다. user_confirmed는 절대 직"
+        "목표는 끝나지 않은 활성 목표 뒤에 줄을 서고, 활성 목표가 끝나면 활성이 됩니다. 활성 목표는 계속 진행합니다. 계획 중에도 읽기 전용 조사는 허용됩니다. "
+        "자동 승인이 기본이고, ask 승인으로 설정돼 있으면 Work 대화상자를 씁니다. user_confirmed는 절대 직"
         "접 넣지 마십시오.\n\n실행 중 보드 관리.\n노드를 추가하거나 나눌 때 work_node_add의 within_scope=true는 이미 승인된 범위 안의 세분화일"
         " 때만 씁니다. 그 밖에는 false로 두고 바뀐 범위를 다시 검토·승인합니다. 대기 중인 목표를 계획하느라 승인된 활성 작업을 멈추지 마십시오. 접근 방식이 바"
         "뀌면 work_replan을 씁니다. 정확한 목표 상세가 필요할 때만 work_status(root_id=...)를 쓰고, 변경에는 expected_version"
@@ -342,7 +408,10 @@ TEXTS: dict[str, str] = {
         "남은 일로 명시하고 승인 범위에서 계속 구현·검증하십시오. 전체 이식은 원본 기능별 대상 구현과 실제 검증 대응을 기록합니다. "
         "질문이나 결과는 현재 리스의 work_parallel_report로 기록할 수 있습니다. "
         "완료 보고(event='completion')의 artifact에는 파일 경로나 40자리 Git 커밋 ID가 아니라 실제 산출물 파일 바이트의 64자리 소문자 SHA-256 해시만 넣으십시오(파일 경로·커밋 ID는 evidence에 기재, 할당 작업트리가 없으면 detail.workspace는 생략하거나 null). "
-        "work_parallel_report가 실패하거나 ciel-runtime MCP 연결이 끊겨 호출할 수 없으면 기다리지 말고 같은 내용(리스 ID·event·결과·남은 일·다음 단계)을 SendMessage(to=\"main\")로 메인에 보내고 작업공간 저널에도 남기십시오."),
+        "work_parallel_report가 실패하거나 ciel-runtime MCP 연결이 끊겨 호출할 수 없으면 기다리지 말고 같은 내용(리스 ID·event·결과·남은 일·다음 단계)을 SendMessage(to=\"main\")로 메인에 보내고 작업공간 저널에도 남기십시오. "
+        "배정에 sow.path가 있으면 그 SOW 파일을 먼저 읽고 구현 구체화의 범위대로 작업하며, QA 검증 방법의 QA를 모두 수행하십시오. "
+        "완료 보고 detail.qa_results에 QA마다 {id, status(pass/fail/not_run), command, actual, evidence_files}를 넣으십시오(not_run은 이유를 actual에). "
+        "계획 밖 파일을 바꿨으면 이유를 evidence에 적으십시오."),
     # The complete work_parallel_report event=question contract (question_wait).
     # Appended to a fork prompt only when the router advertises the
     # question_wait capability: a router from before it refuses waiting_on and
@@ -392,7 +461,8 @@ TEXTS: dict[str, str] = {
     'mod_review_checks': (
         "검수할 때 함께 확인하십시오. (1) 이 결과가 사용자 또는 요청이 온 채널(Walkie 스레드 등)에 적절히 보고됐는지 확인하고, "
         "빠졌으면 메인이 보고하십시오. (2) 결과나 보드에 게이트·대기·차단 사항이 있으면 원본을 직접 조회해 그 차단이 실제로 맞는지 "
-        "확인하고, 틀렸거나 이미 풀렸으면 대기를 해제하십시오."),
+        "확인하고, 틀렸거나 이미 풀렸으면 대기를 해제하십시오. (3) 결과에 sow가 있으면 그 SOW의 구현 구체화와 QA 검증 방법, "
+        "qa-report.md를 기준으로 검수하십시오. SOW가 없거나 면제면 보드 note가 기준이며, SOW는 검수를 막지 않습니다."),
     # Main is told at its turn end that fork results await its review.
     'mod_review_reminder': (
         "Ciel Work: 포크 결과 {count}건이 메인의 검수를 기다립니다(아이템 {items}). 검수는 메인의 일입니다. 각 결과의 증거를 직접 열어 보고 {c"

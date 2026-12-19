@@ -37,8 +37,9 @@ def known_keys():
     from .dangerous_rm_auto_allow import CONFIG_KEY as REMOVAL_KEY
     from .work_fork_start_delay import KEYS as START_DELAY_KEYS
     from .work_parallel_total import KEY as TOTAL_KEY
+    from .work_sow import KEYS as SOW_KEYS
     return (*BASIC, INJECTION_KEY, *CLAUDE_KEYS, REMOVAL_KEY, *KEYS, TOTAL_KEY, *START_DELAY_KEYS, *MODEL_KEYS, DISCOVERY_FILE_KEY, *SIDE_KEYS, GATE_KEY, GATE_ENABLED, GATE_RUN, IDLE_REMINDER_KEY, WORKTREE_RETENTION_KEY,
-            *(PREFIX + name for name in FIELDS), *WORKFLOW_KEYS, *WORKFLOW_MENU_KEYS)
+            *(PREFIX + name for name in FIELDS), *WORKFLOW_KEYS, *WORKFLOW_MENU_KEYS, *SOW_KEYS)
 
 
 def _basic(config, key):
@@ -95,6 +96,13 @@ def _set(config, key, value, save):
                                 'REST gate-check-run or ciel-runtimectl work gate-check-run')
         elif key == 'work_gate_check_enabled':
             config['work_gate_check'] = {**(config.get('work_gate_check') or {}), 'enabled': switch(value, reset=False)}
+            save(config)
+        elif key in ('work_sow_dir', 'work_sow_reminder'):
+            from .work_sow import set_value as set_sow
+            try:
+                set_sow(config, key, value)
+            except ValueError as error:
+                raise WorkPlanError(str(error)) from None
             save(config)
         elif key == 'work_worktree_retention_days':
             from .work_worktree_retention import set_retention_days
@@ -311,6 +319,14 @@ def settings(config, args, save, *, load=None):
     from .work_worktree_retention import KEY as WORKTREE_RETENTION_KEY, retention_days as worktree_retention_days
     projected.append({'key': WORKTREE_RETENTION_KEY, 'label': menu_text(WORKTREE_RETENTION_KEY, language),
                       'value': worktree_retention_days(config), 'kind': 'number', 'status': 'next_retention_sweep'})
+    # Statement of Work (work_sow): the SOW folder and main's reminder; guidance
+    # only, never a hold on dispatch, reports or reviews (user 2026-12-18).
+    from .work_sow import sow_dir, value as sow_value
+    projected.append({'key': 'work_sow_dir', 'label': menu_text('work_sow_dir', language),
+                      'value': sow_value(config, 'work_sow_dir'), 'kind': 'text', 'status': 'next_sow',
+                      'effective_value': str(sow_dir(config))})
+    projected.append({'key': 'work_sow_reminder', 'label': menu_text('work_sow_reminder', language),
+                      'value': sow_value(config, 'work_sow_reminder'), 'kind': 'boolean', 'status': 'next_item'})
     from .work_workflow import setting_value as workflow_value
     projected.append({'key': 'work_workflow_enabled', 'label': menu_text('work_workflow_enabled', language),
                       'value': workflow_value(config, 'work_workflow_enabled'), 'kind': 'boolean',

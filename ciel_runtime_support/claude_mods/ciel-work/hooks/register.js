@@ -8,7 +8,7 @@ const detailView = atom({ plugin: 'ciel-work', key: 'detail' }, null)
 const panelView = atom({ plugin: 'ciel-work', key: 'panel' }, null)
 const PANE = 'work-details'
 const PREFIX = 'mcp__ciel-runtime-router__'
-const WORK = new Set(['work_discovery_pickup', 'work_parallel_status', 'work_parallel_configure', 'work_parallel_run', 'work_parallel_event', 'work_parallel_report', 'work_parallel_item_review', 'work_priority_command', 'work_status', 'work_plan_set', 'work_node_add', 'work_node_update',
+const WORK = new Set(['work_discovery_pickup', 'work_parallel_status', 'work_parallel_configure', 'work_parallel_run', 'work_parallel_event', 'work_parallel_report', 'work_parallel_item_review', 'work_priority_command', 'work_status', 'work_plan_set', 'work_node_add', 'work_node_update', 'work_sow',
   'work_node_remove', 'work_select', 'work_execute', 'work_replan', 'work_reorder', 'work_urgent', 'work_focus',
   'work_mode_set', 'work_proposal_submit', 'work_approval_requested', 'work_proposal_status', 'work_workflow_resolve',
   'work_storage'])
@@ -2723,7 +2723,9 @@ function parallelAssignment(r) {
     plan_version:r.plan_version, worker_token:r.worker_token, role,
     ...(Number.isInteger(r.generation) ? { generation:r.generation } : {}),
     // Approval workflow (spec 4.5): spec, step, linked QA, rules and the report format.
-    ...(r.workflow && typeof r.workflow === 'object' ? { workflow:r.workflow } : {}) })
+    ...(r.workflow && typeof r.workflow === 'object' ? { workflow:r.workflow } : {}),
+    // The item's Statement of Work (work_sow): the fork reads it and runs its QA.
+    ...(r.item_sow && typeof r.item_sow === 'object' ? { sow:r.item_sow } : {}) })
 }
 function boardTitleMap(board) {
   const nodes = Array.isArray(board?.nodes) ? board.nodes : []
@@ -2739,8 +2741,12 @@ function boardTitleMap(board) {
       current = current.parent_id ? byId.get(current.parent_id) : null
     }
     chain.reverse()
+    // The nearest SOW link or waiver on the item's path, leaf first (work_sow).
+    const sowNode = [...chain].reverse().find(n => n?.sow?.path || n?.sow?.waiver)
+    const sow = sowNode ? (sowNode.sow.path ? { path:sowNode.sow.path, item_id:sowNode.id }
+      : { waiver:sowNode.sow.waiver, item_id:sowNode.id }) : null
     titles[node.id] = { title: node.title || '', ref: node.ref || '', note: node.note || '',
-      goal_title: chain[0]?.title || '', path: chain.map(n => n.title || '') }
+      goal_title: chain[0]?.title || '', path: chain.map(n => n.title || ''), ...(sow ? { sow } : {}) }
   }
   return titles
 }
@@ -3461,7 +3467,8 @@ async function parallelToolCall($, e, next) {
       const meta = boardTitleMap(board)[args.item_id] || {}
       const label = parallelItemLabel({ item_id: args.item_id, item_title: meta.title, item_ref: meta.ref })
       const request = { ...args, scope: await sessionId($), item_title: meta.title,
-        item_ref: meta.ref, item_note: meta.note, goal_title: meta.goal_title, item_path: meta.path }
+        item_ref: meta.ref, item_note: meta.note, goal_title: meta.goal_title, item_path: meta.path,
+        ...(meta.sow ? { item_sow: meta.sow } : {}) }
       parallelPending.set(key, request)
       const started = await parallelDirectSpawn($, key, request)
       if (started) return started
@@ -5218,6 +5225,7 @@ async function parallelStartRework($, state, dispatch = true, listed = pumpAgent
       priority:review.priority || lease.priority, role:'resume', generation:review.replacement_generation,
       item_title:review.item_title || '', item_path:review.item_path || [], workspace:review.workspace || lease.workspace,
       rework_evidence:review.evidence || '', changed_before_bind:changedBeforeBind(review.changed_before_bind),
+      ...(review.sow && typeof review.sow === 'object' ? { item_sow:review.sow } : {}),
       // This launch's own attempt number: the recorded count of earlier attempts plus one.
       launch_attempt:(Number(launch.attempt) || 0) + 1 }
     parallelPending.set(key, request)

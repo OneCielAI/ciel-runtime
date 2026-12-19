@@ -921,6 +921,16 @@ def _worker_event(store, board_store, lease, args):
               "state": d["leases"][lease["id"]]["state"], "slot_released": True}
     if shape_notes:
         result["notes"] = shape_notes
+    if event in ("result", "completion"):
+        # The fork's QA results go next to the item's SOW (work_sow), so main
+        # reviews against it. Best effort: the report is already recorded.
+        try:
+            from .work_sow import write_qa_report
+            written = write_qa_report(board_store.read(), lease, args)
+            if written:
+                result["sow_qa_report"] = written
+        except Exception:  # noqa: BLE001 - never fails a delivered report
+            pass
     return result
 
 
@@ -2327,6 +2337,22 @@ def review_decision_id(lease_id, decision):
 
 
 def _main_review(store, board_store, identity, host, args):
+    """Main's review decision; the decision is also appended to the item's SOW
+    review.md when it has a SOW (work_sow, best effort, never fails the review)."""
+    result = _main_review_decide(store, board_store, identity, host, args)
+    try:
+        lease_id = args.get("lease_id")
+        item_id = (result.get("item_id") if isinstance(result, dict) else None) or (
+            store.read()["leases"].get(lease_id) or {}).get("item_id")
+        if item_id and isinstance(result, dict):
+            from .work_sow import write_review
+            write_review(board_store.read(), item_id, lease_id, args, result)
+    except Exception:  # noqa: BLE001 - the SOW record is a side note to a decision already made
+        pass
+    return result
+
+
+def _main_review_decide(store, board_store, identity, host, args):
     """Run or resume the cross-store main review saga without a spanning lock.
 
     A matching expected_review_pin lets unrelated review/wake writes move the
@@ -4281,6 +4307,7 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                            "item_title": _clip(item.get("item_title"), 300), "item_ref": _clip(item.get("item_ref"), 100),
                            "item_note": _clip(item.get("item_note"), 8000), "goal_title": _clip(item.get("goal_title"), 300),
                            "item_path": [_clip(t, 120) for t in (item.get("item_path") or [])[:8]],
+                           **({"item_sow": item["item_sow"]} if item.get("item_sow") else {}),
                            "dispatch_without_approval": True}, ensure_ascii=False)
     if event == "p0_launch_spawning":
         if actor is not None or host.get("internal") is not True:

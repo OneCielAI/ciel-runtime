@@ -389,6 +389,42 @@ server/tool/arguments 템플릿을 쓰며 `"*"`를 쓸 수 없다.
 `uncertain`/`submitting`은 이미 도착했을 가능성이 있으므로 중복 전송 경고에
 동의해야 한다. 자동 재전송하거나 성공으로 처리하지 않는다.
 
+### Work SOW (작업 명세서)
+
+```bash
+ciel-runtimectl work set work_sow_dir D:/work/SOW     # SOW 모음 폴더 (기본: 워크스페이스 루트/SOW; 상대 경로는 워크스페이스 루트 기준; default면 기본값)
+ciel-runtimectl work set work_sow_reminder off        # 새 아이템의 SOW 알림 끄기 (기본 on)
+```
+
+SOW는 안내이며 게이트가 아니다. SOW가 없어도 배정·보고·검수는 막히지 않는다.
+새로 만든 아이템(`work_plan_set`, `work_node_add`, REST `plan-set`/`node-add`, 웹 Add)은
+`sow.expected`로 표시되고, 메인은 계획 저장·추가·`work_execute` 응답 끝에서
+`SOW 알림(배정은 막지 않음)`을 받는다. SOW 기능 이전에 만든 아이템에는 표시도 알림도 없다.
+
+메인 도구 `work_sow`:
+
+- `action=create, item_id`: `<SOW 모음>/<id> <제목>/sow.md`를 템플릿으로 만들고 아이템에
+  연결한다. 이미 있으면 덮어쓰지 않는다. 폴더에 `log.md`, 모음 루트에 `index.md`를 갱신한다.
+- `action=attach, item_id, path`: 직접 쓴 SOW 파일을 연결한다.
+- `action=waive, item_id, reason`: 간단한 업무는 SOW 없이 넘긴다(사유 필수). 기준 예:
+  파일 1~2개, 인터페이스·데이터 변경 없음, 명령 하나로 검증, 문서·설정·오타 수정, 읽기 전용 조사.
+- `action=clear` / `action=status`.
+
+부모의 SOW·면제는 자식 아이템이 물려받는다(가장 가까운 것). `plan-set`/`node-add`는
+`sow`(경로)와 `sow_waiver`(사유)도 받는다.
+
+템플릿(`sow.md`, OKF `type: sow`) 장: 1 오버뷰, 2 목표/비목표, 3 범위와 제약,
+4 구현 구체화(메인 검수 기준: 수정할 파일·변경 내용 표, 단계, 인터페이스, 대안),
+5 QA 검증 방법(포크는 전부 수행: command·e2e·screenshot·log·manual, Given/When/Then),
+6 인수 기준, 7 위험과 롤백, 8 산출물, 9 변경 이력.
+
+배정에 `sow`가 있으면 포크는 SOW를 먼저 읽고 4장 범위대로 작업하며, 5장의 QA를 모두 수행해
+완료 보고 `detail.qa_results`에 QA마다 `{id, status, command, actual, evidence_files}`를 넣는다.
+완료 보고는 `qa-report.md`에 표로 덧붙고 근거 파일은 `evidence/<lease>/`로 복사된다
+(없거나 20 MiB 초과 파일은 기록만 한다). 메인 검수 결정은 `review.md`에 덧붙는다.
+기록 실패는 보고·검수 결과에 영향을 주지 않는다. 설정은 메뉴, `/work-mode settings`,
+웹 Settings 탭, REST `settings-update`, `work_live_settings` 도구, ctl이 같은 경로로 쓴다.
+
 ### 제공자/모델 설정
 
 #### `provider`

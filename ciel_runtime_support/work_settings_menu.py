@@ -7,7 +7,7 @@ from .recent_menu_text import menu_text
 BOOLEANS = {'work_mode', 'work_plan_approval_ask', 'work_auto_continue',
             'work_completed_auto_delete', 'work_parallel_enabled', 'work_parallel_paused',
             'work_discovery_enabled', 'work_discovery_test_default_override', 'work_side_intake_enabled',
-            'work_workflow_enabled', 'work_gate_check_enabled',
+            'work_workflow_enabled', 'work_gate_check_enabled', 'work_sow_reminder',
             'claude_dangerous_rm_auto_allow'}
 # Numeric settings accept any integer in the shared validator range through
 # Other (Edit). A fixed list alone made valid values such as P1=6 unreachable
@@ -171,6 +171,8 @@ DESCRIPTIONS = {
     'work_discovery_enabled': ('Look for outstanding work when execution slots are available.', '실행 슬롯에 여유가 생기면 미결 작업을 탐색합니다.', '実行枠が空いたとき未処理の作業を検索します。', '有可用执行名额时查找未完成任务。'),
     'work_discovery_test_default_override': ('Use the default discovery instruction instead of custom text.', '사용자 지정 문구 대신 기본 작업 탐색 지시를 사용합니다.', 'カスタム文ではなく既定の検索指示を使用します。', '使用默认查找指令而不是自定义文本。'),
     'work_discovery_instruction': ('Instruction used to discover outstanding requests; not approval to execute.', '미결 요청 탐색에 사용할 지시입니다. 실행 승인이 아닙니다.', '未処理要求の検索に使う指示であり、実行承認ではありません。', '用于查找未完成请求的指令；不是执行审批。'),
+    'work_sow_dir': ('Folder that collects every SOW (Statement of Work); each item gets "<id> <title>" in it. Empty uses <workspace root>/SOW.', '모든 SOW(작업 기술서)를 모으는 폴더입니다. 아이템마다 "<id> <제목>" 폴더가 생깁니다. 빈 값이면 <워크스페이스 루트>/SOW.', 'すべての SOW（作業記述書）を集めるフォルダーです。アイテムごとに「<id> <タイトル>」フォルダーを作ります。空欄なら <ワークスペースルート>/SOW。', '汇集所有 SOW（工作说明书）的文件夹；每个项目在其中有“<id> <标题>”文件夹。为空时使用 <工作区根目录>/SOW。'),
+    'work_sow_reminder': ('Remind main when a new Work item has no SOW and no waiver. A reminder only: dispatch, reports and reviews are never held.', '새 Work 아이템에 SOW도 생략 사유도 없으면 메인에게 알립니다. 알림만 하며 배정·보고·검수를 막지 않습니다.', '新しい Work アイテムに SOW も省略理由もないときメインに知らせます。通知のみで、割り当て・報告・レビューを止めません。', '新的 Work 项目没有 SOW 也没有豁免理由时提醒主会话。仅提醒，不会阻止分派、报告或评审。'),
     'work_discovery_file_path': ('Load discovery instructions from this file; empty clears the path.', '이 파일에서 탐색 지시를 읽습니다. 빈 값으로 경로를 해제합니다.', 'このファイルから検索指示を読み込みます。空欄でパスを解除します。', '从此文件加载查找指令；留空会清除路径。'),
 }
 

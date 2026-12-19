@@ -59,6 +59,11 @@ _PRIORITY_OPERATION_ID = {
     "type": "string", "pattern": "^[0-9a-f]{32}$",
     "description": "Optional exact replay id for a root priority operation; omit to mint one for this call.",
 }
+# Statement of Work (work_sow): optional on a new item; guidance only.
+_SOW_PATH = {"type": "string", "maxLength": 1024,
+             "description": "An existing SOW file for this item; or create one with work_sow(action=create)."}
+_SOW_WAIVER = {"type": "string", "maxLength": 1000,
+               "description": "A simple task that needs no SOW: the reason (see work_sow for the hint)."}
 _EXPECTED_VERSION = {
     "type": "integer",
     "minimum": 0,
@@ -165,6 +170,8 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
                     "release_hint": _RELEASE_HINT,
                     "priority": _ROOT_PRIORITY,
                     "operation_id": _PRIORITY_OPERATION_ID,
+                    "sow": _SOW_PATH,
+                    "sow_waiver": _SOW_WAIVER,
                     "children": {"type": "array", "items": _NODE_SPEC},
                     "root_id": {"type": "string", "description": "Replace the plan of this existing goal."},
                     "expected_version": _EXPECTED_VERSION,
@@ -193,6 +200,8 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
                     "waiting_on": _NODE_SPEC["properties"]["waiting_on"],
                     "release_hint": _RELEASE_HINT,
                     "priority": _PRIORITY,
+                    "sow": _SOW_PATH,
+                    "sow_waiver": _SOW_WAIVER,
                     "children": {"type": "array", "items": _NODE_SPEC},
                     "expected_version": _EXPECTED_VERSION,
                 },
@@ -335,6 +344,8 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
     schemas.extend(side_schemas())
     schemas.extend(workflow_schemas())
     schemas.append(host_page_schema())
+    from .work_sow import schema as sow_schema
+    schemas.append(sow_schema())
     if not enabled:
         schemas = [schema for schema in schemas if schema["name"] in (WORK_MODE_SWITCH_TOOL, "work_live_settings", "work_side_settings", "work_side_intake", "work_side_drain", "work_side_discard_failed", "work_side_texts", "work_side_status", "work_side_claim", "work_side_understanding", "work_side_resolve", "work_side_fail", "work_side_fallback", "work_side_ack", "work_side_reply", "work_side_wake", "work_side_handoff", "work_side_renew", "work_side_retry_reply", "work_side_code_read", "work_side_code_search", "work_host_page")]
     for schema in schemas:
@@ -496,9 +507,10 @@ def dispatch_work_tool(
                 # A new P0 goal: an ordinary P1 create, then existing-root P0
                 # activation, through the one application path REST, web and ctl use.
                 from .work_application import WorkApplication
-                fields = {key: payload[key] for key in ("goal", "note", "children", "ref", "refs", "aliases", "waiting_on", "release_hint")
+                fields = {key: payload[key] for key in ("goal", "note", "children", "ref", "refs", "aliases", "waiting_on", "release_hint",
+                                                        "sow", "sow_waiver")
                           if key in payload}
-                done = WorkApplication(scoped).command(
+                done = WorkApplication(scoped, config=config).command(
                     "plan_set", {**fields, "priority": "P0", "expected_version": expected}, operation_id,
                     origin={"source": "mcp", "auth": "host"}, scope=identity, parallel_store=ledger())
                 return respond(request_id, json.dumps({
@@ -927,13 +939,19 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
         root_id = args.get("root_id")
         if args.get("priority") == "P0":
             raise tree.WorkPlanError("P0 priority is applied by the authenticated Work host")
-        doc, root = store.transaction(
-            lambda d: tree.set_plan(d, spec, str(root_id) if root_id else None), expected_version=expected
-        )
+        def plan(d: dict[str, Any]) -> str:
+            root = tree.set_plan(d, spec, str(root_id) if root_id else None)
+            if not root_id:
+                _sow_mark(d, root, config, args)
+            return root
+
+        doc, root = store.transaction(plan, expected_version=expected)
         if doc.get("active_root") != root:
             return _after(doc, f"Plan for goal {root} saved and queued behind the active goal {doc['active_root']}; "
-                               "it becomes active when that goal is done, or earlier with work_select.")
-        return _after(doc, f"Plan for goal {root} saved; Work is in the planning phase.")
+                               "it becomes active when that goal is done, or earlier with work_select."
+                          + _sow_reminder(doc, root, config, state_dir))
+        return _after(doc, f"Plan for goal {root} saved; Work is in the planning phase."
+                      + _sow_reminder(doc, root, config, state_dir))
     if name == "work_node_add":
         parent = args.get("parent_id")
         spec = {"title": args.get("title"), "note": args.get("note", ""), "children": args.get("children") or [],
@@ -942,14 +960,18 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
         spec.update({key: args[key] for key in ("refs", "aliases") if key in args})
         if not parent and "priority" in args:
             spec["priority"] = args["priority"]
-        doc, node = store.transaction(
-            lambda d: tree.add_subtree(d, str(parent) if parent else None, spec,
-                                       within_scope=args.get("within_scope") is True), expected_version=expected
-        )
+        def add(d: dict[str, Any]) -> str:
+            node = tree.add_subtree(d, str(parent) if parent else None, spec,
+                                    within_scope=args.get("within_scope") is True)
+            _sow_mark(d, node, config, args)
+            return node
+
+        doc, node = store.transaction(add, expected_version=expected)
+        reminder = _sow_reminder(doc, tree._root_of(tree._index(doc), node), config, state_dir)
         if not parent and doc.get("active_root") != node:
             return _after(doc, f"Added goal {node}, queued behind the active goal {doc['active_root']}; "
-                               "it becomes active when that goal is done, or earlier with work_select.")
-        return _after(doc, f"Added {node}.")
+                               "it becomes active when that goal is done, or earlier with work_select." + reminder)
+        return _after(doc, f"Added {node}." + reminder)
     if name == "work_node_update":
         if 'clear_wait' in args:
             if type(args['clear_wait']) is not bool:
@@ -1068,8 +1090,18 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
         root_id = args.get("root_id")
         if root_id is not None and (not isinstance(root_id, str) or not root_id.strip()):
             raise tree.WorkPlanError("root_id must be a goal id")
-        return _execute(store, approval_ask, args.get("user_confirmed") is True, expected_version=expected,
-                        root_id=root_id)
+        result = _execute(store, approval_ask, args.get("user_confirmed") is True, expected_version=expected,
+                          root_id=root_id)
+        try:
+            current = store.read()
+            goal = tree.resolve_item_id(current, root_id) if root_id else current.get("active_root")
+            reminder = _sow_reminder(current, goal, config, state_dir) if goal else ""
+        except (tree.WorkPlanError, OSError, KeyError):
+            reminder = ""
+        return result + ("\n" + reminder.strip() if reminder else "")
+    if name == "work_sow":
+        from .work_sow import tool as sow_tool
+        return json.dumps(sow_tool(args, store, config or {}, expected, state_dir=state_dir), ensure_ascii=False)
     if name == "work_replan":
         doc, _ = store.transaction(lambda d: tree.set_phase(d, tree.PHASE_PLANNING), expected_version=expected)
         return _after(doc, "Work returned to the planning phase.")
@@ -1099,6 +1131,26 @@ def _execute(store: WorkPlanStore, approval_ask: bool, user_confirmed: bool, *, 
     if outcome == "already":
         return _after(doc, "Work is already executing this plan.")
     return _after(doc, "Plan approved; Work is in the executing phase. Start with the next step and record evidence.")
+
+
+def _sow_mark(doc: dict[str, Any], node_id: str, config: dict[str, Any] | None, args: dict[str, Any]) -> None:
+    """A new item expects a SOW (a reminder only) or carries the one given."""
+    from .work_sow import mark_from_args
+    mark_from_args(doc, node_id, config or {}, args)
+
+
+def _sow_reminder(doc: dict[str, Any], root_id: str | None, config: dict[str, Any] | None,
+                  state_dir: Path | None) -> str:
+    """The SOW reminder for new items of this goal without one; '' when none or off."""
+    from .work_sow import missing, reminder
+    if not root_id or not reminder(config or {}):
+        return ""
+    rows = missing(doc, root_id)
+    if not rows:
+        return ""
+    from .work_workflow_prompts import render
+    items = ", ".join(row["item_id"] for row in rows[:12]) + (f" 외 {len(rows) - 12}개" if len(rows) > 12 else "")
+    return "\n" + render(state_dir, "sow_reminder", items=items)[0]
 
 
 def _after(doc: dict[str, Any], message: str) -> str:

@@ -71,7 +71,7 @@ class WorkHttpController:
 
     def _application(self, identity: str) -> WorkApplication:
         cfg = self.services.load_config()
-        return WorkApplication(self._store(identity), approval_ask=work_plan_approval_ask(cfg))
+        return WorkApplication(self._store(identity), approval_ask=work_plan_approval_ask(cfg), config=cfg)
 
     def _store(self, identity: str) -> Any:
         return session_work_plan_store(self.services.state_dir, identity)
@@ -470,7 +470,8 @@ class WorkHttpController:
                 return True
             action = actions[path]
             allowed = {"session_id", "expected_version"}
-            allowed |= ({"parent_id", "title", "note", "children", "ref", "refs", "aliases", "waiting_on", "release_hint"} if action == "add" else
+            allowed |= ({"parent_id", "title", "note", "children", "ref", "refs", "aliases", "waiting_on", "release_hint",
+                         "sow", "sow_waiver"} if action == "add" else
                         {"id", "refs", "release_hint", *tree.ALIAS_UPDATE_FIELDS, *NODE_FIELDS} if action == "update" else
                         {"id", "position", "user_requested"} if action == "reorder" else {"id"})
             if set(body) - allowed:
@@ -489,11 +490,15 @@ class WorkHttpController:
                 raise tree.WorkPlanError("user_requested must be boolean")
             if "parent_id" in body and body["parent_id"] is not None and not isinstance(body["parent_id"], str):
                 raise tree.WorkPlanError("parent_id must be null or a node id")
+            sow_config = self.services.load_config()
 
             def mutate(doc: dict[str, Any]) -> Any:
                 if action == "add":
-                    return tree.add_subtree(doc, body.get("parent_id"), {
+                    from .work_sow import mark_from_args
+                    node = tree.add_subtree(doc, body.get("parent_id"), {
                         k: body[k] for k in ("title", "note", "children", "ref", "refs", "aliases", "waiting_on", "release_hint") if k in body})
+                    mark_from_args(doc, node, sow_config, body)
+                    return node
                 node_id = tree.resolve_item_id(doc, body["id"])
                 if not any(n["id"] == node_id for n in doc["nodes"]):
                     raise KeyError("unknown_node")

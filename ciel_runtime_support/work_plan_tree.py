@@ -263,6 +263,13 @@ def normalize_document(raw: Any) -> dict[str, Any]:
         }
         if item.get('release_hint') is not None:
             node['release_hint'] = normalize_release_hint(item['release_hint'])
+        if 'sow' in item:
+            # Statement of Work link/waiver (work_sow): malformed rows are
+            # dropped, never a reason to refuse the board.
+            from .work_sow import normalize as normalize_sow
+            sow = normalize_sow(item['sow'])
+            if sow:
+                node['sow'] = sow
         if 'wait_condition_since' in item:
             value = item['wait_condition_since']
             if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
