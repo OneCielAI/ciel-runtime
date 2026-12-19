@@ -14,6 +14,15 @@ def node(i, parent=None):
     return {"id": i, "parent_id": parent, "title": i, "status": "pending"}
 
 
+def unrequested(fn, doc, *args, **kwargs):
+    """User 2026-12-19: an order change without user_requested=true is applied
+    and warned about, never refused. Returns (changed copy, warnings)."""
+    trial = copy.deepcopy(doc)
+    warnings = []
+    fn(trial, *args, warnings=warnings, **kwargs)
+    return trial, warnings
+
+
 class WorkPlanTreeTests(unittest.TestCase):
     def setUp(self):
         self.doc = t.empty_document()
@@ -344,11 +353,13 @@ class WorkPlanTreeTests(unittest.TestCase):
         queued = t.set_plan(self.doc, {"title": "queued", "children": [nested(2)]})
         t.add_subtree(self.doc, queued, {"title": "more queue planning", "children": [nested(2)]})
         self.assertEqual((self.doc["active_root"], self.doc["phase"]), (root, "executing"))
-        before = copy.deepcopy(self.doc)
-        with self.assertRaisesRegex(t.WorkPlanError, "explicit user request"):
-            t.select_root(self.doc, queued)
-        self.assertEqual(self.doc, before)
-        t.select_root(self.doc, queued, user_requested=True)
+        switched, warnings = unrequested(t.select_root, self.doc, queued)
+        self.assertEqual(switched["active_root"], queued)
+        self.assertEqual(1, len(warnings))
+        self.assertIn(f"from {root} to {queued}", warnings[0]["change"])
+        requested = []
+        t.select_root(self.doc, queued, user_requested=True, warnings=requested)
+        self.assertEqual([], requested)
         self.assertEqual(self.doc["phase"], "planning")
         t.select_root(self.doc, root, user_requested=True)
         self.assertEqual(self.doc["phase"], "executing")
@@ -374,10 +385,10 @@ class WorkPlanTreeTests(unittest.TestCase):
         t.update_node(self.doc, one, waiting_on="external review")
         t.update_node(self.doc, two, status="blocked")
         self.assertEqual(t.continuation(self.doc)["next"]["root_id"], first)
-        before = copy.deepcopy(self.doc)
-        with self.assertRaises(t.WorkPlanError):
-            t.select_root(self.doc, second)
-        self.assertEqual(self.doc, before)
+        switched, warnings = unrequested(t.select_root, self.doc, second)
+        self.assertEqual((switched["active_root"], len(warnings)), (second, 1))
+        _, expected = unrequested(t.select_root, self.doc, first)
+        self.assertEqual([], expected)
         t.select_root(self.doc, first)
         self.assertEqual((self.doc["active_root"], self.doc["phase"]), (first, "planning"))
         self.assertEqual(t.root_phase(self.doc, root), "executing")
@@ -398,16 +409,15 @@ class WorkPlanTreeTests(unittest.TestCase):
         self.assertEqual([n["id"] for n in t.queued_roots(self.doc)], [root, blocked])
         self.assertEqual(t.root_phase(self.doc, blocked), "planning")
 
-    def test_select_cannot_yield_when_every_goal_waits(self):
+    def test_select_when_every_goal_waits_switches_with_a_warning(self):
         _, _, one, two = self.plan()
         queued = t.set_plan(self.doc, {"title": "queued", "children": [nested(2)]})
         queued_leaf = self.doc["nodes"][-1]["id"]
         for leaf in (one, two, queued_leaf):
             t.update_node(self.doc, leaf, waiting_on="review")
-        before = copy.deepcopy(self.doc)
-        with self.assertRaises(t.WorkPlanError):
-            t.select_root(self.doc, queued)
-        self.assertEqual(self.doc, before)
+        switched, warnings = unrequested(t.select_root, self.doc, queued)
+        self.assertEqual(switched["active_root"], queued)
+        self.assertIn("no goal has a runnable step", warnings[0]["facts"])
 
     def test_urgent_waiting_active_yields_to_independent_queued_work(self):
         root, _, one, two = self.plan()
@@ -450,41 +460,39 @@ class WorkPlanTreeTests(unittest.TestCase):
         t.set_phase(self.doc, "executing", target)
         nxt = t.continuation(self.doc)["next"]
         self.assertEqual((nxt["root_id"], nxt["id"]), (target, ids["bind"]))
-        with self.assertRaisesRegex(t.WorkPlanError, f"first runnable step \\({ids['bind']}\\) is in goal {target}"):
-            t.select_root(self.doc, later)
+        _, warnings = unrequested(t.select_root, self.doc, later)
+        self.assertRegex(warnings[0]["facts"], f"first runnable step \\({ids['bind']}\\) is in goal {target}")
         t.select_root(self.doc, target)
         self.assertEqual((self.doc["active_root"], self.doc["phase"]), (target, "executing"))
         self.assertEqual([n["id"] for n in t.queued_roots(self.doc)], [active, first, later])
 
-    def test_waiting_board_refusal_names_the_first_runnable_goal(self):
+    def test_waiting_board_warning_names_the_first_runnable_goal(self):
         active, first, target, later, ids = self.waiting_board()
         t.update_node(self.doc, ids["bind"], status="blocked", waiting_on="cache owner")
-        before = copy.deepcopy(self.doc)
-        with self.assertRaises(t.WorkPlanError) as raised:
-            t.select_root(self.doc, target)
-        message = str(raised.exception)
-        self.assertIn("explicit user request (user_requested=true)", message)
+        switched, warnings = unrequested(t.select_root, self.doc, target)
+        self.assertEqual(switched["active_root"], target)
+        message = warnings[0]["facts"]
+        self.assertIn(f"from {active} to {target}", warnings[0]["change"])
         self.assertIn(f"first runnable step ({ids['watermark']}) is in goal {later}", message)
         self.assertIn(f"requested goal {target} has no runnable step", message)
         self.assertIn(f"active {active} planning", message)
         self.assertIn(f"version {self.doc['version']}", message)
-        self.assertEqual(self.doc, before)
         t.select_root(self.doc, later)
         self.assertEqual(self.doc["active_root"], later)
 
-    def test_refusal_reasons_for_runnable_active_and_no_runnable_goal(self):
+    def test_warning_reasons_for_runnable_active_and_no_runnable_goal(self):
         root, _, one, two = self.plan()
         queued = t.set_plan(self.doc, {"title": "queued", "children": [{"title": "q"}]})
-        with self.assertRaisesRegex(t.WorkPlanError, f"active goal {root} still has a runnable step \\({one}\\)"):
-            t.select_root(self.doc, queued)
+        _, warnings = unrequested(t.select_root, self.doc, queued)
+        self.assertRegex(warnings[0]["facts"], f"active goal {root} still has a runnable step \\({one}\\)")
         queued_leaf = self.doc["nodes"][-1]["id"]
         for leaf in (one, two, queued_leaf):
             t.update_node(self.doc, leaf, waiting_on="review")
-        with self.assertRaisesRegex(t.WorkPlanError, "no goal has a runnable step; requested goal .* has no runnable"):
-            t.select_root(self.doc, queued)
+        _, warnings = unrequested(t.select_root, self.doc, queued)
+        self.assertRegex(warnings[0]["facts"], "no goal has a runnable step; requested goal .* has no runnable")
         self.doc["nodes"][0]["urgent"] = True
-        with self.assertRaisesRegex(t.WorkPlanError, f"active goal {root} is urgent.*requested goal {queued} is held"):
-            t.select_root(self.doc, queued)
+        _, warnings = unrequested(t.select_root, self.doc, queued)
+        self.assertRegex(warnings[0]["facts"], f"active goal {root} is urgent.*requested goal {queued} is held")
 
     def test_legacy_document_migrates_only_active_approval(self):
         root, *_ = self.plan()
@@ -648,9 +656,9 @@ class WorkPlanTreeTests(unittest.TestCase):
         self.assertEqual(self.doc, before)
         t.reorder_node(self.doc, root, 2)
         self.assertEqual(self.doc, before)
-        with self.assertRaisesRegex(t.WorkPlanError, "explicit user request"):
-            t.reorder_node(self.doc, second, 1)
-        self.assertEqual(self.doc, before)
+        moved, warnings = unrequested(t.reorder_node, self.doc, second, 1)
+        self.assertEqual(moved["active_root"], second)
+        self.assertIn(f"moving goal {second} ahead of the active goal {third}", warnings[0]["change"])
         t.reorder_node(self.doc, second, 1, user_requested=True)
         self.assertEqual((self.doc["active_root"], self.doc["phase"]), (second, "planning"))
         self.assertEqual([n["id"] for n in t.queued_roots(self.doc)], [third, root])
@@ -808,11 +816,12 @@ class WorkContinuationTreeTests(unittest.TestCase):
         self.assertEqual(t.continuation(self.doc)["held"], 0)
         self.assertTrue(all(not row["held"] for row in t.snapshot(self.doc)["queue"]))
 
-    def test_urgent_requires_user_request_and_invalid_spec_is_atomic(self):
+    def test_unrequested_urgent_warns_and_invalid_spec_is_atomic(self):
         self.plan()
+        started, warnings = unrequested(t.add_urgent, self.doc, {"title": "unrequested"})
+        self.assertTrue(any(n.get("urgent") for n in started["nodes"]))
+        self.assertIn("starting urgent goal", warnings[0]["change"])
         before = copy.deepcopy(self.doc)
-        with self.assertRaisesRegex(t.WorkPlanError, "explicit user request"):
-            t.add_urgent(self.doc, {"title": "unrequested"})
         for spec in (None, {"title": ""}, {"title": "partial", "children": [{"title": "ok"}, None]}):
             with self.subTest(spec=spec), self.assertRaises(t.WorkPlanError):
                 t.add_urgent(self.doc, spec, user_requested=True)
@@ -827,11 +836,10 @@ class WorkContinuationTreeTests(unittest.TestCase):
         t.reorder_root(self.doc, third, 2)
         self.assertEqual((self.doc["active_root"], self.doc["phase"]), (first, "executing"))
         self.assertEqual([n["id"] for n in t.queued_roots(self.doc)], [third, second])
-        before = copy.deepcopy(self.doc)
         for root, position in ((second, 1), (first, 3)):
-            with self.assertRaisesRegex(t.WorkPlanError, "explicit user request"):
-                t.reorder_root(self.doc, root, position)
-            self.assertEqual(self.doc, before)
+            moved, warnings = unrequested(t.reorder_root, self.doc, root, position)
+            self.assertNotEqual(moved["active_root"], first)
+            self.assertIn("ahead of the active goal", warnings[0]["change"])
         t.reorder_root(self.doc, second, 1, user_requested=True)
         self.assertEqual((self.doc["active_root"], self.doc["phase"]), (second, "planning"))
         self.assertEqual([n["id"] for n in t.queued_roots(self.doc)], [first, third])

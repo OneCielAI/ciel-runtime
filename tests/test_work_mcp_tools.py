@@ -1,4 +1,5 @@
 import hashlib
+import copy
 import json
 import os
 import tempfile
@@ -519,7 +520,13 @@ class WorkMcpToolsTests(unittest.TestCase):
                           and not n["title"].startswith("private phase") and n["title"] != "PRIVATE-QUEUED-STEP"})
         self.assertEqual(self.store.read(), before)
         self.assertTrue(self.call("work_status", root_id="missing", format="json")["error"])
-        self.assertTrue(self.call("work_select", root_id=queued)["error"])
+        # User 2026-12-19: an unrequested switch is applied and warned about, never refused.
+        warned = self.call("work_select", root_id=queued, expected_version=before["version"])
+        self.assertFalse(warned["error"], warned)
+        self.assertIn("Warning (not a block)", warned["text"])
+        self.assertEqual(self.store.read()["active_root"], queued)
+        self.store.transaction(lambda d: (d.clear(), d.update(copy.deepcopy(before))))
+        before = self.store.read()
         self.assertTrue(self.call("work_select", root_id=queued, user_requested=True,
                                   expected_version=before["version"] - 1)["error"])
         self.assertEqual(self.store.read(), before)
@@ -593,7 +600,7 @@ class WorkContinuationMcpTests(unittest.TestCase):
         self.assertEqual(set(reorder["required"]), {"root_id", "position"})
         self.assertEqual(reorder["properties"]["position"], {"type": "integer", "minimum": 1})
         self.assertEqual(reorder["properties"]["user_requested"], {"type": "boolean"})
-        self.assertEqual(set(schemas["work_urgent"]["required"]), {"goal", "user_requested"})
+        self.assertEqual(set(schemas["work_urgent"]["required"]), {"goal"})
         for name in schemas:
             identity = schemas[name]["properties"]["session_id"]
             self.assertEqual(identity["pattern"], "^claude:[A-Za-z0-9_-]{1,200}$")
@@ -683,12 +690,15 @@ class WorkContinuationMcpTests(unittest.TestCase):
                 self.assertIn("position", response["text"])
                 self.assertEqual(self.store.read(), after)
                 self.assertEqual(self.store.path.read_bytes(), bytes_before)
+        # User 2026-12-19: an unrequested active-slot change is applied with a warning.
         for requested in (None, False, "true", 1):
             with self.subTest(user_requested=requested):
                 response = self.call("work_reorder", root_id=second, position=1, user_requested=requested)
-                self.assertTrue(response["error"], response)
-                self.assertIn("explicit user request", response["text"])
-                self.assertEqual(self.store.read(), after)
+                self.assertFalse(response["error"], response)
+                self.assertIn("Warning (not a block): moving goal", response["text"])
+                self.assertEqual(self.store.read()["active_root"], second)
+                self.store.transaction(lambda d: (d.clear(), d.update(copy.deepcopy(after))))
+                after = self.store.read()
         response = self.call("work_reorder", root_id=second, position=1, user_requested=True,
                              expected_version=before["version"])
         self.assertTrue(response["error"], response)
@@ -703,9 +713,7 @@ class WorkContinuationMcpTests(unittest.TestCase):
         self.plan()
         before = self.store.read()
         contents = self.store.path.read_bytes()
-        cases = [({"goal": "urgent", "user_requested": value}, "explicit user request")
-                 for value in (None, False, "true", 1)]
-        cases += [({"goal": "urgent", "user_requested": True, "expected_version": 0}, "changed"),
+        cases = [({"goal": "urgent", "user_requested": True, "expected_version": 0}, "changed"),
                   ({"goal": "urgent", "user_requested": True, "children": [{"title": "allocated"}, None]}, "object"),
                   ({"goal": "", "user_requested": True}, "empty")]
         for args, message in cases:
@@ -715,6 +723,15 @@ class WorkContinuationMcpTests(unittest.TestCase):
                 self.assertIn(message, response["text"])
                 self.assertEqual(self.store.read(), before)
                 self.assertEqual(self.store.path.read_bytes(), contents)
+        # User 2026-12-19: without user_requested the urgent goal starts with a warning.
+        for value in (None, False, "true", 1):
+            with self.subTest(user_requested=value):
+                warned = self.call("work_urgent", goal="urgent", user_requested=value,
+                                   expected_version=before["version"])
+                self.assertFalse(warned["error"], warned)
+                self.assertIn("Warning (not a block): starting urgent goal", warned["text"])
+                self.store.transaction(lambda d: (d.clear(), d.update(copy.deepcopy(before))))
+                before = self.store.read()
         response = self.call("work_urgent", goal="urgent", ref=" U\n1 ", user_requested=True,
                              expected_version=before["version"], children=[
                                  {"title": "phase", "children": [{"title": "verify", "ref": "step"}]}])

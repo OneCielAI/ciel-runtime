@@ -641,8 +641,9 @@ class WorkApplication:
         if command == "active_select":
             self._only(args, {"expected_version", "root_id", "user_requested"})
             root = tree.resolve_item_id(doc, self._id(args, "root_id"))
-            tree.select_root(doc, root, user_requested=args.get("user_requested") is True)
-            return {"root_id": root, "phase": doc["phase"]}
+            warned: list[dict[str, str]] = []
+            tree.select_root(doc, root, user_requested=args.get("user_requested") is True, warnings=warned)
+            return {"root_id": root, "phase": doc["phase"], **_warnings(warned)}
         if command == "execute":
             self._only(args, {"expected_version", "user_confirmed", "root_id"})
             root = tree.resolve_item_id(doc, self._id(args, "root_id")) if "root_id" in args else doc.get("active_root")
@@ -678,14 +679,16 @@ class WorkApplication:
             return tree.queue_position(doc, root)
         if command == "focus":
             self._only(args, {"expected_version", "node_ids", "user_requested"})
-            tree.set_focus(doc, args.get("node_ids"), user_requested=args.get("user_requested") is True)
-            return {"node_ids": list(doc.get("focus_ids", []))}
+            warned = []
+            tree.set_focus(doc, args.get("node_ids"), user_requested=args.get("user_requested") is True, warnings=warned)
+            return {"node_ids": list(doc.get("focus_ids", [])), **_warnings(warned)}
         if command == "urgent":
             self._only(args, {"expected_version", "goal", "note", "children", "ref", "user_requested"})
             spec = {"title": args.get("goal"), "note": args.get("note", ""),
                     "children": args.get("children") or [], "ref": args.get("ref", "")}
-            root = tree.add_urgent(doc, spec, user_requested=args.get("user_requested") is True)
-            return {"root_id": root, "active_root_id": doc.get("active_root"), "urgent": True}
+            warned = []
+            root = tree.add_urgent(doc, spec, user_requested=args.get("user_requested") is True, warnings=warned)
+            return {"root_id": root, "active_root_id": doc.get("active_root"), "urgent": True, **_warnings(warned)}
         raise tree.WorkPlanError("unknown Work command")
 
     @staticmethod
@@ -707,6 +710,15 @@ class WorkApplication:
         if not any(node["id"] == node_id for node in doc["nodes"]):
             raise KeyError("unknown_node")
         return node_id
+
+
+def _warnings(warned: list[dict[str, str]]) -> dict[str, Any]:
+    """An order change applied without user_requested=true: the result carries it, nothing is refused."""
+    if not warned:
+        return {}
+    from .work_workflow_prompts import render
+    return {"warnings": [render(None, "work_unrequested_change", change=row["change"], facts=row["facts"])[0]
+                         .replace("  ", " ") for row in warned]}
 
 
 def openapi_document() -> dict[str, Any]:

@@ -491,6 +491,7 @@ class WorkHttpController:
             if "parent_id" in body and body["parent_id"] is not None and not isinstance(body["parent_id"], str):
                 raise tree.WorkPlanError("parent_id must be null or a node id")
             sow_config = self.services.load_config()
+            warned: list[dict[str, str]] = []
 
             def mutate(doc: dict[str, Any]) -> Any:
                 if action == "add":
@@ -508,12 +509,14 @@ class WorkHttpController:
                     return tree.update_node(doc, node_id, **{k: body[k] for k in (*NODE_FIELDS, "refs", "release_hint", *tree.ALIAS_UPDATE_FIELDS) if k in body})
                 if action == "remove":
                     return tree.remove_node(doc, node_id)
+                warned.clear()  # one transaction attempt's warnings
                 return tree.reorder_node(doc, node_id, body.get("position"),
-                                         user_requested=body.get("user_requested") is True)
+                                         user_requested=body.get("user_requested") is True, warnings=warned)
 
             doc, _ = self._store(identity).transaction(mutate, expected_version=version)
+            from .work_application import _warnings
             self.services.write_json(handler, dict(self.board(identity, doc), changed=doc["version"] != version,
-                                                   operation=action))
+                                                   operation=action, **_warnings(warned)))
         except WorkPlanConflict:
             try:
                 current = self._store(identity).read_snapshot()["version"]

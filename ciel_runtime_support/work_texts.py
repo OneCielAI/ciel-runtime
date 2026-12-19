@@ -319,6 +319,14 @@ TEXTS: dict[str, str] = {
     'mod_stop_approval': (
         "Ciel Work stopped: the plan is ready and waits for your approval before execution. Ask the model to "
         "execute it (you approve in the Work dialog) or request changes. /work-mode tree"),
+    # An order change (active goal, goal order, focus, urgent) made without
+    # user_requested=true is applied and reported, never refused (user 2026-12-19:
+    # "시엘 워크는 논리적으로 뭘 막으면 안돼.. 경고 정도는"). {change}: what changed;
+    # {facts}: the board facts behind the expected order.
+    'work_unrequested_change': (
+        "Warning (not a block): {change} was applied without an explicit user request "
+        "(user_requested=true). {facts} If the user did not ask for this, tell them and restore the "
+        "previous order."),
     # Discovery (user 2026-12-19): reaches main only after {minutes} idle minutes
     # (work_gate_check_minutes) with main's turn ended and no Work fork running,
     # never at the Stop itself, and never when no item is unfinished.

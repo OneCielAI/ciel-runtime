@@ -740,23 +740,36 @@ def remove_node(doc: dict[str, Any], node_id: str) -> int:
     return removed
 
 
-def select_root(doc: dict[str, Any], root_id: str, *, user_requested: bool = False) -> None:
+def _unrequested(warnings: list[dict[str, str]] | None, change: str, facts: str = "") -> None:
+    """An order change made without user_requested=true: applied, and reported.
+
+    User 2026-12-19: Ciel Work never blocks such a change logically; the caller
+    returns this warning (registry text work_unrequested_change) instead.
+    """
+    if warnings is not None:
+        warnings.append({"change": change, "facts": facts})
+
+
+def select_root(doc: dict[str, Any], root_id: str, *, user_requested: bool = False,
+                warnings: list[dict[str, str]] | None = None) -> None:
     by_id = _index(doc)
     root_id = resolve_item_id(doc, str(root_id))
     if root_id not in by_id or by_id[root_id]["parent_id"] is not None:
         raise WorkPlanError(f"{root_id} is not a goal")
     if doc.get("active_root") != root_id:
-        # An unfinished active goal yields without a user request only when none of its steps can run and
-        # this goal holds the first runnable step in queue order (never past an urgent hold).
+        # Without a user request the expected switch is to the goal holding the first runnable step in
+        # queue order; any other switch is applied with a warning (never refused).
         if _open_active_root(doc, by_id) is not None and not user_requested:
             nxt = continuation(doc)["next"]
             if nxt is None or nxt["root_id"] != root_id:
-                raise WorkPlanError(_select_refusal(doc, root_id))
+                _unrequested(warnings, f"switching the active goal from {doc.get('active_root')} to {root_id}",
+                             _select_facts(doc, root_id))
         _activate(doc, root_id)
 
 
-def reorder_root(doc: dict[str, Any], root_id: str, position: int, *, user_requested: bool = False) -> None:
-    """Order unfinished roots; the active slot changes only on an explicit request."""
+def reorder_root(doc: dict[str, Any], root_id: str, position: int, *, user_requested: bool = False,
+                 warnings: list[dict[str, str]] | None = None) -> None:
+    """Order unfinished roots; an active-slot change without a user request is warned about."""
 
     roots = [node for node in doc["nodes"] if node["parent_id"] is None and node["status"] != "done"]
     active = doc.get("active_root")
@@ -771,7 +784,7 @@ def reorder_root(doc: dict[str, Any], root_id: str, position: int, *, user_reque
     roots.remove(selected)
     roots.insert(position - 1, selected)
     if roots[0]["id"] != active and not user_requested:
-        raise WorkPlanError("moving the active goal requires an explicit user request (user_requested=true)")
+        _unrequested(warnings, f"moving goal {roots[0]['id']} ahead of the active goal {active}")
     if roots == previous and roots[0]["id"] == active:
         return
     ordered = iter(roots)
@@ -781,7 +794,8 @@ def reorder_root(doc: dict[str, Any], root_id: str, position: int, *, user_reque
         _activate(doc, roots[0]["id"])
 
 
-def reorder_node(doc: dict[str, Any], node_id: str, position: int, *, user_requested: bool = False) -> None:
+def reorder_node(doc: dict[str, Any], node_id: str, position: int, *, user_requested: bool = False,
+                 warnings: list[dict[str, str]] | None = None) -> None:
     """Move a node within its siblings (1-based), never changing parentage.
 
     Root ordering retains ``reorder_root``'s unfinished-goal and active-slot
@@ -796,7 +810,7 @@ def reorder_node(doc: dict[str, Any], node_id: str, position: int, *, user_reque
     selected = by_id[node_id]
     parent_id = selected["parent_id"]
     if parent_id is None:
-        return reorder_root(doc, node_id, position, user_requested=user_requested)
+        return reorder_root(doc, node_id, position, user_requested=user_requested, warnings=warnings)
     siblings = _children(doc, parent_id)
     if isinstance(position, bool) or not isinstance(position, int) or not 1 <= position <= len(siblings):
         raise WorkPlanError(f"position must be between 1 and {len(siblings)}")
@@ -808,10 +822,9 @@ def reorder_node(doc: dict[str, Any], node_id: str, position: int, *, user_reque
     doc["nodes"] = [next(ordered) if node["parent_id"] == parent_id else node for node in doc["nodes"]]
 
 
-def set_focus(doc: dict[str, Any], node_ids: Any, *, user_requested: bool = False) -> None:
+def set_focus(doc: dict[str, Any], node_ids: Any, *, user_requested: bool = False,
+              warnings: list[dict[str, str]] | None = None) -> None:
     """Hold unrelated Work until explicit release; prioritize existing subtrees."""
-    if not user_requested:
-        raise WorkPlanError("changing focus requires an explicit user request (user_requested=true)")
     by_id = _index(doc)
     if isinstance(node_ids, list) and len(node_ids) <= MAX_FOCUS_BATCH:
         node_ids = [resolve_item_id(doc, item) for item in node_ids]
@@ -824,6 +837,8 @@ def set_focus(doc: dict[str, Any], node_ids: Any, *, user_requested: bool = Fals
         _root_of(by_id, n) != active["id"] for n in node_ids
     ):
         raise WorkPlanError("focus cannot release an unfinished urgent goal's hold")
+    if not user_requested:
+        _unrequested(warnings, "changing the Work focus to " + (", ".join(node_ids) or "none"))
     doc["focus_ids"] = list(node_ids)
     if node_ids:
         roots = list(dict.fromkeys(_root_of(by_id, n) for n in node_ids if by_id[n]["status"] != "done"))
@@ -849,13 +864,14 @@ def _release_finished_focus(doc: dict[str, Any]) -> None:
             doc["focus_ids"] = []
 
 
-def add_urgent(doc: dict[str, Any], spec: Any, *, user_requested: bool = False) -> str:
-    if not user_requested:
-        raise WorkPlanError("urgent mode requires an explicit user request (user_requested=true)")
+def add_urgent(doc: dict[str, Any], spec: Any, *, user_requested: bool = False,
+               warnings: list[dict[str, str]] | None = None) -> str:
     trial = copy.deepcopy(doc)
     root = add_subtree(trial, None, spec)
     _index(trial)[root]["urgent"] = True
     reorder_root(trial, root, 1, user_requested=True)
+    if not user_requested:
+        _unrequested(warnings, f"starting urgent goal {root}, which holds every other goal until it finishes")
     doc.clear()
     doc.update(trial)
     return root
@@ -1014,8 +1030,8 @@ def _runnable_by_root(doc: dict[str, Any], by_id: dict[str, dict[str, Any]]
     return roots, available, waiting, blocked
 
 
-def _select_refusal(doc: dict[str, Any], root_id: str) -> str:
-    """Why an unrequested switch to root_id was refused, with the facts the guard used."""
+def _select_facts(doc: dict[str, Any], root_id: str) -> str:
+    """Why an unrequested switch to root_id was not the expected one, with the facts used."""
 
     by_id = _index(doc)
     roots, available, waiting, blocked = _runnable_by_root(doc, by_id)
@@ -1032,10 +1048,9 @@ def _select_refusal(doc: dict[str, Any], root_id: str) -> str:
         reason = f"the first runnable step ({nxt['id']}) is in goal {nxt['root_id']}"
     requested = ("is held" if by_id[active].get("urgent")
                  else "has a runnable step" if runnable.get(root_id) else "has no runnable step")
-    return (f"changing the active goal requires an explicit user request (user_requested=true): "
-            f"without it only the goal holding the first runnable step can be selected, and {reason}; "
-            f"requested goal {root_id} {requested} [active {active} {root_phase(doc, active)}, "
-            f"waiting {len(waiting)}, blocked steps {blocked}, version {doc.get('version', 0)}]")
+    return (f"Without a user request the expected switch is to the goal holding the first runnable step, "
+            f"and {reason}; requested goal {root_id} {requested} [active {active} {root_phase(doc, active)}, "
+            f"waiting {len(waiting)}, blocked steps {blocked}, version {doc.get('version', 0)}].")
 
 
 def _node_summary(node: dict[str, Any]) -> dict[str, Any]:

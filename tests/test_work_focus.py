@@ -67,12 +67,17 @@ class WorkFocusTests(unittest.TestCase):
         self.assertEqual(c["next"]["root_id"], self.ids["Other"])
         self.assertEqual(t.snapshot(self.doc)["next"]["id"], self.ids["Other one"])
 
-    def test_invalid_input_and_user_flag_are_atomic(self):
-        for ids, flag in (([], False), (["missing"], True), ([1], True), ("n1", True), ([self.ids["Other"]]*2, True)):
+    def test_invalid_input_is_atomic_and_an_unrequested_focus_is_warned(self):
+        for ids, flag in ((["missing"], True), ([1], True), ("n1", True), ([self.ids["Other"]]*2, True)):
             before = copy.deepcopy(self.doc)
             with self.assertRaises(t.WorkPlanError):
                 t.set_focus(self.doc, ids, user_requested=flag)
             self.assertEqual(self.doc, before)
+        # User 2026-12-19: never refused for the missing flag; applied with a warning.
+        warnings = []
+        t.set_focus(self.doc, [self.ids["Other"]], warnings=warnings)
+        self.assertEqual(self.doc["focus_ids"], [self.ids["Other"]])
+        self.assertIn("changing the Work focus", warnings[0]["change"])
         self.doc["focus_ids"] = ["missing"]
         with self.assertRaises(t.WorkPlanError):
             t.normalize_document(self.doc)

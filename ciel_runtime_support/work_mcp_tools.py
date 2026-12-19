@@ -263,9 +263,10 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
             "name": "work_select",
             "description": (
                 "Make another goal active, retaining its own approval phase (new goals remain planning). "
-                "Interrupting unfinished Work requires an explicit user request and user_requested=true, except that "
-                "when every unfinished active step waits or is blocked, the queued goal holding the first runnable step "
-                "may be selected without it. Queued goals become active by themselves, oldest first, when the active goal is done."
+                "Interrupting unfinished Work is meant for an explicit user request with user_requested=true; the "
+                "expected switch without it is to the queued goal holding the first runnable step when every unfinished "
+                "active step waits or is blocked. Any other switch is still applied and returned with a warning. "
+                "Queued goals become active by themselves, oldest first, when the active goal is done."
             ),
             "inputSchema": {
                 "type": "object",
@@ -297,7 +298,7 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
     schemas.extend([
         {
             "name": "work_reorder",
-            "description": "Move an unfinished root goal to a 1-based position (1 is active). Reorder queued goals freely; changing the active slot requires an explicit user request and user_requested=true.",
+            "description": "Move an unfinished root goal to a 1-based position (1 is active). Reorder queued goals freely. Change the active slot on an explicit user request with user_requested=true; without it the change is still applied and returned with a warning.",
             "inputSchema": {"type": "object", "properties": {
                 "root_id": {"type": "string"}, "position": {"type": "integer", "minimum": 1},
                 "user_requested": {"type": "boolean"}, "expected_version": _EXPECTED_VERSION,
@@ -309,7 +310,7 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
             "inputSchema": {"type": "object", "properties": {
                 "node_ids": {"type": "array", "items": {"type": "string"}, "maxItems": tree.MAX_FOCUS_BATCH},
                 "user_requested": {"type": "boolean"}, "expected_version": _EXPECTED_VERSION,
-            }, "required": ["node_ids", "user_requested"]},
+            }, "required": ["node_ids"]},
         },
         {
             "name": "work_urgent",
@@ -320,7 +321,7 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
                     "aliases": _ALIASES,
                 "children": {"type": "array", "items": _NODE_SPEC},
                 "user_requested": {"type": "boolean"}, "expected_version": _EXPECTED_VERSION,
-            }, "required": ["goal", "user_requested"]},
+            }, "required": ["goal"]},
         },
         {
             "name": WORK_MODE_SWITCH_TOOL,
@@ -1067,25 +1068,32 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
         return _after(doc, f"Removed {removed} node(s).")
     if name == "work_select":
         root_id = str(args.get("root_id") or "")
+        warned: list[dict[str, str]] = []
         doc, _ = store.transaction(lambda d: tree.select_root(d, root_id,
-            user_requested=args.get("user_requested") is True), expected_version=expected)
-        return _after(doc, f"Goal {root_id} is active; Work is in the {doc['phase']} phase.")
+            user_requested=args.get("user_requested") is True, warnings=_fresh(warned)), expected_version=expected)
+        return _after(doc, f"Goal {root_id} is active; Work is in the {doc['phase']} phase."
+                      + _unrequested_text(state_dir, warned))
     if name == "work_reorder":
+        warned = []
         doc, _ = store.transaction(lambda d: tree.reorder_root(
             d, str(args.get("root_id") or ""), args.get("position"),
-            user_requested=args.get("user_requested") is True), expected_version=expected)
-        return _after(doc, "Goal priority updated.")
+            user_requested=args.get("user_requested") is True, warnings=_fresh(warned)), expected_version=expected)
+        return _after(doc, "Goal priority updated." + _unrequested_text(state_dir, warned))
     if name == "work_focus":
+        warned = []
         doc, _ = store.transaction(lambda d: tree.set_focus(d, args.get("node_ids"),
-            user_requested=args.get("user_requested") is True), expected_version=expected)
-        return _after(doc, "Work focus updated; focused steps run first and other approved items continue when none can run." if doc.get("focus_ids") else "Work focus cleared; normal priority resumed.")
+            user_requested=args.get("user_requested") is True, warnings=_fresh(warned)), expected_version=expected)
+        return _after(doc, ("Work focus updated; focused steps run first and other approved items continue when none can run." if doc.get("focus_ids") else "Work focus cleared; normal priority resumed.")
+                      + _unrequested_text(state_dir, warned))
     if name == "work_urgent":
         spec = {"title": args.get("goal"), "note": args.get("note", ""),
                 "ref": args.get("ref", ""), "children": args.get("children") or [],
                 **({"aliases": args["aliases"]} if "aliases" in args else {})}
+        warned = []
         doc, root = store.transaction(lambda d: tree.add_urgent(
-            d, spec, user_requested=args.get("user_requested") is True), expected_version=expected)
-        return _after(doc, f"Urgent goal {root} is active; all other goals are held until it finishes. Review its plan and call work_execute.")
+            d, spec, user_requested=args.get("user_requested") is True, warnings=_fresh(warned)), expected_version=expected)
+        return _after(doc, f"Urgent goal {root} is active; all other goals are held until it finishes. Review its plan and call work_execute."
+                      + _unrequested_text(state_dir, warned))
     if name == "work_execute":
         root_id = args.get("root_id")
         if root_id is not None and (not isinstance(root_id, str) or not root_id.strip()):
@@ -1131,6 +1139,21 @@ def _execute(store: WorkPlanStore, approval_ask: bool, user_confirmed: bool, *, 
     if outcome == "already":
         return _after(doc, "Work is already executing this plan.")
     return _after(doc, "Plan approved; Work is in the executing phase. Start with the next step and record evidence.")
+
+
+def _fresh(warned: list[dict[str, str]]) -> list[dict[str, str]]:
+    """The warning list for one transaction attempt (a retried mutation starts empty)."""
+    warned.clear()
+    return warned
+
+
+def _unrequested_text(state_dir: Path | None, warned: list[dict[str, str]]) -> str:
+    """Order changes applied without user_requested=true, as warnings (never refusals)."""
+    if not warned:
+        return ""
+    from .work_workflow_prompts import render
+    return "".join("\n" + render(state_dir, "work_unrequested_change", change=row["change"],
+                                 facts=row["facts"])[0].replace("  ", " ") for row in warned)
 
 
 def _sow_mark(doc: dict[str, Any], node_id: str, config: dict[str, Any] | None, args: dict[str, Any]) -> None:
