@@ -58,6 +58,24 @@ How "no gate" is met:
 | ctl surface | `ciel-runtimectl work set/get/list` with an isolated `CIEL_RUNTIME_CONFIG_DIR` | `work_sow_dir = D:/tmp/sow-e2e [next_sow]` and `work_sow_reminder` off. Both appear in `list --json` with labels and descriptions |
 | Package smoke | `.local/tmp/agentid-probe/installed_smoke_sow.py <dir> <version> <register sha>` | Worktree: ok. The reminder appears, `work_execute` still executes, `sow.md` has the OKF type and sections 1/4/5, `index.md` and `log.md` exist, n3 inherits `attached`, n4 is `waived`, and the REST `node_add` result is marked `expected` |
 
+# Deploy
+
+- **`1835ac2` (feature):** publish run 50443477585 failed `unit 3/3` on `test_architecture_contracts.test_support_module_import_graph_is_acyclic`. The cycle was `work_plan_tree → work_sow → work_plan_tree`, and it counts lazy imports as edges.
+- **`9064514` (fix):** `normalize` and the field bounds moved to the leaf module `work_sow_field`. Linux passed 6/6 files, including the architecture contracts. Publish run 50444808314 published theta `0.2.51-theta.20261219-050124.9064514` (gitHead `9064514`).
+- **Local install** (`hotfix-local-install.py`, `0.2.51-hotfix.9064514`):
+  - Targets: home, npm global, G: and Grant (installed elevated).
+  - The SOW smoke returned ok on all 4.
+  - At home, the installer kept three local overlays outside git: `work_parallel.py`, `work_parallel_mcp.py` and `work_parallel_stranded.py`. They contain `settled_elsewhere` and related code. They were left as they were.
+- **Router restarts:**
+  - 9465 (omini-router): pid 136076
+  - 9466 (kimbob): pid 126020
+  - 9467 (barcode): pid 47208
+  - 9468 (test1): pid 129092
+  - 8872 (Grant): killed by pid, and the launcher respawned it as pid 138532. It had been on `13fecb8` until this deploy.
+  - 9524 (this session): restarted after the turn.
+- **Live check:** Test1 router `GET /ca/work/api/v1/settings` returns `work_sow_dir` as `''` (effective `E:\test1\SOW`) and `work_sow_reminder` as `true`.
+
 # Log
 
+- 2026-12-19: deployed `9064514`; fixed the import cycle that CI found.
 - 2026-12-18: implementation, tests and the prompt-budget fix.
