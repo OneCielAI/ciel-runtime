@@ -266,7 +266,7 @@ def normalize_document(raw: Any) -> dict[str, Any]:
         if 'sow' in item:
             # Statement of Work link/waiver (work_sow): malformed rows are
             # dropped, never a reason to refuse the board.
-            from .work_sow import normalize as normalize_sow
+            from .work_sow_field import normalize as normalize_sow
             sow = normalize_sow(item['sow'])
             if sow:
                 node['sow'] = sow

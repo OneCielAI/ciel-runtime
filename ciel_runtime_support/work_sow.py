@@ -24,6 +24,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from .work_sow_field import MAX_PATH, MAX_WAIVER, normalize  # noqa: F401 - re-exported
+
 DIR_KEY = "work_sow_dir"
 REMINDER_KEY = "work_sow_reminder"
 KEYS = (DIR_KEY, REMINDER_KEY)
@@ -35,8 +37,6 @@ REVIEW_FILE = "review.md"
 LOG_FILE = "log.md"
 INDEX_FILE = "index.md"
 EVIDENCE_DIR = "evidence"
-MAX_PATH = 1024
-MAX_WAIVER = 1000
 MAX_TITLE_IN_FOLDER = 60
 MAX_EVIDENCE_BYTES = 20 * 1024 * 1024
 ACTIONS = ("create", "attach", "waive", "clear", "status")
@@ -111,22 +111,6 @@ def set_value(config: dict[str, Any], key: str, raw: Any) -> None:
 
 
 # --- the board field ------------------------------------------------------
-
-def normalize(raw: Any) -> dict[str, Any] | None:
-    """A node's ``sow`` field; anything malformed is dropped, never refused."""
-    if not isinstance(raw, dict):
-        return None
-    out: dict[str, Any] = {}
-    path = raw.get("path")
-    if isinstance(path, str) and path.strip() and len(path) <= MAX_PATH and "\x00" not in path:
-        out["path"] = path.strip()
-    waiver = raw.get("waiver")
-    if isinstance(waiver, str) and waiver.strip():
-        out["waiver"] = waiver.strip()[:MAX_WAIVER]
-    if raw.get("expected") is True:
-        out["expected"] = True
-    return out or None
-
 
 def _nodes(doc: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {node["id"]: node for node in doc.get("nodes", []) if isinstance(node, dict) and node.get("id")}
