@@ -663,6 +663,75 @@ test('gate checker observes at a turn end and submits no prompt of its own', { t
   await clock.advance(360000)
   expect(prompts).toHaveLength(0)
 })
+// User 2026-12-19: discovery reaches main after the idle interval
+// (work_gate_check_minutes), never at the Stop, never without an unfinished item.
+const DISCOVERY = { discovery: { enabled: true, instruction: 'search walkie' },
+  continuation: { actionable: 0, next: null, waiting: [], blocked: 0 } }
+function discoveryFixture(on, extra = {}) {
+  const s = continuing(on, { ...DISCOVERY, ...extra })
+  const clock = mock.clock(on)
+  const appends = [] as string[]
+  on('session.append', (_, e, next) => { appends.push(e.message.content[0].text); return next(e) })
+  s.agents = []
+  s.gateReply = args => args.operation === 'poll' ? { state: 'no_waiting_items', interval_minutes: 5 } : { state: 'main_active' }
+  const found = () => appends.filter(text => text.includes('Work 미결 아이템 탐색'))
+  return { s, clock, found }
+}
+async function idleTurn($, clock, turnId) {
+  await $.turn.start({ turnId, text: 'work' })
+  const stop = await $.classic.Stop(STOP)
+  await $.turn.complete({ ...TURN_DONE, turnId })
+  await clock.settle()
+  return stop
+}
+test('discovery waits for the idle interval and is not shown at the Stop', { timeoutMs: 30000 }, async ($, on) => {
+  const { s, clock, found } = discoveryFixture(on)
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
+  await clock.settle()
+  const stop = await idleTurn($, clock, 't1')
+  expect(stop.block).toBeUndefined()
+  expect(s.logs.join(' ')).not.toContain('미결 아이템 탐색')
+  await clock.advance(299000)
+  expect(found()).toEqual([])
+  await clock.advance(2000)
+  expect(found()).toHaveLength(1)
+  expect(found()[0]).toContain('Ciel Work 유휴 5분')
+  expect(found()[0]).toContain('Work 미결 아이템 탐색: search walkie')
+  // The wake's own turn on an unchanged board arms no second delivery.
+  await idleTurn($, clock, 't2')
+  await clock.advance(1200000)
+  expect(found()).toHaveLength(1)
+  // A person's input opens the next one, again only after the interval.
+  await $.prompt.submit({ text: 'anything new?', wait: false })
+  await idleTurn($, clock, 't3')
+  await clock.advance(299000)
+  expect(found()).toHaveLength(1)
+  await clock.advance(2000)
+  expect(found()).toHaveLength(2)
+})
+test('discovery is never sent when no item is unfinished', { timeoutMs: 30000 }, async ($, on) => {
+  const { clock, found } = discoveryFixture(on, { active_root: { id: 'g1', title: 'Goal', status: 'done' }, queue: [] })
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
+  await clock.settle()
+  expect((await idleTurn($, clock, 't1')).block).toBeUndefined()
+  await clock.advance(1800000)
+  expect(found()).toEqual([])
+})
+test('activity during the idle interval cancels discovery', { timeoutMs: 30000 }, async ($, on) => {
+  const { s, clock, found } = discoveryFixture(on)
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
+  await clock.settle()
+  await idleTurn($, clock, 't1')
+  await clock.advance(200000)
+  await $.prompt.submit({ text: 'person', wait: false })
+  await clock.advance(400000)
+  expect(found()).toEqual([])
+  // A Work fork running when the interval ends also cancels it.
+  await idleTurn($, clock, 't2')
+  s.agents = [{ agentId: 'f1', name: 'Work n5', status: 'running' }]
+  await clock.advance(400000)
+  expect(found()).toEqual([])
+})
 // User 2026-12-10 (Celly): a restarted CLI whose items are all waiting or blocked,
 // with main and the forks idle, gets the checker without a person turn.
 test('gate checker: a session start arms one deferred check, off the start phase', { timeoutMs: 30000 }, async ($, on) => {

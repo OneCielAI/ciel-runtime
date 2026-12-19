@@ -319,6 +319,17 @@ TEXTS: dict[str, str] = {
     'mod_stop_approval': (
         "Ciel Work stopped: the plan is ready and waits for your approval before execution. Ask the model to "
         "execute it (you approve in the Work dialog) or request changes. /work-mode tree"),
+    # Discovery (user 2026-12-19): reaches main only after {minutes} idle minutes
+    # (work_gate_check_minutes) with main's turn ended and no Work fork running,
+    # never at the Stop itself, and never when no item is unfinished.
+    # {reason} is why nothing continued; {instruction} the discovery instruction.
+    'mod_discovery_notice': (
+        "Ciel Work 유휴 {minutes}분(메인 턴 종료, 실행 중인 포크 없음): {reason}\n"
+        "Work 미결 아이템 탐색: {instruction}\n"
+        "검색은 한 번, 픽업은 최대 1개. 미결 없음/접근 불가면 그 결과를 알리고 멈춘다. 사용자 정지·기존 승인을 우회하지 않는다."),
+    'mod_discovery_wake': (
+        'Ciel Work discovery wake: a host message beginning "Ciel Work 유휴" was added to this conversation. '
+        'Read it and run its search once. This wake holds none of it and grants no approval.'),
     # Wake prompt after a workflow host message.
     # Wake prompt for an idle main after the side actor's escalation notice
     # (ask_main, a complaint included); {id} is the event ref, {source} its source line.

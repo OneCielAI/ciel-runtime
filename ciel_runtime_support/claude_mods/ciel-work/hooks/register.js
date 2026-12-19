@@ -222,7 +222,9 @@ function pollBusySideReceipts($, identity) {
   })
   schedule()
 }
-let discoveryLast = 0
+// The board version whose discovery reached main, per conversation; a person's
+// input clears it.
+let discoveryLast = null
 let discoveryIdentity = null
 // Stop's board read deadline. With 2 s, 20 of Walkie's 41 Stops from
 // 2026-11-15 06:07Z ended with "could not read the Work status" (a floor: the
@@ -438,8 +440,11 @@ async function gateCheck($, row) {
     if (!gateCurrent(row) || forkEpoch !== gateForkEpoch || gateForkStarting) return
     const check = await gatePoll($, true, forks && forks.map(x => ({ status:x.status })), row.identity)
     if (!gateCurrent(row)) return
-    if (Number.isInteger(check?.interval_minutes) && check.interval_minutes > 0)
+    if (Number.isInteger(check?.interval_minutes) && check.interval_minutes > 0
+        && gateInterval !== check.interval_minutes * 60000) {
       gateInterval = row.interval = check.interval_minutes * 60000
+      await discoveryReschedule($)
+    }
     if (check?.state === 'ready' && check.queued) {
       sideStatusDirty = true
       void runSidePump($, row.identity).catch(() => {})
@@ -491,16 +496,62 @@ async function gateManualRound($) {
   }
 }
 // A wait is preserved: discovery only asks for independent, scoped candidates.
-function discoveryNotice($, identity, s, reason, show = true) {
-  if (!s.discovery?.enabled) return null
-  const instruction = clipped(s.discovery.instruction, 5000)
-  if (!instruction) return null
-  if (show) stopNotice($, identity, reason + ' · ' + instruction)
-  const now = Date.now()
-  if (discoveryIdentity === identity && now - discoveryLast < 300000) return null
-  discoveryIdentity = identity; discoveryLast = now
-  return { block: reason + '\nWork 미결 아이템 탐색: ' + instruction
-    + '\n검색은 한 번, 픽업은 최대 1개. 미결 없음/접근 불가면 그 결과를 알리고 멈춘다. 사용자 정지·기존 승인을 우회하지 않는다.' }
+// User 2026-12-19: it reaches main only after work_gate_check_minutes of
+// uninterrupted idle (main's turn ended, no Work fork running, no person input,
+// no main turn, compact or fork start since), never at the Stop itself (that
+// held main 1-4 s after every turn end), and never when no item is unfinished.
+// One delivery per board version until the person writes again: the wake turn's
+// own Stop does not arm another one.
+let discoveryTimer = null
+function cancelDiscoveryTimer() {
+  const row = discoveryTimer
+  discoveryTimer = null
+  try { row?.timer?.cancel() } catch {}
+}
+function discoveryCurrent(row) {
+  return row === discoveryTimer && row.lifecycle === starts && row.turn === mainTurnEpoch
+    && !gateCheckers.size && !gateForkStarting && row.input === gateInputEpoch && row.fork === gateForkEpoch
+    && interactive && !working && enabled && !compacting(row.identity)
+}
+// Bookkeeping only: it never changes or fails the Stop it is called from.
+async function armDiscovery($, identity, s, reason) {
+  try {
+    if (!s.discovery?.enabled || !openWork(s) || !clipped(s.discovery.instruction, 5000)) return
+    if (discoveryIdentity === identity && discoveryLast === s.version) return
+    cancelDiscoveryTimer()
+    const row = { identity, reason, version:s.version, turn:mainTurnEpoch, lifecycle:starts,
+      input:gateInputEpoch, fork:gateForkEpoch, at:await $.clock.now(), timer:null }
+    discoveryTimer = row
+    row.timer = $.clock.after(gateInterval, () => void discoveryDeliver($, row).catch(() => {}))
+  } catch { cancelDiscoveryTimer() }
+}
+// The router reported another interval: the armed discovery follows it.
+async function discoveryReschedule($) {
+  const row = discoveryTimer
+  if (!row?.timer) return
+  try {
+    row.timer.cancel()
+    const left = Math.max(0, row.at + gateInterval - await $.clock.now())
+    if (discoveryTimer === row) row.timer = $.clock.after(left, () => void discoveryDeliver($, row).catch(() => {}))
+  } catch { if (discoveryTimer === row) cancelDiscoveryTimer() }
+}
+async function discoveryDeliver($, row) {
+  row.timer = null
+  if (!discoveryCurrent(row)) return
+  // The interval the router reported after this arm (gate poll) applies.
+  const left = row.at + gateInterval - await $.clock.now()
+  if (left > 0) { row.timer = $.clock.after(left, () => void discoveryDeliver($, row).catch(() => {})); return }
+  if (await sessionId($) !== row.identity) { if (discoveryTimer === row) cancelDiscoveryTimer(); return }
+  const forks = nativeWorkForks(await listNativeAgents($))
+  const s = forks === null || forks.some(x => ACTIVE_NATIVE_FORK_STATES.has(x.status)) ? null : await readForReport($)
+  if (!discoveryCurrent(row)) return
+  cancelDiscoveryTimer()
+  const instruction = clipped(s?.discovery?.enabled ? s.discovery.instruction : '', 5000)
+  if (!s || s.enabled === false || s.auto_continue !== true || s.version !== row.version || !openWork(s) || !instruction) return
+  discoveryIdentity = row.identity; discoveryLast = row.version
+  const text = T('mod_discovery_notice', { minutes: Math.round(gateInterval / 60000), reason: row.reason, instruction })
+  if (!await hostNoticeToMain($, text, 'discovery:' + row.identity + ':' + row.version, T('mod_discovery_wake')))
+    discoveryLast = null
 }
 // Router text as the person should see it: MCP error results carry the real
 // message in their text blocks. Display callers surface it verbatim; gate
@@ -6271,12 +6322,14 @@ async function workStop($, e, next) {
       || s.continuation?.next?.phase === 'planning')) {
     if (!idleStop) return result
     if (openWork(s)) stopNotice($, identity, T('mod_stop_approval'))
-    return discoveryNotice($, identity, s, T('mod_stop_approval')) || result
+    await armDiscovery($, identity, s, T('mod_stop_approval'))
+    return result
   }
   if (!(s.continuation?.actionable > 0)) {
     // General wait reassessment now happens after an uninterrupted idle interval.
     if (!idleStop || s.continuation?.waiting?.length || s.continuation?.blocked_items?.length) return result
-    return discoveryNotice($, identity, s, notRunnable(s, s.continuation || {}), false) || result
+    await armDiscovery($, identity, s, notRunnable(s, s.continuation || {}))
+    return result
   }
   if (continuationVersion !== s.version) { continuationVersion = s.version; unchangedContinuations = 0 }
   else unchangedContinuations++
@@ -6290,7 +6343,8 @@ async function workStop($, e, next) {
     // No planner progress is not permission to sit idle. Search for new
     // independently approved work through whatever source this session has,
     // without changing approvals, blocks, or deleting the current item.
-    return discoveryNotice($, identity, s, reason) || result
+    await armDiscovery($, identity, s, reason)
+    return result
   }
   const c = s.continuation
   const sameGoalPlanning = c.next?.phase === 'planning' && c.next?.root_id && c.next.root_id === s.active_root?.id
@@ -6497,7 +6551,7 @@ export function register(on) {
   })
   on('prompt.submit', async ($, e, next) => {
     if (staleParallelWake(e)) return {drop:'Already decided or superseded Work review wake'}
-    if (e.agentId === undefined && !e.isMeta && e.origin?.kind !== 'plugin') gateActivity()
+    if (e.agentId === undefined && !e.isMeta && e.origin?.kind !== 'plugin') { gateActivity(); discoveryLast = null }
     // A person's own input ends Claude Code's Stop hold on plugin spawns.
     sidePersonInput(e)
     if (await sideReceiptReady($, e)) return {drop:'Ciel side receipt claimed outside main conversation'}

@@ -276,6 +276,12 @@ Side 탭 `Run gate checker`, REST `POST /ca/work/api/v1/commands/gate-check-run`
 인자나 메인이 저장한 지침이 있어야 하고, 실행 중인 세션은 기존 60초 펌프 틱에 그 회차를 집어 사이드
 액터를 시작한다.
 
+Work 미결 아이템 탐색(`work_discovery_enabled`)은 메인 턴 종료 시점(Stop)에 나오지 않는다. 자동 계속이
+켜져 있고 실행 가능한 아이템이 없는 채로 메인 턴이 끝나면, 같은 `work_gate_check_minutes` 동안(자동 끔이면
+마지막으로 받은 주기, 기본 10분) 사람 입력·메인 턴·compact·포크 시작 없이 유휴가 이어진 뒤에만 메인에
+호스트 메시지(`Ciel Work 유휴 N분 …`)와 wake로 한 번 전달된다. 끝나지 않은 아이템(미완료 활성 목표나
+대기열의 목표)이 없으면 전달하지 않는다. 같은 보드 버전에는 한 번만 전달하고 사람이 입력하면 다시 열린다.
+
 `operation-reconcile`·`operation-release`는 `work audit`에서 결과가 `unknown`인 운영자
 영수증 하나를 정리한다. 대상은 그 영수증의 `operation_id`다(전체 또는 8자 이상의 고유한 앞부분). reconcile은
 그 명령이 쓰는 저장소를 읽기만 해서 효과가 적용됐는지 확인하며 아무것도 다시 실행하지 않는다
