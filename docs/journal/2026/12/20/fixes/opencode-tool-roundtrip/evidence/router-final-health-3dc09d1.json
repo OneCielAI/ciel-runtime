@@ -1,0 +1,36 @@
+[
+  {
+    "port": 9465,
+    "offline": true,
+    "error": "<urlopen error [WinError 10061] No connection could be made because the target machine actively refused it>"
+  },
+  {
+    "port": 9466,
+    "version": "0.2.51-theta.20261220-072426.3dc09d1",
+    "pid": 87032,
+    "workspace": "h:\\ciel-kimbob"
+  },
+  {
+    "port": 9467,
+    "offline": true,
+    "error": "<urlopen error [WinError 10061] No connection could be made because the target machine actively refused it>"
+  },
+  {
+    "port": 9468,
+    "version": "0.2.51-theta.20261220-072426.3dc09d1",
+    "pid": 17696,
+    "workspace": "f:\\omini-router"
+  },
+  {
+    "port": 9469,
+    "version": "0.2.51-theta.20261220-072426.3dc09d1",
+    "pid": 29880,
+    "workspace": "e:\\test1"
+  },
+  {
+    "port": 8872,
+    "version": "0.2.51-theta.20261220-042532.c64b077",
+    "pid": 81940,
+    "workspace": "e:\\aap\\u22\\home\\ganti-ai"
+  }
+]

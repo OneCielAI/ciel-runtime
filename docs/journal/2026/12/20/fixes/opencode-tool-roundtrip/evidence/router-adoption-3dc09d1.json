@@ -1,0 +1,68 @@
+[
+  {
+    "port": 9465,
+    "skipped": "offline; no process signalled",
+    "error": "<urlopen error [WinError 10061] No connection could be made because the target machine actively refused it>"
+  },
+  {
+    "port": 9466,
+    "previous_pid": 64568,
+    "returncode": 0,
+    "stdout": "{\"previous_pid\": 64568, \"pid\": 87032, \"version\": \"0.2.51-theta.20261220-072426.3dc09d1\"}\n",
+    "stderr": "",
+    "after": {
+      "pid": 87032,
+      "version": "0.2.51-theta.20261220-072426.3dc09d1",
+      "workspace": "h:\\ciel-kimbob",
+      "config_dir": "C:\\Users\\djlov\\AppData\\Roaming\\ciel-runtime\\router-instances\\9466-7999f7d25fa1"
+    },
+    "ok": true
+  },
+  {
+    "port": 9467,
+    "skipped": "offline; no process signalled",
+    "error": "<urlopen error [WinError 10061] No connection could be made because the target machine actively refused it>"
+  },
+  {
+    "port": 9468,
+    "previous_pid": 61876,
+    "returncode": 0,
+    "stdout": "{\"previous_pid\": 61876, \"pid\": 17696, \"version\": \"0.2.51-theta.20261220-072426.3dc09d1\"}\n",
+    "stderr": "",
+    "after": {
+      "pid": 17696,
+      "version": "0.2.51-theta.20261220-072426.3dc09d1",
+      "workspace": "f:\\omini-router",
+      "config_dir": "C:\\Users\\djlov\\AppData\\Roaming\\ciel-runtime\\router-instances\\9468-b35f12ba1034"
+    },
+    "ok": true
+  },
+  {
+    "port": 9469,
+    "previous_pid": 78728,
+    "returncode": 0,
+    "stdout": "{\"previous_pid\": 78728, \"pid\": 29880, \"version\": \"0.2.51-theta.20261220-072426.3dc09d1\"}\n",
+    "stderr": "",
+    "after": {
+      "pid": 29880,
+      "version": "0.2.51-theta.20261220-072426.3dc09d1",
+      "workspace": "e:\\test1",
+      "config_dir": "C:\\Users\\djlov\\AppData\\Roaming\\ciel-runtime\\router-instances\\9469-3872555c92df"
+    },
+    "ok": true
+  },
+  {
+    "port": 8872,
+    "previous_pid": 81940,
+    "returncode": 1,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"E:\\aap\\u22\\home\\ganti-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime\\ciel_runtime.py\", line 23, in <module>\n    from ciel_runtime_support import agent_runtime_event_push, agent_turn_events, fork_turn_watch, claude_stream_recovery_runtime, company_prompt_reload, event_delivery_ack, channel_llm_context, session_backup_service, claude_launch_assembly, cli_assembly, cli_dispatch, cli_parser, codex_config_effort, codex_launch_configuration, codex_turn_recovery, kimi_identity, launch_data_path, llm_option_config, llm_presets, native_context_recovery, remote_management_http, web_access_http\n  File \"E:\\aap\\u22\\home\\ganti-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime\\ciel_runtime_support\\claude_launch_assembly.py\", line 8, in <module>\n    from . import runtime_launch\n  File \"E:\\aap\\u22\\home\\ganti-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime\\ciel_runtime_support\\runtime_launch.py\", line 36, in <module>\n    from ciel_runtime_support.runtime_paths import (\n  File \"E:\\aap\\u22\\home\\ganti-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime\\ciel_runtime_support\\runtime_paths.py\", line 165, in <module>\n    CONFIG_PATH if CONFIG_PATH.exists() else LEGACY_CONFIG_PATH\n                   ^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Program Files\\Python311\\Lib\\pathlib.py\", line 1235, in exists\n    self.stat()\n  File \"C:\\Program Files\\Python311\\Lib\\pathlib.py\", line 1013, in stat\n    return os.stat(self, follow_symlinks=follow_symlinks)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nPermissionError: [WinError 5] Access is denied: 'C:\\\\Users\\\\aapw-a20u22\\\\AppData\\\\Roaming\\\\ciel-runtime\\\\workspaces\\\\6297d97234a2\\\\config.json'\n",
+    "after": {
+      "pid": 81940,
+      "version": "0.2.51-theta.20261220-042532.c64b077",
+      "workspace": "e:\\aap\\u22\\home\\ganti-ai",
+      "config_dir": "C:\\Users\\aapw-a20u22\\AppData\\Roaming\\ciel-runtime\\router-instances\\8872-6297d97234a2"
+    },
+    "ok": false
+  }
+]

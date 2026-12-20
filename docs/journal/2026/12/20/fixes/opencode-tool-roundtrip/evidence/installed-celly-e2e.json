@@ -1,0 +1,74 @@
+{
+  "anthropic_messages": {
+    "router_version": "0.2.51-theta.20261220-072426.3dc09d1",
+    "model": "claude-sonnet-4-6",
+    "upstream": [
+      {
+        "path": "/anthropic/v1/messages",
+        "upstream_tools": [
+          "bash",
+          "read"
+        ],
+        "stream": true
+      }
+    ],
+    "client_received_tool_names": [
+      "Read",
+      "Bash"
+    ]
+  },
+  "openai_chat": {
+    "router_version": "0.2.51-theta.20261220-072426.3dc09d1",
+    "model": "deepseek-v4-flash",
+    "upstream": [
+      {
+        "path": "/openai/v1/chat/completions",
+        "upstream_tools": [
+          "bash",
+          "read"
+        ],
+        "stream": true
+      }
+    ],
+    "client_received_tool_names": [
+      "Read",
+      "Bash"
+    ]
+  },
+  "anthropic_json": {
+    "router_version": "0.2.51-theta.20261220-072426.3dc09d1",
+    "model": "claude-sonnet-4-6",
+    "upstream": [
+      {
+        "path": "/anthropic/v1/messages",
+        "upstream_tools": [
+          "bash",
+          "read"
+        ],
+        "stream": false
+      }
+    ],
+    "client_received_tool_names": [
+      "Read",
+      "Bash"
+    ]
+  },
+  "go_anthropic_messages": {
+    "router_version": "0.2.51-theta.20261220-072426.3dc09d1",
+    "model": "claude-sonnet-4-6",
+    "upstream": [
+      {
+        "path": "/anthropic/v1/messages",
+        "upstream_tools": [
+          "bash",
+          "read"
+        ],
+        "stream": true
+      }
+    ],
+    "client_received_tool_names": [
+      "Read",
+      "Bash"
+    ]
+  }
+}
