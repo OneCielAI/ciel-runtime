@@ -20,6 +20,7 @@ from .runaway_output_guard import (
 )
 from .remote_bridge import is_remote_bridge_request
 from .sse_diagnostics import payload_shape, response_shape
+from .tool_response_names import client_tool_name
 from .upstream_stream_io import UpstreamClientDisconnected, client_connection_closed
 
 
@@ -1186,6 +1187,13 @@ def rebatch_anthropic_sse_text(
                     if isinstance(initial_input, dict) and initial_input:
                         append_tool_partial(buffered_tool_uses[mapped_index], initial_input)
                     return
+                # A relayed call keeps its arguments, but its name must be one
+                # the client declared: an adapter may have renamed the client's
+                # tool on the upstream wire (OpenCode: Bash -> bash).
+                client_name = tool_name if is_remote_bridge_request(handler) else client_tool_name(tool_name, source_body)
+                if client_name != tool_name:
+                    event = {**event, "content_block": {**content_block, "name": client_name}}
+                    data_str = json.dumps(event, ensure_ascii=False)
                 emitted_tool_use = True
         elif evt_type == "content_block_stop":
             index = event.get("index")

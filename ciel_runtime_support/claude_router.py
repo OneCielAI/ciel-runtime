@@ -23,6 +23,7 @@ from .transient_retry import owns_transient_retries, request_scope
 from .context_compaction import no_output_context_rejection
 from .upstream_error_policy import UpstreamFailure
 from .streaming_anthropic import SemanticCompactionSSE
+from .tool_response_names import client_tool_body, restore_message_tool_names
 from .upstream_stream_io import UpstreamClientDisconnected, first_byte_timeout
 
 
@@ -387,6 +388,10 @@ def handle_claude_messages_post(
         body = body_with_channel_tool_result_context(body)
         begin_pending_channel_delivery(self, body)
     responses_projection_body = body
+    # Provider wire normalization may rename the client's tools for the
+    # upstream (OpenCode: Bash/Read -> bash/read). Calls coming back must carry
+    # the names the client declared, so responses resolve against this body.
+    client_declared_body = {"tools": copy.deepcopy(body["tools"])} if "tools" in body else {}
     early_sse: SemanticCompactionSSE | None = None
     compact_config = pcfg
 
@@ -470,7 +475,8 @@ def handle_claude_messages_post(
         router_log("DEBUG", f"POST {path} provider={provider} model={body.get('model')} tools={len(body.get('tools') or [])} msgs={len(body.get('messages') or [])}")
         if selected_protocol == "ollama_chat":
             event_bus.publish(level="info", category="upstream.request", message="forwarding to Ollama-compatible provider", request_id=request_id, provider=provider, model=upstream_model)
-            forward_ollama_api_chat(self, provider, pcfg, body)
+            forward_ollama_api_chat(self, provider, pcfg, body,
+                                    source_body=client_tool_body(body, client_declared_body) if local_request else body)
             if local_request:
                 commit_pending_channel_delivery_cursors(body, self)
             return
@@ -501,7 +507,10 @@ def handle_claude_messages_post(
                 provider=provider,
                 model=upstream_model,
             )
-            forward_openai_compatible_chat(self, provider, pcfg, body)
+            forward_openai_compatible_chat(
+                self, provider, pcfg, body,
+                source_body=client_tool_body(body, client_declared_body) if local_request else body,
+            )
             if local_request:
                 commit_pending_channel_delivery_cursors(body, self)
             return
@@ -717,7 +726,7 @@ def handle_claude_messages_post(
                     resp,
                     upstream_model,
                     word_chunking=word_chunking,
-                    source_body=body,
+                    source_body=client_tool_body(body, client_declared_body) if local_request else body,
                     preserve_thinking=preserves_anthropic_thinking_contract(provider, pcfg),
                     normalize_tool_use=should_normalize_anthropic_stream_tool_use(provider, pcfg),
                     provider=provider,
@@ -740,6 +749,8 @@ def handle_claude_messages_post(
                         payload = json.loads(raw_resp.decode("utf-8", errors="replace"))
                         if isinstance(payload, dict):
                             payload = normalize_response_thinking_for_non_anthropic_provider(provider, pcfg, payload, upstream_model)
+                            if local_request:
+                                payload = restore_message_tool_names(payload, client_tool_body(body, client_declared_body))
                             payload = append_synthetic_tasklist_to_message(payload, upstream_model, body, "native_json", provider=provider)
                             if notice:
                                 payload = prepend_anthropic_text(payload, notice)

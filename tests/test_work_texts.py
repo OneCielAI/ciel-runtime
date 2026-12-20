@@ -170,6 +170,24 @@ class WorkTextsTests(unittest.TestCase):
         self.assertIn("ciel-work:work-operations", register)
         self.assertIn("submitted waits for main review", register)
 
+    def test_work_skill_explains_sow_practice_without_a_runtime_gate(self):
+        skill = (HOOKS.parent / "skills/work-operations/SKILL.md").read_text(encoding="utf-8")
+        for phrase in (
+                "Always write and attach a SOW when creating a Work board plan",
+                "work_sow_template", "work_sow_dir", "work_node_update(id=",
+                "Children inherit the nearest ancestor", "not a runtime gate",
+                "must not block board creation, execution, dispatch",
+                "## Work as a fork", "detail.verification", "## Review as main",
+                "## Tool map", "expected_finalization_version",
+                'SendMessage(to="main")',
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, skill)
+        guidance = work_texts.TEXTS["sow_guidance"]
+        self.assertIn("목표를 만들 때 SOW 문서를 함께 작성", guidance)
+        self.assertIn("SOW가 없어도 배정·보고·검수는 막히지 않습니다", guidance)
+        self.assertNotIn("SOW 없이 진행하십시오", guidance)
+
     def test_every_work_text_is_a_managed_prompt(self):
         with tempfile.TemporaryDirectory() as raw:
             names = {row["name"] for row in prompts.listing(Path(raw))["prompts"]}

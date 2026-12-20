@@ -2750,13 +2750,14 @@ def ollama_forward_services() -> OllamaForwardServices:
                                        remember_channel_injected_tool_uses, _update_tool_schema_registry, upstream_http_error_message, write_json),
     )
 
-def forward_ollama_api_chat(handler: BaseHTTPRequestHandler, provider: str, pcfg: dict[str, Any], body: dict[str, Any]) -> None:
+def forward_ollama_api_chat(handler: BaseHTTPRequestHandler, provider: str, pcfg: dict[str, Any], body: dict[str, Any], *, source_body: dict[str, Any] | None = None) -> None:
     run_ollama_forward(
         handler,
         provider,
         pcfg,
         body,
         services=ollama_forward_services(),
+        source_body=source_body,
     )
 
 openai_chat_to_anthropic = _RESPONSE_STREAM_API.openai_chat_to_anthropic
@@ -2807,8 +2808,8 @@ def openai_forward_services() -> OpenAIForwardServices:
         hosted_tools=hosted_formula_tools.shared_service(provider_hosted_tool_policy, router_log), log=router_log,
     )
 
-def forward_openai_compatible_chat(handler: BaseHTTPRequestHandler, provider: str, pcfg: dict[str, Any], body: dict[str, Any]) -> None:
-    run_openai_forward(handler, provider, pcfg, body, services=openai_forward_services())
+def forward_openai_compatible_chat(handler: BaseHTTPRequestHandler, provider: str, pcfg: dict[str, Any], body: dict[str, Any], *, source_body: dict[str, Any] | None = None) -> None:
+    run_openai_forward(handler, provider, pcfg, body, services=openai_forward_services(), source_body=source_body)
 
 def response_collection_context() -> ResponseCollectionContext:
     return ResponseCollectionContext(

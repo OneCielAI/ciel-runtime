@@ -15,6 +15,7 @@ from .ollama_semantic_retry import (
     replay_body as semantic_replay_body,
 )
 from .remote_bridge import REMOTE_BRIDGE_CONFIG_MARKER, is_remote_bridge_request
+from .tool_response_names import client_tool_body
 from .upstream_error_policy import terminal_usage_limit_error
 from .upstream_stream_io import first_byte_timeout
 
@@ -109,7 +110,10 @@ def forward_ollama_api_chat(
     body: dict[str, Any],
     *,
     services: OllamaForwardServices,
+    source_body: dict[str, Any] | None = None,
 ) -> None:
+    # source_body: the client's tool declarations for response projection
+    # (see openai_forwarding.forward_openai_compatible_chat); never sent upstream.
     constants = services.constants
     request = services.request
     rate_limit = services.rate_limit
@@ -168,7 +172,7 @@ def forward_ollama_api_chat(
     projection_body = (
         {**body, REMOTE_BRIDGE_CONFIG_MARKER: True}
         if remote_bridge
-        else body
+        else client_tool_body(body, source_body) if isinstance(source_body, dict) else body
     )
     local_advisor = not remote_bridge and advisor_provider_supported(provider)
     upstream_body = body_with_advisor_tool(body, pcfg) if local_advisor else body

@@ -12,6 +12,7 @@ from .initial_stream_retry import InitialStreamRetry, gateway_route_selected
 from .transient_retry import owns_transient_retries
 from .provider_failover import maybe_fail_over
 from .remote_bridge import REMOTE_BRIDGE_CONFIG_MARKER, is_remote_bridge_request
+from .tool_response_names import client_tool_body
 from .upstream_error_policy import (
     UpstreamFailure,
     upstream_failure_in_payload,
@@ -118,8 +119,14 @@ def forward_openai_compatible_chat(
     body: dict[str, Any],
     *,
     services: OpenAIForwardServices,
+    source_body: dict[str, Any] | None = None,
 ) -> None:
-    """Forward one Anthropic-facing request through an OpenAI-compatible provider."""
+    """Forward one Anthropic-facing request through an OpenAI-compatible provider.
+
+    ``source_body`` is what response tool calls are resolved against: the
+    client's own tool declarations when a provider adapter renamed them on the
+    upstream wire (OpenCode). It never changes what is sent upstream.
+    """
 
     policy = services.policy
     request = services.request
@@ -146,7 +153,7 @@ def forward_openai_compatible_chat(
     projection_body = (
         {**body, REMOTE_BRIDGE_CONFIG_MARKER: True}
         if remote_bridge
-        else body
+        else client_tool_body(body, source_body) if isinstance(source_body, dict) else body
     )
     local_advisor = (
         not remote_bridge and request.advisor_provider_supported(provider)

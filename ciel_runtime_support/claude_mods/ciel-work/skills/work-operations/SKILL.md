@@ -1,6 +1,6 @@
 ---
 name: work-operations
-description: Operate Ciel Work mode correctly — P0 and P1-P5 lanes, leases, submitted/main review, waiting_input, question_wait records, and original-fork resume. Use before planning, dispatch, reporting, waiting, reviewing, or side/gate wait handling in a Work session.
+description: Plan and operate a Ciel Work board, including drafting and attaching the Statement of Work (SOW), dispatch, fork reports, main review, external waits, and original-fork resume. Use before creating or updating a Work plan or operating its forks.
 ---
 
 # Ciel Work operating checklist
@@ -11,6 +11,101 @@ Read `/work-mode help`, `work_status`, and `work_parallel_status` before
 dispatching, reporting, waiting, or reviewing. Inspect the exact board,
 priority, existing leases, and native-agent evidence. The live board and
 leases are authoritative; this skill does not authorize work.
+
+## Set up the board (main)
+
+1. Read `work_status(format="json")` for the board version and `sow.dir` /
+   `sow.template`. Use the current conversation's board; do not invent a
+   session ID. Ciel Work tracks a plan and its execution; it is not native Plan Mode.
+2. Classify new requests: use `work_plan_set` for an independent goal and
+   `work_node_add(parent_id=...)` for an extension of an existing item. An
+   independent goal queues without pausing approved work. Structure the plan
+   as goal → phase → task → verifiable step. A leaf's `note` should identify
+   its scope, what must not change, and how to verify the actual result.
+3. **Always write and attach a SOW when creating a Work board plan.** Use the
+   configured template as a reference; do not attach the blank template itself.
+   Follow the SOW steps below, then read back the goal and its children.
+4. Call `work_execute` for the intended goal, with the current board
+   `expected_version`. If it asks for confirmation, use `user_confirmed=true`
+   only after the user actually approves. To refine an approved plan, use
+   `within_scope=true` only within the approved scope; get review for new scope.
+5. Track execution with `progress` and verification with `evidence`.
+   `title` and `note` describe scope: editing them may return that goal to
+   planning. Before retrying a stale-version write, read the board again and
+   check whether the change is still needed. Use `work_focus` for a user's
+   request to work on existing items first; focus is not a hold on other work.
+
+## Write and attach the SOW
+
+- Read the effective path from `work_status(format="json").sow.template`.
+  The workspace settings are `work_sow_template` and `work_sow_dir`. The
+  defaults are `<workspace>/SOW` and `<SOW folder>/sow-template.md`. Do not
+  modify the configured reference template while drafting an item's SOW.
+- Save a separate document such as `<SOW folder>/<item ID> <short title>/sow.md`.
+  Include the background, goal and non-goals, scope and constraints, planned
+  files/functions and changes, verification commands and expected results,
+  evidence locations, and completion criteria. For a small item keep it short;
+  use the template as a guide, not a required layout.
+- Put the document path in `sow` on `work_plan_set` or `work_node_add` if it is
+  already known. If the filename needs an ID, create the plan, read the assigned
+  ID and latest board version, save the document, then attach it as part of
+  the same planning pass:
+
+  ```text
+  work_node_update(id="<goal id>", sow="<actual SOW document path>",
+                   expected_version=<current board version>)
+  ```
+
+  Children inherit the nearest ancestor's reference; add a child-specific
+  SOW only when it needs a separate scope or verification plan. `sow=""` on
+  update clears that item's own reference. Use a path the assigned agent can
+  resolve from its worktree; do not assume a relative path names the same file
+  in both the main workspace and the fork.
+- **This is an agent practice, not a runtime gate.** A missing, unreadable, or
+  differently formatted SOW must not block board creation, execution, dispatch,
+  reporting, or review. Explain a missing reference to main when relevant and
+  use the board note and assignment to continue. Never create `blocked`, add a
+  wait, ask for a waiver, or reject a result solely because of the SOW.
+
+## Work as a fork
+
+- Work in the assigned worktree (`work_parallel_status` →
+  `leases[<id>].workspace.path`) and stay inside the assigned leaf.
+- If the assignment carries `sow`, read that document first: follow its scope
+  and implementation plan, run each QA it lists, and put each QA's command,
+  result and evidence path in the completion `evidence` and
+  `detail.verification`. Where the SOW and the board note disagree, follow the
+  board and say so in the report. With no SOW, or one you cannot read, follow
+  the board note and assignment; do not stop or ask only because of it.
+- Report with `work_parallel_report` using the exact `lease_id` and
+  `worker_token`. A completion's `artifact` is the SHA-256 of a real result
+  file (report, changed file or saved diff), never a commit ID. If reporting
+  fails or the ciel-runtime MCP is unreachable, send the result, the worktree
+  path and the remaining work to main with `SendMessage(to="main")`.
+
+## Review as main
+
+Open the evidence yourself before `work_parallel_item_review`
+(`approve` or `rework`, with `expected_finalization_version`). A fork's "pass"
+is not evidence. When the item has a SOW, also check the reported QA results
+against its QA section; the decision still rests on the evidence. A missing
+SOW is never by itself a reason for rework.
+
+## Tool map
+
+| Need | Tool | Notes |
+| --- | --- | --- |
+| Read the board, version, SOW paths | `work_status` | `format="json"`; `root_id` / `item_id` read one item without selecting it |
+| New goal with its plan | `work_plan_set` | `goal`, `children`, `note`, `priority`, `sow`; `root_id` replaces that goal's plan |
+| Add under an item, or a new goal | `work_node_add` | `parent_id`, `title`, `children`, `sow`, `within_scope` |
+| Progress, evidence, status, waits, SOW | `work_node_update` | `progress`, `evidence`, `status`, `waiting_on` + `release_hint`, `clear_wait`, `sow` (`""` clears) |
+| Approve a plan for execution | `work_execute` | `root_id`; `user_confirmed=true` only after the user agreed |
+| Order and focus | `work_reorder`, `work_select`, `work_focus`, `work_urgent` | pass `user_requested=true` only for an explicit user request |
+| Remove an unneeded item | `work_node_remove` | archived first; not a completion |
+| Forks, slots, leases | `work_parallel_status`, `work_parallel_configure` | the host dispatches runnable leaves; `work_parallel_run` is manual dispatch |
+| Fork report | `work_parallel_report` | `question`, `completion`, `handoff` |
+| Main review | `work_parallel_item_review` | `approve`, `rework`; `close` ends an idle unreviewed result |
+| Recovery | `work_parallel_event` | start with `event="fork_diagnose"` and the exact `lease_id`, then use the event it returns |
 
 ## Use host events and automated checks
 

@@ -1,0 +1,32 @@
+{
+  "opencode": {
+    "client_tools": [
+      "Bash",
+      "Read"
+    ],
+    "upstream_tools": [
+      "bash",
+      "read"
+    ],
+    "normalize_tool_use": false,
+    "sse_emitted_to_client": [
+      "Read",
+      "Bash"
+    ]
+  },
+  "opencode-go": {
+    "client_tools": [
+      "Bash",
+      "Read"
+    ],
+    "upstream_tools": [
+      "bash",
+      "read"
+    ],
+    "normalize_tool_use": false,
+    "sse_emitted_to_client": [
+      "Read",
+      "Bash"
+    ]
+  }
+}

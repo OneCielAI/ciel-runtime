@@ -405,6 +405,11 @@ ciel-runtimectl work set work_sow_template D:/tpl/sow.md     # 에이전트에�
 SOW는 참고 자료이며 규칙이 아니다. 런타임은 SOW의 형식·유무를 검사하지 않고,
 SOW가 없어도 배정·보고·검수는 그대로 진행된다.
 
+에이전트 사용법은 ciel-work 플러그인에 함께 들어 있는 스킬 `ciel-work:work-operations`에 있다.
+보드 작성 순서, SOW 작성·첨부(`work_node_update(id, sow, expected_version)`), 포크의 SOW QA 보고,
+메인 검수, 도구 표를 담는다. 스킬은 보드를 작성할 때 SOW를 꼭 함께 넣으라고 안내하지만,
+런타임은 이를 차단 조건으로 쓰지 않는다.
+
 - 템플릿: `work_sow_template`이 비어 있으면 `<SOW 폴더>/sow-template.md`를 쓰고, 파일이 없을 때
   관리 프롬프트 `sow_template`의 내용으로 한 번 만든다. 직접 지정한 파일은 런타임이 쓰지 않는다.
 - 안내: SOW 없이 새 목표를 만들면(`work_plan_set`, 최상위 `work_node_add`) 응답 끝에 템플릿 경로와

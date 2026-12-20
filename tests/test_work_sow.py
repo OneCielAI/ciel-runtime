@@ -111,6 +111,20 @@ class WorkSowTests(unittest.TestCase):
         response = self.plan(sow="line one\nline two")
         self.assertFalse(response["error"], response)
 
+    def test_missing_sow_and_missing_template_do_not_block_execution(self):
+        missing = self.directory / "missing" / "reference.md"
+        self.config["work_sow"]["template"] = str(missing)
+        self.plan(sow=str(self.directory / "not-written-sow.md"))
+        execute = self.call("work_execute", expected_version=self.store.read()["version"])
+        self.assertFalse(execute["error"], execute)
+        self.assertEqual("executing", self.store.read()["phase"])
+        self.assertFalse(missing.exists())
+        self.assertEqual("", self.node("n1").get("waiting_on", ""))
+        updated = self.call("work_node_update", id="n3", status="done", evidence="verified command output",
+                            expected_version=self.store.read()["version"])
+        self.assertFalse(updated["error"], updated)
+        self.assertEqual("done", self.node("n3")["status"])
+
     def test_status_names_the_template_and_folder(self):
         self.plan()
         state = json.loads(self.call("work_status", format="json")["text"])

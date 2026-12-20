@@ -133,12 +133,16 @@ TEXTS: dict[str, str] = {
     # rule: "sow의 형식을 강제하는게아니고.. 제안만해주는거지. 참조 템플릿처럼"
     # and "템플릿파일의 경로를 주면서 참고해서 사용하라고만 하면 돼".
     # Rendered by the router with the configured template file and SOW folder.
+    # User 2026-12-19: the skill tells agents to always add the SOW when they
+    # write the board ("스킬파일에는 sow를 워크보드 작성할때 꼭 같이 넣으라고
+    # 작성하지만.. 실제 로직에서는 차단게이트 하지 않도록"); this hint says the
+    # same, so agents do not get two different rules.
     'sow_guidance': (
-        "SOW(작업 명세서, 선택·참고용): 포크에게 넘길 작업이 크거나 복잡하면 템플릿 {template}을 참고해 "
-        "{dir} 아래 '<id> <설명>' 폴더에 SOW 문서를 써 두고, 그 경로를 아이템의 sow 필드(work_plan_set·work_node_add, "
-        "나중에는 work_node_update)에 넣을 수 있습니다. 하위 스텝은 목표의 sow를 이어받고 포크 배정과 검수에 함께 전달됩니다. "
-        "형식은 자유이며 템플릿은 참고용입니다. 간단한 업무(파일 1~2개, 인터페이스·데이터 변경 없음, 명령 하나로 검증, "
-        "문서·설정 수정, 읽기 전용 조사)는 SOW 없이 진행하십시오. SOW가 없어도 배정·보고·검수는 그대로 진행됩니다."),
+        "SOW(작업 명세서): Work 보드에 목표를 만들 때 SOW 문서를 함께 작성해 그 경로를 아이템의 sow 필드에 넣으십시오 "
+        "(work_plan_set·work_node_add, 아이템 ID가 필요하면 만든 직후 work_node_update). 템플릿 {template}은 참고용이며 "
+        "형식은 자유입니다. 문서는 {dir} 아래 '<id> <설명>' 폴더에 둡니다. 작은 업무는 짧게 써도 됩니다. "
+        "하위 스텝은 목표의 sow를 이어받고 포크 배정과 검수에 함께 전달됩니다. "
+        "SOW가 없어도 배정·보고·검수는 막히지 않습니다."),
     # The default template file (<SOW folder>/sow-template.md), written once when
     # missing. Agents read it as a reference; nothing checks a SOW against it.
     'sow_template': (
