@@ -63,18 +63,32 @@ def files_for(group: str) -> list[Path]:
 
 
 def isolate_runtime_state() -> tempfile.TemporaryDirectory[str]:
-    """Keep test routers and state away from the user's live runtime."""
+    """Keep test routers and state away from the user's live runtime.
+
+    A run started inside a Ciel session inherits that session's CIEL_RUNTIME_*
+    values (launch folder, direct-gateway flag, provider, host token). CI has
+    none of them, so they are dropped here: 2026-12-19 an inherited
+    CIEL_RUNTIME_DIRECT_GATEWAY_ACTIVE=0 failed two launch tests that pass on
+    CI, and an inherited CIEL_RUNTIME_LAUNCH_CWD made Work status reads write
+    the default SOW template into the live checkout. The launch folder points
+    at a temporary workspace so workspace-root defaults stay in the test state.
+    """
 
     state = tempfile.TemporaryDirectory(prefix="ciel-runtime-tests-")
+    for key in [key for key in os.environ if key.startswith("CIEL_RUNTIME_")]:
+        del os.environ[key]
     probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
     finally:
         probe.close()
+    workspace = Path(state.name) / "workspace"
+    workspace.mkdir()
     os.environ["CIEL_RUNTIME_CONFIG_DIR"] = state.name
     os.environ["CIEL_RUNTIME_ROUTER_PORT"] = str(port)
     os.environ["CIEL_RUNTIME_TEST_ISOLATED"] = "1"
+    os.environ["CIEL_RUNTIME_LAUNCH_CWD"] = str(workspace)
     return state
 
 

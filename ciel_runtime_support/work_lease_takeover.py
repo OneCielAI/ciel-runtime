@@ -110,10 +110,14 @@ def take_over(store, coord, identity, lease_id, reason, *, expected_version=None
         workspace = {"path": binding["path"], "branch": binding["branch"],
                      "head": binding["head"], "dirty": False, "changed_files": [],
                      "diff_stat": "workspace as recorded; main takes it over"}
+    # The lease id keeps the body (and so its receipt digest) distinct when two
+    # leases of one item without a workspace are taken over for the same reason
+    # (Test1 2026-12-19 n427: receipts are keyed by the body digest).
     detail = {"done": [], "remaining": list((run_row.get("assigned_todos") or [lease["item_id"]])[:32]),
               "blockers": [reason], "workspace": workspace,
               "next_step": "Main executes this item directly in the recorded workspace; "
-                           "fork delegation is suspended for the item until main records it finished."}
+                           "fork delegation is suspended for the item until main records it finished. "
+                           "Taken over from lease " + lease_id + "."}
     # Pinned recovery records the proof in the same transaction as the lease.
     # Do not replace the original exit receipt before a CAS that can lose.
     receipt = None

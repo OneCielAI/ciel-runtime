@@ -1,0 +1,10 @@
+test_second_salvage_same_item_same_reason (__main__.Repro.test_second_salvage_same_item_same_reason) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.377s
+
+OK
+first lease salvaged: f5a668218f10
+second lease reason='native agent absent': REFUSED receipt already belongs to another run
+second lease reason='native failed': salvaged 4564402b5480
+second lease state/slot: running True

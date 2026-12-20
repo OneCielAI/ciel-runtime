@@ -142,10 +142,17 @@ class OwnerOfflineTests(_Fixture):
 
         def host():
             try:
-                results.append(self.roll_forward(lease_id))
+                args = {"event": "review_roll_forward", "lease_id": lease_id,
+                        "expected_version": self.store.read()["version"],
+                        "_host": {"token": fin.SECRET, "internal": True}}
+                results.append(json.loads(m.run("work_parallel_event", args, self.board, SCOPE,
+                                                self.config, None)))
             except Exception as error:  # a CAS loss is a valid outcome for one host
                 errors.append(error)
-        with patch.object(work_parallel, "rework_admission", admission):
+        # Patch m.ledger once outside the threads: concurrent patch.object
+        # enter/exit across threads can leave m.ledger stuck on a MagicMock.
+        with (patch.object(m, "ledger", return_value=self.store),
+              patch.object(work_parallel, "rework_admission", admission)):
             threads = [threading.Thread(target=host) for _ in range(2)]
             for thread in threads:
                 thread.start()

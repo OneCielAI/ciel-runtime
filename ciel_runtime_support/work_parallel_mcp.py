@@ -4762,10 +4762,15 @@ def run(name, args, board_store, identity, config, save_config, log=None):
         if lease["state"] != "running":
             raise WorkParallelError("worker is not running")
         if lease.get("workspace") is None:
+            # Receipts are keyed by the body digest. Without a workspace nothing
+            # else in the body names the lease, so a later lease of the same item
+            # salvaged for the same reason got the earlier lease's digest and was
+            # refused on every retry, keeping its slot (Test1 2026-12-19 n427).
             detail = {"done": [], "remaining": list(run_row.get("assigned_todos") or [lease["item_id"]]),
                       "blockers": [str(args.get("reason") or "native fork ended without report")[:2000]],
                       "workspace": None,
-                      "next_step": "Resume the recorded assignment; the fork ran without a workspace."}
+                      "next_step": ("Resume the recorded assignment of lease " + lease["id"][:200]
+                                    + "; the fork ran without a workspace.")}
             cstate = coord.read()
             _, receipt = coord.persist_receipt(lease["id"], "host_salvage", detail,
                                                expected_version=cstate["version"])
@@ -4795,8 +4800,11 @@ def run(name, args, board_store, identity, config, save_config, log=None):
         detail = {"done": [], "remaining": list(run_row.get("assigned_todos") or [lease["item_id"]]),
                   "blockers": [str(args.get("reason") or "native fork ended without report")[:2000]],
                   "workspace": workspace,
-                  "next_step": ("Recover in a fresh workspace; the retained workspace is unavailable."
-                                if unavailable else "Resume the recorded assignment from this verified workspace.")}
+                  "next_step": (("Recover lease " + lease["id"][:200]
+                                 + " in a fresh workspace; the retained workspace is unavailable.")
+                                if unavailable else
+                                ("Resume the recorded assignment of lease " + lease["id"][:200]
+                                 + " from this verified workspace."))}
         cstate = coord.read()
         _, receipt = coord.persist_receipt(lease["id"], "host_salvage", detail,
                                            expected_version=cstate["version"])

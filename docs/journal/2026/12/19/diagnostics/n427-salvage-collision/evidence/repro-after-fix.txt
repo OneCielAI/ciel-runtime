@@ -1,0 +1,10 @@
+test_second_salvage_same_item_same_reason (__main__.Repro.test_second_salvage_same_item_same_reason) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.325s
+
+OK
+first lease salvaged: ff4efb25642c
+second lease reason='native agent absent': salvaged 1feb9c81a016
+second lease reason='native failed': salvaged 1feb9c81a016
+second lease state/slot: running True

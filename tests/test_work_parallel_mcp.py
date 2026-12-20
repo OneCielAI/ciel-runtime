@@ -552,6 +552,48 @@ class WorkParallelMCPTests(unittest.TestCase):
             lease = store.read()["leases"][reserved["lease_id"]]
             self.assertEqual(("unreported", False), (lease["state"], lease["slot"]))
 
+    def test_host_salvage_and_main_takeover_with_identical_bodies_across_leases(self):
+        # Test1 2026-12-19 n427: two workspace-less leases of one item salvaged
+        # with the same reason built byte-identical receipt bodies and collided
+        # on the first lease's body-only receipt digest, blocking unreported and
+        # leaking the slot forever.
+        store, board, config, run = self.env
+        from ciel_runtime_support import runtime_paths
+        with patch.object(runtime_paths, "CONFIG_DIR", self.tmp_path / "cfg"):
+            first = run("event", {"fork": True}, event="reserve", item_id="n1", priority="P1")
+            run("event", {"host_id": "fork-1"}, event="bind", lease_id=first["lease_id"])
+            s1 = run("event", {"proof": "native terminal"}, event="host_salvage",
+                     lease_id=first["lease_id"], reason="native agent absent")
+            run("event", {"proof": "salvage " + s1["receipt_digest"]},
+                event="unreported", lease_id=first["lease_id"])
+
+            second = run("event", {"fork": True}, event="reserve", item_id="n1", priority="P1")
+            run("event", {"host_id": "fork-2"}, event="bind", lease_id=second["lease_id"])
+            s2 = run("event", {"proof": "native terminal"}, event="host_salvage",
+                     lease_id=second["lease_id"], reason="native agent absent")
+            self.assertNotEqual(s1["receipt_digest"], s2["receipt_digest"])
+            self.assertEqual(s2, run("event", {"proof": "native terminal"}, event="host_salvage",
+                                     lease_id=second["lease_id"], reason="native agent absent"))
+            run("event", {"proof": "salvage " + s2["receipt_digest"]},
+                event="unreported", lease_id=second["lease_id"])
+            lease2 = store.read()["leases"][second["lease_id"]]
+            self.assertEqual(("unreported", False), (lease2["state"], lease2["slot"]))
+
+            # Same guarantee for main_takeover across consecutive workspace-less leases.
+            third = run("event", {"fork": True}, event="reserve", item_id="n1", priority="P1")
+            run("event", {"host_id": "fork-3"}, event="bind", lease_id=third["lease_id"])
+            t1 = run("event", {"internal": True}, event="main_takeover",
+                     lease_id=third["lease_id"], reason="take over item directly")
+            run("event", {"internal": True}, event="main_takeover_release",
+                lease_id=third["lease_id"], expected_version=store.read()["version"],
+                reason="return to dispatch")
+            fourth = run("event", {"fork": True}, event="reserve", item_id="n1", priority="P1")
+            run("event", {"host_id": "fork-4"}, event="bind", lease_id=fourth["lease_id"])
+            t2 = run("event", {"internal": True}, event="main_takeover",
+                     lease_id=fourth["lease_id"], reason="take over item directly")
+            self.assertNotEqual(t1["receipt_digest"], t2["receipt_digest"])
+            self.assertEqual("active", t2["takeover"])
+
     def test_host_salvage_refuses_parked_waiting_input_and_preserves_question_receipt(self):
         # Andy 2026-11-26 n2728 (521a8d85): worker parked via question at 12:22:41Z,
         # then a late host_salvage at 12:24:22Z succeeded on waiting_input,
