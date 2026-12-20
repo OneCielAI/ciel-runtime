@@ -112,13 +112,9 @@ class WorkApplication:
     """Read and mutate one authoritative current-session Work board."""
 
     def __init__(self, store: Any, *, approval_ask: bool = False,
-                 operator_intents: WorkOperatorIntents | None = None,
-                 config: dict[str, Any] | None = None) -> None:
+                 operator_intents: WorkOperatorIntents | None = None) -> None:
         self.store = store
         self.approval_ask = bool(approval_ask)
-        # Read for the SOW reminder setting only (work_sow): a new item is
-        # marked as expecting a SOW exactly as the MCP tools mark it.
-        self.config = config or {}
         self._operator_intents = operator_intents
         # key -> (bytes before, record written) of this instance's own prepare,
         # so a refused effect can give back exactly what it found.
@@ -598,19 +594,17 @@ class WorkApplication:
     def _apply(self, doc: dict[str, Any], command: str, args: dict[str, Any]) -> dict[str, Any]:
         if command == "plan_set":
             self._only(args, {"expected_version", "goal", "note", "children", "ref", "refs", "aliases", "waiting_on", "release_hint", "priority", "root_id",
-                              "sow", "sow_waiver"})
+                              "sow"})
             spec = {"title": args.get("goal"), "note": args.get("note", ""),
                     "children": args.get("children") or []}
             spec.update({key: args[key] for key in ("ref", "refs", "aliases", "waiting_on", "release_hint", "priority") if key in args})
             root = tree.set_plan(doc, spec, str(args["root_id"]) if args.get("root_id") else None)
-            if not args.get("root_id"):
-                from .work_sow import mark_from_args
-                mark_from_args(doc, root, self.config, args)
+            _set_sow(doc, root, args)
             return {"root_id": root, "active_root_id": doc.get("active_root"),
                     "phase": tree.root_phase(doc, root)}
         if command == "node_add":
             self._only(args, {"expected_version", "parent_id", "title", "note", "children", "ref", "refs", "aliases", "waiting_on", "release_hint", "priority", "within_scope",
-                              "sow", "sow_waiver"})
+                              "sow"})
             parent = args.get("parent_id")
             spec = {"title": args.get("title"), "note": args.get("note", ""),
                     "children": args.get("children") or [], "ref": args.get("ref", ""),
@@ -620,17 +614,18 @@ class WorkApplication:
                 spec["priority"] = args["priority"]
             node = tree.add_subtree(doc, str(parent) if parent is not None else None, spec,
                                     within_scope=args.get("within_scope") is True)
-            from .work_sow import mark_from_args
-            mark_from_args(doc, node, self.config, args)
+            _set_sow(doc, node, args)
             return {"id": node, "active_root_id": doc.get("active_root")}
         if command == "node_update":
             mutable = {"status", "title", "note", "progress", "evidence", "ref", "refs", "waiting_on", "release_hint", "priority", *tree.ALIAS_UPDATE_FIELDS}
-            self._only(args, {"expected_version", "id", *mutable})
+            self._only(args, {"expected_version", "id", "sow", *mutable})
             node_id = self._existing(doc, args)
             supplied = {key: args[key] for key in mutable if key in args}
-            if not supplied:
+            if not supplied and "sow" not in args:
                 raise tree.WorkPlanError("at least one editable field is required")
             node = tree.update_node(doc, node_id, **supplied)
+            if _set_sow(doc, node["id"], args):
+                node["updated_at"] = time.time()
             return {"id": node["id"], "status": node["status"],
                     "active_root_id": doc.get("active_root")}
         if command == "node_remove":
@@ -710,6 +705,14 @@ class WorkApplication:
         if not any(node["id"] == node_id for node in doc["nodes"]):
             raise KeyError("unknown_node")
         return node_id
+
+
+def _set_sow(doc: dict[str, Any], node_id: str, args: dict[str, Any]) -> bool:
+    """The item's optional SOW reference when the command carries one (never refused)."""
+    if args.get("sow") is None:
+        return False
+    from .work_sow import set_on
+    return set_on(doc, node_id, args["sow"])
 
 
 def _warnings(warned: list[dict[str, str]]) -> dict[str, Any]:

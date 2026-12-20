@@ -7,7 +7,7 @@ from .recent_menu_text import menu_text
 BOOLEANS = {'work_mode', 'work_plan_approval_ask', 'work_auto_continue',
             'work_completed_auto_delete', 'work_parallel_enabled', 'work_parallel_paused',
             'work_discovery_enabled', 'work_discovery_test_default_override', 'work_side_intake_enabled',
-            'work_workflow_enabled', 'work_gate_check_enabled', 'work_sow_reminder',
+            'work_workflow_enabled', 'work_gate_check_enabled',
             'claude_dangerous_rm_auto_allow'}
 # Numeric settings accept any integer in the shared validator range through
 # Other (Edit). A fixed list alone made valid values such as P1=6 unreachable
@@ -171,8 +171,8 @@ DESCRIPTIONS = {
     'work_discovery_enabled': ('Look for outstanding work when execution slots are available.', '실행 슬롯에 여유가 생기면 미결 작업을 탐색합니다.', '実行枠が空いたとき未処理の作業を検索します。', '有可用执行名额时查找未完成任务。'),
     'work_discovery_test_default_override': ('Use the default discovery instruction instead of custom text.', '사용자 지정 문구 대신 기본 작업 탐색 지시를 사용합니다.', 'カスタム文ではなく既定の検索指示を使用します。', '使用默认查找指令而不是自定义文本。'),
     'work_discovery_instruction': ('Instruction used to discover outstanding requests; not approval to execute.', '미결 요청 탐색에 사용할 지시입니다. 실행 승인이 아닙니다.', '未処理要求の検索に使う指示であり、実行承認ではありません。', '用于查找未完成请求的指令；不是执行审批。'),
-    'work_sow_dir': ('Folder that collects every SOW (Statement of Work); each item gets "<id> <title>" in it. Empty uses <workspace root>/SOW.', '모든 SOW(작업 기술서)를 모으는 폴더입니다. 아이템마다 "<id> <제목>" 폴더가 생깁니다. 빈 값이면 <워크스페이스 루트>/SOW.', 'すべての SOW（作業記述書）を集めるフォルダーです。アイテムごとに「<id> <タイトル>」フォルダーを作ります。空欄なら <ワークスペースルート>/SOW。', '汇集所有 SOW（工作说明书）的文件夹；每个项目在其中有“<id> <标题>”文件夹。为空时使用 <工作区根目录>/SOW。'),
-    'work_sow_reminder': ('Remind main when a new Work item has no SOW and no waiver. A reminder only: dispatch, reports and reviews are never held.', '새 Work 아이템에 SOW도 생략 사유도 없으면 메인에게 알립니다. 알림만 하며 배정·보고·검수를 막지 않습니다.', '新しい Work アイテムに SOW も省略理由もないときメインに知らせます。通知のみで、割り当て・報告・レビューを止めません。', '新的 Work 项目没有 SOW 也没有豁免理由时提醒主会话。仅提醒，不会阻止分派、报告或评审。'),
+    'work_sow_dir': ('Folder agents are told to keep SOW (Statement of Work) documents in, one "<id> <description>" folder per item. A suggestion only. Empty uses <workspace root>/SOW.', '에이전트에게 SOW(작업 명세서) 문서를 두라고 안내하는 폴더입니다. 아이템마다 "<id> <설명>" 폴더를 권합니다. 안내일 뿐입니다. 빈 값이면 <워크스페이스 루트>/SOW.', 'エージェントに SOW（作業記述書）を置くよう案内するフォルダーです。アイテムごとに「<id> <説明>」フォルダーを勧めます。案内のみです。空欄なら <ワークスペースルート>/SOW。', '提示代理将 SOW（工作说明书）文档放在此文件夹，每个项目一个“<id> <说明>”文件夹。仅为建议。为空时使用 <工作区根目录>/SOW。'),
+    'work_sow_template': ('Template file agents are pointed to as a reference when they write a SOW; its form is never checked. Empty uses <SOW folder>/sow-template.md, written once from the default.', '에이전트가 SOW를 쓸 때 참고하도록 경로를 알려 주는 템플릿 파일입니다. 형식은 검사하지 않습니다. 빈 값이면 기본 내용으로 한 번 만든 <SOW 폴더>/sow-template.md.', 'エージェントが SOW を書くときに参考にするよう案内するテンプレートファイルです。形式は検査しません。空欄なら既定内容で一度作る <SOW フォルダー>/sow-template.md。', '代理编写 SOW 时作为参考的模板文件；从不检查格式。为空时使用以默认内容创建一次的 <SOW 文件夹>/sow-template.md。'),
     'work_discovery_file_path': ('Load discovery instructions from this file; empty clears the path.', '이 파일에서 탐색 지시를 읽습니다. 빈 값으로 경로를 해제합니다.', 'このファイルから検索指示を読み込みます。空欄でパスを解除します。', '从此文件加载查找指令；留空会清除路径。'),
 }
 

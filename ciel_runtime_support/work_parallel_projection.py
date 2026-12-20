@@ -38,8 +38,8 @@ def _item_details(board):
             "item_path": titles,
             "item_note": str(node.get("note") or ""),
         }
-        # The SOW that covers the item (its own or an ancestor's), for the
-        # fork's assignment and main's review. Guidance only (work_sow).
+        # The SOW reference that covers the item (its own or an ancestor's),
+        # for the fork's assignment and main's review. A reference only.
         sow = _item_sow(chain)
         if sow is not None:
             details[node_id]["item_sow"] = sow
@@ -47,13 +47,11 @@ def _item_details(board):
 
 
 def _item_sow(chain):
-    """The nearest SOW link or waiver on the item's path (leaf first), or None."""
+    """The nearest SOW reference on the item's path (leaf first), or None."""
     for node in reversed(chain):
         sow = node.get("sow") if isinstance(node.get("sow"), dict) else {}
         if sow.get("path"):
             return {"path": _clip(sow["path"], 1024), "item_id": str(node.get("id") or "")}
-        if sow.get("waiver"):
-            return {"waiver": _clip(sow["waiver"], 1000), "item_id": str(node.get("id") or "")}
     return None
 
 
@@ -469,7 +467,7 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
                        goal_title=_clip(item.get("goal_title"), MODEL_TEXT_LIMIT),
                        item_path=[_clip(value, 100) for value in (item.get("item_path") or [])[:6]])
             if item.get("item_sow"):
-                # Main reviews against this SOW (work_sow); absent means none.
+                # Main may review with this SOW as a reference; absent means none.
                 row["sow"] = item["item_sow"]
             if row["state"] == "superseded":
                 # Ended audit row: no workspace, wake, launch, controls or reason.

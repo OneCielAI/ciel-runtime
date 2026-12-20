@@ -1,27 +1,29 @@
 """The ``sow`` field of a Work node: bounds and normalization only.
 
-A leaf module, so the plan tree can normalize the field without importing
-``work_sow`` (which itself uses the plan tree).
+A Work item may carry a Statement of Work reference, usually the path of the
+SOW document main wrote from the template. It is free text: the runtime never
+checks its form (user 2026-12-19: "sow의 형식을 강제하는게아니고.. 제안만
+해주는거지"). A leaf module, so the plan tree can normalize the field without
+importing ``work_sow``.
 """
 from __future__ import annotations
 
 from typing import Any
 
-MAX_PATH = 1024
-MAX_WAIVER = 1000
+MAX_SOW = 1024
+
+
+def text(raw: Any) -> str:
+    """The SOW reference a tool or REST field carries; '' means none. Never refuses."""
+    if isinstance(raw, dict):
+        # A board written by the 2026-12-18 build stored {path, waiver, expected}.
+        raw = raw.get("path")
+    if not isinstance(raw, str):
+        return ""
+    return raw.replace("\x00", "").strip()[:MAX_SOW]
 
 
 def normalize(raw: Any) -> dict[str, Any] | None:
-    """A node's ``sow`` field; anything malformed is dropped, never refused."""
-    if not isinstance(raw, dict):
-        return None
-    out: dict[str, Any] = {}
-    path = raw.get("path")
-    if isinstance(path, str) and path.strip() and len(path) <= MAX_PATH and "\x00" not in path:
-        out["path"] = path.strip()
-    waiver = raw.get("waiver")
-    if isinstance(waiver, str) and waiver.strip():
-        out["waiver"] = waiver.strip()[:MAX_WAIVER]
-    if raw.get("expected") is True:
-        out["expected"] = True
-    return out or None
+    """A node's stored ``sow`` field: ``{"path": text}``, or None when empty."""
+    value = text(raw)
+    return {"path": value} if value else None

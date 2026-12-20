@@ -71,7 +71,7 @@ class WorkHttpController:
 
     def _application(self, identity: str) -> WorkApplication:
         cfg = self.services.load_config()
-        return WorkApplication(self._store(identity), approval_ask=work_plan_approval_ask(cfg), config=cfg)
+        return WorkApplication(self._store(identity), approval_ask=work_plan_approval_ask(cfg))
 
     def _store(self, identity: str) -> Any:
         return session_work_plan_store(self.services.state_dir, identity)
@@ -471,8 +471,8 @@ class WorkHttpController:
             action = actions[path]
             allowed = {"session_id", "expected_version"}
             allowed |= ({"parent_id", "title", "note", "children", "ref", "refs", "aliases", "waiting_on", "release_hint",
-                         "sow", "sow_waiver"} if action == "add" else
-                        {"id", "refs", "release_hint", *tree.ALIAS_UPDATE_FIELDS, *NODE_FIELDS} if action == "update" else
+                         "sow"} if action == "add" else
+                        {"id", "refs", "release_hint", "sow", *tree.ALIAS_UPDATE_FIELDS, *NODE_FIELDS} if action == "update" else
                         {"id", "position", "user_requested"} if action == "reorder" else {"id"})
             if set(body) - allowed:
                 raise tree.WorkPlanError("unsupported mutation fields")
@@ -490,23 +490,27 @@ class WorkHttpController:
                 raise tree.WorkPlanError("user_requested must be boolean")
             if "parent_id" in body and body["parent_id"] is not None and not isinstance(body["parent_id"], str):
                 raise tree.WorkPlanError("parent_id must be null or a node id")
-            sow_config = self.services.load_config()
             warned: list[dict[str, str]] = []
 
             def mutate(doc: dict[str, Any]) -> Any:
+                from .work_sow import set_on
                 if action == "add":
-                    from .work_sow import mark_from_args
                     node = tree.add_subtree(doc, body.get("parent_id"), {
                         k: body[k] for k in ("title", "note", "children", "ref", "refs", "aliases", "waiting_on", "release_hint") if k in body})
-                    mark_from_args(doc, node, sow_config, body)
+                    if body.get("sow") is not None:
+                        set_on(doc, node, body["sow"])
                     return node
                 node_id = tree.resolve_item_id(doc, body["id"])
                 if not any(n["id"] == node_id for n in doc["nodes"]):
                     raise KeyError("unknown_node")
                 if action == "update":
-                    if not (set(body) & (NODE_FIELDS | {"refs", "release_hint"} | tree.ALIAS_UPDATE_FIELDS)):
+                    if not (set(body) & (NODE_FIELDS | {"refs", "release_hint", "sow"} | tree.ALIAS_UPDATE_FIELDS)):
                         raise tree.WorkPlanError("at least one editable field is required")
-                    return tree.update_node(doc, node_id, **{k: body[k] for k in (*NODE_FIELDS, "refs", "release_hint", *tree.ALIAS_UPDATE_FIELDS) if k in body})
+                    node = tree.update_node(doc, node_id, **{k: body[k] for k in (*NODE_FIELDS, "refs", "release_hint", *tree.ALIAS_UPDATE_FIELDS) if k in body})
+                    # The SOW reference is advice for agents, never scope: no phase change.
+                    if body.get("sow") is not None and set_on(doc, node["id"], body["sow"]):
+                        node["updated_at"] = time.time()
+                    return node
                 if action == "remove":
                     return tree.remove_node(doc, node_id)
                 warned.clear()  # one transaction attempt's warnings

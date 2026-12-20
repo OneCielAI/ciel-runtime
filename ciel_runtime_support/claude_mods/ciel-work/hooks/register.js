@@ -8,7 +8,7 @@ const detailView = atom({ plugin: 'ciel-work', key: 'detail' }, null)
 const panelView = atom({ plugin: 'ciel-work', key: 'panel' }, null)
 const PANE = 'work-details'
 const PREFIX = 'mcp__ciel-runtime-router__'
-const WORK = new Set(['work_discovery_pickup', 'work_parallel_status', 'work_parallel_configure', 'work_parallel_run', 'work_parallel_event', 'work_parallel_report', 'work_parallel_item_review', 'work_priority_command', 'work_status', 'work_plan_set', 'work_node_add', 'work_node_update', 'work_sow',
+const WORK = new Set(['work_discovery_pickup', 'work_parallel_status', 'work_parallel_configure', 'work_parallel_run', 'work_parallel_event', 'work_parallel_report', 'work_parallel_item_review', 'work_priority_command', 'work_status', 'work_plan_set', 'work_node_add', 'work_node_update',
   'work_node_remove', 'work_select', 'work_execute', 'work_replan', 'work_reorder', 'work_urgent', 'work_focus',
   'work_mode_set', 'work_proposal_submit', 'work_approval_requested', 'work_proposal_status', 'work_workflow_resolve',
   'work_storage'])
@@ -2775,8 +2775,9 @@ function parallelAssignment(r) {
     ...(Number.isInteger(r.generation) ? { generation:r.generation } : {}),
     // Approval workflow (spec 4.5): spec, step, linked QA, rules and the report format.
     ...(r.workflow && typeof r.workflow === 'object' ? { workflow:r.workflow } : {}),
-    // The item's Statement of Work (work_sow): the fork reads it and runs its QA.
-    ...(r.item_sow && typeof r.item_sow === 'object' ? { sow:r.item_sow } : {}) })
+    // The item's SOW reference and the SOW template, as references only.
+    ...(r.item_sow && typeof r.item_sow === 'object' ? { sow:r.item_sow } : {}),
+    ...(typeof cached?.sow?.template === 'string' ? { sow_template:cached.sow.template } : {}) })
 }
 function boardTitleMap(board) {
   const nodes = Array.isArray(board?.nodes) ? board.nodes : []
@@ -2792,10 +2793,9 @@ function boardTitleMap(board) {
       current = current.parent_id ? byId.get(current.parent_id) : null
     }
     chain.reverse()
-    // The nearest SOW link or waiver on the item's path, leaf first (work_sow).
-    const sowNode = [...chain].reverse().find(n => n?.sow?.path || n?.sow?.waiver)
-    const sow = sowNode ? (sowNode.sow.path ? { path:sowNode.sow.path, item_id:sowNode.id }
-      : { waiver:sowNode.sow.waiver, item_id:sowNode.id }) : null
+    // The nearest SOW reference on the item's path, leaf first.
+    const sowNode = [...chain].reverse().find(n => typeof n?.sow?.path === 'string' && n.sow.path)
+    const sow = sowNode ? { path:sowNode.sow.path, item_id:sowNode.id } : null
     titles[node.id] = { title: node.title || '', ref: node.ref || '', note: node.note || '',
       goal_title: chain[0]?.title || '', path: chain.map(n => n.title || ''), ...(sow ? { sow } : {}) }
   }
