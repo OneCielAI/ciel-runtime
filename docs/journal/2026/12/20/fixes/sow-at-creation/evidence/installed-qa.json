@@ -1,0 +1,30 @@
+[
+  {
+    "target": "home",
+    "version": "0.2.51-theta.20261221-060317.ebfe001",
+    "work_socket_checks": 6,
+    "tool_socket_checks": 4,
+    "skill_and_mod_files_match": true
+  },
+  {
+    "target": "npm",
+    "version": "0.2.51-theta.20261221-060317.ebfe001",
+    "work_socket_checks": 6,
+    "tool_socket_checks": 4,
+    "skill_and_mod_files_match": true
+  },
+  {
+    "target": "celly",
+    "version": "0.2.51-theta.20261221-060317.ebfe001",
+    "work_socket_checks": 6,
+    "tool_socket_checks": 4,
+    "skill_and_mod_files_match": true
+  },
+  {
+    "target": "grant",
+    "version": "0.2.51-theta.20261221-060317.ebfe001",
+    "work_socket_checks": 6,
+    "tool_socket_checks": 4,
+    "skill_and_mod_files_match": true
+  }
+]

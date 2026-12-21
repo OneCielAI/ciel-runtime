@@ -1,0 +1,68 @@
+[
+  {
+    "port": 9465,
+    "skipped": "offline; no process signalled",
+    "error": "<urlopen error [WinError 10061] No connection could be made because the target machine actively refused it>"
+  },
+  {
+    "port": 9466,
+    "previous_pid": 87032,
+    "returncode": 0,
+    "stdout": "{\"previous_pid\": 87032, \"pid\": 78296, \"version\": \"0.2.51-theta.20261221-060317.ebfe001\"}\n",
+    "stderr": "",
+    "after": {
+      "pid": 78296,
+      "version": "0.2.51-theta.20261221-060317.ebfe001",
+      "workspace": "h:\\ciel-kimbob",
+      "config_dir": "C:\\Users\\djlov\\AppData\\Roaming\\ciel-runtime\\router-instances\\9466-7999f7d25fa1"
+    },
+    "ok": true
+  },
+  {
+    "port": 9467,
+    "previous_pid": 15292,
+    "returncode": 0,
+    "stdout": "{\"previous_pid\": 15292, \"pid\": 90108, \"version\": \"0.2.51-theta.20261221-060317.ebfe001\"}\n",
+    "stderr": "",
+    "after": {
+      "pid": 90108,
+      "version": "0.2.51-theta.20261221-060317.ebfe001",
+      "workspace": "h:\\oneciel\\ciel-barcode",
+      "config_dir": "C:\\Users\\djlov\\AppData\\Roaming\\ciel-runtime\\router-instances\\9467-e033df3994a6"
+    },
+    "ok": true
+  },
+  {
+    "port": 9468,
+    "previous_pid": 17696,
+    "returncode": 0,
+    "stdout": "{\"previous_pid\": 17696, \"pid\": 70444, \"version\": \"0.2.51-theta.20261221-060317.ebfe001\"}\n",
+    "stderr": "",
+    "after": {
+      "pid": 70444,
+      "version": "0.2.51-theta.20261221-060317.ebfe001",
+      "workspace": "f:\\omini-router",
+      "config_dir": "C:\\Users\\djlov\\AppData\\Roaming\\ciel-runtime\\router-instances\\9468-b35f12ba1034"
+    },
+    "ok": true
+  },
+  {
+    "port": 9469,
+    "previous_pid": 84652,
+    "returncode": 0,
+    "stdout": "{\"previous_pid\": 84652, \"pid\": 88652, \"version\": \"0.2.51-theta.20261221-060317.ebfe001\"}\n",
+    "stderr": "",
+    "after": {
+      "pid": 88652,
+      "version": "0.2.51-theta.20261221-060317.ebfe001",
+      "workspace": "e:\\test1",
+      "config_dir": "C:\\Users\\djlov\\AppData\\Roaming\\ciel-runtime\\router-instances\\9469-3872555c92df"
+    },
+    "ok": true
+  },
+  {
+    "port": 8872,
+    "skipped": "offline; no process signalled",
+    "error": "<urlopen error [WinError 10061] No connection could be made because the target machine actively refused it>"
+  }
+]

@@ -1,0 +1,38 @@
+[
+  {
+    "port": 9465,
+    "offline": true
+  },
+  {
+    "port": 9466,
+    "ok": true,
+    "pid": 78296,
+    "version": "0.2.51-theta.20261221-060317.ebfe001",
+    "workspace": "h:\\ciel-kimbob"
+  },
+  {
+    "port": 9467,
+    "ok": true,
+    "pid": 90108,
+    "version": "0.2.51-theta.20261221-060317.ebfe001",
+    "workspace": "h:\\oneciel\\ciel-barcode"
+  },
+  {
+    "port": 9468,
+    "ok": true,
+    "pid": 70444,
+    "version": "0.2.51-theta.20261221-060317.ebfe001",
+    "workspace": "f:\\omini-router"
+  },
+  {
+    "port": 9469,
+    "ok": true,
+    "pid": 88652,
+    "version": "0.2.51-theta.20261221-060317.ebfe001",
+    "workspace": "e:\\test1"
+  },
+  {
+    "port": 8872,
+    "offline": true
+  }
+]

@@ -2,7 +2,7 @@
 type: Repair journal
 title: Work SOW and fork continuation repair
 description: Verify configurable new-item SOW references, worker role continuity, reference changes and recovery of unfinished work.
-timestamp: 2026-12-20
+timestamp: 2026-12-21
 tags: [work, sow, schema, skill, recovery, compaction]
 ---
 
@@ -40,4 +40,17 @@ Celly image #6 messages 181564/181565 entered main's queue at 01:10:56/01:11:16 
 
 # Release status
 
-Source commit `89e2d3a` reached theta, but publish run `50734359115` failed before publication. Three Python-hosted Node harnesses copied a fixed four-file list and omitted newly imported `sow-updates.js`; CI reported `ERR_MODULE_NOT_FOUND`. All three now copy the complete hook JavaScript module directory, retaining the real module import and scenario assertions. The Node harness's fresh-instance reload helper also copies all hook modules. The repaired write-gate/observatory suites passed on Linux (248 tests, 32 skipped, 103.766s) and Windows (248 tests, 32 skipped, 241.794s). Final source rechecks passed 415 unit tests (5 skipped), 10 router tests, 22 packaging/settings/text tests, and six real router/MCP socket checks. Full real-backend scenarios continue separately; replacement release results will be recorded below. No blanket child-spawn gate added and no live sandbox ACL changed.
+Source commit `89e2d3a` reached theta, but publish run `50734359115` failed before publication. Three Python-hosted Node harnesses copied a fixed four-file list and omitted newly imported `sow-updates.js`; CI reported `ERR_MODULE_NOT_FOUND`. All three now copy the complete hook JavaScript module directory, retaining the real module import and scenario assertions. The Node harness's fresh-instance reload helper also copies all hook modules. The repaired write-gate/observatory suites passed on Linux (248 tests, 32 skipped, 103.766s) and Windows (248 tests, 32 skipped, 241.794s). Final source rechecks passed 415 unit tests (5 skipped), 10 router tests, 22 packaging/settings/text tests, and six real router/MCP socket checks. Full real-backend scenarios passed (121 tests, 3 skipped, 1104.623s), including the prepared previous-version compatibility source. Combined harness run passed (369 tests, 36 skipped). No blanket child-spawn gate added and no live sandbox ACL changed.
+
+## Published and installed — 2026-12-21
+
+- Release commit: `ebfe0013760e86628cca07bded462945730c30b1` (includes product changes from `89e2d3a`).
+- Publish CI [50737633590](https://github.com/OneCielAI/ciel-runtime/actions/runs/50737633590): all ten jobs successful, including Python minimum, three unit shards, real backend, router, channel, runtime, quality and publish. Evidence: `evidence/ci-release.json`.
+- npm theta: `0.2.51-theta.20261221-060317.ebfe001`; registry gitHead matches release commit and installer verified tarball SHA-512 integrity. Evidence: `evidence/npm-release.json`.
+- HOME, user npm, Celly and Grant package directories all updated with backups. HOME local MCP/stranded overlays were three-way merged; unchanged local parallel overlay retained. No merge conflict or discarded overlay. Evidence: `evidence/installed.json`.
+- Each installed package passed six real Work/MCP socket checks plus four real protocol/tool-name roundtrip checks (40 installed socket cases total), with isolated temporary state and stub-only credentials. Bundled skill and both mod files match source. Evidence: `evidence/installed-qa.json` and per-install result files.
+- Ownership-checked `restart-router` succeeded for running ports 9466, 9467, 9468 and 9469. Separate final health reads confirmed all four are healthy and report the exact published version. Ports 9465 and 8872 were offline and deliberately not started or signalled. Grant package installation/isolated QA passed, but live Grant adoption is not claimed while offline. Evidence: `evidence/router-adoption.json`, `evidence/router-health-final.json`.
+
+## Completion and remaining evidence boundaries
+
+Theta publication, four local package installations, installed socket QA and adoption by all four observed running local routers are verified. Existing CLI processes' hot-reload adoption of the modified hooks was not measured by these health reads; installed mod files and real engine/source tests are the evidence, not a claim that every existing fork reloaded. No universal automatic failed-fork restart guarantee is asserted: this release repairs diagnosis and the explicit takeover receipt failure. The image #4 worker status identity error remains without a verified causal repair in this change. SSE identity/header limitations are recorded above.

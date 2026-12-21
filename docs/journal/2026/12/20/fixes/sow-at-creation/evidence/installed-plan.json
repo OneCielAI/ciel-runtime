@@ -1,0 +1,51 @@
+[
+  {
+    "target": "C:\\Users\\djlov\\.local\\share\\ciel-runtime-4448e09332e461f1ff8efa203a415599a3dc6408",
+    "previous": "0.2.51-theta.20261220-072426.3dc09d1",
+    "version": "0.2.51-theta.20261221-060317.ebfe001",
+    "commit": "ebfe0013760e86628cca07bded462945730c30b1",
+    "writes": 30,
+    "merged_local_overlays": [
+      "ciel_runtime_support/work_parallel_mcp.py",
+      "ciel_runtime_support/work_parallel_stranded.py"
+    ],
+    "kept_local_only": [
+      "ciel_runtime_support/work_parallel.py"
+    ],
+    "applied": false,
+    "restarted": false
+  },
+  {
+    "target": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "previous": "0.2.51-theta.20261220-072426.3dc09d1",
+    "version": "0.2.51-theta.20261221-060317.ebfe001",
+    "commit": "ebfe0013760e86628cca07bded462945730c30b1",
+    "writes": 30,
+    "merged_local_overlays": [],
+    "kept_local_only": [],
+    "applied": false,
+    "restarted": false
+  },
+  {
+    "target": "G:\\ciel-bridge-service\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "previous": "0.2.51-theta.20261220-072426.3dc09d1",
+    "version": "0.2.51-theta.20261221-060317.ebfe001",
+    "commit": "ebfe0013760e86628cca07bded462945730c30b1",
+    "writes": 30,
+    "merged_local_overlays": [],
+    "kept_local_only": [],
+    "applied": false,
+    "restarted": false
+  },
+  {
+    "target": "E:\\aap\\u22\\home\\ganti-ai\\.npm-global\\node_modules\\@one-ciel-ai\\ciel-runtime",
+    "previous": "0.2.51-theta.20261220-072426.3dc09d1",
+    "version": "0.2.51-theta.20261221-060317.ebfe001",
+    "commit": "ebfe0013760e86628cca07bded462945730c30b1",
+    "writes": 30,
+    "merged_local_overlays": [],
+    "kept_local_only": [],
+    "applied": false,
+    "restarted": false
+  }
+]
