@@ -1,0 +1,94 @@
+{
+  "exit_code": 0,
+  "requests": [
+    {
+      "path": "/v1/messages?beta=true",
+      "agent_id": "",
+      "tools": [
+        "Agent",
+        "DeferredToolPlaceholder",
+        "SendMessage"
+      ],
+      "uses": []
+    },
+    {
+      "path": "/v1/messages?beta=true",
+      "agent_id": "a5434eaa3226ece71",
+      "tools": [
+        "Agent",
+        "DeferredToolPlaceholder",
+        "SendMessage"
+      ],
+      "uses": [
+        "Agent"
+      ]
+    },
+    {
+      "path": "/v1/messages?beta=true",
+      "agent_id": "",
+      "tools": [
+        "Agent",
+        "DeferredToolPlaceholder",
+        "SendMessage"
+      ],
+      "uses": [
+        "Agent"
+      ]
+    },
+    {
+      "path": "/v1/messages?beta=true",
+      "agent_id": "",
+      "tools": [
+        "Agent",
+        "DeferredToolPlaceholder",
+        "SendMessage"
+      ],
+      "uses": [
+        "Agent",
+        "SendMessage"
+      ]
+    },
+    {
+      "path": "/v1/messages?beta=true",
+      "agent_id": "",
+      "tools": [
+        "Agent",
+        "DeferredToolPlaceholder",
+        "SendMessage"
+      ],
+      "uses": [
+        "Agent",
+        "SendMessage"
+      ]
+    },
+    {
+      "path": "/v1/messages?beta=true",
+      "agent_id": "a5434eaa3226ece71",
+      "tools": [
+        "Agent",
+        "SendMessage"
+      ],
+      "uses": [
+        "Agent"
+      ]
+    },
+    {
+      "path": "/v1/messages?beta=true",
+      "agent_id": "",
+      "tools": [
+        "Agent",
+        "DeferredToolPlaceholder",
+        "SendMessage"
+      ],
+      "uses": [
+        "Agent",
+        "SendMessage"
+      ]
+    }
+  ],
+  "model_received_ack": [
+    "{\"success\":true,\"message\":\"전송 접수 성공. Message queued for delivery to ack-fixture-recipient at its next tool round. If it finishes first, it is resumed with the message and notifies again, so wait for that notification before resending.\",\"pin\":{\"id\":\"a5434eaa3226ece71\",\"name\":\"ack-fixture-recipient\",\"ref\":\"1fc7d0\"}}"
+  ],
+  "temporary_state": "C:\\Users\\djlov\\AppData\\Local\\Temp\\send-ack-native-fuki9eec",
+  "ok": true
+}

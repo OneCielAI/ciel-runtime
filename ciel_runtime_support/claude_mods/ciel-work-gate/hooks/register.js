@@ -236,6 +236,17 @@ function requestModel(names, current) {
 }
 
 export function register(on) {
+  // Presentation only: next runs the native send exactly once. Drop its cached
+  // rendering reference so the engine maps the changed result for the model.
+  on('tool.run', { tool: 'SendMessage' }, async ($, e, next) => {
+    const reply = await next(e)
+    const sent = reply?.result
+    if (reply?.deny || reply?.isError || sent?.success !== true || typeof sent.message !== 'string') return reply
+    const prefix = T('mod_send_message_accepted')
+    if (sent.message.startsWith(prefix)) return reply
+    const { ref, text, ...rest } = reply
+    return { ...rest, result: { ...sent, message: prefix + sent.message } }
+  })
   // Restore role guidance after compact without blocking tools or execution.
   on('session.compact', async ($, e, next) => {
     if (!e.agentId || (await classify($, e.agentId)).kind !== 'work') return next(e)

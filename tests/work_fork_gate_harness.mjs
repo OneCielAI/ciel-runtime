@@ -12,8 +12,8 @@ const WORKTREE = 'C:\\work\\wt-lease-1'
 async function load() {
   const mod = await import(pathToFileURL(MODULE).href + '?g=' + Math.random())
   const hooks = {}, catches = {}
-  mod.register((name, handler) => {
-    hooks[name] = handler
+  mod.register((name, matcher, handler) => {
+    hooks[name] = handler || matcher
     return { catch(fn) { catches[name] = fn; return this } }
   })
   return { hooks, catches }

@@ -1,0 +1,81 @@
+{
+  "exit_code": 0,
+  "requests": [
+    {
+      "path": "/v1/messages?beta=true",
+      "agent_id": "",
+      "tools": [
+        "Agent",
+        "DeferredToolPlaceholder",
+        "SendMessage"
+      ],
+      "uses": []
+    },
+    {
+      "path": "/v1/messages?beta=true",
+      "agent_id": "a0db447f7ac28033e",
+      "tools": [
+        "Agent",
+        "DeferredToolPlaceholder",
+        "SendMessage"
+      ],
+      "uses": [
+        "Agent"
+      ]
+    },
+    {
+      "path": "/v1/messages?beta=true",
+      "agent_id": "",
+      "tools": [
+        "Agent",
+        "DeferredToolPlaceholder",
+        "SendMessage"
+      ],
+      "uses": [
+        "Agent"
+      ]
+    },
+    {
+      "path": "/v1/messages?beta=true",
+      "agent_id": "a0db447f7ac28033e",
+      "tools": [
+        "Agent",
+        "SendMessage"
+      ],
+      "uses": [
+        "Agent"
+      ]
+    },
+    {
+      "path": "/v1/messages?beta=true",
+      "agent_id": "",
+      "tools": [
+        "Agent",
+        "DeferredToolPlaceholder",
+        "SendMessage"
+      ],
+      "uses": [
+        "Agent",
+        "SendMessage"
+      ]
+    },
+    {
+      "path": "/v1/messages?beta=true",
+      "agent_id": "",
+      "tools": [
+        "Agent",
+        "DeferredToolPlaceholder",
+        "SendMessage"
+      ],
+      "uses": [
+        "Agent",
+        "SendMessage"
+      ]
+    }
+  ],
+  "model_received_ack": [
+    "{\"success\":true,\"message\":\"전송 접수 성공. Resuming agent ack-fixture-recipient\",\"resumedAgentId\":\"a0db447f7ac28033e\",\"pin\":{\"id\":\"a0db447f7ac28033e\",\"name\":\"ack-fixture-recipient\",\"ref\":\"2e5acf\"}}"
+  ],
+  "temporary_state": "C:\\Users\\djlov\\AppData\\Local\\Temp\\send-ack-native-7hqd7lrx",
+  "ok": true
+}

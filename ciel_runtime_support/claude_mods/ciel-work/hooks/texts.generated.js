@@ -43,6 +43,7 @@ export const TEXTS = {
  "mod_review_call": "work_parallel_item_review(lease_id, decision, evidence, expected_finalization_version, expected_review_pin)",
  "mod_review_checks": "검수할 때 함께 확인하십시오. (1) 이 결과가 사용자 또는 요청이 온 채널(Walkie 스레드 등)에 적절히 보고됐는지 확인하고, 빠졌으면 메인이 보고하십시오. (2) 결과나 보드에 게이트·대기·차단 사항이 있으면 원본을 직접 조회해 그 차단이 실제로 맞는지 확인하고, 틀렸거나 이미 풀렸으면 대기를 해제하십시오. (3) 결과에 sow가 있으면 그 SOW 문서도 참고해 검수하십시오.",
  "mod_review_reminder": "Ciel Work: 포크 결과 {count}건이 메인의 검수를 기다립니다(아이템 {items}). 검수는 메인의 일입니다. 각 결과의 증거를 직접 열어 보고 {call} 로 approve하거나 rework를 요청하십시오. 목록은 /work-mode parallel 에서 볼 수 있습니다.",
+ "mod_send_message_accepted": "전송 접수 성공. ",
  "mod_side_ack_client": "ack는 이 이벤트의 Walkie 안내가 요구하는 ACK의 대상입니다. 승인·검수·선택 결정에 의견 글이 있으면 그 의견 글이 대상입니다. 이 ACK는 호스트가 당신의 결정 JSON 최상위 \"ack_memo\"(이해한 요청과 다음 단계 한 줄)로 ack.client_id를 써서 기록하고 다시 읽어 확인합니다. ack_memo를 반드시 넣고, messages.work.update를 직접 부르지 마십시오.",
  "mod_side_ack_required": "Ciel side host: ACK 메모가 없습니다. 이 이벤트의 Walkie 안내는 처리 전에 메시지 {message}(대화 {conversation})에 ACK와 memo를 남기라고 요구합니다. 호스트가 그 ACK를 대신 기록하고 다시 읽어 확인하는데, 당신의 답에 \"ack_memo\"가 없어 기록하지 못했습니다. 그래서 답이 거부됐고 아무것도 커밋하거나 보내지 않았습니다.\n같은 JSON 객체 하나로 다시 답하되 최상위에 \"ack_memo\": \"이해한 요청과 다음 단계 한 줄\"을 넣으십시오. messages.work.update를 직접 부르지 마십시오(사이드의 Walkie 쓰기는 게이트가 거부합니다). 그 밖의 글은 보내지 마십시오.",
  "mod_side_ask_main_wake": "Ciel side wake {id}: a host message beginning \"Ciel side asks main\" was added to this conversation while you were idle. {source}Read it there and act on it now. This wake holds no event data, needs no acknowledgment and grants no approval.",

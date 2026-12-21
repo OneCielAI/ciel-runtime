@@ -1,0 +1,25 @@
+Testing the mod in C:\Users\djlov\ciel-runtime\.local\tmp\theta-ci-1214\ciel_runtime_support\claude_mods\ciel-work-gate
+
+tests\binding.test.ts:
+(pass) worker native tools reach Claude without a lease read or native check rewrite [43.98ms]
+(pass) worker report keeps worker capability but not a forged host attestation [22.01ms]
+(pass) native permissions decide Walkie calls; side cannot use the host gate-instruction bridge [24.44ms]
+(pass) side parallel status receives the parent identity and no forged host [25.10ms]
+(pass) owned side actors read managed texts through the authenticated host bridge [24.97ms]
+(pass) the gate checker actor reads and reports its round through the host bridge [22.05ms]
+(pass) the gate checker sees the router's refusal reason, not a bare "refused" [26.01ms]
+(pass) the gate checker is told its operations when it sends another or none [20.80ms]
+(pass) the gate checker reads and writes what main can; only Work board changes stay in its decision [25.69ms]
+(pass) an SSE side actor uses native policy for file edits and Walkie [19.13ms]
+(pass) a Work parent starts native agents and ends without a Work exit veto [20.40ms]
+
+tests\send-message-ack.test.ts:
+(pass) accepted SendMessage starts with acceptance text and preserves native details [34.79ms]
+(pass) unsuccessful SendMessage and nonstandard results are never labelled accepted [25.81ms]
+
+tests\worker-compact.test.ts:
+(pass) Work worker compaction restores advisory role and submitted-stop guidance without blocking [32.51ms]
+
+ 14 pass
+ 0 fail
+Ran 14 tests across 3 files. [0.41s]

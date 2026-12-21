@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 
 TEXTS: dict[str, str] = {
+    'mod_send_message_accepted': '전송 접수 성공. ',
     'launch_probe_timeout_recovery': 'The model-list probe timed out; endpoint validity is inconclusive. Retry the launch after checking provider availability and model-list response latency. Do not change the Base URL based on this timeout alone.',
     # Router stream relay: every tool call of a response was dropped because the
     # model left out required arguments, so nothing ran. Without this the turn
