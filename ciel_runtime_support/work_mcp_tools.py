@@ -462,6 +462,12 @@ def dispatch_work_tool(
             identity = "codex:" + native_id
         else:
             identity = args.get("session_id")
+            if (not isinstance(identity, str) or not identity.startswith("claude:")) and name in (
+                    "work_status", "work_parallel_status", "work_proposal_status"):
+                # A worker's valid capability (lease_id + worker_token) proves
+                # the conversation scope when the tool hook did not attach one.
+                from .work_parallel_mcp import worker_capability_scope
+                identity = worker_capability_scope(args)
             if not isinstance(identity, str) or not identity.startswith("claude:"):
                 raise tree.WorkPlanError("conversation identity is unavailable; no shared Work fallback is allowed")
         if name == 'work_storage':

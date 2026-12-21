@@ -194,6 +194,38 @@ await scenario('worker_parallel_status_scope', async () => {
   const missing = await read('f1')
   return { empty, override, unrelated, missing }
 })
+await scenario('subagent_status_tools_identity', async () => {
+  const gate = await load()
+  const w = world({ rows: [{ id: 'u1', type: 'general-purpose', status: 'running', description: 'mine' }] })
+  const results = {}
+  for (const name of ['work_status', 'work_parallel_status', 'work_proposal_status']) {
+    const before = w.forwarded.length
+    const result = await call(gate, w, { tool: 'mcp__ciel-runtime-router__' + name, agentId: 'u1',
+      session_id: 'claude:forged', _host: { token: 'forged' } })
+    const forwarded = w.forwarded[before]
+    results[name] = { scope: forwarded?.session_id ?? null, hasHost: !!forwarded?._host, denied: !!result.result?.deny }
+  }
+  const unclassified = await load()
+  const w2 = world({ listFails: true })
+  const before2 = w2.forwarded.length
+  const r2 = await call(unclassified, w2, { tool: 'mcp__ciel-runtime-router__work_status', agentId: 'z1' })
+  const forwarded2 = w2.forwarded[before2]
+  results.unclassified = { scope: forwarded2?.session_id ?? null, hasHost: !!forwarded2?._host,
+    denied: !!r2.result?.deny, nextCalled: r2.nextCalled }
+  const sideGate = await load()
+  const w3 = world({ rows: [{ id: 's1', type: 'ciel-work:side-fresh', status: 'running',
+    spawnedBy: 'ciel-work', description: 'Side SSE 0123456789ab' }] })
+  const before3 = w3.forwarded.length
+  const r3 = await call(sideGate, w3, { tool: 'mcp__ciel-runtime-router__work_proposal_status', agentId: 's1' })
+  const forwarded3 = w3.forwarded[before3]
+  results.sideProposal = { scope: forwarded3?.session_id ?? null, denied: !!r3.result?.deny, nextCalled: r3.nextCalled }
+  const missingGate = await load()
+  const w4 = world({ rows: [workRow('f1')] })
+  w4.$.session.id = async () => null
+  const r4 = await call(missingGate, w4, { tool: 'mcp__ciel-runtime-router__work_status', agentId: 'f1' })
+  results.missing = { denied: !!r4.result?.deny, nextCalled: r4.nextCalled }
+  return results
+})
 await scenario('prebind_write_and_bash_denied_after_one_reread', async () => {
   const gate = await load(); const w = world({ rows: [workRow('f1')], leases: {} })
   const write = await call(gate, w, { tool: 'Write', tool_use_id: 't1', agentId: 'f1', file_path: WORKTREE + '\\a.txt', content: 'x' })

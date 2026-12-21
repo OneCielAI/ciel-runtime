@@ -57,8 +57,19 @@ class WorkForkGateTests(unittest.TestCase):
         scoped = {"scope": "claude:sess1", "hasHost": False, "denied": False}
         self.assertEqual(scoped, value["empty"])
         self.assertEqual(scoped, value["override"])
-        self.assertEqual({"scope": None, "hasHost": False, "denied": False}, value["unrelated"])
+        # Status reads are read-only: any subagent gets the parent identity, so
+        # an unclassified/resumed work fork or user subagent is not refused.
+        self.assertEqual(scoped, value["unrelated"])
         self.assertEqual({"scope": None, "hasHost": False, "denied": True}, value["missing"])
+
+    def test_subagent_status_reads_carry_parent_identity_without_host_fields(self):
+        value = self.scenario("subagent_status_tools_identity")
+        scoped = {"scope": "claude:sess1", "hasHost": False, "denied": False}
+        for tool in ("work_status", "work_parallel_status", "work_proposal_status"):
+            self.assertEqual(scoped, value[tool], tool)
+        self.assertEqual({**scoped, "nextCalled": True}, value["unclassified"])
+        self.assertEqual({"scope": "claude:sess1", "denied": False, "nextCalled": True}, value["sideProposal"])
+        self.assertEqual({"denied": True, "nextCalled": False}, value["missing"])
 
     def test_fork_model_follows_lease_priority_from_the_first_request(self):
         value = self.scenario("fork_model_by_host_id")

@@ -270,6 +270,41 @@ class WorkMcpToolsTests(unittest.TestCase):
                                ({"sessionId": "../escape"}, {})):
             self.assertTrue(call(metadata, "work_status", **args)["error"])
 
+    def test_worker_capability_resolves_read_only_status_without_session_id(self):
+        from unittest.mock import patch
+        from ciel_runtime_support import work_parallel_mcp as parallel
+        from ciel_runtime_support import work_workflow_tools
+        from ciel_runtime_support.work_parallel import hash_worker_token
+        self.plan()
+        token = "worker-capability-fixture"
+
+        class _Ledger:
+            def read(self):
+                return {"leases": {"lease-1": {"id": "lease-1", "scope": "claude:test-session",
+                                               "state": "running",
+                                               "report_hash": hash_worker_token(token)}}}
+
+        def call(name, **args):
+            return m.dispatch_work_tool(7, name, args, load_config=lambda: {}, state_dir=self.directory,
+                store=self.store,
+                respond=lambda request_id, text, is_error=False: {"text": text, "error": is_error})
+
+        with patch.object(parallel, "ledger", return_value=_Ledger()):
+            status = call("work_status", lease_id="lease-1", worker_token=token)
+            self.assertFalse(status["error"], status)
+            self.assertIn("goal", status["text"].lower())
+            refused = call("work_status", lease_id="lease-1", worker_token="wrong")
+            self.assertTrue(refused["error"])
+            self.assertIn("conversation identity is unavailable", refused["text"])
+            with patch.object(parallel, "run", return_value='{"ok":true}') as run:
+                parallel_status = call("work_parallel_status", lease_id="lease-1", worker_token=token)
+                self.assertFalse(parallel_status["error"], parallel_status)
+                self.assertEqual("claude:test-session", run.call_args.args[3])
+            with patch.object(work_workflow_tools, "dispatch", return_value={"ok": True}) as dispatch:
+                proposal = call("work_proposal_status", lease_id="lease-1", worker_token=token)
+                self.assertFalse(proposal["error"], proposal)
+                self.assertEqual("claude:test-session", dispatch.call_args.args[4])
+
     def test_schema_on_off(self):
         expected = set(m.WORK_TOOL_NAMES)
         self.assertEqual({s["name"] for s in m.work_tool_schemas()}, expected)

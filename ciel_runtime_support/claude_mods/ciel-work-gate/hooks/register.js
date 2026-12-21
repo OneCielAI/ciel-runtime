@@ -306,11 +306,19 @@ export function register(on) {
     }
     const boardRead = e.tool === PREFIX + 'work_status'
     const parallelRead = e.tool === PREFIX + 'work_parallel_status'
-    if (boardRead || parallelRead) {
-      if (fork.kind === 'work' || fork.kind === 'side') {
-        const id = await $.session.id()
-        if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,200}$/.test(id))
+    const proposalRead = e.tool === PREFIX + 'work_proposal_status'
+    if (boardRead || parallelRead || proposalRead) {
+      const id = await $.session.id()
+      if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,200}$/.test(id)) {
+        if (fork.kind === 'work' || fork.kind === 'side')
           return { deny: DENY + 'the session identity is unavailable.' }
+      } else {
+        // Every subagent's read-only Work status call carries this conversation's
+        // identity. A work fork whose spawn record/list row was lost (module
+        // reload, resumed/compacted fork) classified as unclassified or other
+        // previously fell through without session_id and the router refused it
+        // with "conversation identity is unavailable"; ordinary subagents failed
+        // the same way. Drop any model-supplied identity and host field.
         const { session_id, _host, ...rest } = e
         // Only a side fork's board list is widened to every goal.
         return next({ ...rest, session_id: 'claude:' + id,

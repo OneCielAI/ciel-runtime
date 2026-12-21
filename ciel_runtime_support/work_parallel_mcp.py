@@ -973,6 +973,30 @@ def report(args, board_store, config, *, bind_wait=None, on_bind_wait=None, cloc
     return json.dumps(_worker_event(store, board_store, lease, args), ensure_ascii=False)
 
 
+def worker_capability_scope(args):
+    """Conversation scope proven by a valid worker capability, or None.
+
+    Read-only Work status tools use this only when the Claude tool hook did not
+    attach session_id (e.g. a compacted or resumed fork whose gate could not
+    classify the agent). The lease capability is scoped to the conversation
+    that reserved it; an invalid or revoked token never grants a shared fallback.
+    """
+    lease_id = args.get("lease_id")
+    token = args.get("worker_token")
+    if not isinstance(lease_id, str) or not lease_id or not isinstance(token, str) or not token:
+        return None
+    try:
+        lease = ledger().read()["leases"].get(lease_id)
+    except Exception:
+        return None
+    if not isinstance(lease, dict) or not worker_token_matches(lease, token):
+        return None
+    scope = lease.get("scope")
+    if isinstance(scope, str) and scope.startswith("claude:"):
+        return scope
+    return None
+
+
 def _authenticated_host_read(args, config):
     if not isinstance(args.get("_host"), dict):
         return False
