@@ -3,7 +3,7 @@
 import { register } from './register.js'
 import { pollSide, completeSide, sidePromptSubmit, sidePromptPending, answerParkedForks } from './side-intake.js'
 import { createHash } from 'node:crypto'
-import { copyFileSync, mkdirSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readdirSync } from 'node:fs'
 // One side pump pass through the same module instance register.js uses.
 const sidePump = $ => pollSide($, 'claude:S1')
 // side_wake.attempt_ref: what a redacted row names an attempt by.
@@ -5178,7 +5178,9 @@ function keyClock() {
 async function keyInstance(tag) {
   const dir = new URL('./key-instance-' + process.pid + '-' + tag + '/', import.meta.url)
   mkdirSync(dir, { recursive:true })
-  for (const file of ['register.js', 'side-intake.js', 'texts.generated.js', 'mode-health.js']) copyFileSync(new URL('./' + file, import.meta.url), new URL(file, dir))
+  // A fresh import graph for this instance: every packaged hook module, so a
+  // new module imported by register.js cannot resolve to the shared parent.
+  for (const file of readdirSync(new URL('./', import.meta.url)).filter(name => name.endsWith('.js'))) copyFileSync(new URL('./' + file, import.meta.url), new URL(file, dir))
   const side = await import(new URL('side-intake.js', dir).href)
   const reg = await import(new URL('register.js', dir).href)
   const own = {}, ownSide = {}

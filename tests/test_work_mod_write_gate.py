@@ -37,10 +37,8 @@ class WorkModWriteGateTests(unittest.TestCase):
             "export const update = async ($, a, fn) => { const cur = store.has(a.key.plugin + '/' + a.key.key)"
             " ? store.get(a.key.plugin + '/' + a.key.key) : (a.init ?? null);"
             " store.set(a.key.plugin + '/' + a.key.key, fn(cur)) }\n", encoding="utf-8")
-        shutil.copyfile(w.CLAUDE_MOD_DIR / "hooks" / "register.js", cls.root / "register.js")
-        shutil.copyfile(w.CLAUDE_MOD_DIR / "hooks" / "side-intake.js", cls.root / "side-intake.js")
-        shutil.copyfile(w.CLAUDE_MOD_DIR / "hooks" / "texts.generated.js", cls.root / "texts.generated.js")
-        shutil.copyfile(w.CLAUDE_MOD_DIR / "hooks" / "mode-health.js", cls.root / "mode-health.js")
+        for source in (w.CLAUDE_MOD_DIR / "hooks").glob("*.js"):
+            shutil.copyfile(source, cls.root / source.name)
         shutil.copyfile(HARNESS, cls.root / HARNESS.name)
 
     @unittest.skip('retired 2026-11-18 (user): Stop never injects a message into main; the side checks at turn end instead')

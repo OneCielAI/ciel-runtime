@@ -35,8 +35,8 @@ class WorkObservatoryTests(unittest.TestCase):
             "export const update = async ($, a, fn) => { const cur = store.has(a.key.plugin + '/' + a.key.key)"
             " ? store.get(a.key.plugin + '/' + a.key.key) : (a.init ?? null);"
             " store.set(a.key.plugin + '/' + a.key.key, fn(cur)) }\n", encoding="utf-8")
-        for name in ("register.js", "side-intake.js", "texts.generated.js", "mode-health.js"):
-            shutil.copyfile(w.CLAUDE_MOD_DIR / "hooks" / name, root / name)
+        for source in (w.CLAUDE_MOD_DIR / "hooks").glob("*.js"):
+            shutil.copyfile(source, root / source.name)
         shutil.copyfile(HARNESS, root / HARNESS.name)
         done = subprocess.run([NODE, HARNESS.name], cwd=root, capture_output=True, text=True,
                               encoding="utf-8", timeout=60, check=False)

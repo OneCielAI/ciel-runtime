@@ -1,0 +1,8 @@
+{
+  "run": 50734359115,
+  "source": "89e2d3ab250715070d48e1e48265cefdd8bc1201",
+  "missing_module": "sow-updates.js",
+  "missing_module_lines": 640,
+  "failure_lines": 639,
+  "sample": "Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/tmp/work-mod-gate-lkac5ny9/sow-updates.js' imported from /tmp/work-mod-gate-lkac5ny9/register.js"
+}
