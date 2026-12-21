@@ -1,0 +1,30 @@
+Running unit test group (1 files)
+...F.FF......
+======================================================================
+FAIL: test_creation_schemas_advertise_sow_on_children_and_update (test_work_sow.WorkSowTests.test_creation_schemas_advertise_sow_on_children_and_update)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\djlov\ciel-runtime\.local\tmp\theta-ci-1214\tests\test_work_sow.py", line 127, in test_creation_schemas_advertise_sow_on_children_and_update
+    self.assertIn("sow", child["properties"])
+AssertionError: 'sow' not found in {'title': {'type': 'string'}, 'note': {'type': 'string'}, 'ref': {'type': 'string', 'maxLength': 64}, 'refs': {'type': 'array', 'maxItems': 32, 'items': {'type': 'string', 'maxLength': 64}, 'description': 'Every external id related to this node (target message, thread root, parent, conversation), target first.'}, 'aliases': {'type': 'array', 'maxItems': 32, 'items': {'type': 'string', 'maxLength': 64}}, 'waiting_on': {'type': 'string', 'maxLength': 120}, 'release_hint': {'type': 'object', 'additionalProperties': False, 'required': ['condition', 'lookup'], 'properties': {'condition': {'type': 'string', 'maxLength': 600}, 'lookup': {'type': 'string', 'maxLength': 600}, 'prompt': {'type': 'string', 'maxLength': 400}, 'check': {'type': 'object', 'additionalProperties': False, 'required': ['version', 'kind'], 'properties': {'version': {'type': 'integer', 'enum': [1]}, 'kind': {'type': 'string', 'enum': ['external', 'item_done', 'capacity_available', 'urgent_released', 'all']}, 'source': {'type': 'string', 'minLength': 1, 'maxLength': 200}, 'target': {'type': 'string', 'minLength': 1, 'maxLength': 1200}, 'item_id': {'type': 'string', 'minLength': 1, 'maxLength': 200}, 'priority': {'type': 'string', 'enum': ['P1', 'P2', 'P3', 'P4', 'P5']}, 'root_id': {'type': 'string', 'minLength': 1, 'maxLength': 200}, 'checks': {'type': 'array', 'minItems': 1, 'maxItems': 16, 'items': {'type': 'object', 'additionalProperties': False, 'required': ['version', 'kind'], 'properties': {'version': {'type': 'integer', 'enum': [1]}, 'kind': {'type': 'string', 'enum': ['external', 'item_done', 'capacity_available', 'urgent_released']}, 'source': {'type': 'string', 'minLength': 1, 'maxLength': 200}, 'target': {'type': 'string', 'minLength': 1, 'maxLength': 1200}, 'item_id': {'type': 'string', 'minLength': 1, 'maxLength': 200}, 'priority': {'type': 'string', 'enum': ['P1', 'P2', 'P3', 'P4', 'P5']}, 'root_id': {'type': 'string', 'minLength': 1, 'maxLength': 200}}}}}, 'description': 'Optional version-1 typed check. external: source + exact target (URL, message/run ID or file path). item_done: item_id. capacity_available: priority. urgent_released: root_id. all: checks (each one of the above). An internal check must cover the whole release condition; an external or unknown part keeps it unverified. A met check is a proposal for main, never a release, approval or permission to run.'}}}, 'children': {'type': 'array', 'items': {'type': 'object'}}}
+
+======================================================================
+FAIL: test_nested_creation_preserves_sow_on_mcp_and_rest (test_work_sow.WorkSowTests.test_nested_creation_preserves_sow_on_mcp_and_rest) (surface='mcp')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\djlov\ciel-runtime\.local\tmp\theta-ci-1214\tests\test_work_sow.py", line 106, in test_nested_creation_preserves_sow_on_mcp_and_rest
+    self.assertEqual({"path": "phase.md"}, nodes["phase"].get("sow"))
+AssertionError: {'path': 'phase.md'} != None
+
+======================================================================
+FAIL: test_nested_creation_preserves_sow_on_mcp_and_rest (test_work_sow.WorkSowTests.test_nested_creation_preserves_sow_on_mcp_and_rest) (surface='rest')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\djlov\ciel-runtime\.local\tmp\theta-ci-1214\tests\test_work_sow.py", line 106, in test_nested_creation_preserves_sow_on_mcp_and_rest
+    self.assertEqual({"path": "phase.md"}, nodes["phase"].get("sow"))
+AssertionError: {'path': 'phase.md'} != None
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.318s
+
+FAILED (failures=3)

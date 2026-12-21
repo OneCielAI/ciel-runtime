@@ -9,6 +9,8 @@ TEXT = {
                             "立即运行门控检查"),
     "work_gate_check_minutes": ("Gate checker idle interval (min, default 10, 0 = off)", "게이트 체커 무활동 주기 (분, 기본 10, 0 = 끔)",
                                 "ゲートチェッカーの無操作間隔（分、既定 10、0 = オフ）", "门控检查无活动间隔（分钟，默认 10，0 = 关闭）"),
+    "work_sow_requirement": ("SOW on new Work items (default optional)", "신규 Work 아이템 SOW (기본 optional)",
+                             "新規 Work 項目の SOW（既定 optional）", "新建 Work 项目 SOW（默认 optional）"),
     "work_sow_dir": ("SOW folder (empty = <workspace root>/SOW)", "SOW 폴더 (빈 값 = <워크스페이스 루트>/SOW)",
                      "SOW フォルダー（空欄 = <ワークスペースルート>/SOW）", "SOW 文件夹（空 = <工作区根目录>/SOW）"),
     "work_sow_template": ("SOW template file (empty = <SOW folder>/sow-template.md)",

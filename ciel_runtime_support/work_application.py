@@ -112,7 +112,8 @@ class WorkApplication:
     """Read and mutate one authoritative current-session Work board."""
 
     def __init__(self, store: Any, *, approval_ask: bool = False,
-                 operator_intents: WorkOperatorIntents | None = None) -> None:
+                 operator_intents: WorkOperatorIntents | None = None, config=None) -> None:
+        self.config = config or {}
         self.store = store
         self.approval_ask = bool(approval_ask)
         self._operator_intents = operator_intents
@@ -267,6 +268,8 @@ class WorkApplication:
                     f"the plan changed (stored version {doc['version']}, expected {expected}); refetch and retry")
             before = copy.deepcopy(doc)
             result = self._apply(doc, command, request)
+            from .work_sow import enforce_created
+            enforce_created(self.config, before, doc)
             changed = self._without_receipts(doc) != self._without_receipts(before)
             response = {"ok": True, "schema_version": 1, "operation": command,
                         "operation_id": key, "version": doc["version"] + 1,
@@ -553,7 +556,12 @@ class WorkApplication:
                     "children": clean.get("children") or []}
             spec.update({key: clean[key] for key in ("ref", "refs", "aliases", "waiting_on", "release_hint") if key in clean})
             def mutate(document):
-                return tree.set_plan(document, spec, root_id)
+                before = {"nodes": list(document["nodes"])}
+                result = tree.set_plan(document, spec, root_id)
+                _set_sow(document, root_id, clean)
+                from .work_sow import enforce_created
+                enforce_created(self.config, before, document)
+                return result
             def satisfied(document):
                 probe = copy.deepcopy(document)
                 before = copy.deepcopy(probe)
@@ -678,11 +686,12 @@ class WorkApplication:
             tree.set_focus(doc, args.get("node_ids"), user_requested=args.get("user_requested") is True, warnings=warned)
             return {"node_ids": list(doc.get("focus_ids", [])), **_warnings(warned)}
         if command == "urgent":
-            self._only(args, {"expected_version", "goal", "note", "children", "ref", "user_requested"})
+            self._only(args, {"expected_version", "goal", "note", "children", "ref", "user_requested", "sow"})
             spec = {"title": args.get("goal"), "note": args.get("note", ""),
                     "children": args.get("children") or [], "ref": args.get("ref", "")}
             warned = []
             root = tree.add_urgent(doc, spec, user_requested=args.get("user_requested") is True, warnings=warned)
+            _set_sow(doc, root, args)
             return {"root_id": root, "active_root_id": doc.get("active_root"), "urgent": True, **_warnings(warned)}
         raise tree.WorkPlanError("unknown Work command")
 

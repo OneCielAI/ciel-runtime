@@ -402,13 +402,23 @@ ciel-runtimectl work set work_sow_dir D:/work/SOW            # SOW 문서를 두
 ciel-runtimectl work set work_sow_template D:/tpl/sow.md     # 에이전트에게 참고용으로 알려 줄 템플릿 파일 (기본: <SOW 폴더>/sow-template.md)
 ```
 
-SOW는 참고 자료이며 규칙이 아니다. 런타임은 SOW의 형식·유무를 검사하지 않고,
-SOW가 없어도 배정·보고·검수는 그대로 진행된다.
+SOW는 형식을 강제하지 않는 참고 자료이다. 신규 아이템의 SOW 요구 여부는
+`work_sow_requirement`로 설정한다. 기본은 `optional`이며, `required`에서는 생성되는
+아이템에 자체 또는 상위에서 상속한 SOW 참조가 있어야 한다. 파일 존재·내용·형식은
+검사하지 않는다. 기존 아이템의 실행·수정·보고·검수에는 소급 적용하지 않는다.
+
+```bash
+ciel-runtimectl work set work_sow_requirement optional  # 기본값
+ciel-runtimectl work set work_sow_requirement required  # 신규 생성에 SOW 참조 요구
+```
 
 에이전트 사용법은 ciel-work 플러그인에 함께 들어 있는 스킬 `ciel-work:work-operations`에 있다.
 보드 작성 순서, SOW 작성·첨부(`work_node_update(id, sow, expected_version)`), 포크의 SOW QA 보고,
-메인 검수, 도구 표를 담는다. 스킬은 보드를 작성할 때 SOW를 꼭 함께 넣으라고 안내하지만,
-런타임은 이를 차단 조건으로 쓰지 않는다.
+메인 검수, 도구 표를 담는다. 생성 시 `work_plan_set(..., sow=...)`,
+`work_node_add(..., sow=...)` 및 중첩 `children[].sow`로 첨부할 수 있다.
+리워크는 `work_parallel_item_review(decision="rework", sow_addendum="별첨 경로", ...)`로
+원래 SOW를 유지하면서 별첨을 전달한다. 실행 중 문서/참조 변경은 기존 호스트 관측에서
+감지해 해당 작업자에게 알리며 새 실행 승인으로 취급하지 않는다.
 
 - 템플릿: `work_sow_template`이 비어 있으면 `<SOW 폴더>/sow-template.md`를 쓰고, 파일이 없을 때
   관리 프롬프트 `sow_template`의 내용으로 한 번 만든다. 직접 지정한 파일은 런타임이 쓰지 않는다.

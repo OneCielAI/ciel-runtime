@@ -1,4 +1,4 @@
-"""Statement of Work (SOW) for Work items: a reference, never a rule.
+"""Statement of Work references and opt-in new-item presence requirement.
 
 The user (2026-12-19): "우리툴에서는 sow의 형식을 강제하는게아니고.. 제안만
 해주는거지. 참조 템플릿처럼" and "에이전트들에겐 설정되어있는 템플릿파일의
@@ -15,8 +15,10 @@ So the runtime only:
   ``work_node_add``, ``work_node_update``, REST), which its steps inherit;
 - tells main and forks where the template and the folder are.
 
-Nothing here reads a SOW to allow, refuse or hold anything, and every file
-write is best effort.
+Default optional behavior remains unchanged. Since the explicit 2026-12-20
+request, work_sow_requirement=required checks reference presence at new-item
+creation only; inherited references count. No document content/format check
+or retroactive execution gate is introduced. Template writes are best effort.
 """
 from __future__ import annotations
 
@@ -28,7 +30,8 @@ from .work_sow_field import MAX_SOW, normalize, text  # noqa: F401 - re-exported
 
 DIR_KEY = "work_sow_dir"
 TEMPLATE_KEY = "work_sow_template"
-KEYS = (DIR_KEY, TEMPLATE_KEY)
+REQUIREMENT_KEY = "work_sow_requirement"
+KEYS = (DIR_KEY, TEMPLATE_KEY, REQUIREMENT_KEY)
 CONFIG_SECTION = "work_sow"
 DEFAULT_FOLDER = "SOW"
 DEFAULT_TEMPLATE = "sow-template.md"
@@ -71,6 +74,8 @@ def template_path(config: Any, root: Path | str | None = None) -> Path:
 
 
 def value(config: Any, key: str) -> str:
+    if key == REQUIREMENT_KEY:
+        return "required" if _section(config).get("requirement") == "required" else "optional"
     if key not in _FIELDS:
         raise KeyError(key)
     return str(_section(config).get(_FIELDS[key]) or "")
@@ -78,6 +83,14 @@ def value(config: Any, key: str) -> str:
 
 def set_value(config: dict[str, Any], key: str, raw: Any) -> None:
     """Store one SOW setting (a path; empty, ``default`` or ``reset`` clears it)."""
+    if key == REQUIREMENT_KEY:
+        clean = str(raw).strip().lower()
+        if clean in ("", "default", "reset"):
+            clean = "optional"
+        if clean not in ("optional", "required"):
+            raise ValueError(key + " must be optional or required")
+        config[CONFIG_SECTION] = {**_section(config), "requirement": clean}
+        return
     if key not in _FIELDS:
         raise ValueError("unknown SOW setting: " + str(key))
     if not isinstance(raw, str) or len(raw) > 4096 or "\x00" in raw:
@@ -92,6 +105,32 @@ def set_value(config: dict[str, Any], key: str, raw: Any) -> None:
         config[CONFIG_SECTION] = section
     else:
         config.pop(CONFIG_SECTION, None)
+
+
+def enforce_created(config, before, after):
+    """Opt-in presence check for newly created items only; inherited refs count.
+
+    No file IO or format validation, no retroactive gate on existing items.
+    Call inside the board transaction so a refusal cannot partially save a tree.
+    """
+    if value(config, REQUIREMENT_KEY) != "required":
+        return
+    from .work_plan_tree import WorkPlanError
+    old = {row["id"] for row in before.get("nodes", [])}
+    nodes = {row["id"]: row for row in after.get("nodes", [])}
+    for ident, row in nodes.items():
+        if ident in old:
+            continue
+        seen = set()
+        while row and row["id"] not in seen:
+            seen.add(row["id"])
+            if text(row.get("sow")):
+                break
+            row = nodes.get(row.get("parent_id"))
+        else:
+            raise WorkPlanError("SOW required for new Work item " + ident
+                                + ": pass sow at creation or inherit an ancestor SOW "
+                                "(work_sow_requirement=required)")
 
 
 # --- what agents are told -------------------------------------------------

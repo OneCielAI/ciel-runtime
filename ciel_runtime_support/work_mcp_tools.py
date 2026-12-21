@@ -28,6 +28,13 @@ _RELEASE_HINT = release_hint_schema()
 _ALIASES = {"type": "array", "maxItems": tree.MAX_ALIASES,
             "items": {"type": "string", "maxLength": 64}}
 
+# Shared by creation (including children) and subsequent updates. Advice only.
+_SOW = {"type": "string",
+        "description": ("SOW document reference: pass it in sow when creating a goal or child with work_plan_set "
+                        "or work_node_add; work_node_update changes it later (empty clears). "
+                        "See ciel-work:work-operations for template and usage hints. Steps inherit the nearest "
+                        "ancestor reference; absence never blocks execution.")}
+
 _NODE_SPEC = {
     "type": "object",
     "properties": {
@@ -40,6 +47,7 @@ _NODE_SPEC = {
         "aliases": _ALIASES,
         "waiting_on": {"type": "string", "maxLength": tree.MAX_WAIT_CHARS},
         "release_hint": _RELEASE_HINT,
+        "sow": _SOW,
         "children": {"type": "array", "items": {"type": "object"}},
     },
     "required": ["title"],
@@ -60,12 +68,6 @@ _PRIORITY_OPERATION_ID = {
     "type": "string", "pattern": "^[0-9a-f]{32}$",
     "description": "Optional exact replay id for a root priority operation; omit to mint one for this call.",
 }
-# Statement of Work: an optional free-form reference (usually the SOW file
-# path); never checked, never a reason to refuse or hold anything.
-_SOW = {"type": "string",
-        "description": ("Optional: where this item's Statement of Work is, usually the path of a SOW document "
-                        "written with the SOW template as a reference. Free form; steps inherit it and it reaches "
-                        "the fork's assignment and main's review. On work_node_update an empty string clears it.")}
 _EXPECTED_VERSION = {
     "type": "integer",
     "minimum": 0,
@@ -320,7 +322,7 @@ def work_tool_schemas(*, enabled: bool = True) -> list[dict[str, Any]]:
                 "goal": {"type": "string"}, "note": {"type": "string"},
                 "ref": _NODE_SPEC["properties"]["ref"], "refs": _NODE_SPEC["properties"]["refs"],
                     "aliases": _ALIASES,
-                "children": {"type": "array", "items": _NODE_SPEC},
+                "children": {"type": "array", "items": _NODE_SPEC}, "sow": _SOW,
                 "user_requested": {"type": "boolean"}, "expected_version": _EXPECTED_VERSION,
             }, "required": ["goal"]},
         },
@@ -510,7 +512,7 @@ def dispatch_work_tool(
                 fields = {key: payload[key] for key in ("goal", "note", "children", "ref", "refs", "aliases", "waiting_on", "release_hint",
                                                         "sow")
                           if key in payload}
-                done = WorkApplication(scoped).command(
+                done = WorkApplication(scoped, config=config).command(
                     "plan_set", {**fields, "priority": "P0", "expected_version": expected}, operation_id,
                     origin={"source": "mcp", "auth": "host"}, scope=identity, parallel_store=ledger())
                 return respond(request_id, json.dumps({
@@ -529,7 +531,12 @@ def dispatch_work_tool(
                 spec.update({key: clean[key] for key in ("ref", "refs", "aliases", "waiting_on", "release_hint") if key in clean})
                 root_id = tree.resolve_item_id(scoped.read(), root_id)
                 def mutate(document):
-                    return tree.set_plan(document, spec, root_id)
+                    before = {"nodes": list(document["nodes"])}
+                    result = tree.set_plan(document, spec, root_id)
+                    _sow_set(document, root_id, clean)
+                    from .work_sow import enforce_created
+                    enforce_created(config, before, document)
+                    return result
                 def satisfied(document):
                     import copy
                     probe = copy.deepcopy(document)
@@ -947,8 +954,11 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
         if args.get("priority") == "P0":
             raise tree.WorkPlanError("P0 priority is applied by the authenticated Work host")
         def plan(d: dict[str, Any]) -> str:
+            before = {"nodes": list(d["nodes"])}
             root = tree.set_plan(d, spec, str(root_id) if root_id else None)
             _sow_set(d, root, args)
+            from .work_sow import enforce_created
+            enforce_created(config, before, d)
             return root
 
         doc, root = store.transaction(plan, expected_version=expected)
@@ -966,9 +976,12 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
         if not parent and "priority" in args:
             spec["priority"] = args["priority"]
         def add(d: dict[str, Any]) -> str:
+            before = {"nodes": list(d["nodes"])}
             node = tree.add_subtree(d, str(parent) if parent else None, spec,
                                     within_scope=args.get("within_scope") is True)
             _sow_set(d, node, args)
+            from .work_sow import enforce_created
+            enforce_created(config, before, d)
             return node
 
         doc, node = store.transaction(add, expected_version=expected)
@@ -1097,8 +1110,14 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
                 "ref": args.get("ref", ""), "children": args.get("children") or [],
                 **({"aliases": args["aliases"]} if "aliases" in args else {})}
         warned = []
-        doc, root = store.transaction(lambda d: tree.add_urgent(
-            d, spec, user_requested=args.get("user_requested") is True, warnings=_fresh(warned)), expected_version=expected)
+        def urgent(d):
+            before = {"nodes": list(d["nodes"])}
+            root = tree.add_urgent(d, spec, user_requested=args.get("user_requested") is True, warnings=_fresh(warned))
+            _sow_set(d, root, args)
+            from .work_sow import enforce_created
+            enforce_created(config, before, d)
+            return root
+        doc, root = store.transaction(urgent, expected_version=expected)
         return _after(doc, f"Urgent goal {root} is active; all other goals are held until it finishes. Review its plan and call work_execute."
                       + _unrequested_text(state_dir, warned))
     if name == "work_execute":

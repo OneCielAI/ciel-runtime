@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import { startSide, pollSide, sideSpawnInput, completeSide, suppressSide, ownedSideAgent, sideReceipts, sideActors, sideMcpParity, readWorkMcp, callWorkMcp, recoverWorkMcpFailure, resetWorkMcpRecovery, hostJson, eventView, sideMainBusy, sideStopWake, sideRecordStopWake, sideWakeKnown, sidePromptSubmit, sidePromptPending, sidePromptTurnStart, sidePromptTurnComplete, sidePromptReassert, sidePromptRef, sideMainTurnStart, sideMainStep, sideMainFence, sideAppendStored, sideStopNotPresented, sideWakeRead, sideWakeReminded, sideReviewAppended, sideReviewDelivery, sideReviewRecheck, noticeToMain, questionToMain, sideParkedResume, sideWorkflowApproved, sidePersonInput, sideGateLifecycle } from './side-intake.js'
 import { T, setTextOverrides } from './texts.generated.js'
 import { reportModeHealth } from './mode-health.js'
+import { pendingSowUpdates, resetSowUpdates, seedSowUpdate, settleSowUpdate } from './sow-updates.js'
 
 // Router is authoritative; this cache is display-only and never persisted.
 const detailView = atom({ plugin: 'ciel-work', key: 'detail' }, null)
@@ -2767,6 +2768,13 @@ async function mainParallelReview($, args) {
   if (result?.decision === 'rework') await withinBudget(refill, 3000, null)
   return result
 }
+function seedSowAssignment(request, agentId) {
+  seedSowUpdate({ ...request, id:request.lease_id, host_id:agentId })
+}
+function reworkSowHint(request) {
+  return request.sow_addendum ? ' ' + T('mod_fork_sow_addendum',
+    { addendum:JSON.stringify(request.sow_addendum) }) + ' ' : ''
+}
 function parallelAssignment(r) {
   const role = r.role === 'resume' ? 'resume' : 'worker'
   return JSON.stringify({ item_id:r.item_id, title:r.item_title || '', note:r.item_note || '',
@@ -2777,6 +2785,8 @@ function parallelAssignment(r) {
     ...(r.workflow && typeof r.workflow === 'object' ? { workflow:r.workflow } : {}),
     // The item's SOW reference and the SOW template, as references only.
     ...(r.item_sow && typeof r.item_sow === 'object' ? { sow:r.item_sow } : {}),
+    ...(typeof r.item_sow_revision === 'string' ? { sow_revision:r.item_sow_revision } : {}),
+    ...(r.sow_addendum && typeof r.sow_addendum === 'object' ? { sow_addendum:r.sow_addendum } : {}),
     ...(typeof cached?.sow?.template === 'string' ? { sow_template:cached.sow.template } : {}) })
 }
 function boardTitleMap(board) {
@@ -3064,7 +3074,7 @@ async function routerSupports($, capability) {
 // the last host status advertised it.
 let routerQuestionWait = false
 function forkRules() {
-  return T('mod_fork_rules') + (routerQuestionWait ? '\n\n' + T('mod_fork_question_wait') : '')
+  return T('mod_worker_identity') + '\n\n' + T('mod_fork_rules') + (routerQuestionWait ? '\n\n' + T('mod_fork_question_wait') : '')
     + (routerQuestionWait && routerCapabilities.has('wait_check') ? '\n\n' + T('mod_fork_wait_check') : '')
 }
 // The ledger version alone, for an event's expected_version: one small reply
@@ -3678,6 +3688,7 @@ async function parallelP0Spawn($) {
   } finally { parallelPending.delete(key) }
   request.host_id = spawned.agentId
   parallelBound.set(spawned.agentId, { lease_id:request.lease_id, scope, role:'worker' })
+  seedSowAssignment(request, spawned.agentId)
   scheduleNativeObservation($)
   return { dispatch:'started', item_id:request.item_id, lease_id:request.lease_id,
     agent_id:spawned.agentId, name:key }
@@ -3969,6 +3980,7 @@ async function parallelLaunchReserved($, key, request, r, scope, canLaunch = nul
     finally { parallelPending.delete(p0Key) }
     request.host_id = p0Spawn.agentId
     parallelBound.set(p0Spawn.agentId, { lease_id:request.lease_id, scope, role:'worker' })
+    seedSowAssignment(request, p0Spawn.agentId)
     scheduleNativeObservation($)
     return { result:JSON.stringify({ dispatch:'started', item_id:request.item_id,
       lease_id:request.lease_id, agent_id:p0Spawn.agentId, name:p0Key }) }
@@ -3979,7 +3991,7 @@ async function parallelLaunchReserved($, key, request, r, scope, canLaunch = nul
   request.working_directory = await workSpawnDirectory($, request.workspace)
   const prompt = 'Execute exactly this approved Work assignment' + (request.role === 'resume' ? ' as required rework' : '')
     + '. Native fork context/model/permission are inherited. '
-    + reworkHandoffWarning(request)
+    + reworkHandoffWarning(request) + reworkSowHint(request)
     + (request.role === 'resume' && request.rework_evidence ? 'Main requested rework: ' + clipped(request.rework_evidence, 1600) + '. ' : '')
     + 'Report a question or result only through work_parallel_report using the exact worker_token. '
     + 'Do not configure policy or accept your result. ' + forkRules() + ' Assignment JSON:\n' + parallelAssignment(request)
@@ -4081,6 +4093,7 @@ async function parallelLaunchReserved($, key, request, r, scope, canLaunch = nul
   request.host_id = spawned.agentId
   parallelPending.delete(key)
   parallelBound.set(spawned.agentId, { lease_id: request.lease_id, scope, role: request.role || 'worker' })
+  seedSowAssignment(request, spawned.agentId)
   // The spawn result is not evidence; the observer confirms it from the list.
   scheduleNativeObservation($)
   return { result: JSON.stringify({ dispatch: 'started', item_id: request.item_id,
@@ -4177,6 +4190,15 @@ async function parallelObserveNative($, observedAgents = null) {
     try { await parallelSettleEndedForks($, state, agents, identity) } catch { /* Retried at the next observation. */ }
     // A fork that ended its turn without a report and without an error.
     try { await parallelNoticeTurnEndedForks($, state, agents, identity) } catch { /* Retried at the next observation. */ }
+    // Advisory only: the existing host observation notices reference/content
+    // edits even while main is busy. Delivery never changes lease or approval.
+    for (const update of pendingSowUpdates(open, agents, ownLeaseProcess)) {
+      if (lifecycle !== starts || cachedSession !== identity) { settleSowUpdate(update, false); continue }
+      let sent = null
+      try { sent = await $.session.send({ to:{ agentId:update.agentId }, text:update.text }) }
+      catch { /* Retry an undelivered revision at the next observation. */ }
+      settleSowUpdate(update, sent?.isDelivered === true && lifecycle === starts && cachedSession === identity)
+    }
     // A fork whose lease ended (taken over, handed off, closed) is stopped.
     try { await parallelStopEndedLeaseForks($, state, agents) } catch { /* Retried at the next observation. */ }
     // A fork parked on a question that ended on its own is not still working.
@@ -4552,6 +4574,7 @@ function resetParallelHostState(ending = false) {
     delayedLaunches.clear()
   }
   forkApiRetries.clear()
+  resetSowUpdates()
   parallelPending.clear(); parallelBound.clear(); parallelResuming.clear(); parallelHostRetryAttempts.clear()
   // A start resets host observations, not a delayed request or its due time.
   for (const [key, entry] of delayedLaunches) parallelPending.set(key, entry.request)
@@ -5277,6 +5300,8 @@ async function parallelStartRework($, state, dispatch = true, listed = pumpAgent
       item_title:review.item_title || '', item_path:review.item_path || [], workspace:review.workspace || lease.workspace,
       rework_evidence:review.evidence || '', changed_before_bind:changedBeforeBind(review.changed_before_bind),
       ...(review.sow && typeof review.sow === 'object' ? { item_sow:review.sow } : {}),
+      ...(typeof review.sow_revision === 'string' ? { item_sow_revision:review.sow_revision } : {}),
+      ...(review.sow_addendum && typeof review.sow_addendum === 'object' ? { sow_addendum:review.sow_addendum } : {}),
       // This launch's own attempt number: the recorded count of earlier attempts plus one.
       launch_attempt:(Number(launch.attempt) || 0) + 1 }
     parallelPending.set(key, request)

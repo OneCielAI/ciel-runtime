@@ -97,7 +97,7 @@ def _set(config, key, value, save):
         elif key == 'work_gate_check_enabled':
             config['work_gate_check'] = {**(config.get('work_gate_check') or {}), 'enabled': switch(value, reset=False)}
             save(config)
-        elif key in ('work_sow_dir', 'work_sow_template'):
+        elif key in ('work_sow_dir', 'work_sow_template', 'work_sow_requirement'):
             from .work_sow import set_value as set_sow
             try:
                 set_sow(config, key, value)
@@ -322,6 +322,9 @@ def settings(config, args, save, *, load=None):
     # Statement of Work: the SOW folder and the template file agents are pointed
     # to; a reference only, never a hold on anything (user 2026-12-19).
     from .work_sow import sow_dir, template_path, value as sow_value
+    projected.append({'key': 'work_sow_requirement', 'label': menu_text('work_sow_requirement', language),
+                      'value': sow_value(config, 'work_sow_requirement'), 'kind': 'enum',
+                      'choices': ['optional', 'required'], 'status': 'next_creation'})
     projected.append({'key': 'work_sow_dir', 'label': menu_text('work_sow_dir', language),
                       'value': sow_value(config, 'work_sow_dir'), 'kind': 'text', 'status': 'next_prompt',
                       'effective_value': str(sow_dir(config))})

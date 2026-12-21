@@ -70,6 +70,15 @@ def recovery_action(document, lease, run):
         from .work_parallel import active_takeover_conflict
         if not active_takeover_conflict(document, lease):
             return {"state": "available", "event": "recover_ended_fork", "expected_version": document["version"]}
+    if (lease["state"] == "running" and lease.get("artifact") is None
+            and run.get("native_status") in ("failed", "killed", "completed", "idle")):
+        # Native termination need not have been followed by ledger settlement.
+        # The explicit main takeover already supports running leases; advertise
+        # that actionable path rather than making main repeat diagnosis forever.
+        return {"state": "available", "event": "main_takeover", "expected_version": document["version"],
+                "reason": "Native fork ended; ledger settlement is incomplete. Preserve its workspace and continue in main.",
+                "resume": {"tool": "SendMessage", "to": lease.get("host_id"),
+                           "message": "Resume only your original Work assignment and report its result."}}
     return {"state": "unavailable", "reason": "not a recoverable ended lease; inspect current evidence"}
 
 
@@ -102,7 +111,7 @@ def take_over(store, coord, identity, lease_id, reason, *, expected_version=None
             workspace = {"path": observed["path"], "branch": observed["branch"],
                          "head": observed["head"], "dirty": observed["dirty"],
                          "changed_files": observed["changed_files"],
-                         "diff_stat": observed["diff_stat"] or "no tracked diff"}
+                         "diff_stat": (observed["diff_stat"] or "no tracked diff")[:2000]}
         except WorkspaceError:
             workspace = None
     elif lease.get("workspace") is not None:

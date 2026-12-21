@@ -32,6 +32,23 @@ class WorkPlanTreeTests(unittest.TestCase):
             {"title": "phase", "children": [{"title": "one"}, {"title": "two"}]}]}, now=10)
         return [n["id"] for n in self.doc["nodes"]]
 
+    def test_reopened_parent_with_done_children_remains_actionable(self):
+        self.plan()
+        t.set_phase(self.doc, "executing")
+        t.update_node(self.doc, "n3", status="done", evidence="one verified")
+        t.update_node(self.doc, "n4", status="done", evidence="two verified")
+        t.update_node(self.doc, "n2", status="in_progress", progress="remaining parent QA")
+        # Reopening returns scope to planning, but continuation must expose work,
+        # and approved execution must make the reopened parent dispatchable.
+        self.assertEqual("n2", t.continuation(self.doc)["next"]["id"])
+        self.assertEqual((2, 3), t.progress(self.doc))
+        t.set_phase(self.doc, "executing")
+        self.assertEqual(["n2"], [r["item_id"] for r in t.runnable_leaves(self.doc)])
+        self.assertEqual("n2", t.next_leaf(self.doc)["id"])
+        t.update_node(self.doc, "n2", status="done", evidence="remaining QA verified")
+        self.assertIsNone(t.continuation(self.doc)["next"])
+        self.assertEqual((2, 2), t.progress(self.doc))
+
     def test_empty(self):
         self.assertEqual(t.progress(self.doc), (0, 0))
         self.assertIsNone(t.next_leaf(self.doc))

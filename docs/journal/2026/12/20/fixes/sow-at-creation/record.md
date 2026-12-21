@@ -1,0 +1,43 @@
+---
+type: Repair journal
+title: Work SOW and fork continuation repair
+description: Verify configurable new-item SOW references, worker role continuity, reference changes and recovery of unfinished work.
+timestamp: 2026-12-20
+tags: [work, sow, schema, skill, recovery, compaction]
+---
+
+# Goal
+
+Implement the user's requested creation-time `sow`, later updates, bundled usage hints, running-worker change notices and separate rework SOW addenda. Latest explicit setting request: `work_sow_requirement=optional|required`, default optional; require a reference only for new items when selected. Add worker role guidance, not a blanket nested-agent prohibition. Diagnose and repair failed-fork takeover and reopened-parent starvation, then publish theta and verify installed packages.
+
+# Confirmed defects
+
+- Nested `children[].sow` was not advertised by MCP schema and was silently lost in shared tree creation. Top-level `sow` and later updates already existed.
+- n603's native compaction omitted worker-only scope and stop-after-report instructions; its continuation broadened to sibling items. See `docs/journal/2026/12/20/diagnostics/n603-postcompact-role-drift/record.md`. The new managed worker reminder is present at assignment and restored by the companion's compaction hook. It does not refuse Agent calls.
+- Barcode n192 and n204 had native failed while ledger state remained running. Diagnosis returned no recovery action. n192's explicit main takeover failed because the generated workspace diff_stat was 4,709 characters while the receipt accepts 2,000. New diagnosis advertises existing main takeover / exact-agent resume options; takeover clips its generated summary before receipt validation.
+- After isolated n630 completed, its ancestors auto-completed. Main reopened n604/n569 while their only child was done. The scheduler enumerated structural leaves only, so it reported no work despite unfinished parent status. Shared execution-item enumeration now includes reopened parents with completed children, and feeds continuation, readiness, P0/P1-P5 dispatch, focus, progress and priority diagnosis.
+- Local router messages requests injected pending external channel input without inspecting native agent headers. Native subagent/workflow/auxiliary/side_reply requests now skip pending channel injection and cursor commit. This does not strip inherited parent history.
+
+# Behavior
+
+- Setting `work_sow_requirement` is exposed through the shared settings path (menu, slash settings, web/REST, MCP, ctl). Default optional. Required accepts own or nearest inherited nonempty reference; no file existence/format checks, no retroactive execution/update/review gate. Failed creation is atomic.
+- SOW revisions stream-hash actual contents and retain reference/provenance/status. Existing 15-second host observation sends the changed reference to its exact running native worker and only acknowledges a delivered message. Missing/unreadable and removal are represented distinctly; unchanged revisions do not repeat.
+- Rework API accepts optional `sow_addendum` and keeps original item SOW. Separate digest-keyed attachment sidecars preserve frozen finalization/stranded row compatibility and idempotent decisions.
+- The bundled Work skill explains creation, nested children, updates, optional/required behavior, fork references and separate rework addenda.
+
+# QA
+
+- Windows: source regression pass (327 tests); settings/REST/architecture pass (416 tests, 42 skipped).
+- Final Linux sweep: 641 tests (47 skipped) and 25 router tests passed; see `evidence/work-final-linux-latest.txt`.
+- Real engine plugin validation passed; ciel-work 140/140 and companion 12/12 passed, including running-worker SOW update/refusal retry/removal and role restoration after compact.
+- Real `claude.exe` skill invocation against loopback stub advertised the skill and delivered its SOW practice body. The former exact non-gate sentence intentionally changed to describe the operator's required setting.
+- Real `ciel_runtime.py serve` + MCP socket driver verified optional default, required atomic refusal, creation/nested references, updates and reopened-parent executable work using temporary state and stub-only credentials.
+- Product ruff, diff whitespace and docs metadata checks passed. Raw pytest runs are not used for final verification; grouped runner clears inherited live runtime pointers.
+
+# SSE evidence boundary
+
+Celly image #6 messages 181564/181565 entered main's queue at 01:10:56/01:11:16 UTC, absorbed into main at 01:15:12, and were already in the parent snapshot identified by the 01:16:11 worker's `fork-context-ref`. They do not appear as subsequent input in that worker's own transcript. This case is inherited history, not proof of a new direct SSE delivery. The header-based router repair prevents fresh pending input on identified agent requests; clients omitting native identity remain indistinguishable from main. No guarantee is claimed for stripping inherited history.
+
+# Release status
+
+Source and socket checks recorded; release publication and installed results will be appended after verified theta CI. No blanket child-spawn gate added and no live sandbox ACL changed.

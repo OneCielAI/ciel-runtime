@@ -1,0 +1,59 @@
+Validating plugin manifest: C:\Users\djlov\ciel-runtime\.local\tmp\theta-ci-1214\ciel_runtime_support\claude_mods\ciel-work\.claude-plugin\plugin.json
+
+  ❯ types ./types/index.d.ts declares on $: nothing (no EngineInterface member)
+  ❯ types ./types/index.d.ts declares state: ciel-work.detail, ciel-work.panel, ciel-work.legacyWakes, ciel-work.promptPending, ciel-work.delayedLaunches
+
+Validating hooks: C:\Users\djlov\ciel-runtime\.local\tmp\theta-ci-1214\ciel_runtime_support\claude_mods\ciel-work\hooks\hooks.json
+
+  ❯ ./register.js hooks: agent.spawn, session.append, session.start, classic.SessionStart, turn.start, turn.step, turn.complete, session.compact, classic.Stop, agent.*, session.receive, prompt.submit, command.run{command=btw_with_mcp}, command.run{command=work-mode}, tool.call, session.send, session.end, ui.render{component=AgentRow}, ui.render{component=AbovePrompt} (default matcher key: plugin), ui.render{component=Pane, requestId=ciel-side-intake} (default matcher key: plugin), ui.message{component=Pane, requestId=work-details, element=obs-graphic}, ui.render{component=Pane, requestId=work-details} (default matcher key: plugin), ui.render{component=SessionMode}
+  ❯ ./register.js answers its own command: command.run{command=btw_with_mcp}
+  ❯ ./register.js answers its own command: command.run{command=work-mode}
+  ❯ ./register.js gating hook without .catch: agent.spawn
+  ❯ ./register.js gating hook without .catch: session.append
+  ❯ ./register.js gating hook without .catch: classic.SessionStart
+  ❯ ./register.js gating hook without .catch: session.compact
+  ❯ ./register.js gating hook without .catch: classic.Stop
+  ❯ ./register.js gating hook without .catch: agent.*
+  ❯ ./register.js gating hook without .catch: session.receive
+  ❯ ./register.js gating hook without .catch: prompt.submit
+  ❯ ./register.js gating hook without .catch: tool.call
+  ❯ ./register.js gating hook without .catch: session.send
+  ❯ ./register.js calls: $.agent.list (via gateActorEnded, listNativeAgents, sideActorEnded, startSide, sweepSettledSides), $.agent.register (via freshSideType), $.agent.spawn (via idleTrackedSpawn, pollSide), $.clock.after (via armDelayedLaunch, armDiscovery, armForkApiRetryTimer, armGate, armPromptRelease, btwBridge, commitProposal, correctSide, discoveryDeliver, discoveryReschedule, gateCheck, parallelPump, pollBusySideReceipts, pollSide, queueNativeReconnect, retryStart, scheduleIdleRefresh, scheduleNativeObservation, schedulePaneRecovery, scheduleSideStop, startPeriodicPump), $.clock.now (via armDiscovery, discoveryDeliver, discoveryReschedule, parallelEnsureExitContract, parallelStopSubmittedWaiting)
+  ❯ ./register.js calls: $.command.register, $.command.run (via btwBridge, queueNativeReconnect), $.env.get (via callRouter, hostCredential, mcpText, parallelHostAttach, queueNativeReconnect, reportModeHealth, reworkLaunchNonce), $.env.set (via reworkLaunchNonce), $.fs.read (via mcpText), $.fs.remove (via reportModeHealth), $.fs.rename (via reportModeHealth), $.fs.write (via reportModeHealth), $.mcp.call (via applyWalkieSourceStatus, approvalReadWalkie, callWorkMcp, mcpText, queueNativeReconnect, readWorkMcp, submitAck, submitReply, submitUnderstanding, writeHostAck), $.mcp.connect (via parallelTurnComplete, readWorkMcp, startSide, writeFailure), $.process.run (via workspaceRepoRoot)
+  ❯ ./register.js calls: $.prompt.compose (via freshSideType), $.prompt.submit (via sidePromptSubmit), $.session.append (via appendToMain, deliverParallelReview, hostNoticeToMain, shareWithMain), $.session.cwd (via workSpawnDirectory, workspaceRepoRoot), $.session.id (via identityOf, mcpText, sessionId), $.session.info (via mainTranscriptPath), $.session.messages (via appendedRefCount, completeSide, sideTurnError), $.session.repo (via workspaceRepoRoot), $.session.root (via workSpawnDirectory, workspaceRepoRoot)
+  ❯ ./register.js calls: $.session.send (via armForkApiRetryTimer, notifyReleased, parallelEnsureExitContract, parallelNoticeTurnEndedForks, parallelObserveNative, parallelResumeParked, parallelReviveOrphans, relayToItem, sendCorrection, sendRestartRecovery), $.state.get (via claimLegacyAttempt, claimPromptKey, restoreDelayedLaunches, sidePromptHydrate, terminalizePromptKey, writeDelayedLaunch), $.state.set (via claimLegacyAttempt, claimPromptKey, terminalizePromptKey, writeDelayedLaunch), $.tool.call (via parallelStopEndedLeaseForks, parallelStopSubmittedWaiting, recoverSubmittedReview, rejectLateReworkAgents, rejectStaleReworkForks, stopParallelAgent, stopRetiredActor, stopTakenOverFork, sweepSettledSides)
+  ❯ ./register.js calls: $.tool.check (via observeForkCompanion), $.ui.ask (via editObservatorySetting, parallelToolCall, pickChoice, requestReworkLaunchResolution, retryReviewReappend, retrySideNotice, retrySideReappend, retrySideReply, retrySideWake, workToolCall), $.ui.close, $.ui.invalidate
+  ❯ ./register.js calls: $.ui.log (via answerParkedForks, appendToMain, armForkApiRetryTimer, btwBridge, completeSide, correctLater, correctSide, gateRead, logParkedState, noteTurnReconcileFailure, notice, notifyReleased, parallelObserveNative, parallelProcessForkApiRetries, parallelResumeParked, parallelStopSubmittedWaiting, parallelTurnComplete, pollSide, queueNativeReconnect, relayToItem, resumeSide, scheduleMainWake, sendOwedAcks, stopNotice, stopRetiredActor, sweepSettledSides, writeFailure), $.ui.open, $.ui.resolve, $.ui.toast (via focusItems, moveRoot, reconcileReworkLaunch, requestReworkLaunchResolution, retryRefused, setObservatorySetting, workStop)
+  ❯ ./register.js spelled at $.command.register: btw_with_mcp, work-mode
+  ❯ ./register.js may register what it does not spell at: $.agent.register
+  ❯ ./register.js env writes: CIEL_WORK_HOST_PROCESS_NONCE
+  ❯ ./register.js env reads: CIEL_RUNTIME_WORKSPACE_STATE_DIR, CIEL_RUNTIME_WORK_LAUNCHER_PID, CIEL_RUNTIME_WORK_PARALLEL_HOST_TOKEN, CIEL_WORK_HOST_PROCESS_NONCE, CLAUDE_CONFIG_DIR, HOME, USERPROFILE
+  ❯ ./register.js state writes: ciel-work.delayedLaunches, ciel-work.detail, ciel-work.legacyWakes, ciel-work.panel, ciel-work.promptPending
+  ❯ ./register.js state reads: ciel-work.delayedLaunches, ciel-work.detail, ciel-work.legacyWakes, ciel-work.panel, ciel-work.promptPending
+  ❯ ./register.js surface modules: hooks/observatory.client.js
+
+Provides:
+
+  ❯ modules: hooks/register.js
+  ❯ skills: ciel-work:work-operations
+
+Hosts not read for: modules (1), skills (1)
+Hosts not declared: list what these parts reach under "network.hosts" in plugin.json
+
+Plugin directory checks for C:\Users\djlov\ciel-runtime\.local\tmp\theta-ci-1214\ciel_runtime_support\claude_mods\ciel-work. The plugin directory is the catalog that plugins are submitted to; this is a subset of what it runs.
+
+⚠ Found 1 plugin directory warning:
+
+  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.
+    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or a square JPEG at .claude-plugin/icon.jpg with `icon` in plugin.json set to it: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.
+
+About these checks:
+
+  ❯ The repository root was taken to be C:\Users\djlov\ciel-runtime\.local\tmp\theta-ci-1214, the nearest parent folder with a .git folder or file. README.md and LICENSE were taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.
+  ❯ hooks/hooks.json names a hooks module (a code file listed under `modules`). The plugin directory has rules of its own for such code, and these checks apply none of them, so passing here does not mean the directory accepts the plugin. The developer portal's own validation applies those rules.
+
+These plugin directory checks do not change the result below.
+
+The directory also runs a safety scan and a policy review that this command does not.
+
+✔ Validation passed

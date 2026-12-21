@@ -31,6 +31,8 @@ FIELDS = {
     "decision_id": {"type": "string"},
     "findings": {"type": "array", "items": {"type": "string"}},
     "rework_instructions": {"type": "string"},
+    "sow_addendum": {"type": "string", "maxLength": 1024,
+                     "description": "Optional separate SOW addendum document reference for rework; supplements, never replaces, the original item SOW. No document content or format check."},
     "generation": {"type": "integer", "minimum": 1},
     "reason": {"type": "string", "maxLength": 2000},
     "recovery_request_id": {"type": "string", "maxLength": 80},
@@ -65,7 +67,8 @@ TOOL_FIELDS = {
                              "detail_digest"),
     "work_parallel_item_review": ("lease_id", "decision", "decision_id", "evidence",
                                   "expected_finalization_version", "expected_review_pin", "findings",
-                                  "rework_instructions", "qa_verdicts", "evidence_checked", "rework"),
+                                  "rework_instructions", "sow_addendum", "qa_verdicts", "evidence_checked",
+                                  "rework"),
 }
 
 
@@ -102,7 +105,7 @@ def schemas():
         "work_parallel_run": "Dispatch an approved Work item: the packaged host starts the fork itself and returns the started lease/agent. You do not call the Agent tool or supply a name for this dispatch. Requires item_id, priority, role and expected_version. Codex is unsupported until its native adapter passes capability tests.",
         "work_parallel_event": "Coordinator lifecycle and authenticated host observations for Work forks. Main in Claude can request recover_submitted_review with the exact lease_id; the local host verifies native termination before publishing review. To answer/resume an existing parked question, use event=recover_parked_worker, lease_id, generation and detail_digest from its current question receipt, plus evidence containing main's answer (1-2000 chars). If you verified the recorded wait on this item is resolved, pass clear_wait=true and expected_board_version from fork_diagnose with your answer. Without evidence only a verified cleared board wait may resume. The owning Claude host checks approval, waits, capacity and the exact original fork; no replacement is launched. delivered means message delivery only, not verified execution. Main may take an unbound reservation in its own conversation with event=ledger_takeover, the exact lease_id and a reason (1–400 chars); it becomes a main takeover, so no fork is dispatched for the item, and main_takeover_release returns the item to dispatch. For an existing fork use main_takeover instead. Neither operation grants plan approval. Use event=fork_diagnose with the exact lease_id to get the next recovery event. Its native_status is unknown_stale when the last native observation is older than 30 s; native_seen_age_seconds says how old. Do not report a fork as running from a stale observation. For recover_ended_fork pass that lease_id, the returned expected_version, and a reason. This transfers the unfinished item to main without changing approval or waits. Workers report through work_parallel_report.",
         "work_parallel_report": "Worker-only question/completion/handoff report. Requires the exact lease_id and one-use worker_token. Completion needs artifact+evidence; handoff needs a host-stored detail_digest. A question that waits outside the original fork must use detail.waiting_on (one normalized line, max 120) with detail.release_hint {condition, lookup} where lookup is the read-only task/message/file/CI/deadline evidence to verify. Pairless or malformed question_wait is refused before parking; never pass item_id, answer, approval, or execution authorization. A plain question may omit the release pair; external instruction is not approval. A successful report releases the fork slot; no session_id or host token.",
-        "work_parallel_item_review": "Main-session only decision for a bounded pending completed item. Requires lease_id, decision (approve|rework), evidence and expected_finalization_version. decision_id is optional; when omitted it is review:<lease_id>:<decision>, so a retried identical decision stays idempotent. The host authenticates main; workers and forks are denied. Rework returns a host dispatch intent and never exposes a worker token to main. decision=close applies only to an idle submitted result with no review or stranded record: it ends the lease unreviewed, keeps its workspace and never changes the board.",
+        "work_parallel_item_review": "Main-session only decision for a bounded pending completed item. Requires lease_id, decision (approve|rework), evidence and expected_finalization_version. decision_id is optional; when omitted it is review:<lease_id>:<decision>, so a retried identical decision stays idempotent. The host authenticates main; workers and forks are denied. Rework returns a host dispatch intent and never exposes a worker token to main. decision=close applies only to an idle submitted result with no review or stranded record: it ends the lease unreviewed, keeps its workspace and never changes the board. With decision=rework, sow_addendum may name a separate SOW addendum document for the rework fork; the original item SOW stays as is.",
     }
     descriptions["work_parallel_event"] += (
         " For a parked fork without a workspace, use the prepare_parked_workspace call returned by "

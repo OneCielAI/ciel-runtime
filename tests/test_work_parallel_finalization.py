@@ -2083,6 +2083,94 @@ class MainReviewTests(unittest.TestCase):
         self.assertIn("ORIGINAL", self.node()["evidence"])
         self.assertNotIn("CHANGED", json.dumps(self.store.read()))
 
+    def test_rework_sow_addendum_survives_restart_and_preserves_inherited_sow(self):
+        # A reference need not exist: it is advice, not rework admission proof.
+        from ciel_runtime_support.work_sow import set_on
+        self.board.transaction(lambda d: set_on(d, self.board.root, "SOW/original.md"),
+                               expected_version=self.board.read()["version"])
+        reserve, _, _ = self.completed()
+        ident = reserve["lease_id"]
+        self.idle(ident)
+        result = self.call("item_review", {}, lease_id=ident, decision="rework",
+                           evidence="Main checked the result; apply separate corrections",
+                           sow_addendum=" SOW/rework/addendum.md ",
+                           expected_finalization_version=self.pending_version())
+        self.assertEqual("rework_ready", result["state"])
+        stored = WorkParallelFinalizationStore(self.tmp / "work-parallel-finalization.json").read()
+        from ciel_runtime_support.work_sow_addenda import read as read_addendum
+        self.assertNotIn("sow_addendum", stored["reviews"][ident])
+        self.assertEqual({"path": "SOW/rework/addendum.md"},
+                         read_addendum(self.tmp / "work-parallel-finalization.json", stored["reviews"][ident]))
+        projected = self.call("status", {})["review"]["pending"][0]
+        self.assertEqual({"path": "SOW/rework/addendum.md"}, projected["sow_addendum"])
+        self.assertEqual({"path": "SOW/original.md", "item_id": self.board.root},
+                         {key: projected["sow"][key] for key in ("path", "item_id")})
+        root = next(row for row in self.board.read()["nodes"] if row["id"] == self.board.root)
+        self.assertEqual({"path": "SOW/original.md"}, root["sow"])
+        self.assertNotIn("sow", self.node())
+        self.assertFalse((self.repo / "SOW/rework/addendum.md").exists())
+
+    def test_rework_sow_addendum_is_bound_to_idempotent_decision(self):
+        reserve, _, _ = self.completed()
+        ident = reserve["lease_id"]
+        self.idle(ident)
+        args = {"lease_id": ident, "decision": "rework", "evidence": "Main checked corrections",
+                "sow_addendum": "SOW/addendum-a.md",
+                "expected_finalization_version": self.pending_version()}
+        crash, _ = self._crash_once("board")
+        with crash, self.assertRaises(Crash):
+            self.call("item_review", {}, **args)
+        original = self.review_row(ident)
+        for changed in ("SOW/addendum-b.md", "", None):
+            with self.subTest(addendum=changed), self.assertRaisesRegex(WorkParallelError, "decided differently"):
+                self.call("item_review", {}, **{**args, "sow_addendum": changed})
+            self.assertEqual(original, self.review_row(ident))
+        replay = self.call("item_review", {}, **args)
+        self.assertEqual("rework_ready", replay["state"])
+        self.assertEqual(original["replacement_lease_id"], replay["dispatch"]["lease_id"])
+        self.assertEqual(original["decision_digest"], self.review_row(ident)["decision_digest"])
+
+    def test_rework_without_sow_addendum_keeps_legacy_digest_and_row_shape(self):
+        from ciel_runtime_support.work_parallel_finalization import canonical_digest, decision_digest
+        legacy = {"lease_id": "lease", "decision": "rework", "evidence": "checked",
+                  "findings": [], "rework_instructions": ""}
+        self.assertEqual(canonical_digest(legacy), decision_digest("lease", "rework", "checked"))
+        reserve, _, _ = self.completed()
+        self.idle(reserve["lease_id"])
+        self.review(reserve["lease_id"], "rework")
+        self.assertNotIn("sow_addendum", self.review_row(reserve["lease_id"]))
+        self.assertNotIn("sow_addendum", self.call("status", {})["review"]["pending"][0])
+
+    def test_stranded_rework_sow_addendum_is_durable_projected_and_replay_bound(self):
+        from ciel_runtime_support.work_parallel_stranded import WorkParallelStrandedStore
+        ident = self.stranded_workspace_unavailable()
+        args = {"lease_id": ident, "decision": "rework", "evidence": "Recover and apply corrections",
+                "sow_addendum": "SOW/stranded-addendum.md",
+                "expected_finalization_version": self.pending_version()}
+        first = self.call("item_review", {}, **args)
+        self.assertEqual("rework_ready", first["state"])
+        side = m.stranded(self.store)
+        stored = WorkParallelStrandedStore(side.path).read()["rows"][ident]
+        from ciel_runtime_support.work_sow_addenda import read as read_addendum
+        self.assertNotIn("sow_addendum", stored)
+        self.assertEqual({"path": "SOW/stranded-addendum.md"}, read_addendum(side.path, stored))
+        self.assertEqual(read_addendum(side.path, stored),
+                         self.call("status", {})["review"]["pending"][0]["sow_addendum"])
+        replay = self.call("item_review", {}, **args)
+        self.assertEqual(first["dispatch"]["lease_id"], replay["dispatch"]["lease_id"])
+        with self.assertRaisesRegex(WorkParallelError, "decided differently"):
+            self.call("item_review", {}, **{**args, "sow_addendum": "SOW/different.md"})
+
+    def test_rework_sow_addendum_normalizes_like_item_reference_without_document_checks(self):
+        from ciel_runtime_support.work_parallel_finalization import rework_sow_addendum
+        from ciel_runtime_support.work_sow_field import MAX_SOW
+        self.assertEqual({"path": "relative/free text"},
+                         rework_sow_addendum("rework", "  relative/\x00free text  "))
+        self.assertEqual({"path": "x" * MAX_SOW}, rework_sow_addendum("rework", "x" * (MAX_SOW + 1)))
+        for raw in (None, "", "  ", 17):
+            self.assertIsNone(rework_sow_addendum("rework", raw))
+        self.assertIsNone(rework_sow_addendum("approve", "SOW/not-used.md"))
+
     def test_resume_reservation_blocks_a_second_worker_for_the_same_item(self):
         reserve, workspace, artifact = self.completed()
         self.idle(reserve["lease_id"])

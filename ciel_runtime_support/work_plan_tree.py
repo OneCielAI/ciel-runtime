@@ -462,6 +462,11 @@ def add_subtree(doc: dict[str, Any], parent_id: str | None, spec: Any, *, now: f
     node_id = add_node(doc, parent_id, spec.get("title"), spec.get("note", ""), now=now,
                        ref=spec.get("ref", ""), refs=spec.get("refs"), waiting_on=spec.get("waiting_on", ""), within_scope=within_scope,
                        priority=spec.get("priority", ""), release_hint=spec.get('release_hint'), aliases=spec.get('aliases'))
+    if spec.get("sow") is not None:
+        from .work_sow_field import normalize as normalize_sow
+        reference = normalize_sow(spec["sow"])
+        if reference:
+            _index(doc)[node_id]["sow"] = reference
     children = spec.get("children", [])
     if not isinstance(children, list):
         raise WorkPlanError("children must be a list")
@@ -852,7 +857,7 @@ def set_focus(doc: dict[str, Any], node_ids: Any, *, user_requested: bool = Fals
 
 
 def _focus_leaves(doc: dict[str, Any]) -> list[str]:
-    return list(dict.fromkeys(leaf for n in doc.get("focus_ids", []) for leaf in _leaves(doc, n)))
+    return list(dict.fromkeys(leaf for n in doc.get("focus_ids", []) for leaf in _execution_items(doc, n)))
 
 
 def _release_finished_focus(doc: dict[str, Any]) -> None:
@@ -1002,7 +1007,7 @@ def _runnable_by_root(doc: dict[str, Any], by_id: dict[str, dict[str, Any]]
     available: list[list[dict[str, Any]]] = []
     for root in roots:
         candidates = []
-        for leaf_id in _leaves(doc, root["id"]):
+        for leaf_id in _execution_items(doc, root["id"]):
             leaf = by_id[leaf_id]
             if leaf["status"] == "done":
                 continue
@@ -1100,7 +1105,7 @@ def readiness(doc: dict[str, Any], root_id: str | None = None) -> tuple[bool, st
             "decompose deeper before executing: at least goal -> phase -> task, "
             "and keep splitting until each leaf is one verifiable action"
         )
-    if all(by_id[leaf]["status"] == "done" for leaf in leaves):
+    if all(by_id[item]["status"] == "done" for item in _execution_items(doc, root)):
         return False, "every step of the active goal is already done; start a new goal or select a queued one"
     return True, "ready"
 
@@ -1110,7 +1115,9 @@ def progress(doc: dict[str, Any], root: str | None = None) -> tuple[int, int]:
     if root is None:
         return 0, 0
     by_id = _index(doc)
-    leaves = [leaf for leaf in _leaves(doc, root) if leaf != root]
+    leaves = list(dict.fromkeys([leaf for leaf in _leaves(doc, root) if leaf != root]
+                                + [ident for ident in _execution_items(doc, root)
+                                   if ident != root or _children(doc, root)]))
     expired = sum(by_id[n].get("expired_done_steps", 0) for n, _ in _walk(doc, root))
     leaves = [leaf for leaf in leaves if not (by_id[leaf]["status"] == "done" and by_id[leaf].get("expired_done_steps"))]
     return expired + sum(1 for leaf in leaves if by_id[leaf]["status"] == "done"), expired + len(leaves)
@@ -1121,7 +1128,9 @@ def next_leaf(doc: dict[str, Any], root: str | None = None) -> dict[str, Any] | 
     if root is None:
         return None
     by_id = _index(doc)
-    leaves = [leaf for leaf in _leaves(doc, root) if leaf != root]
+    leaves = list(dict.fromkeys([leaf for leaf in _leaves(doc, root) if leaf != root]
+                                + [ident for ident in _execution_items(doc, root)
+                                   if ident != root or _children(doc, root)]))
     for wanted in ("in_progress", "pending", "blocked"):
         for leaf in leaves:
             if by_id[leaf]["status"] == wanted:
@@ -1254,6 +1263,22 @@ def _walk(doc: dict[str, Any], root: str) -> list[tuple[str, int]]:
         for child in reversed(_children(doc, node_id)):
             stack.append((child["id"], depth + 1))
     return order
+
+
+def _execution_items(doc: dict[str, Any], root: str) -> list[str]:
+    """Leaves plus explicitly reopened parents whose child work is finished.
+
+    A reopened parent can describe remaining work not covered by its completed
+    children; it must not vanish from continuation just because it has children.
+    """
+    rows = []
+    for ident, _ in _walk(doc, root):
+        children = _children(doc, ident)
+        node = next(row for row in doc["nodes"] if row["id"] == ident)
+        if not children or (node["status"] != "done"
+                            and all(child["status"] == "done" for child in children)):
+            rows.append(ident)
+    return rows
 
 
 def _leaves(doc: dict[str, Any], root: str) -> list[str]:

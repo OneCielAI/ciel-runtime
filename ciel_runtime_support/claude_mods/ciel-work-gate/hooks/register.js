@@ -2,6 +2,8 @@
 // recursion skip, and apply the configured model slots. All other operations
 // (including tools, messages, spawning and stopping forks) stay native.
 
+import { T } from './texts.generated.js'
+
 const GATE = 'ciel-work-gate'
 // Display-only health probe for the companion bridge and model routing.
 const GATE_VERSION = '1'
@@ -234,6 +236,15 @@ function requestModel(names, current) {
 }
 
 export function register(on) {
+  // Restore role guidance after compact without blocking tools or execution.
+  on('session.compact', async ($, e, next) => {
+    if (!e.agentId || (await classify($, e.agentId)).kind !== 'work') return next(e)
+    const guidance = T('mod_worker_identity')
+    const result = await next({ ...e, instructions:[e.instructions || '', guidance].filter(Boolean).join('\n\n') })
+    if (result.skip || !Array.isArray(result.messages)) return result
+    return { ...result, messages:[...result.messages,
+      { role:'user', text:guidance, toolUses:[] }] }
+  })
   on('agent.spawn', async ($, e, next) => {
     const result = await next(e)
     if (next.origin?.plugin === OWNER && typeof result?.agentId === 'string' && result.agentId)

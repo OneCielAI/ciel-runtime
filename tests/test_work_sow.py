@@ -85,6 +85,47 @@ class WorkSowTests(unittest.TestCase):
         child = next(n for n in self.store.read()["nodes"] if n["title"] == "three")
         self.assertEqual({"path": "its own note"}, child["sow"])
 
+    def test_nested_creation_preserves_sow_on_mcp_and_rest(self):
+        from ciel_runtime_support.work_application import WorkApplication
+        for surface in ("mcp", "rest"):
+            with self.subTest(surface=surface):
+                store = WorkPlanStore(self.directory / (surface + "-board.json"))
+                def invoke(command, **args):
+                    if surface == "rest":
+                        return WorkApplication(store).command(command, args, "op-" + command)
+                    response = m.dispatch_work_tool(
+                        7, "work_" + command, {"session_id": "claude:test-session", **args},
+                        load_config=lambda: self.config, state_dir=self.directory, store=store,
+                        respond=lambda _id, text, is_error=False: {"text": text, "error": is_error})
+                    self.assertFalse(response["error"], response)
+                    return response
+                invoke("plan_set", goal="created with SOW", sow="root.md", children=[
+                    {"title": "phase", "sow": "phase.md", "children": [
+                        {"title": "own", "sow": "leaf.md"}, {"title": "inherited"}]}], expected_version=0)
+                nodes = {n["title"]: n for n in store.read()["nodes"]}
+                self.assertEqual({"path": "phase.md"}, nodes["phase"].get("sow"))
+                self.assertEqual({"path": "leaf.md"}, nodes["own"].get("sow"))
+                details = _item_details(store.read())
+                self.assertEqual("phase.md", details[nodes["inherited"]["id"]]["item_sow"]["path"])
+                invoke("node_add", parent_id=nodes["phase"]["id"], title="added", sow="added.md",
+                       children=[{"title": "added leaf", "sow": "added-leaf.md"}],
+                       expected_version=store.read()["version"])
+                nodes = {n["title"]: n for n in store.read()["nodes"]}
+                self.assertEqual({"path": "added.md"}, nodes["added"].get("sow"))
+                self.assertEqual({"path": "added-leaf.md"}, nodes["added leaf"].get("sow"))
+                invoke("node_update", id=nodes["added leaf"]["id"], sow="updated.md",
+                       expected_version=store.read()["version"])
+                updated = next(n for n in store.read()["nodes"] if n["id"] == nodes["added leaf"]["id"])
+                self.assertEqual({"path": "updated.md"}, updated["sow"])
+
+    def test_creation_schemas_advertise_sow_on_children_and_update(self):
+        schemas = {s["name"]: s for s in m.work_tool_schemas()}
+        for name in ("work_plan_set", "work_node_add", "work_node_update"):
+            self.assertIn("sow", schemas[name]["inputSchema"]["properties"])
+        for name in ("work_plan_set", "work_node_add"):
+            child = schemas[name]["inputSchema"]["properties"]["children"]["items"]
+            self.assertIn("sow", child["properties"])
+
     def test_node_update_sets_and_clears_it_later_without_a_phase_change(self):
         self.plan()
         self.call("work_execute", expected_version=self.store.read()["version"])

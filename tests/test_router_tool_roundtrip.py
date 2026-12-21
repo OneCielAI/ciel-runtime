@@ -46,12 +46,14 @@ def handler(remote=False):
 
 
 class RouterToolRoundtripTests(unittest.TestCase):
-    def route(self, provider, *, protocol="anthropic_messages", stream=True, remote=False):
+    def route(self, provider, *, protocol="anthropic_messages", stream=True, remote=False,
+              headers=None, pending_injector=None):
         pcfg = copy.deepcopy(runtime.DEFAULT_CONFIG["providers"][provider])
         pcfg.update(api_key="stub-key", current_model="claude-sonnet-4-6", stream_enabled=stream)
         body = {"model": "claude-sonnet-4-6", "tools": copy.deepcopy(TOOLS), "max_tokens": 64, "stream": stream,
                 "messages": [{"role": "user", "content": "read then echo"}]}
         client = handler(remote)
+        client.headers = headers or {}
         services = runtime.build_claude_router_services()
         def identity(_p, _c, b, *_a):
             return b
@@ -71,6 +73,7 @@ class RouterToolRoundtripTests(unittest.TestCase):
             pipeline=replace(services.pipeline, **{
                 f.name: (lambda *a: {}) if f.name == "router_event_message_preview"
                 else identity if f.name in ("filter_blocked_tools", "normalize_tool_choice")
+                else pending_injector if f.name == "inject_channel_context" and pending_injector is not None
                 else (lambda b: b) if f.name.startswith("inject_")
                 else (lambda _p, b: b) if f.name == "strip_advisor_tools" else no_op
                 for f in fields(services.pipeline)}),
@@ -93,6 +96,17 @@ class RouterToolRoundtripTests(unittest.TestCase):
         self.assertTrue(ClaudeRouter(services=services).handle_post(
             client, {}, provider, pcfg, "/v1/messages", body))
         return client, upstream, forward
+
+    def test_pending_external_channel_is_main_only(self):
+        for protocol in ("anthropic_messages", "openai_chat", "ollama_chat", "openai_responses"):
+            for headers, expected in (({}, 1), ({"x-claude-code-request-class": "main"}, 1),
+                                      ({"x-claude-code-agent-id": "worker"}, 0),
+                                      ({"x-claude-code-request-class": "subagent"}, 0),
+                                      ({"x-claude-code-request-class": "side_reply"}, 0)):
+                with self.subTest(protocol=protocol, headers=headers):
+                    inject = Mock(side_effect=lambda body: body)
+                    self.route("opencode", protocol=protocol, headers=headers, pending_injector=inject)
+                    self.assertEqual(expected, inject.call_count)
 
     def test_native_stream_restores_names_with_normalization_on_or_off(self):
         for provider in ("opencode", "opencode-go"):

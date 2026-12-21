@@ -55,6 +55,23 @@ def _item_sow(chain):
     return None
 
 
+def _sow_revision_fields(item, memo):
+    """``item_sow`` (object or None) and ``item_sow_revision`` (always a string).
+
+    The host compares the revision of a running fork's effective SOW reference
+    (inherited path + file content) to notify it of a change. Advisory only:
+    a missing or unreadable file has its own revision and never blocks.
+    ``memo`` holds one projection's reads, so each file is hashed once per
+    snapshot and never reused across snapshots.
+    """
+    reference = item.get("item_sow")
+    key = None if not reference else (reference["path"], reference["item_id"])
+    if key not in memo:
+        from .work_sow_revision import reference_projection
+        memo[key] = reference_projection(reference)
+    return copy.deepcopy(memo[key])
+
+
 def _clip(value, limit):
     value = str(value or "")
     return value if len(value) <= limit else value[:limit - 1] + "…"
@@ -261,6 +278,7 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
         "reviewing", "accepted", "cleanup_pending")]
     open_rows.sort(key=lambda pair: (pair[1]["priority"], pair[1]["created_at"], pair[0]))
     details = _item_details(board) if board is not None and open_rows else {}
+    sow_memo = {}
     leases = {}
     p0_doc = None
     if host_view:
@@ -340,6 +358,11 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
                    goal_id=item.get("goal_id", ""),
                    goal_title=_clip(item.get("goal_title"), MODEL_TEXT_LIMIT),
                    item_path=[_clip(value, 100) for value in (item.get("item_path") or [])[:6]])
+        if host_view and board is not None:
+            # Host-only, every open lease: the current effective SOW reference
+            # and its content revision (a running fork is told when it changes).
+            # No board read means unknown, so both keys are left out, never "none".
+            row.update(_sow_revision_fields(item, sow_memo))
         leases[ident] = row
     if host_view and board is not None:
         parked = {ident: row["item_id"] for ident, row in leases.items() if "wait_clear_now" in row}
@@ -387,6 +410,23 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
             pass  # read-time derivation below still applies
         side_state = side_store.read()
         side_rows = side_state["rows"]
+        if host_view:
+            from .work_sow_addenda import read as read_addendum
+            from .work_sow_revision import reference_projection
+            import hashlib
+            for journal, predecessors in ((reviews_store.path, raw_reviews.values()),
+                                           (side_store.path, side_rows.values())):
+                for predecessor in predecessors:
+                    if predecessor.get("scope") != identity:
+                        continue
+                    replacement = leases.get(predecessor.get("replacement_lease_id"))
+                    addendum = read_addendum(journal, predecessor)
+                    if replacement is None or addendum is None:
+                        continue
+                    current = reference_projection({**addendum, "item_id": predecessor["item_id"]})
+                    replacement["sow_addendum"] = current["item_sow"]
+                    basis = replacement.get("item_sow_revision", "") + "\n" + current["item_sow_revision"]
+                    replacement["item_sow_revision"] = "sow1:" + hashlib.sha256(basis.encode()).hexdigest()
         # One row per item for main: an active stranded-v1 row hides the
         # schema-5 row of the same lease, and a completed rework/recovery hides
         # once its replacement generation has a row of its own in either journal
@@ -411,6 +451,10 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
                 continue
             raw = raw_reviews[row["lease_id"]]
             row["updated_at"] = raw["updated_at"]
+            from .work_sow_addenda import read as read_addendum
+            addendum = read_addendum(reviews_store.path, raw)
+            if addendum is not None:
+                row["sow_addendum"] = addendum
             if raw.get("decision") is None:
                 from .work_parallel_finalization import review_pin
                 row["review_pin"] = review_pin(raw)
@@ -439,7 +483,12 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
                 view["stranded"]["superseding_state"] = winner["state"] if winner is not None else "absent"
                 ended.append(view)
                 continue
-            merged.append(_stranded_view(source))
+            view = _stranded_view(source)
+            from .work_sow_addenda import read as read_addendum
+            addendum = read_addendum(side_store.path, source)
+            if addendum is not None:
+                view["sow_addendum"] = addendum
+            merged.append(view)
         merged.sort(key=lambda row: (row["updated_at"], row["lease_id"]), reverse=True)
         ended.sort(key=lambda row: (row["stranded"]["observed_at"], row["lease_id"]), reverse=True)
         review_summary = {"version": review_summary["version"], "stranded_version": side_state["version"],
@@ -466,7 +515,11 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
                        item_ref=_clip(item.get("item_ref"), 100),
                        goal_title=_clip(item.get("goal_title"), MODEL_TEXT_LIMIT),
                        item_path=[_clip(value, 100) for value in (item.get("item_path") or [])[:6]])
-            if item.get("item_sow"):
+            if host_view and board is not None:
+                sow_fields = _sow_revision_fields(item, sow_memo)
+                row["sow"] = sow_fields["item_sow"]
+                row["sow_revision"] = sow_fields["item_sow_revision"]
+            elif item.get("item_sow"):
                 # Main may review with this SOW as a reference; absent means none.
                 row["sow"] = item["item_sow"]
             if row["state"] == "superseded":

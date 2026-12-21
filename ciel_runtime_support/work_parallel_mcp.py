@@ -442,10 +442,6 @@ def _reconcile_root(coord, board, root_id, identity):
 def _p0_runnable_leaves(store, board, identity):
     """Planning-safe runnable leaves of active exact P0 roots in queue order (active first, then tree order)."""
     nodes = {node["id"]: node for node in board.get("nodes", [])}
-    children = {node_id: [] for node_id in nodes}
-    for node in nodes.values():
-        if node.get("parent_id") in children:
-            children[node["parent_id"]].append(node["id"])
     try:
         side = p0_state(store)
         side_state = side.read()
@@ -464,13 +460,7 @@ def _p0_runnable_leaves(store, board, identity):
             # Approval workflow: a side-registered P0 also waits for the
             # proposal and the verified approval (spec 2, 5.1).
             continue
-        stack = [root["id"]]
-        while stack:
-            node_id = stack.pop()
-            child_ids = children.get(node_id, [])
-            if child_ids:
-                stack.extend(reversed(child_ids))
-                continue
+        for node_id in tree._execution_items(board, root["id"]):
             node = nodes[node_id]
             ancestors = [node]
             while ancestors[-1].get("parent_id") is not None:
@@ -1522,10 +1512,11 @@ def _reserve_assignment(store, board_store, identity, host, version, *, item_id=
     if p0_intent is None:
         _wait_lane_consume(store, identity, d["leases"][ident], kind="reserve", outcome="native_bound",
                            ledger_before=version, ledger_after=d["version"])
+    from .work_sow_revision import reference_projection
     result = {"lease_id": ident, "version": d["version"], "plan_version": board["version"],
               "workspace": workspace, "priority": lease["priority"],
               "role": lease["role"], "generation": 1,
-              "item_id": lease["item_id"], **item}
+              "item_id": lease["item_id"], **item, **reference_projection(item.get("item_sow"))}
     if token is not None:
         result["worker_token"] = token
     if displaced:
@@ -2441,16 +2432,18 @@ def _main_review(store, board_store, identity, host, args):
         replacement_id = row.get("replacement_lease_id")
         if decision == "rework" and replacement_id is None:
             replacement_id = hashlib.sha256((lease_id + chr(0) + str(decision_id)).encode()).hexdigest()[:32]
-        from .work_parallel_finalization import decision_digest
+        from .work_parallel_finalization import decision_digest, rework_sow_addendum
+        addendum = rework_sow_addendum(decision, args.get("sow_addendum"))
         body_digest = decision_digest(lease_id, decision, evidence,
-                                      args.get("findings"), args.get("rework_instructions"))
+                                      args.get("findings"), args.get("rework_instructions"), addendum)
         try:
             # Read before the roll-forward archives the run.
             changed = _approval_changed(coordination(store).read(), board_store.read(), lease_id)
             fstate, row = reviews.decide(
                 lease_id, decision, decision_id, evidence, decision_body_digest=body_digest,
                 expected_version=fstate["version"], replacement_lease_id=replacement_id,
-                expected_review_pin=expected_pin if row["decision"] is None else None)
+                expected_review_pin=expected_pin if row["decision"] is None else None,
+                sow_addendum=addendum)
             if workflow_root is not None:
                 from .work_workflow_parallel import review_apply
                 review_apply(board_store, workflow_root, store.read()["leases"][lease_id], decision, args)
@@ -3040,14 +3033,15 @@ def _stranded_review(store, board_store, identity, host, args, finalization_vers
         _revalidate_stranded(store, board_store, row)
     elif decision != "rework":
         raise WorkParallelError("stranded review already decided differently")
-    from .work_parallel_finalization import decision_digest
+    from .work_parallel_finalization import decision_digest, rework_sow_addendum
+    addendum = rework_sow_addendum("rework", args.get("sow_addendum"))
     body_digest = decision_digest(lease_id, "rework", evidence,
-                                  args.get("findings"), args.get("rework_instructions"))
+                                  args.get("findings"), args.get("rework_instructions"), addendum)
     replacement_id = row["replacement_lease_id"] or hashlib.sha256(
         (lease_id + chr(0) + str(decision_id)).encode()).hexdigest()[:32]
     _finalization_write(rows, lambda version: rows.decide(
         lease_id, decision_id, body_digest, evidence, replacement_id, expected_version=version,
-        expected_review_pin=pin_for_store))
+        expected_review_pin=pin_for_store, sow_addendum=addendum))
     return _stranded_roll_forward(store, board_store, identity, host, lease_id)
 
 
@@ -4273,6 +4267,7 @@ def run(name, args, board_store, identity, config, save_config, log=None):
             item = _item_details(board_store.read()).get(lease["item_id"], {})
         except Exception:  # noqa: BLE001 - an unreadable board leaves the packet without the text
             item = {}
+        from .work_sow_revision import reference_projection
         return json.dumps({"intent_id": intent_id, "lease_id": lease_id,
                            "dispatch_name": intent["dispatch_name"], "item_id": lease["item_id"],
                            "priority": "P1", "effective_priority": "P0", "role": lease["role"],
@@ -4281,7 +4276,7 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                            "item_title": _clip(item.get("item_title"), 300), "item_ref": _clip(item.get("item_ref"), 100),
                            "item_note": _clip(item.get("item_note"), 8000), "goal_title": _clip(item.get("goal_title"), 300),
                            "item_path": [_clip(t, 120) for t in (item.get("item_path") or [])[:8]],
-                           **({"item_sow": item["item_sow"]} if item.get("item_sow") else {}),
+                           **reference_projection(item.get("item_sow")),
                            "dispatch_without_approval": True}, ensure_ascii=False)
     if event == "p0_launch_spawning":
         if actor is not None or host.get("internal") is not True:

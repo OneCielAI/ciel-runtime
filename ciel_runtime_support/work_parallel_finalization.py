@@ -85,7 +85,8 @@ def review_pin_valid(value):
     return isinstance(value, str) and REVIEW_PIN.fullmatch(value) is not None
 
 
-def decision_digest(lease_id, decision, evidence, findings=None, rework_instructions=None):
+def decision_digest(lease_id, decision, evidence, findings=None, rework_instructions=None,
+                    sow_addendum=None):
     """Bind the decision id to every semantic field supplied by main."""
     body = {"lease_id": lease_id, "decision": decision, "evidence": evidence,
             "findings": [] if findings is None else findings,
@@ -94,7 +95,32 @@ def decision_digest(lease_id, decision, evidence, findings=None, rework_instruct
             and all(text(value, 2_000) for value in body["findings"]), "decision findings")
     require(type(body["rework_instructions"]) is str and len(body["rework_instructions"]) <= 2_000,
             "rework instructions")
+    if sow_addendum is not None:
+        # Present only when main attached one, so a decision without an
+        # addendum keeps the digest every earlier build recorded.
+        require(sow_addendum_valid(sow_addendum), "SOW addendum reference")
+        body["sow_addendum"] = sow_addendum["path"]
     return canonical_digest(body)
+
+
+def sow_addendum_valid(value):
+    """A stored rework SOW addendum: ``{"path": text}``, bounded like an item SOW."""
+    from .work_sow_field import MAX_SOW
+    return (type(value) is dict and set(value) == {"path"} and type(value["path"]) is str
+            and 0 < len(value["path"]) <= MAX_SOW and "\x00" not in value["path"])
+
+
+def rework_sow_addendum(decision, raw):
+    """Main's optional SOW addendum for a rework, normalized; None for anything else.
+
+    It is a document reference only: never opened, never checked, never a
+    reason to refuse the decision. Approve and close carry no rework fork, so
+    an addendum sent with them is not recorded.
+    """
+    if decision != "rework":
+        return None
+    from .work_sow_field import normalize
+    return normalize(raw)
 
 
 def _workspace(value):
@@ -587,7 +613,7 @@ class WorkParallelFinalizationStore:
         return self._change(apply, expected_version)
 
     def decide(self, lease_id, decision, decision_id, evidence, *, decision_body_digest,
-               expected_version, replacement_lease_id=None, expected_review_pin=None):
+               expected_version, replacement_lease_id=None, expected_review_pin=None, sow_addendum=None):
         # Each refusal names its field (Celly 2026-11-27: a 2,181-character
         # evidence came back as "review decision" alone).
         require(decision in ("approve", "rework", "close"), "review decision must be approve, rework or close")
@@ -595,6 +621,7 @@ class WorkParallelFinalizationStore:
         require(text(evidence, EVIDENCE_LIMIT), "review evidence must be 1-%d characters without NUL (got %s)"
                 % (EVIDENCE_LIMIT, len(evidence) if isinstance(evidence, str) else type(evidence).__name__))
         require(digest(decision_body_digest), "review decision digest is invalid")
+        addendum = rework_sow_addendum(decision, sow_addendum)
         def apply(state):
             row = state["reviews"].get(lease_id)
             require(row is not None, "result is not pending main review")
@@ -615,6 +642,9 @@ class WorkParallelFinalizationStore:
                 require(text(replacement_lease_id, 200), "replacement lease required")
                 row.update(replacement_lease_id=replacement_lease_id,
                            replacement_generation=row["generation"] + 1)
+                if addendum is not None:
+                    from .work_sow_addenda import save
+                    save(self.path, row, addendum)
             return row
         return self._change(apply, expected_version)
 
@@ -975,6 +1005,10 @@ class WorkParallelFinalizationStore:
                 "fingerprint", "summary", "coverage", "verification", "workspace", "state",
                 "decision_id", "decision", "evidence", "replacement_lease_id",
                 "replacement_generation", "stages", "wake", "launch", "blocked")})
+            from .work_sow_addenda import read
+            addendum = read(self.path, row)
+            if addendum is not None:
+                projected[-1]["sow_addendum"] = addendum
         return {"version": state["version"], "pending": projected,
                 "truncated": len(rows) > limit}
 

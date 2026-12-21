@@ -281,8 +281,8 @@ class WorkParallelMCPTests(unittest.TestCase):
         self.assertEqual({"lease_id", "worker_token", "event", "evidence", "artifact", "detail", "detail_digest"},
                          set(tools["work_parallel_report"]["properties"]))
         self.assertEqual({"lease_id", "decision", "decision_id", "evidence", "expected_finalization_version",
-                          "expected_review_pin", "findings", "rework_instructions", "qa_verdicts",
-                          "evidence_checked", "rework"},
+                          "expected_review_pin", "findings", "rework_instructions", "sow_addendum",
+                          "qa_verdicts", "evidence_checked", "rework"},
                          set(tools["work_parallel_item_review"]["properties"]))
         for name, fields in TOOL_FIELDS.items():
             with self.subTest(tool=name):
@@ -400,6 +400,20 @@ class WorkParallelMCPTests(unittest.TestCase):
         # An ended observation stays an end however old it is.
         self.assertEqual("completed", ended["native_status"])
 
+    def test_failed_native_running_lease_names_main_takeover_instead_of_diagnostic_loop(self):
+        store, board, _, run = self.env
+        ident = launch(self.env)
+        coord = m.coordination(store)
+        coord.update_native(ident, "failed", expected_version=coord.read()["version"])
+        action = run("event", {"internal": True}, event="fork_diagnose", lease_id=ident)["recovery"]
+        self.assertEqual("main_takeover", action["event"])
+        self.assertEqual("available", action["state"])
+        self.assertEqual("SendMessage", action["resume"]["tool"])
+        taken = run("event", {"internal": True}, event="main_takeover", lease_id=ident,
+                    reason="continue failed item")
+        self.assertEqual("main_takeover", taken["state"])
+        self.assertFalse(store.read()["leases"][ident]["slot"])
+
     def test_agent_recovers_ended_lease_with_pinned_sqlite_version(self):
         store, board, _, run = self.env
         store.migrate_storage()
@@ -500,8 +514,13 @@ class WorkParallelMCPTests(unittest.TestCase):
             with self.assertRaisesRegex(WorkParallelError, "main session takeover"):
                 run("event", {"agent_id": "native-worker"}, event="main_takeover",
                     lease_id=lease_id, reason="fork blocked")
-            taken = run("event", {"internal": True}, event="main_takeover",
-                        lease_id=lease_id, reason="fork blocked on its workspace")
+            from ciel_runtime_support import work_parallel_workspace
+            original_observe = work_parallel_workspace.salvage_observe
+            def large_diff(*args, **kwargs):
+                return {**original_observe(*args, **kwargs), "diff_stat": "x" * 4709}
+            with patch.object(work_parallel_workspace, "salvage_observe", side_effect=large_diff):
+                taken = run("event", {"internal": True}, event="main_takeover",
+                            lease_id=lease_id, reason="fork blocked on its workspace")
             self.assertEqual("active", taken["takeover"])
             self.assertEqual(reserved["workspace"]["path"], taken["workspace"]["path"])
             self.assertIn("partial.txt", taken["workspace"]["changed_files"])

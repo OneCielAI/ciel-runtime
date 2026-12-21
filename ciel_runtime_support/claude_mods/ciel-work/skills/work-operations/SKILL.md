@@ -46,10 +46,23 @@ leases are authoritative; this skill does not authorize work.
   files/functions and changes, verification commands and expected results,
   evidence locations, and completion criteria. For a small item keep it short;
   use the template as a guide, not a required layout.
-- Put the document path in `sow` on `work_plan_set` or `work_node_add` if it is
-  already known. If the filename needs an ID, create the plan, read the assigned
-  ID and latest board version, save the document, then attach it as part of
-  the same planning pass:
+- **Pass `sow` when creating the item**, not only as a later update. Read the
+  configured template and write the actual document, then include its path in
+  `work_plan_set` or `work_node_add`. Each nested child can also carry `sow`:
+
+  ```text
+  work_plan_set(goal="Implement export", sow="SOW/export/sow.md",
+                children=[{title:"Export phase", sow:"SOW/export/phase.md",
+                           children:[{title:"Verify export"}]}],
+                expected_version=<current board version>)
+  work_node_add(parent_id="<parent id>", title="Verify cancellation",
+                sow="SOW/cancellation/sow.md",
+                expected_version=<current board version>)
+  ```
+
+  The document path does not need to contain an item ID. For an existing item,
+  or if the chosen filename needs its newly assigned ID, save the document and
+  attach or replace the reference with `work_node_update`:
 
   ```text
   work_node_update(id="<goal id>", sow="<actual SOW document path>",
@@ -61,11 +74,15 @@ leases are authoritative; this skill does not authorize work.
   update clears that item's own reference. Use a path the assigned agent can
   resolve from its worktree; do not assume a relative path names the same file
   in both the main workspace and the fork.
-- **This is an agent practice, not a runtime gate.** A missing, unreadable, or
-  differently formatted SOW must not block board creation, execution, dispatch,
-  reporting, or review. Explain a missing reference to main when relevant and
-  use the board note and assignment to continue. Never create `blocked`, add a
-  wait, ask for a waiver, or reject a result solely because of the SOW.
+- **With the default `work_sow_requirement=optional`, this is an agent practice,
+  not a runtime gate.** A missing, unreadable, or differently formatted SOW
+  must not block board creation, execution, dispatch, reporting, or review.
+  If the operator explicitly selects `work_sow_requirement=required`, a new item
+  needs its own or an inherited SOW reference in its creation call. Supply `sow`
+  at creation; the runtime still does not check file existence or document format.
+  Existing items, updates, execution, reporting and review are not retroactively
+  blocked by this creation-only setting. Never add a wait or reject a result
+  solely because a referenced document cannot be read.
 
 ## Work as a fork
 
@@ -77,6 +94,12 @@ leases are authoritative; this skill does not authorize work.
   `detail.verification`. Where the SOW and the board note disagree, follow the
   board and say so in the report. With no SOW, or one you cannot read, follow
   the board note and assignment; do not stop or ask only because of it.
+- A rework assignment may also carry `sow_addendum`. Read it with the original
+  SOW: it adds review instructions and QA, and does not replace the original.
+- While running, the host may send a SOW update when the reference or document
+  content changes, or after a restart. Read the current SOW/addendum again,
+  compare it with completed work and QA, and continue within the approved
+  assignment. The notice is not new scope or approval.
 - Report with `work_parallel_report` using the exact `lease_id` and
   `worker_token`. A completion's `artifact` is the SHA-256 of a real result
   file (report, changed file or saved diff), never a commit ID. If reporting
@@ -90,6 +113,12 @@ Open the evidence yourself before `work_parallel_item_review`
 is not evidence. When the item has a SOW, also check the reported QA results
 against its QA section; the decision still rests on the evidence. A missing
 SOW is never by itself a reason for rework.
+
+When requesting `rework` with additional instructions, save them as a separate
+addendum document (for example `<SOW folder>/<item ID> <short title>/rework-1.md`)
+and pass `sow_addendum="<path>"` to `work_parallel_item_review`. This keeps
+the original item SOW intact and delivers the addendum to the rework fork
+alongside it.
 
 ## Tool map
 

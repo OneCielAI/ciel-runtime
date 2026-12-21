@@ -49,8 +49,9 @@ def tree_workflow_gate(board: Mapping[str, Any], root_id: str) -> str:
 
 def _leaves(board: Mapping[str, Any]) -> tuple[dict[str, Mapping[str, Any]], list[Mapping[str, Any]]]:
     nodes = {node["id"]: node for node in board.get("nodes", [])}
-    parents = {node.get("parent_id") for node in nodes.values() if node.get("parent_id")}
-    return nodes, [node for node in nodes.values() if node["id"] not in parents and node.get("status") != "done"]
+    items = {ident for node in nodes.values() if node.get("parent_id") is None
+             for ident in tree._execution_items(board, node["id"])}
+    return nodes, [node for node in nodes.values() if node["id"] in items and node.get("status") != "done"]
 
 
 def _path(nodes: Mapping[str, Mapping[str, Any]], node: Mapping[str, Any]) -> list[Mapping[str, Any]]:

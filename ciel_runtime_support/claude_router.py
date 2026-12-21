@@ -311,6 +311,11 @@ def handle_claude_messages_post(
 
     self = handler
     local_request = not is_remote_bridge_request(handler)
+    headers = getattr(handler, "headers", {})
+    agent_request = bool(str(headers.get("x-claude-code-agent-id") or "").strip()) or str(
+        headers.get("x-claude-code-request-class") or "").strip().lower() in (
+            "subagent", "workflow", "auxiliary", "side_reply")
+    channel_request = local_request and not agent_request
     raw_body = copy.deepcopy(body) if local_request else body
     # SSE side events are native forks: their requests already carry main's
     # inherited history and pass through unchanged. A legacy side envelope that
@@ -384,9 +389,10 @@ def handle_claude_messages_post(
             event_bus.publish(level="warning", category="context_recovery.local_rejection", message="over-budget request rejected before upstream", request_id=request_id, provider=provider, model=str(body.get("model") or ""))
             write_json(self, dict(rejection), 400)
             return
-        body = body_with_pending_channel_messages(body)
-        body = body_with_channel_tool_result_context(body)
-        begin_pending_channel_delivery(self, body)
+        if channel_request:
+            body = body_with_pending_channel_messages(body)
+            body = body_with_channel_tool_result_context(body)
+            begin_pending_channel_delivery(self, body)
     responses_projection_body = body
     # Provider wire normalization may rename the client's tools for the
     # upstream (OpenCode: Bash/Read -> bash/read). Calls coming back must carry
@@ -477,7 +483,7 @@ def handle_claude_messages_post(
             event_bus.publish(level="info", category="upstream.request", message="forwarding to Ollama-compatible provider", request_id=request_id, provider=provider, model=upstream_model)
             forward_ollama_api_chat(self, provider, pcfg, body,
                                     source_body=client_tool_body(body, client_declared_body) if local_request else body)
-            if local_request:
+            if channel_request:
                 commit_pending_channel_delivery_cursors(body, self)
             return
         if selected_protocol == "openai_chat":
@@ -511,7 +517,7 @@ def handle_claude_messages_post(
                 self, provider, pcfg, body,
                 source_body=client_tool_body(body, client_declared_body) if local_request else body,
             )
-            if local_request:
+            if channel_request:
                 commit_pending_channel_delivery_cursors(body, self)
             return
         if selected_protocol != "anthropic_messages":
@@ -764,7 +770,7 @@ def handle_claude_messages_post(
                 self.wfile.write(raw_resp)
                 self.wfile.flush()
                 mark_pending_channel_delivery_success(self, "anthropic_json")
-            if local_request:
+            if channel_request:
                 # The relay owns disconnect accounting once it took over; a
                 # client closing after message_stop is a normal end of stream.
                 commit_pending_channel_delivery_cursors(body, self)

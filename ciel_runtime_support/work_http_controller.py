@@ -71,7 +71,7 @@ class WorkHttpController:
 
     def _application(self, identity: str) -> WorkApplication:
         cfg = self.services.load_config()
-        return WorkApplication(self._store(identity), approval_ask=work_plan_approval_ask(cfg))
+        return WorkApplication(self._store(identity), approval_ask=work_plan_approval_ask(cfg), config=cfg)
 
     def _store(self, identity: str) -> Any:
         return session_work_plan_store(self.services.state_dir, identity)
@@ -495,10 +495,13 @@ class WorkHttpController:
             def mutate(doc: dict[str, Any]) -> Any:
                 from .work_sow import set_on
                 if action == "add":
+                    before = {"nodes": list(doc["nodes"])}
                     node = tree.add_subtree(doc, body.get("parent_id"), {
                         k: body[k] for k in ("title", "note", "children", "ref", "refs", "aliases", "waiting_on", "release_hint") if k in body})
                     if body.get("sow") is not None:
                         set_on(doc, node, body["sow"])
+                    from .work_sow import enforce_created
+                    enforce_created(self.services.load_config(), before, doc)
                     return node
                 node_id = tree.resolve_item_id(doc, body["id"])
                 if not any(n["id"] == node_id for n in doc["nodes"]):
