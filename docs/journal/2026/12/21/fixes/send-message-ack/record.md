@@ -24,4 +24,15 @@ Implemented in ciel-work-gate's native SendMessage tool.run after-hook. Only suc
 
 # Release status
 
-Acknowledgement change rebased onto remote `a79fdf4` (subagent status identity repair), preserving its status-read changes. Rebased source tests: 58 passed plus 50 subtests; actual gate plugin 14 passed; docs metadata passed. Publication and installed-package verification remain pending.
+Acknowledgement change rebased onto remote `a79fdf4` (subagent status identity repair), preserving its status-read changes. Rebased source tests: 58 passed plus 50 subtests; actual gate plugin 14 passed; docs metadata passed.
+
+- Published `0.2.51-theta.20261221-205208.ae17ad4`, gitHead `ae17ad4b9014d9aaa2e90d427bdb0174003fbbdb`. Publish run 50892971110 completed successfully with all ten jobs successful (`evidence/publish-ci.json`, `evidence/published.json`).
+- Installed on HOME, user npm, Celly and Grant package directories after integrity-verified merge planning, with backups. HOME's three existing parallel overlays were preserved; no merge conflicts (`evidence/installed.json`).
+- All four installed packages passed real native CLI Agent/SendMessage E2E against a loopback stub: the next model request contained the acceptance prefix, original queued message and recipient pin. Release hook files match the published commit (`evidence/installed-qa.json`, per-target native-e2e JSON).
+- Supported ownership-checked restart succeeded on ports 9466–9469. Separate health reads confirmed all four healthy on the published version. Port 9465 was offline and not signalled (`evidence/router-adoption.json`, `evidence/router-health-final.json`).
+
+# Incomplete live adoption and evidence boundary
+
+Grant's installed package and isolated native CLI E2E passed, but its running router on port 8872 remains `0.2.51-theta.20261221-060317.ebfe001` (PID 94276 at verification). The supported restart failed at import with WinError 5 reading the sandbox workspace config, before signalling the old router. No ACL changes, manual process kill or alternate-identity workaround was attempted. Therefore live Grant router adoption is incomplete, not reported as successful.
+
+This presentation change runs in the CLI plugin, not the router. Router health does not prove existing CLI sessions hot-reloaded their hooks. Fresh installed native CLI runs are verified; adoption by every already-running CLI/fork is not measured. No claim is made that this wording guarantees smaller models stop repeating calls.
