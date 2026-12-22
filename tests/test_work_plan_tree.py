@@ -704,6 +704,19 @@ class WorkContinuationTreeTests(unittest.TestCase):
     def index(self):
         return {n["id"]: n for n in self.doc["nodes"]}
 
+    def test_active_goal_holds_are_separate_from_the_queued_next_step(self):
+        first = self.plan("first")
+        second = self.plan("second")
+        self.assertEqual(first, self.doc["active_root"])
+        phase = next(n["id"] for n in self.doc["nodes"] if n["title"] == "first phase")
+        self.assertNotIn("active_goal_waits", t.snapshot(self.doc))
+        t.update_node(self.doc, phase, waiting_on="review reply")
+        state = t.snapshot(self.doc)
+        # Global continuation is unchanged: the queued goal's step runs next.
+        self.assertEqual(second, state["continuation"]["next"]["root_id"])
+        self.assertEqual([(phase, "review reply")],
+                         [(row["id"], row["waiting_on"]) for row in state["active_goal_waits"]])
+
     def test_ref_wait_normalization_legacy_defaults_and_root_only_urgent(self):
         raw = dict(t.empty_document(), active_root="n1", nodes=[
             dict(node("n1"), ref=" \t연결\n  42\r\n", waiting_on="  review\tby\n peer ", urgent=True),

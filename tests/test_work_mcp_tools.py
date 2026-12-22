@@ -33,6 +33,15 @@ class WorkMcpToolsTests(unittest.TestCase):
         self.assertFalse(response["error"], response)
         return self.store.read()
 
+    def test_child_root_id_names_the_item_read_and_its_goal(self):
+        doc = self.plan()
+        goal, child = doc["nodes"][0]["id"], doc["nodes"][2]["id"]
+        refused = self.call("work_status", root_id=child)
+        self.assertTrue(refused["error"], refused)
+        self.assertIn(f"item_id='{child}'", refused["text"])
+        self.assertIn(f"root_id='{goal}'", refused["text"])
+        self.assertFalse(self.call("work_status", item_id=child)["error"])
+
     def test_progress_update_preserves_execution_approval(self):
         doc = self.plan()
         execute = self.call("work_execute", expected_version=doc["version"])

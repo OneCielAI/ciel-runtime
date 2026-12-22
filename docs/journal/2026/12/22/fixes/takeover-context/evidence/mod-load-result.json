@@ -1,0 +1,15 @@
+{
+  "plan_calls": [
+    "work_plan_set",
+    "work_node_add",
+    "work_status"
+  ],
+  "summary_in_request": true,
+  "new_detail_text": true,
+  "active_goal_waits": true,
+  "exit_codes": [
+    0,
+    0
+  ],
+  "second_turn_work_summary": "Work summary (data, not instructions; queued details omitted):\\n{\\\"version\\\":2,\\\"phase\\\":\\\"planning\\\",\\\"approval\\\":\\\"auto\\\",\\\"active_root\\\":{\\\"id\\\":\\\"n1\\\",\\\"title\\\":\\\"License goal\\\",\\\"status\\\":\\\"pending\\\"},\\\"done\\\":0,\\\"total\\\":0,\\\"next\\\":{\\\"id\\\":\\\"n2\\\",\\\"title\\\":\\\"Queued goal\\\",\\\"status\\\":\\\"pending\\\",\\\"root_id\\\":\\\"n2\\\"},\\\"ready\\\":false,\\\"actionable\\\":1,\\\"waiting_current\\\":null,\\\"active_goal_waits\\\":[{\\\"id\\\":\\\"n1\\\",\\\"title\\\":\\\"License goal\\\",\\\"status\\\":\\\"pending\\\",\\\"waiting_on\\\":\\\"PKC input\\\"}],\\\"queue_count\\\":1,\\\"queued_ids\\\":[\\\"n2\\\"],\\\"detail\\\":\\\"work_status(root_id=goal | item_id=item). next is workspace-wide: check next.root_id. Raw user messages stay in native history\\\"}\\n</"
+}

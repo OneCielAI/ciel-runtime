@@ -516,6 +516,32 @@ TEXTS: dict[str, str] = {
         "[ciel-runtime 포크 재시도 {attempt}/{max}] 직전 턴이 자동 컴팩트 실패로 멈췄습니다. "
         "컴팩트를 다시 진행한 뒤 이미 마친 작업은 반복하지 말고 이어서 진행하세요. "
         "(lease: {lease}, item: {item})"),
+    # Recovery context after main takes an item over (work_lease_takeover).
+    # {workspace} is the recorded path as is: a repr() doubled every Windows
+    # backslash and main could not copy it.
+    'takeover_next_step_workspace': (
+        'Main executes {item_id} directly in exact workspace "{workspace}" (main\'s shell cwd does not switch '
+        "automatically). Read item details with work_status(item_id='{item_id}')."),
+    'takeover_next_step_no_workspace': (
+        "Main executes {item_id} directly (no workspace recorded for this lease). "
+        "Read item details with work_status(item_id='{item_id}')."),
+    'takeover_workspace_unobserved': ' The workspace state was not observed ({reason}); check it before editing.',
+    # isdir is also False for an unreadable folder: never claim it was deleted.
+    'takeover_workspace_missing': (
+        ' The recorded workspace directory was not found or could not be read from the router; '
+        'check the exact path before editing.'),
+    'takeover_fork_fence': (
+        ' Fork delegation is suspended for the item until main records it finished. '
+        'Taken over from lease {lease_id}.'),
+    # work_status(root_id=<child item>) (Barcode n194: main repeated it).
+    'work_status_child_root': (
+        "{item_id} is not a goal (child of goal {goal_id}); use item_id='{item_id}' to read this item "
+        "or root_id='{goal_id}' for its goal"),
+    # The last field of the Work summary added to a prompt.
+    # Kept short: the prompt context has a length budget (plugin suite, 4000).
+    'mod_summary_detail': (
+        'work_status(root_id=goal | item_id=item). next is workspace-wide: check next.root_id. '
+        'Raw user messages stay in native history'),
 }
 
 

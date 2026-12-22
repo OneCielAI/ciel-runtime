@@ -2332,6 +2332,33 @@ test('ended fork recovery forwards the ledger version and reloads the host view'
   expect(calls.slice(index + 1).some(row => row.tool === 'work_parallel_status')).toBe(true)
 })
 
+test('recovery context names the queued next goal, the active goal waits and the live fork', async ($, on) => {
+  const s = setup(on, { phase: 'executing',
+    continuation: { actionable: 1, next: { id: 'q2', title: 'Queued step', status: 'pending', root_id: 'g2' },
+      waiting: [] },
+    active_goal_waits: [{ id: 'p1', title: 'Held phase', status: 'pending', waiting_on: 'review reply' }] })
+  const clock = mock.clock(on)
+  s.parallelStatus = () => ({ version: 1, policy: { enabled: true, paused: false },
+    takeovers: [{ lease_id: 'lease-9', item_id: 'n9', workspace: 'C:/w/ciel  barcode-rust' }] })
+  s.parallelEvent = () => ({ agent_id: 'fork-a', native_status: 'failed' })
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
+  await clock.settle()
+  const text = (await $.prompt.submit({ text: 'continue', wait: false })).context.at(-1)
+  const data = JSON.parse(text.slice(text.lastIndexOf(String.fromCharCode(10)) + 1))
+  expect(data.next.root_id).toBe('g2')
+  expect(data.active_goal_waits[0].waiting_on).toBe('review reply')
+  expect(data.active_takeovers[0].workspace).toBe('C:/w/ciel  barcode-rust')
+  expect(data.active_takeovers[0].read_item).toEqual({ tool: 'work_status', item_id: 'n9' })
+  s.agents = [{ id: 'fork-a', name: 'work-n9', type: 'fork', status: 'running' }]
+  const diagnosed = await $.tool.call({ tool: T + 'work_parallel_event', event: 'fork_diagnose', lease_id: 'lease-9' })
+  expect(JSON.parse(diagnosed.result).native_now).toEqual({ agent_id: 'fork-a', listed: true, status: 'running' })
+  // A finished takeover leaves the next prompt's summary at once.
+  s.parallelStatus = () => ({ version: 2, policy: { enabled: true, paused: false }, takeovers: [] })
+  await $.tool.call({ tool: T + 'work_parallel_event', event: 'main_takeover_done', lease_id: 'lease-9', reason: 'done' })
+  const after = (await $.prompt.submit({ text: 'next', wait: false })).context.at(-1)
+  expect(JSON.parse(after.slice(after.lastIndexOf(String.fromCharCode(10)) + 1)).active_takeovers).toBeUndefined()
+})
+
 test('ledger takeover forwards the exact main reservation and reason', async ($, on) => {
   const s = setup(on, { phase: 'executing' })
   s.parallelEvent = args => ({ released: args.event === 'ledger_takeover' })

@@ -122,6 +122,12 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertEqual(["fork-handoff", "fork-closed"], row["after_grace"], row)
         self.assertEqual(["fork-handoff", "fork-closed"], row["final"], row)
 
+    def test_a_refused_stop_of_an_ended_fork_is_tried_again(self):
+        row = self.run_scenario('ended-lease-forks-stop', 'refused')
+        self.assertGreaterEqual(row["final"].count("fork-handoff"), 2, row)
+        self.assertNotIn("fork-open", row["final"])
+        self.assertNotIn("fork-user", row["final"])
+
     def test_main_takeover_stops_the_items_fork(self):
         # User 2026-12-18 (Test1 n294): main took n294 over, the fork kept running.
         for status in ("running", "waiting", "pending"):
@@ -137,6 +143,16 @@ class WorkModWriteGateTests(unittest.TestCase):
         unbound = self.run_scenario('takeover-stops-fork', 'running', 'unbound')
         self.assertEqual([], unbound["stops"])
         self.assertIsNone(unbound["fork_stop"])
+
+    def test_a_refused_or_ineffective_task_stop_is_not_reported_as_stopped(self):
+        for answer, reason in (("deny", "TaskStop denied here"), ("error", "No task found")):
+            with self.subTest(answer=answer):
+                row = self.run_scenario('takeover-stops-fork', 'running', 'bound', answer)
+                self.assertIsNone(row["deny"])
+                self.assertEqual({"agent_id": "fork-a", "stopped": False, "status": "running",
+                                  "reason": reason}, row["fork_stop"])
+        still = self.run_scenario('takeover-stops-fork', 'running', 'bound', 'unchanged')["fork_stop"]
+        self.assertEqual((False, "running"), (still["stopped"], still["post_status"]))
 
     def test_stop_names_work_execute_when_the_active_goal_is_back_in_planning(self):
         # Test1 2026-12-18 02:45Z: work_node_update(note=...) returned n218 to

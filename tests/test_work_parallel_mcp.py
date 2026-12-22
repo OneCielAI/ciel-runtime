@@ -389,16 +389,20 @@ class WorkParallelMCPTests(unittest.TestCase):
             stale = run('event', {'internal': True}, event='fork_diagnose', lease_id=ident)
         self.assertEqual("unknown_stale", stale["native_status"])
         self.assertEqual("running", stale["native_status_observed"])
+        self.assertFalse(stale["native_observation_fresh"])
         self.assertGreaterEqual(stale["native_seen_age_seconds"], 1199)
         state["runs"][ident].update(native_seen_at=time.time() - 5)
         with patch.object(m, "coordination", return_value=SimpleNamespace(read=lambda: state)):
             fresh = run('event', {'internal': True}, event='fork_diagnose', lease_id=ident)
         self.assertEqual("running", fresh["native_status"])
+        self.assertTrue(fresh["native_observation_fresh"])
         state["runs"][ident].update(native_status="completed", native_seen_at=time.time() - 1200)
         with patch.object(m, "coordination", return_value=SimpleNamespace(read=lambda: state)):
             ended = run('event', {'internal': True}, event='fork_diagnose', lease_id=ident)
-        # An ended observation stays an end however old it is.
+        # An ended observation stays an end however old it is, but it is
+        # marked as old: it does not show the fork is stopped now.
         self.assertEqual("completed", ended["native_status"])
+        self.assertFalse(ended["native_observation_fresh"])
 
     def test_failed_native_running_lease_names_main_takeover_instead_of_diagnostic_loop(self):
         store, board, _, run = self.env
@@ -529,7 +533,15 @@ class WorkParallelMCPTests(unittest.TestCase):
                              (lease["state"], lease["slot"], lease["terminal"]["reason"]))
             detail = m.coordination(store).detail(taken["receipt_digest"])
             self.assertEqual(["n1"], detail["remaining"])
-            self.assertIn("Main executes this item directly", detail["next_step"])
+            path = reserved["workspace"]["path"]
+            for step in (taken["next_step"], detail["next_step"]):
+                # The path as recorded, not a repr() with doubled backslashes.
+                self.assertIn(f'"{path}"', step)
+                self.assertIn("work_status(item_id='n1')", step)
+            self.assertIn(lease_id, detail["next_step"])
+            self.assertEqual({"tool": "work_status", "item_id": "n1"}, taken["read_item"])
+            self.assertEqual(path, taken["workspace_path"])
+            self.assertNotIn("workspace_recorded", taken)
             projection = run("status", {"internal": True})
             self.assertEqual([{"lease_id": lease_id, "item_id": "n1",
                                "workspace": reserved["workspace"]["path"]}],
@@ -544,6 +556,117 @@ class WorkParallelMCPTests(unittest.TestCase):
                         lease_id=lease_id, reason="fork handed off, item unfinished")
             self.assertEqual("active", again["takeover"])
             self.assertEqual("main_takeover", store.read()["leases"][lease_id]["terminal"]["reason"])
+
+    def _takeover_repo(self):
+        repo = self.tmp_path / "recovery-repo"
+        _git(self.tmp_path, "init", str(repo))
+        _git(repo, "config", "user.name", "fixture")
+        _git(repo, "config", "user.email", "fixture@example.invalid")
+        (repo / "f").write_text("fixture")
+        _git(repo, "add", "f")
+        _git(repo, "commit", "-m", "fixture")
+        return repo
+
+    def test_takeover_without_an_observation_keeps_the_path_and_claims_no_clean_state(self):
+        # Barcode n194: main must get the exact worktree even when it cannot be
+        # observed, and never a made-up dirty=False/changed_files=[].
+        store, _, _, run = self.env
+        repo = self._takeover_repo()
+        from ciel_runtime_support import runtime_paths, work_parallel_workspace
+        with patch.object(runtime_paths, "CONFIG_DIR", self.tmp_path / "cfg"):
+            reserved = run("event", {"fork": True, "workspace_repo": str(repo)},
+                           event="reserve", item_id="n1", priority="P1")
+            lease_id, path = reserved["lease_id"], reserved["workspace"]["path"]
+            run("event", {"host_id": "native-worker"}, event="bind", lease_id=lease_id)
+            broken = work_parallel_workspace.WorkspaceError("observe broke")
+            with patch.object(work_parallel_workspace, "salvage_observe", side_effect=broken):
+                taken = run("event", {"internal": True}, event="main_takeover",
+                            lease_id=lease_id, reason="fork blocked")
+            self.assertIsNone(taken["workspace"])
+            recorded = taken["workspace_recorded"]
+            self.assertEqual((path, True, False, "observe broke"), (
+                recorded["path"], recorded["exists"], recorded["observed"], recorded["observation_error"]))
+            self.assertIn(f'"{path}"', taken["next_step"])
+            self.assertIn("not observed (observe broke)", taken["next_step"])
+            self.assertIsNone(m.coordination(store).detail(taken["receipt_digest"])["workspace"])
+            replay = run("event", {"internal": True}, event="recover_ended_fork", lease_id=lease_id,
+                         reason="again", expected_version=store.read()["version"])
+            self.assertTrue(replay["replayed"])
+            self.assertEqual(path, replay["workspace_path"])
+            self.assertFalse(replay["workspace_recorded"]["observed"])
+            self.assertIn(f'"{path}"', replay["next_step"])
+            diagnosis = run("event", {"internal": True}, event="fork_diagnose", lease_id=lease_id)
+            self.assertEqual(path, diagnosis["workspace"]["path"])
+            self.assertEqual({"tool": "work_status", "item_id": "n1"}, diagnosis["read_item"])
+            self.assertEqual({"tool": "work_status", "item_id": "n1"}, diagnosis["recovery"]["read_item"])
+
+    def test_takeover_survives_an_observation_the_system_refuses(self):
+        store, _, _, run = self.env
+        repo = self._takeover_repo()
+        from ciel_runtime_support import runtime_paths, work_parallel_workspace
+        with patch.object(runtime_paths, "CONFIG_DIR", self.tmp_path / "cfg"):
+            reserved = run("event", {"fork": True, "workspace_repo": str(repo)},
+                           event="reserve", item_id="n1", priority="P1")
+            lease_id, path = reserved["lease_id"], reserved["workspace"]["path"]
+            run("event", {"host_id": "native-worker"}, event="bind", lease_id=lease_id)
+            with patch.object(work_parallel_workspace, "salvage_observe",
+                              side_effect=PermissionError("Access is denied")), \
+                    patch("ciel_runtime_support.work_lease_takeover.os.path.isdir", return_value=False):
+                taken = run("event", {"internal": True}, event="main_takeover",
+                            lease_id=lease_id, reason="fork blocked")
+        self.assertEqual("main_takeover", taken["state"])
+        self.assertEqual(path, taken["workspace_path"])
+        self.assertIn("Access is denied", taken["next_step"])
+        # An unreadable folder is not reported as deleted.
+        self.assertIn("not found or could not be read", taken["next_step"])
+        self.assertNotIn("does not exist", taken["next_step"])
+
+    def test_operator_recovery_response_carries_no_local_workspace_path(self):
+        from ciel_runtime_support.work_http_controller import WorkHttpController, WorkHttpServices
+        store, _, _, run = self.env
+        store.migrate_storage()
+        repo = self._takeover_repo()
+        from ciel_runtime_support import runtime_paths
+        with patch.object(runtime_paths, "CONFIG_DIR", self.tmp_path / "cfg"):
+            reserved = run("event", {"fork": True, "workspace_repo": str(repo)},
+                           event="reserve", item_id="n1", priority="P1")
+            lease_id, path = reserved["lease_id"], reserved["workspace"]["path"]
+            run("event", {"host_id": "native-worker"}, event="bind", lease_id=lease_id)
+            coord = m.coordination(store)
+            coord.update_native(lease_id, "idle", expected_version=coord.read()["version"])
+            salvage = run("event", {"internal": True}, event="host_salvage", lease_id=lease_id, reason="ended")
+            run("event", {"proof": "salvage " + salvage["receipt_digest"]}, event="unreported", lease_id=lease_id)
+            replies = []
+            controller = WorkHttpController(WorkHttpServices(
+                self.tmp_path, lambda: {"work_mode": True}, lambda: SCOPE, lambda identity: {},
+                lambda handler, body, status=200: replies.append((status, body)), "test",
+                parallel_store=lambda: store))
+            route = "/ca/work/api/v1/commands/parallel-recover-ended"
+            handler = SimpleNamespace(headers={}, path=route)
+            controller.post(handler, route, {"session_id": SCOPE, "lease_id": lease_id, "reason": "continue",
+                                             "expected_version": store.read()["version"], "confirmed": True})
+        status, body = replies[-1]
+        self.assertEqual(200, status, body)
+        text = json.dumps(body)
+        self.assertIn("main_takeover", text)
+        for secret in (path, json.dumps(path)[1:-1], "next_step", "workspace_path"):
+            self.assertNotIn(secret, text)
+        self.assertIn("read_item", text)
+
+    def test_unbound_takeover_names_the_workspace_prepared_at_reservation(self):
+        store, _, _, run = self.env
+        repo = self._takeover_repo()
+        from ciel_runtime_support import runtime_paths
+        with patch.object(runtime_paths, "CONFIG_DIR", self.tmp_path / "cfg"):
+            reserved = run("event", {"fork": True, "workspace_repo": str(repo)},
+                           event="reserve", item_id="n1", priority="P1")
+            path = reserved["workspace"]["path"]
+            taken = run("event", {"internal": True}, event="ledger_takeover",
+                        lease_id=reserved["lease_id"], reason="stranded reservation")
+        self.assertEqual(path, taken["workspace_path"])
+        self.assertIn(f'"{path}"', taken["next_step"])
+        self.assertNotIn("no workspace recorded", taken["next_step"])
+        self.assertFalse(taken["workspace_recorded"]["observed"])
 
     def test_host_salvage_without_a_workspace_releases_the_slot(self):
         # KOBE 2026-11-20 n964: the session folder is not a git repository, so

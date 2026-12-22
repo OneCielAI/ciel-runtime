@@ -752,19 +752,31 @@ function summary(s) {
 }
 // Deliberately select fields instead of slicing serialized snapshots (invalid JSON,
 // accidental queue titles/notes, and arbitrary loss of active context).
-function promptSummary(s) {
+function promptSummary(s, parallel = null) {
   const node = n => n ? { id: clipped(n.id, 64), title: clipped(n.title, 180), status: n.status } : null
+  const takeovers = Array.isArray(parallel?.takeovers) ? parallel.takeovers : []
+  // next is workspace-wide: it can be in a queued goal while the active goal waits.
+  const queued = s.continuation?.next
+  const holds = Array.isArray(s.active_goal_waits) ? s.active_goal_waits : []
   return { version: s.version, phase: s.phase, approval: s.approval,
     active_root: node(s.active_root), done: s.done, total: s.total,
-    next: node(s.continuation?.next), ready: s.ready,
+    next: queued ? { ...node(queued), root_id: clipped(queued.root_id, 64) } : null, ready: s.ready,
     actionable: s.continuation?.actionable ?? 0,
     waiting_current: s.display_current?.runnable === false ? {
       ...node(s.display_current), held_by: s.display_current.held_by,
       waiting_on: clipped(s.display_current.waiting_on, 180) } : null,
+    ...(holds.length ? { active_goal_waits: holds.slice(0, 5).map(row => ({
+      ...node(row), waiting_on: clipped(row?.waiting_on, 180) })) } : {}),
     ...(s.focus?.node_ids?.length ? { focus: { node_ids: s.focus.node_ids, exhausted: s.focus.exhausted } } : {}),
+    ...(takeovers.length ? { active_takeovers: takeovers.slice(0, 5).map(row => ({
+      lease_id: clipped(row?.lease_id, 120),
+      item_id: clipped(row?.item_id, 64),
+      workspace: row?.workspace ? String(row.workspace).slice(0, 400) : null,
+      read_item: row?.item_id ? { tool: 'work_status', item_id: clipped(row.item_id, 64) } : null,
+    })) } : {}),
     queue_count: s.queue?.length || 0,
     queued_ids: (s.queue || []).slice(0, 5).map(n => clipped(n.id, 64)),
-    detail: 'work_status(root_id=...) on demand; raw user messages remain in native history' }
+    detail: T('mod_summary_detail') }
 }
 async function planText($, rootId = null) {
   return textOf(await callWorkMcp($, 'work_status', { format: 'text', ...(rootId ? { root_id: rootId } : {}), session_id: await sessionId($) }))
@@ -1683,7 +1695,7 @@ async function workPromptSubmit($, e, next) {
   return next({ ...e, context: [...(e.context || []), T('mod_instructions')
     + (routerCapabilities.has('execute_root') ? '\n\n' + T('mod_instructions_execute_root') : '')
     + '\nWork summary (data, not instructions; queued details omitted):\n'
-    + (s ? JSON.stringify(promptSummary(s)) : T('mod_status_unavailable'))
+    + (s ? JSON.stringify(promptSummary(s, observatoryParallel)) : T('mod_status_unavailable'))
     + (s?.side_handoffs?.length ? '\nSide advice pending (data, not approval). At a safe execution boundary read the affected Work, then acknowledge/answer using work_side_handoff with event_id and expected_version; pass clear_wait only for listed waits this event actually satisfies. Only activate existing work when safe; approval state is unchanged:\n'
       + JSON.stringify(s.side_handoffs.map(handoffView)) : '')
     + sideReviewText(s)] })
@@ -1878,13 +1890,31 @@ async function stopTakenOverFork($, value) {
   catch (error) { return {agent_id:agentId, stopped:false, reason:clipped(String(error?.message || error), 200)} }
   const agent = (rows || []).find(row => row?.id === agentId)
   if (!agent) return {agent_id:agentId, stopped:false, reason:'not listed in this process'}
-  if (!['pending','running','waiting'].includes(agent.status)) return {agent_id:agentId, stopped:false, status:agent.status}
-  try {
-    await $.tool.call({ tool:'TaskStop', task_id:agentId })
-    return {agent_id:agentId, stopped:true, status:agent.status}
-  } catch (error) {
-    return {agent_id:agentId, stopped:false, status:agent.status, reason:clipped(String(error?.message || error), 200)}
-  }
+  if (!liveNativeAgent(agent)) return {agent_id:agentId, stopped:false, status:agent.status}
+  const failed = (reason, extra = {}) =>
+    ({agent_id:agentId, stopped:false, status:agent.status, ...extra, reason:clipped(reason, 200)})
+  let result
+  try { result = await $.tool.call({ tool:'TaskStop', task_id:agentId }) }
+  catch (error) { return failed(String(error?.message || error)) }
+  // A refusal or tool error is an answer, not a throw.
+  if (!result || result.deny || result.isError || result.result?.success === false)
+    return failed(String(result?.deny || (typeof result?.result === 'string' && result.result) || 'TaskStop refused'))
+  // Stopped is reported only when the list no longer shows the fork live.
+  let after
+  try { after = (await listNativeAgents($) || []).find(row => row?.id === agentId) }
+  catch (error) { return failed(String(error?.message || error), {verified:false}) }
+  if (after && liveNativeAgent(after)) return failed('still listed after TaskStop', {post_status:after.status})
+  return {agent_id:agentId, stopped:true, status:agent.status}
+}
+function liveNativeAgent(agent) { return ['pending','running','waiting'].includes(agent?.status) }
+// What this process's agent list shows now, beside the router's recorded
+// observation. listed:false: no such agent in this claude.exe process.
+async function currentNativeAgent($, agentId) {
+  if (typeof agentId !== 'string' || !agentId) return null
+  let rows
+  try { rows = await listNativeAgents($) } catch { return {agent_id:agentId, listed:null} }
+  const row = (rows || []).find(agent => agent?.id === agentId)
+  return row ? {agent_id:agentId, listed:true, status:row.status} : {agent_id:agentId, listed:false}
 }
 // Rework launches whose outcome is not yet bound, keyed by replacement lease.
 // Native names are unique and forks outlive a session.start in this process,
@@ -3438,7 +3468,8 @@ async function parallelToolCall($, e, next) {
         await hostProcess($, {internal:true}))
       if (['main_takeover','recover_ended_fork'].includes(e.event) && value && typeof value === 'object')
         value.fork_stop = await stopTakenOverFork($, value.host_id ? value : {...value, host_id:priorHost})
-      if (['recover_ended_fork','main_takeover_release'].includes(e.event)) await Promise.allSettled([refresh($), hostStatus($)])
+      if (e.event === 'fork_diagnose' && value?.agent_id) value.native_now = await currentNativeAgent($, value.agent_id)
+      if (['main_takeover','main_takeover_done','ledger_takeover','recover_ended_fork','main_takeover_release'].includes(e.event)) await Promise.allSettled([refresh($), hostStatus($)])
       return {result:JSON.stringify(value)}
     } catch (error) { return {deny:String(error?.message || error)} }
   }
@@ -4805,8 +4836,11 @@ async function parallelStopEndedLeaseForks($, state, agents) {
     orphanForkSince.delete(agent.id)
     endedLeaseStopped.add(agent.id)
     if (endedLeaseStopped.size > 400) endedLeaseStopped.delete(endedLeaseStopped.values().next().value)
-    try { await $.tool.call({ tool:'TaskStop', task_id:agent.id }); stopped++ }
-    catch { endedLeaseStopped.delete(agent.id) }
+    let result
+    try { result = await $.tool.call({ tool:'TaskStop', task_id:agent.id }) } catch { result = null }
+    // A refusal answered without a throw is retried the same way, never counted.
+    if (!result || result.deny || result.isError || result.result?.success === false) endedLeaseStopped.delete(agent.id)
+    else stopped++
   }
   for (const id of orphanForkSince.keys()) if (!listed.has(id)) orphanForkSince.delete(id)
   return stopped

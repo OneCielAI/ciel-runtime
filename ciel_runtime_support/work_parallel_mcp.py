@@ -4859,7 +4859,7 @@ def run(name, args, board_store, identity, config, save_config, log=None):
 
         run = coordination(store).read()["runs"].get(lease_id, {})
         error = inspect_running_forks({lease_id: lease}, identity, include_ended=True).get(lease_id)
-        from .work_lease_takeover import parked_workspace_recovery, recovery_action
+        from .work_lease_takeover import parked_workspace_recovery, recorded_workspace, recovery_action
         recovery = recovery_action(document, lease, run)
         if lease["state"] == "waiting_input" and (run.get("exit") or {}).get("kind") == "question":
             board = board_store.read()
@@ -4904,6 +4904,11 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                   "state": lease["state"], "native_status": current,
                   "native_status_observed": observed, "native_seen_age_seconds": seen_age,
                   "native_seen_at": seen_at,
+                  # False: native_status is an old observation (an ended one
+                  # too: the same fork id can have been resumed since).
+                  "native_observation_fresh": seen_age is not None and seen_age <= FRESH_SECONDS,
+                  "workspace": recorded_workspace(lease),
+                  "read_item": {"tool": "work_status", "item_id": lease["item_id"]},
                   "exit_kind": (run.get("exit") or {}).get("kind"),
                   "terminal_reason": (lease.get("terminal") or {}).get("reason"),
                   "api_error": None}
@@ -4986,9 +4991,14 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                 side = p0_state(store)
                 side.release_reservation(intent["intent_id"], lease["id"],
                                          expected_version=side.read()["version"])
+        from .work_lease_takeover import recorded_workspace, takeover_context
+        # A reservation can already have a prepared worktree; nothing observed it.
+        recorded = recorded_workspace(lease)
         return json.dumps({"lease_id": lease["id"], "item_id": lease["item_id"], "released": True,
                            "pending": pending, "takeover": "active", "state": "main_takeover",
-                           "version": taken["version"], "host_id": None})
+                           "version": taken["version"], "host_id": None,
+                           **({"workspace_recorded": {**recorded, "observed": False}} if recorded else {}),
+                           **takeover_context(lease["item_id"], recorded)}, ensure_ascii=False)
     if event in ("main_takeover", "main_takeover_done", "main_takeover_release", "recover_ended_fork"):
         if actor is not None or host.get("internal") is not True:
             raise WorkParallelError("main session takeover request required")

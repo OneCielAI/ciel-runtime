@@ -978,6 +978,28 @@ def wait_diagnostics(doc: dict[str, Any]) -> dict[str, Any]:
     return {"excluded_leaves": len(rows), "items": rows[:20], "truncated": len(rows) > 20}
 
 
+def goal_holds(doc: dict[str, Any], root_id: str) -> list[dict[str, Any]]:
+    """Waits and blocks holding one goal's unfinished work, one row per holding node.
+
+    continuation.next is the workspace-wide next step and can belong to a queued
+    goal; these rows say why the named goal itself is not the one running.
+    """
+    by_id = _index(doc)
+    rows: list[dict[str, Any]] = []
+    for leaf_id in _execution_items(doc, root_id):
+        if by_id[leaf_id]["status"] == "done":
+            continue
+        path = [by_id[leaf_id]]
+        while path[-1]["parent_id"] is not None:
+            path.append(by_id[path[-1]["parent_id"]])
+        wait = next((node for node in reversed(path) if node.get("waiting_on")), None)
+        hold = wait or next((node for node in reversed(path) if node["status"] == "blocked"), None)
+        if hold and not any(row["id"] == hold["id"] for row in rows):
+            rows.append({"id": hold["id"], "title": hold["title"], "status": hold["status"],
+                         "waiting_on": hold.get("waiting_on", "")})
+    return rows[:MAX_WAITING_IN_CONTINUATION]
+
+
 def _blocked_items(doc: dict[str, Any], by_id: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
     """Every unfinished blocked node, root first, with its recorded reason."""
     items = []
@@ -1175,7 +1197,9 @@ def snapshot(doc: dict[str, Any], *, enabled: bool = True, approval_ask: bool = 
                        status="blocked" if blocked else nxt["status"],
                        waiting_on=wait["waiting_on"] if wait else "",
                        held_by=(wait or blocked or {}).get("id", ""))
+    holds = goal_holds(doc, root) if root and by_id[root]["status"] != "done" else []
     return {
+        **({"active_goal_waits": holds} if holds else {}),
         "enabled": bool(enabled),
         "phase": doc.get("phase", PHASE_PLANNING),
         "approval": "ask" if approval_ask else "auto",

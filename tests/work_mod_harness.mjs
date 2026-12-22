@@ -1492,7 +1492,8 @@ const scenarios = {
         return text({ evidence_version:8, changed:[], skipped:[] })
       return text(snapshot())
     })
-    $.tool.call = async args => { tools.push(args); return { result:{ success:true } } }
+    $.tool.call = async args => { tools.push(args); return process.argv[3] === 'refused'
+      ? { isError:true, result:'TaskStop refused' } : { result:{ success:true } } }
     state.agents = [
       { id:'fork-open', name:'work-auto-open', type:'fork', status:'running', spawnedBy:'ciel-work' },
       { id:'fork-handoff', name:'work-rework-H9-a1', type:'fork', status:'waiting', spawnedBy:'ciel-work' },
@@ -4461,7 +4462,16 @@ const scenarios = {
       return text(snapshot())
     })
     const tools = []
-    $.tool.call = async args => { tools.push(args); return { result:{ success:true } } }
+    // How TaskStop answers: stopped (the list shows it), deny, error, unchanged.
+    const answer = process.argv[5] || 'stopped'
+    $.tool.call = async args => {
+      tools.push(args)
+      if (answer === 'deny') return { deny:'TaskStop denied here' }
+      if (answer === 'error') return { isError:true, result:'No task found' }
+      if (answer === 'stopped') state.agents = state.agents.map(agent =>
+        agent.id === args.task_id ? { ...agent, status:'killed' } : agent)
+      return { result:{ success:true } }
+    }
     state.agents = [{ id:'fork-a', name:'work-n1', type:'fork', status },
       { id:'fork-b', name:'work-n2', type:'fork', status:'running' }]
     const result = await handlers['tool.call']($, { tool:'mcp__ciel-runtime-router__work_parallel_event',

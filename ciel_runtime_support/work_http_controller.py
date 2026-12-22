@@ -887,7 +887,9 @@ class WorkHttpController:
             store = self.services.parallel_store()
             result = take_over(store, coordination_store(store), identity, body.get("lease_id"),
                                body.get("reason"), expected_version=body.get("expected_version"), recovery=True)
-            result.pop("workspace", None)
+            # Operator responses carry no local workspace paths.
+            for key in ("workspace", "workspace_recorded", "workspace_path", "next_step"):
+                result.pop(key, None)
         elif action == "parallel_launch_resolve":
             result = self._parallel_launch_resolve(identity, body)
         elif action == "parallel_legacy_accept":

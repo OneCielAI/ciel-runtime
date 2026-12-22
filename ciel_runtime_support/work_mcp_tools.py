@@ -875,8 +875,18 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
             return json.dumps({'version': doc['version'], 'node': node}, ensure_ascii=False)
         if args.get("root_id") not in (None, ""):
             root_id = tree.resolve_item_id(doc, str(args["root_id"]))
-            root = next((n for n in doc["nodes"] if n["id"] == root_id and n["parent_id"] is None), None)
-            if root is None:
+            by_id = {n["id"]: n for n in doc["nodes"]}
+            root = by_id.get(root_id)
+            if root is None or root["parent_id"] is not None:
+                if root is not None:
+                    goal = root
+                    seen = {goal["id"]}
+                    while goal.get("parent_id") and goal["parent_id"] in by_id and goal["parent_id"] not in seen:
+                        seen.add(goal["parent_id"])
+                        goal = by_id[goal["parent_id"]]
+                    from .work_workflow_prompts import render
+                    raise tree.WorkPlanError(
+                        render(state_dir, "work_status_child_root", item_id=root_id, goal_id=goal["id"])[0])
                 raise tree.WorkPlanError(f"{root_id} is not a goal")
             if args.get("format") == "json" and args.get("projection") == "phase":
                 return json.dumps({"enabled": True, "version": doc["version"], "root_id": root_id,

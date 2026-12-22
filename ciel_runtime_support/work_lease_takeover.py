@@ -1,5 +1,54 @@
 """Evidence-based recovery of an exact Work execution lease."""
+import os
+
 from .work_parallel import WorkParallelConflict, require, text
+
+
+def recorded_workspace(lease):
+    """Return bounded recorded workspace binding and current directory existence."""
+    binding = lease.get("workspace")
+    if not isinstance(binding, dict):
+        return None
+    path = binding.get("path")
+    if not isinstance(path, str) or not path:
+        return None
+    try:
+        exists = os.path.isdir(path)
+    except OSError:
+        exists = False
+    return {
+        "path": path,
+        "branch": binding.get("branch"),
+        "head": binding.get("head"),
+        "exists": exists,
+    }
+
+
+def _read_item(item_id):
+    return {"tool": "work_status", "item_id": item_id}
+
+
+def _text(name, **values):
+    from .runtime_paths import WORKSPACE_STATE_DIR
+    from .work_workflow_prompts import render
+    try:
+        return render(WORKSPACE_STATE_DIR, name, **values)[0]
+    except Exception:  # noqa: BLE001 - an unreadable override never fails a takeover
+        return render(None, name, **values)[0]
+
+
+def takeover_context(item_id, recorded, *, observation_error=None):
+    """Where main continues a taken-over item: recorded facts, never a clean claim."""
+    path = recorded["path"] if recorded else None
+    if path:
+        step = _text("takeover_next_step_workspace", item_id=item_id, workspace=path)
+        if not recorded["exists"]:
+            step += _text("takeover_workspace_missing")
+        if observation_error:
+            step += _text("takeover_workspace_unobserved", reason=observation_error)
+    else:
+        step = _text("takeover_next_step_no_workspace", item_id=item_id)
+    return {"workspace_path": path, "read_item": _read_item(item_id), "next_step": step}
 
 
 def prepare_parked_workspace(store, coord, identity, lease_id, expected_version):
@@ -58,10 +107,12 @@ def release_to_dispatch(store, lease, reason, version):
 def recovery_action(document, lease, run):
     exit_kind = (run.get("exit") or {}).get("kind")
     if (lease.get("terminal") or {}).get("reason") == "main_takeover":
-        return {"state": "already_taken_over", "release_to_dispatch": {
-            "event": "main_takeover_release", "lease_id": lease["id"],
-            "expected_version": document["version"],
-            "reason": "Return unfinished main takeover to fork dispatch"}}
+        return {"state": "already_taken_over",
+                "read_item": _read_item(lease["item_id"]),
+                "release_to_dispatch": {
+                    "event": "main_takeover_release", "lease_id": lease["id"],
+                    "expected_version": document["version"],
+                    "reason": "Return unfinished main takeover to fork dispatch"}}
     if lease["state"] == "submitted" and lease.get("artifact") and exit_kind == "completion":
         return {"state": "available", "event": "recover_submitted_review"}
     if (lease["state"] in ("unreported", "orphaned") and not lease.get("slot")
@@ -91,19 +142,25 @@ def take_over(store, coord, identity, lease_id, reason, *, expected_version=None
     pinned = recovery
     cstate = coord.read()
     run_row = cstate["runs"].get(lease_id) or {}
+    recorded = recorded_workspace(lease)
     if pinned:
         require(type(expected_version) is int and expected_version >= 0, "expected ledger version required")
         action = recovery_action(d, lease, run_row)
         if action["state"] == "already_taken_over":
             return {"lease_id": lease_id, "item_id": lease["item_id"], "state": "main_takeover",
                     "takeover": "active", "version": d["version"], "replayed": True,
+                    **({"workspace_recorded": {**recorded, "observed": False}} if recorded else {}),
+                    **takeover_context(lease["item_id"], recorded),
                     "host_id": lease.get("host_id")}
         if d["version"] != expected_version:
             raise WorkParallelConflict("Work ledger changed; diagnose again")
         require(action.get("event") == "recover_ended_fork", "lease cannot be recovered by takeover; diagnose again")
     workspace = None
-    if lease.get("workspace") is not None and run_row.get("generation") is not None:
-        from .work_parallel_workspace import WorkspaceError, salvage_observe
+    observation_error = None
+    if lease.get("workspace") is not None and run_row.get("generation") is None:
+        observation_error = "generation_missing"
+    elif lease.get("workspace") is not None:
+        from .work_parallel_workspace import salvage_observe
         try:
             observed = salvage_observe(lease["workspace"]["repo"], lease["id"],
                                        generation=str(run_row["generation"]), terminal=True,
@@ -112,21 +169,25 @@ def take_over(store, coord, identity, lease_id, reason, *, expected_version=None
                          "head": observed["head"], "dirty": observed["dirty"],
                          "changed_files": observed["changed_files"],
                          "diff_stat": (observed["diff_stat"] or "no tracked diff")[:2000]}
-        except WorkspaceError:
+        except (OSError, ValueError) as error:  # WorkspaceError is a ValueError
             workspace = None
-    elif lease.get("workspace") is not None:
-        binding = lease["workspace"]
-        workspace = {"path": binding["path"], "branch": binding["branch"],
-                     "head": binding["head"], "dirty": False, "changed_files": [],
-                     "diff_stat": "workspace as recorded; main takes it over"}
+            observation_error = str(error)[:200]
+    # Without an observation the receipt carries no workspace object (it would
+    # have to claim dirty/changed_files); the recorded path stays in next_step.
+    workspace_recorded = ({**recorded, "observed": False, "observation_error": observation_error}
+                          if recorded is not None and workspace is None else None)
+    context = takeover_context(lease["item_id"], recorded, observation_error=observation_error)
     # The lease id keeps the body (and so its receipt digest) distinct when two
     # leases of one item without a workspace are taken over for the same reason
     # (Test1 2026-12-19 n427: receipts are keyed by the body digest).
+    fence = _text("takeover_fork_fence", lease_id=lease_id)
+    if lease_id not in fence:
+        fence += " " + lease_id
     detail = {"done": [], "remaining": list((run_row.get("assigned_todos") or [lease["item_id"]])[:32]),
               "blockers": [reason], "workspace": workspace,
-              "next_step": "Main executes this item directly in the recorded workspace; "
-                           "fork delegation is suspended for the item until main records it finished. "
-                           "Taken over from lease " + lease_id + "."}
+              # 2,000 is the receipt's text limit: an edited prompt must not make
+              # the takeover fail, and the lease id at the end is never cut.
+              "next_step": (context["next_step"][:max(0, 2000 - len(fence))] + fence)[:2000]}
     # Pinned recovery records the proof in the same transaction as the lease.
     # Do not replace the original exit receipt before a CAS that can lose.
     receipt = None
@@ -140,4 +201,6 @@ def take_over(store, coord, identity, lease_id, reason, *, expected_version=None
     return {"lease_id": lease_id, "item_id": lease["item_id"],
             **({"receipt_digest": receipt} if receipt is not None else {}),
             "takeover": "active", "state": "main_takeover", "version": d["version"], "workspace": workspace,
+            **({"workspace_recorded": workspace_recorded} if workspace_recorded is not None else {}),
+            **context,
             "host_id": lease.get("host_id")}
