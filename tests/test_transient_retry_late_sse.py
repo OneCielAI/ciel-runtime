@@ -1,3 +1,4 @@
+import io
 import json
 import threading
 import time
@@ -167,6 +168,34 @@ class LateSSETests(unittest.TestCase):
         with response:
             self.assertEqual(response.read(), ERROR)
         self.assertEqual(len(hits), 1)
+
+
+class PreOutputTerminalReplayHeaderTests(unittest.TestCase):
+    def test_reopen_http_error_terminal_frame_keeps_response_headers_and_status(self):
+        # Live 2026-12-22 (router 9467): pre-output retry exhausted against
+        # HTTP errors, the guard committed a synthetic error SSE frame, and
+        # downstream resp.headers raised AttributeError on the bare BytesIO.
+        upstream = _Scripted([PING + ERROR])
+
+        def open_once():
+            if upstream.steps:
+                return upstream
+            raise urllib.error.HTTPError(
+                "http://fixture/v1/messages", 503, "upstream down", {},
+                io.BytesIO(b'{"error":{"type":"server_error","message":"down"}}'),
+            )
+
+        with retry.request_scope({}, "cielairouter"):
+            response = retry.open_with_transient_retry(
+                open_once, provider="cielairouter", config={"gateway_retries": 1},
+                log=lambda *_: None, sleep=lambda _: None,
+            )
+        self.assertIsInstance(response, retry._PreOutputSSE)
+        data = response.read()
+        self.assertTrue(data.startswith(b"event: error" + NL))
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.headers.get("content-type"), "text/event-stream")
+        self.assertEqual(response.headers.get("Content-Type"), None)  # exact original dict preserved
 
 
 class _Scripted:

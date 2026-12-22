@@ -1057,6 +1057,29 @@ class _PreOutputSSE(_ReplayResponse):
             # timeout again, not the pre-output arrival bound.
             release_read_timeout(self._response, self._budget)
 
+    def _replace_with_replay(self, pending: bytes, *, close_previous: bool) -> None:
+        """Swap the upstream stream for an in-memory terminal SSE frame.
+
+        Callers downstream still inspect ``headers``/``status`` (and the
+        claude_router relay reads content-type after a first read has already
+        run the guard), so the synthetic replay wrapper must keep the original
+        response metadata instead of delegating to a bare io.BytesIO.
+        """
+        previous = self._response
+        headers = getattr(previous, "headers", None)
+        status = getattr(previous, "status", 200)
+        url = getattr(previous, "url", None)
+        if close_previous:
+            _close(previous)
+        replacement = _ReplayResponse(io.BytesIO(b""), b"", self._budget)
+        if headers is not None:
+            replacement.headers = headers
+        replacement.status = status
+        if url is not None:
+            replacement.url = url
+        self._response = replacement
+        self._pending = bytearray(pending)
+
     def _clip_preoutput_read(self) -> bool:
         """Clip a window scope's pre-output socket read to the arrival bound.
 
@@ -1103,9 +1126,10 @@ class _PreOutputSSE(_ReplayResponse):
                     else " (0 retries).")
         data = json.dumps({"type": "error", "error": {"type": "api_error", "message": message}},
                           separators=(",", ":")).encode("utf-8")
-        _close(self._response)
-        self._response = _ReplayResponse(io.BytesIO(b""), b"", budget)
-        self._pending = bytearray(b"event: error" + bytes([10]) + b"data: " + data + bytes([10, 10]))
+        self._replace_with_replay(
+            b"event: error" + bytes([10]) + b"data: " + data + bytes([10, 10]),
+            close_previous=True,
+        )
         self._accept("preoutput_bound")
 
     def _inspect(self):
@@ -1215,8 +1239,7 @@ class _PreOutputSSE(_ReplayResponse):
                     body = b"event: error" + bytes([10]) + b"data: " + body + bytes([10, 10])
                 if self._budget.request_attempts() > 0 and self._budget.stop_reason in _EXHAUSTED_STOPS:
                     body = _exhausted_frame(body, self._budget) or body
-                self._response = _ReplayResponse(io.BytesIO(b""), b"", self._budget)
-                self._pending = bytearray(body)
+                self._replace_with_replay(body, close_previous=True)
                 self._accept("reopen_http_error")
                 return
             with self._swap:
