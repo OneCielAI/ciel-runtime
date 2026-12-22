@@ -119,6 +119,36 @@ class LoggedRequestBytesTests(unittest.TestCase):
                     self.assertIn(f" bytes={len(wire)} ", f"{line} ")
 
 
+class TerminalHttpErrorLogTests(unittest.TestCase):
+    """2026-12-22: OpenCode answered a Chat stream with 503 after 61 s and the
+    router log held no reason, only the access line."""
+
+    EVENTS = {
+        retry.post_json_with_rate_retry: "upstream_http_error",
+        retry.open_provider_request_with_key_retry: "upstream_direct_http_error",
+        retry.open_openai_stream_with_rate_retry: "upstream_stream_http_error",
+    }
+
+    def test_final_status_logs_code_endpoint_and_provider_message(self):
+        for fn, event in self.EVENTS.items():
+            for code in (400, 402, 503):
+                with self.subTest(entrypoint=fn.__name__, code=code):
+                    activity, log = mock.Mock(), mock.Mock()
+                    def dispatch(req, **_):
+                        raise failure(req, code)
+                    with self.assertRaises(Exception):
+                        invoke(fn, services(dispatch, activity=activity, log=log),
+                               {"base_url": OLD, "gateway_retries": 0}, provider="opencode")
+                    lines = [c.args[1] for c in log.call_args_list if c.args[1].startswith(event + " ")]
+                    self.assertEqual(1, len(lines))
+                    self.assertIn(f"code={code} ", lines[0])
+                    self.assertIn("endpoint=" + OLD + "/v1/chat/completions", lines[0])
+                    self.assertIn("gateway unavailable", lines[0])
+                    self.assertNotIn("Bearer", lines[0])
+                    errors = [c.kwargs for c in activity.call_args_list if c.args[0] == "error"]
+                    self.assertIn("gateway unavailable", errors[-1]["message"])
+
+
 class GatewayRetryBoundaryTests(unittest.TestCase):
     def test_failed_gateway_dispatches_once_then_next_request_reselects(self):
         for fn in ENTRYPOINTS:

@@ -75,6 +75,25 @@ Evidence: `evidence/rollout.json`.
 - Grant was not installed: its package folder is not readable by this account. Router 8872 runs `96f62f7`.
 - Prody was not updated.
 
+# Follow-up: 503 on the released build
+
+Omini ran `1998609` at 16:24. The request now left the router within 2 s, and OpenCode answered 503.
+
+| Observation | Value |
+|---|---|
+| Request | `deepseek-v4.1-flash`, `/inference/openai/v1/chat/completions`, 974,465 estimated tokens, 3.9 MB |
+| Answer | 503 after 61 s (16:24:42 to 16:25:43); the retry at 16:25:47 had no answer when the session closed at 16:26:22 |
+| Endpoints without a key | Chat, Responses and Messages each answered 401 "Missing API key."; an unknown path answered 404 |
+| Model list | `/inference/v1/models` answered 200 with 146 models; the card names `chat-completions` for this model |
+
+The reason for the 503 is **not known**: the Chat paths did not log the provider's error body. A size or
+60-second limit at OpenCode is a guess, not a finding.
+
+- Change: `upstream_retry.py` logs `upstream_stream_http_error` / `upstream_http_error` with the status,
+  endpoint, elapsed time and the provider's message (bounded, no headers), as the direct path already did.
+- QA: the new test failed on the old code for both Chat paths and passes now. The router group passed on
+  Windows and Linux (1,817 tests each); 339 related tests in the other groups passed on Windows.
+
 # Limits
 
 - No request was sent to the real OpenCode gateway; the user's key was not used.

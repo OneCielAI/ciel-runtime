@@ -120,6 +120,29 @@ def _http_error_log_message(message: object, *, limit: int = 512) -> str:
     return compact[: max(0, limit - 1)] + "…"
 
 
+def _log_terminal_http_error(
+    router_log: Callable[..., Any],
+    event: str,
+    message: str,
+    error: urllib.error.HTTPError,
+    *,
+    provider: str,
+    model: str,
+    endpoint: str,
+    started: float,
+    tokens: int,
+    size: int,
+) -> None:
+    """Record why the provider refused: the caller only sees the final status."""
+
+    router_log(
+        "WARN",
+        f"{event} provider={provider} model={model} endpoint={endpoint} "
+        f"code={error.code} elapsed={time.monotonic() - started:.1f}s "
+        f"message={message!r} tokens={tokens} bytes={size}",
+    )
+
+
 def _selected_cielairouter_gateway(provider: str, pcfg: Any) -> bool:
     """Return whether this call is pinned to one overlay-selected gateway.
 
@@ -310,6 +333,7 @@ def post_json_with_rate_retry(
     write_router_activity = rate_limit.write_activity
     estimate_tokens = http.estimate_tokens
     provider_urlopen = http.provider_urlopen
+    upstream_http_error_message = http.upstream_http_error_message
     selected_gateway = _selected_cielairouter_gateway(provider, pcfg)
     remote_bridge = pcfg.get(REMOTE_BRIDGE_CONFIG_MARKER) is True
     gateway_retries = 0 if remote_bridge else configured_gateway_retries(pcfg)
@@ -324,6 +348,7 @@ def post_json_with_rate_retry(
     data_bytes = json.dumps(req_body).encode("utf-8")
     byte_estimate = len(data_bytes)
     for attempt in range(rate_limit_max_attempts):
+        started = time.monotonic()
         try:
             headers = prepare_runtime_headers(provider, pcfg, headers)
             write_router_activity(
@@ -416,7 +441,13 @@ def post_json_with_rate_retry(
                     retry_notice(upstream_retry_message(retry_no, gateway_retries))
                 time.sleep(upstream_retry_wait_seconds(retry_no))
                 continue
-            write_router_activity("error", provider, model, code=exc.code, tokens=token_estimate, bytes=byte_estimate, **transient_final_fields(exc))
+            error_message = _http_error_log_message(upstream_http_error_message(exc, raw))
+            write_router_activity("error", provider, model, code=exc.code, message=error_message, tokens=token_estimate, bytes=byte_estimate, **transient_final_fields(exc))
+            _log_terminal_http_error(
+                router_log, "upstream_http_error", error_message, exc,
+                provider=provider, model=model, endpoint=_upstream_endpoint_identity(url), started=started,
+                tokens=token_estimate, size=byte_estimate,
+            )
             if _preserves_upstream_status(exc) or retry_handled(exc):
                 # Request-level failures are terminal, not capacity errors.
                 # Preserve their status and body so callers never turn them
@@ -710,6 +741,7 @@ def open_openai_stream_with_rate_retry(
     estimate_tokens = http.estimate_tokens
     provider_stream_idle_timeout_seconds = http.stream_idle_timeout_seconds
     provider_urlopen = http.provider_urlopen
+    upstream_http_error_message = http.upstream_http_error_message
     set_upstream_stream_read_timeout = http.set_stream_read_timeout
     selected_gateway = _selected_cielairouter_gateway(provider, pcfg)
     remote_bridge = pcfg.get(REMOTE_BRIDGE_CONFIG_MARKER) is True
@@ -737,6 +769,7 @@ def open_openai_stream_with_rate_retry(
             stream=True,
             endpoint=endpoint,
         )
+        started = time.monotonic()
         try:
             headers = prepare_runtime_headers(provider, pcfg, headers)
             write_router_activity(
@@ -837,7 +870,13 @@ def open_openai_stream_with_rate_retry(
                     retry_notice(upstream_retry_message(retry_no, gateway_retries))
                 time.sleep(upstream_retry_wait_seconds(retry_no))
                 continue
-            write_router_activity("error", provider, model, code=exc.code, tokens=token_estimate, bytes=byte_estimate, stream=True, **transient_final_fields(exc))
+            error_message = _http_error_log_message(upstream_http_error_message(exc, raw))
+            write_router_activity("error", provider, model, code=exc.code, message=error_message, tokens=token_estimate, bytes=byte_estimate, stream=True, **transient_final_fields(exc))
+            _log_terminal_http_error(
+                router_log, "upstream_stream_http_error", error_message, exc,
+                provider=provider, model=model, endpoint=endpoint, started=started,
+                tokens=token_estimate, size=byte_estimate,
+            )
             if _preserves_upstream_status(exc) or retry_handled(exc):
                 raise _preserved_http_error(exc, raw_bytes) from exc
             raise UpstreamFailure.from_http_error(
