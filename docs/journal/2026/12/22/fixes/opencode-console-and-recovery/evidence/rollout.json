@@ -1,0 +1,95 @@
+{
+  "version": "0.2.51-theta.20261222-215522.1998609",
+  "publish_run": 51176289633,
+  "targets": [
+    {
+      "target": "home",
+      "previous": "0.2.51-theta.20261222-082521.96f62f7",
+      "version": "0.2.51-theta.20261222-215522.1998609",
+      "commit": "19986095e98e00113ac798d43352533dafcae603",
+      "writes": 15,
+      "merged_local_overlays": [
+        "ciel_runtime_support/work_parallel_mcp.py"
+      ],
+      "kept_local_only": [
+        "ciel_runtime_support/work_parallel.py",
+        "ciel_runtime_support/work_parallel_stranded.py"
+      ],
+      "applied": true,
+      "e2e": {
+        "deepseek-v4.1-flash": "E2E-DONE",
+        "subq-savant-1.4-free": "E2E-DONE"
+      }
+    },
+    {
+      "target": "npm",
+      "previous": "0.2.51-theta.20261222-082521.96f62f7",
+      "version": "0.2.51-theta.20261222-215522.1998609",
+      "commit": "19986095e98e00113ac798d43352533dafcae603",
+      "writes": 15,
+      "merged_local_overlays": [],
+      "kept_local_only": [],
+      "applied": true,
+      "e2e": {
+        "deepseek-v4.1-flash": "E2E-DONE",
+        "subq-savant-1.4-free": "E2E-DONE"
+      }
+    },
+    {
+      "target": "celly",
+      "previous": "0.2.51-theta.20261222-082521.96f62f7",
+      "version": "0.2.51-theta.20261222-215522.1998609",
+      "commit": "19986095e98e00113ac798d43352533dafcae603",
+      "writes": 15,
+      "merged_local_overlays": [],
+      "kept_local_only": [],
+      "applied": true,
+      "e2e": {
+        "deepseek-v4.1-flash": "E2E-DONE",
+        "subq-savant-1.4-free": "E2E-DONE"
+      }
+    }
+  ],
+  "installed_home_pane": {
+    "seconds_to_settings": 1.2,
+    "refresh_hook_skipped": false
+  },
+  "routers": [
+    {
+      "port": 9524,
+      "previous_pid": 28332,
+      "returncode": 0,
+      "pid": 48660,
+      "version": "0.2.51-theta.20261222-215522.1998609",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "port": 9469,
+      "previous_pid": 75152,
+      "returncode": 0,
+      "pid": 65108,
+      "version": "0.2.51-theta.20261222-215522.1998609",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "port": 9465,
+      "previous_pid": 10392,
+      "returncode": 1,
+      "pid": 10392,
+      "version": "0.2.51-theta.20261222-082521.96f62f7",
+      "ok": false,
+      "error": "ciel-runtimectl restart-router: managed router ownership could not be verified"
+    },
+    {
+      "port": 9385,
+      "previous_pid": 26128,
+      "returncode": 1,
+      "pid": 26128,
+      "version": "0.2.51-theta.20261222-082521.96f62f7",
+      "ok": false,
+      "error": "PermissionError: [WinError 5] Access is denied"
+    }
+  ]
+}

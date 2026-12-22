@@ -63,8 +63,17 @@ Their forks' transcripts were not copied into the new conversation.
 
 # Release
 
-- Committed locally; the push to `theta` failed at authentication (`gh` reports the token invalid and
-  Git Credential Manager lists no account). Publish and local install have not happened.
+Evidence: `evidence/rollout.json`.
+
+- Published `0.2.51-theta.20261222-215522.1998609` (gitHead `1998609`); every CI job passed.
+- Installed on HOME, user npm and Celly. HOME kept its three local overlays; one merged without conflict.
+- Each installed copy finished the loopback Chat and Responses tool round trips. The installed HOME copy
+  also showed the Settings pane in a real terminal.
+- Routers 9524 and 9469 were restarted with the ownership-checked command and report the new version.
+- Routers 9465 and 9385 still run `96f62f7`. They run elevated in session 0; the command refused both
+  (ownership not verifiable; workspace config access denied). No process was signalled.
+- Grant was not installed: its package folder is not readable by this account. Router 8872 runs `96f62f7`.
+- Prody was not updated.
 
 # Limits
 
