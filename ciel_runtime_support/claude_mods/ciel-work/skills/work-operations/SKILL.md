@@ -37,15 +37,21 @@ leases are authoritative; this skill does not authorize work.
 
 ## Write and attach the SOW
 
-- Read the effective path from `work_status(format="json").sow.template`.
+- **Before writing, open and read the template file** at
+  `work_status(format="json").sow.template`; do not write a SOW from memory.
   The workspace settings are `work_sow_template` and `work_sow_dir`. The
   defaults are `<workspace>/SOW` and `<SOW folder>/sow-template.md`. Do not
   modify the configured reference template while drafting an item's SOW.
 - Save a separate document such as `<SOW folder>/<item ID> <short title>/sow.md`.
   Include the background, goal and non-goals, scope and constraints, planned
   files/functions and changes, verification commands and expected results,
-  evidence locations, and completion criteria. For a small item keep it short;
-  use the template as a guide, not a required layout.
+  evidence locations, completion criteria, risks and rollback, and deliverables.
+- A small item can be short, but still write these three: **goal and non-goals**,
+  a **QA table** (what is checked, method, expected result, evidence path), and
+  **risks and rollback**. If one does not apply, say so in one line with the
+  reason. A list of prohibitions does not replace non-goals or risks, and
+  completion criteria do not replace the QA table. The template is a guide,
+  not a layout the runtime checks.
 - **Pass `sow` when creating the item**, not only as a later update. Read the
   configured template and write the actual document, then include its path in
   `work_plan_set` or `work_node_add`. Each nested child can also carry `sow`:

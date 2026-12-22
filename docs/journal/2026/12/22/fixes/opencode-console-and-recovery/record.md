@@ -92,11 +92,20 @@ The reason for the 503 is **not known**: the Chat paths did not log the provider
 - Change: `upstream_retry.py` logs `upstream_stream_http_error` / `upstream_http_error` with the status,
   endpoint, elapsed time and the provider's message (bounded, no headers), as the direct path already did.
 - QA: the new test failed on the old code for both Chat paths and passes now. The router group passed on
-  Windows and Linux (1,817 tests each); 339 related tests in the other groups passed on Windows.
+  Windows and Linux (1,817 tests each); 318 related tests in the unit and runtime groups passed on Windows.
+
+Later on the same day: Omini was started again at 17:11 on `1998609`. By 17:34 its router had answered 32
+OpenCode requests with 200 (median 19 s, 1 to 33 s) and one with 502. The first 16 turns were read in the
+session file: real tool calls, no error text, about 0.9 M input tokens each. The 502 was a local connection
+abort while the body was sent (WinError 10053); the next request, 4 s later, went through. The same request
+size that got the 503 now succeeds, so size alone does not explain it. The cause of the 503 stays unknown.
+
+Most of these turns read only about 69 k of 0.9 M input tokens from the provider cache; one read 900 k.
 
 # Limits
 
-- No request was sent to the real OpenCode gateway; the user's key was not used.
+- The tests sent no request to the real OpenCode gateway and did not use the user's key. The live turns
+  above are the user's own session.
 - The predecessor's forks cannot be resumed in the new conversation. Their submitted results are reviewed
   in the earlier conversation.
 - The Web and REST takeover paths still match the exact conversation id.

@@ -1,0 +1,49 @@
+---
+type: change
+title: SOW guidance asks for the template and three sections
+description: Goal, findings, change and QA for the 2026-12-22 request to improve SOW writing guidance without a gate.
+timestamp: 2026-12-22T17:25:00-06:00
+tags: [work, sow, guidance]
+---
+
+# Goal
+
+User request (2026-12-22): change the guidance only, with no blocking. Before writing a SOW, read the
+template; write goal/non-goals, the QA table and risks for small work too.
+
+# Findings (measured, read-only on Prody)
+
+- Four SOWs in `SOW/183754-183755-billing-takeover` had no goal/non-goals, no QA table and no risks section.
+  Their common sections were evidence, to-do, prohibitions and completion criteria.
+- In that conversation the template file was never opened. The earlier conversation read it six times.
+- `sow_guidance` never reached that conversation (0 lines). The router appends it only when a goal is created
+  **without** a SOW, and that workspace sets `work_sow_requirement=required`.
+- `mod_instructions` (sent with every main request) did not mention the SOW. The skill was invoked seven times
+  and said "for a small item keep it short; use the template as a guide".
+- That this wording caused the short SOWs is an inference; it was not tested against a model.
+
+# Changes (text only)
+
+| Text | Reaches |
+|---|---|
+| `mod_instructions` | main, with every request |
+| `sow_guidance` | main, when a goal is created without a SOW |
+| `sow` field description | every caller of the Work tools |
+| `work-operations` skill | main and forks that open the skill |
+| `sow_template` comment | new template files only |
+
+The mod test caps the prompt context at 4,000 characters. The limit was kept: three existing sentences in
+`mod_instructions` (turn end, shell permission, history note) were shortened with the same rules.
+
+No validation, refusal or wait was added.
+
+# QA
+
+- The new test fails on the previous texts and passes on the new ones.
+- Mod suites: `ciel-work` 145/145, `ciel-work-gate` 14/14; both validate.
+
+# Limits
+
+- An existing `SOW/sow-template.md` is not rewritten: the runtime writes the default once and never overwrites it.
+- Stored prompt overrides keep their own text.
+- Whether agents now write fuller SOWs is not measured.

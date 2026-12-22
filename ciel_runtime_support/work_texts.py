@@ -138,10 +138,15 @@ TEXTS: dict[str, str] = {
     # write the board ("스킬파일에는 sow를 워크보드 작성할때 꼭 같이 넣으라고
     # 작성하지만.. 실제 로직에서는 차단게이트 하지 않도록"); this hint says the
     # same, so agents do not get two different rules.
+    # User 2026-12-22: read the template before writing, and write goal/non-goals,
+    # the QA table and risks for small work too; advice only, nothing is blocked.
+    # This hint is appended only when a goal is created without a SOW, so
+    # mod_instructions, the skill and the sow field description say it as well.
     'sow_guidance': (
         "SOW(작업 명세서): Work 보드에 목표를 만들 때 SOW 문서를 함께 작성해 그 경로를 아이템의 sow 필드에 넣으십시오 "
-        "(work_plan_set·work_node_add, 아이템 ID가 필요하면 만든 직후 work_node_update). 템플릿 {template}은 참고용이며 "
-        "형식은 자유입니다. 문서는 {dir} 아래 '<id> <설명>' 폴더에 둡니다. 작은 업무는 짧게 써도 됩니다. "
+        "(work_plan_set·work_node_add, 아이템 ID가 필요하면 만든 직후 work_node_update). 쓰기 전에 템플릿 {template}을 "
+        "먼저 읽고 그 구성을 참고하십시오(참고용). 작은 업무는 짧게 써도 되지만 목표/비목표, QA 표(검증 대상·방법·기대 결과·증거 경로), "
+        "위험과 롤백은 적으십시오. 문서는 {dir} 아래 '<id> <설명>' 폴더에 둡니다. "
         "하위 스텝은 목표의 sow를 이어받고 포크 배정과 검수에 함께 전달됩니다. "
         "SOW가 없어도 배정·보고·검수는 막히지 않습니다."),
     # The default template file (<SOW folder>/sow-template.md), written once when
@@ -153,7 +158,7 @@ TEXTS: dict[str, str] = {
         "item_id: <Work 아이템 ID>\n"
         "status: draft\n"
         "---\n"
-        "<!-- 참고용 SOW 템플릿입니다. 형식은 자유이며 필요한 장만 쓰십시오. -->\n\n"
+        "<!-- 참고용 SOW 템플릿입니다. 작은 업무는 짧게 써도 되지만 목표/비목표, QA 표, 위험과 롤백은 적으십시오. -->\n\n"
         "# <작업 제목>\n\n"
         "## 1. 오버뷰\n"
         "배경 사실, 현재 동작, 왜 하는가.\n\n"
@@ -189,6 +194,7 @@ TEXTS: dict[str, str] = {
         "ork_node_add / work_node_update).\n  1. 관련 코드: 파일 경로, 함수·클래스, 읽은 근거.\n  2. 기술 스펙: 범위, 바꾸면 안 "
         "되는 것, 인터페이스, 제약.\n  3. 분석: 현재 동작, 원인 또는 설계 근거.\n  4. 수정·개발 계획: 순서가 있는 구체적인 스텝. 스텝 하나는 포크 하나가"
         " 끝내고 검증할 수 있는 크기.\n  5. 검수 조건: 스텝마다 통과 조건과 테스트 방법(명령, 기대 결과, 남길 증거).\n"
+        "- SOW는 work_status의 sow.template 파일을 먼저 읽고 씁니다. 작은 업무도 목표/비목표·QA 표·위험과 롤백을 적습니다.\n"
         "- 계획이 준비되면 work_execut"
         "e를 호출합니다. 실행 가능한 leaf는 호스트가 우선순위와 슬롯에 따라 포크에 배정합니다.\n- 포크가 결과를 내면 증거를"
         " 직접 열어 보고 work_parallel_item_review로 승인하거나 재작업을 요청합니다. 포크가 쓴 'pass'는 증거가 아닙니다.\n"
@@ -216,10 +222,10 @@ TEXTS: dict[str, str] = {
         "접 넣지 마십시오.\n\n실행 중 보드 관리.\n노드를 추가하거나 나눌 때 work_node_add의 within_scope=true는 이미 승인된 범위 안의 세분화일"
         " 때만 씁니다. 그 밖에는 false로 두고 바뀐 범위를 다시 검토·승인합니다. 대기 중인 목표를 계획하느라 승인된 활성 작업을 멈추지 마십시오. 접근 방식이 바"
         "뀌면 work_replan을 씁니다. 정확한 목표 상세가 필요할 때만 work_status(root_id=...)를 쓰고, 변경에는 expected_version"
-        "을 씁니다. 자동 컨텍스트는 대기 중인 상세를 빼지만 사용자 원문은 네이티브 기록에 남습니다. 이것은 기록 격리가 아닙니다.\n"
+        "을 씁니다. 자동 컨텍스트는 대기 중인 상세를 빼지만 사용자 원문은 네이티브 기록에 남습니다(기록 격리 아님).\n"
         "호스트가 포크 완료·검수·대기 해제 등 Work 이벤트를 전달합니다. 알림을 기다리기 위해 보드를 work_status, work_parallel_status 또는 셸로 반복 조회하지 마십시오. "
-        "이벤트나 사용자 요청을 처리할 때 또는 지금 내릴 판단에 필요한 경우에는 상태를 확인합니다. 지금 할 수 있는 독립 작업이 없다면 알림을 기다리며 턴을 계속 열어 두지 말고 턴을 끝냅니다.\n\n권한.\nBash와 PowerShel"
-        "l의 권한 판단은 네이티브 호스트가 하며 Work 보드가 하지 않습니다. Work는 셸의 부작용을 검사하지 않고 네이티브 권한을 덮어쓰지 않습니다. 명령은 승인된"
+        "이벤트·사용자 요청 처리나 지금 판단에 필요하면 상태를 확인합니다. 지금 할 독립 작업이 없으면 알림을 기다리지 말고 턴을 끝냅니다.\n\n권한.\nBash와 PowerShel"
+        "l 권한도 네이티브 호스트가 판단하며, Work는 셸의 부작용을 검사하지 않습니다. 명령은 승인된"
         " 범위 안에서만 씁니다. 이 규칙은 서브에이전트에도 적용됩니다. 계획이나 승인을 피하려고 셸을 쓰거나 변경을 위임하지 마십시오.\n\n참조, 대기, 우선순위.\n연결된"
         " id는 ref에, 아이템이 기다리는 것은 waiting_on에 적습니다. 대기를 해제할 때는 work_node_update에 clear_wait=true를 보냅니다. 사용자가 특정 기존 아이템을 우선하라고 하면 Work 상태에서 정"
         "확한 ID를 찾아 work_focus를 순서 있는 node_ids와 user_requested=true로 호출합니다. 포커스는 순서만 앞당기고 관련 없는 승인 아"

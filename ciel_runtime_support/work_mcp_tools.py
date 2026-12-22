@@ -32,7 +32,9 @@ _ALIASES = {"type": "array", "maxItems": tree.MAX_ALIASES,
 _SOW = {"type": "string",
         "description": ("SOW document reference: pass it in sow when creating a goal or child with work_plan_set "
                         "or work_node_add; work_node_update changes it later (empty clears). "
-                        "See ciel-work:work-operations for template and usage hints. Steps inherit the nearest "
+                        "Before writing the document, read the template at work_status(format=json).sow.template; even for "
+                        "small work include goal/non-goals, a QA table and risks/rollback (advice, never checked). "
+                        "See ciel-work:work-operations for usage hints. Steps inherit the nearest "
                         "ancestor reference; absence never blocks execution.")}
 
 _NODE_SPEC = {

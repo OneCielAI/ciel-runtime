@@ -6,6 +6,7 @@ from pathlib import Path
 
 from ciel_runtime_support import work_texts
 from ciel_runtime_support import work_workflow_prompts as prompts
+from ciel_runtime_support.work_mcp_tools import work_tool_schemas
 
 HOOKS = Path(__file__).resolve().parents[1] / "ciel_runtime_support/claude_mods/ciel-work/hooks"
 
@@ -187,6 +188,24 @@ class WorkTextsTests(unittest.TestCase):
         self.assertIn("목표를 만들 때 SOW 문서를 함께 작성", guidance)
         self.assertIn("SOW가 없어도 배정·보고·검수는 막히지 않습니다", guidance)
         self.assertNotIn("SOW 없이 진행하십시오", guidance)
+
+    def test_every_sow_text_main_receives_asks_for_the_template_and_three_sections(self):
+        """2026-12-22: Prody (SOW required) never received sow_guidance, which is sent only
+        for a goal created without a SOW; its SOWs had no goals, QA table or risks."""
+        for name in ("sow_guidance", "mod_instructions"):
+            text = work_texts.TEXTS[name]
+            for phrase in ("먼저 읽고", "목표/비목표", "QA 표", "위험과 롤백"):
+                with self.subTest(name=name, phrase=phrase):
+                    self.assertIn(phrase, text)
+        template = work_texts.TEXTS["sow_template"]
+        self.assertIn("목표/비목표, QA 표, 위험과 롤백은 적으십시오", template)
+        self.assertNotIn("필요한 장만", template)
+        skill = (HOOKS.parent / "skills/work-operations/SKILL.md").read_text(encoding="utf-8")
+        field = next(s for s in work_tool_schemas() if s["name"] == "work_plan_set")["inputSchema"]["properties"]["sow"]
+        for label, text in (("skill", skill.casefold()), ("field", field["description"].casefold())):
+            for phrase in ("before writing", "sow.template", "non-goals", "qa table", "rollback"):
+                with self.subTest(text=label, phrase=phrase):
+                    self.assertIn(phrase, text)
 
     def test_every_work_text_is_a_managed_prompt(self):
         with tempfile.TemporaryDirectory() as raw:
