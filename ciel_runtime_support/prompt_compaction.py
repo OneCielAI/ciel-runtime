@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 from typing import Any, Callable
 
 from .context_compaction import ContextCompactionFailed
 from .context_summary_policy import compact_instruction_kind, native_compact_text, semantic_payload_cost
 from .media_payload import opaque_media
+from .prompt_injection import RUNTIME_SYSTEM_CONTEXT_MARKER
+from .protocols.conversation_turn_policy import SYSTEM_REMINDER_BLOCK_RE
 
 
 @dataclass(frozen=True, slots=True)
@@ -466,6 +469,49 @@ def anthropic_safe_tail_start(message: dict[str, Any]) -> bool:
     return str(message.get("role") or "") == "user" and not anthropic_message_has_tool_result(message)
 
 
+def anthropic_instruction_text(message: dict[str, Any]) -> str:
+    """What a person asked for in this message; runtime context is not a request.
+
+    The router sends native system-role blocks as user messages, and the CLI
+    adds reminder blocks as user text. Neither may displace the instruction.
+    """
+    if not anthropic_safe_tail_start(message) or message.get("isMeta") is True:
+        return ""
+    content = message.get("content")
+    blocks = [content] if isinstance(content, str) else content if isinstance(content, list) else []
+    texts = [str(block.get("text") or "") if isinstance(block, dict) else str(block) for block in blocks
+             if isinstance(block, str) or isinstance(block, dict) and block.get("type") == "text"]
+    parts = [SYSTEM_REMINDER_BLOCK_RE.sub("", part).strip() for part in texts]
+    return "\n".join(part for part in parts if part and not part.startswith(RUNTIME_SYSTEM_CONTEXT_MARKER))
+
+
+def _anthropic_tail_boundaries(messages: list[dict[str, Any]], instruction_at: int | None) -> set[int]:
+    """Suffixes must keep every retained result's call, including parallel calls.
+
+    A tool loop has no new plain user message. An assistant call after the
+    newest instruction is a valid boundary because that instruction is sent
+    before it; advancing only to plain user messages would discard the entire
+    tool history.
+    """
+    required: set[str] = set()
+    boundaries: set[int] = set()
+    for index in range(len(messages) - 1, -1, -1):
+        message = messages[index]
+        content = message.get("content")
+        blocks = content if isinstance(content, list) else []
+        for block in blocks:
+            if isinstance(block, dict) and block.get("type") == "tool_result":
+                required.add(str(block.get("tool_use_id") or ""))
+        for block in blocks:
+            if isinstance(block, dict) and block.get("type") == "tool_use":
+                required.discard(str(block.get("id") or ""))
+        follows_instruction = instruction_at is not None and index > instruction_at
+        if not required and (anthropic_safe_tail_start(message)
+                             or follows_instruction and message.get("role") == "assistant"):
+            boundaries.add(index)
+    return boundaries
+
+
 def compact_anthropic_body_for_budget(
     body: dict[str, Any],
     budget_tokens: int,
@@ -547,39 +593,56 @@ def compact_anthropic_body_for_budget(
 
     summary_budget = max(1024, min(24576, budget_tokens // 10))
     tail_budget = max(8192, budget_tokens - summary_budget)
-    tail_start = _budget_suffix_start(
-        body, "messages", typed_messages, tail_budget, runtime.estimate_tokens
-    )
-    while tail_start < len(typed_messages) and not anthropic_safe_tail_start(typed_messages[tail_start]):
-        tail_start += 1
-    if tail_start >= len(typed_messages):
-        tail_start = max(0, len(typed_messages) - 1)
-        latest = typed_messages[tail_start]
-        if anthropic_message_has_tool_result(latest):
-            safe_text = text.content_to_text(latest.get("content"))
-            tail = [{"role": "user", "content": text.compact_text(safe_text)}]
-        else:
-            tail = [latest]
-    else:
-        tail = typed_messages[tail_start:]
-    omitted = typed_messages[:tail_start]
-    summary_text = text.build_summary(omitted, budget_tokens)
+    # The newest plain user message is the instruction the tool loop is working
+    # on. It stays verbatim even when the loop alone fills the window.
+    instruction_at = next((index for index in range(len(typed_messages) - 1, -1, -1)
+                           if anthropic_instruction_text(typed_messages[index])), None)
+    if instruction_at is None:
+        instruction_at = next((index for index in range(len(typed_messages) - 1, -1, -1)
+                               if anthropic_safe_tail_start(typed_messages[index])), None)
+
+    def suffix_cost(candidate: dict[str, Any]) -> int:
+        """Charge the kept instruction to every suffix that starts after it."""
+        rows = candidate["messages"]
+        if instruction_at is not None and len(rows) < len(typed_messages) - instruction_at:
+            candidate = {**candidate, "messages": [typed_messages[instruction_at], *rows]}
+        return runtime.estimate_tokens(candidate)
+
+    tail_start = _budget_suffix_start(body, "messages", typed_messages, tail_budget, suffix_cost)
+    boundaries = _anthropic_tail_boundaries(typed_messages, instruction_at)
+    ordered_boundaries = sorted(boundaries)
     out = dict(body)
-    out["messages"] = tail
-    out["system"] = text.append_system_texts(body.get("system"), [summary_text])
-    while runtime.estimate_tokens(out) > budget_tokens and len(tail) > 1:
-        tail = tail[1:]
-        while tail and not anthropic_safe_tail_start(tail[0]):
-            tail = tail[1:]
-        if not tail:
-            tail = [typed_messages[-1]]
-            break
+
+    def project(start: int) -> int:
+        """Fill ``out`` with the history from ``start``; return the next boundary."""
+        nonlocal tail, omitted
+        keep = [] if instruction_at is None or instruction_at >= start else [typed_messages[instruction_at]]
+        window = typed_messages[start:]
+        if start not in boundaries and anthropic_message_has_tool_result(window[0]):
+            # No call precedes this result, so it can only be sent as text.
+            flat = text.compact_text(text.content_to_text(window[0].get("content")))
+            window = [{"role": "user", "content": flat}, *window[1:]]
+        tail = [*keep, *window]
+        omitted = [message for index, message in enumerate(typed_messages[:start])
+                   if not keep or index != instruction_at]
         out["messages"] = tail
-        omitted = typed_messages[: len(typed_messages) - len(tail)]
         out["system"] = text.append_system_texts(
-            body.get("system"),
-            [text.build_summary(omitted, budget_tokens)],
+            body.get("system"), [text.build_summary(omitted, budget_tokens)]
         )
+        position = bisect_right(ordered_boundaries, start)
+        return ordered_boundaries[position] if position < len(ordered_boundaries) else len(typed_messages)
+
+    tail: list[dict[str, Any]] = []
+    omitted: list[dict[str, Any]] = []
+    position = bisect_left(ordered_boundaries, tail_start)
+    if position < len(ordered_boundaries):
+        start = ordered_boundaries[position]
+    else:
+        # No complete exchange fits: the newest one is cut down to text below.
+        start = ordered_boundaries[-1] if ordered_boundaries else len(typed_messages) - 1
+    following = project(start)
+    while runtime.estimate_tokens(out) > budget_tokens and following < len(typed_messages):
+        following = project(following)
     final_tokens = runtime.estimate_tokens(out)
     if final_tokens > budget_tokens:
         compact_summary = text.build_summary(omitted, max(8192, budget_tokens // 2))
@@ -595,10 +658,14 @@ def compact_anthropic_body_for_budget(
         latest = tail[-1]
         latest_role = str(latest.get("role") or "unknown")
         latest_text = text.content_to_text(latest.get("content"))
+        # Truncation cuts the end, so the instruction leads the merged text.
+        lead = ""
+        if instruction_at is not None and latest is not typed_messages[instruction_at]:
+            lead = text.content_to_text(typed_messages[instruction_at].get("content")) + "\n"
         out["messages"] = [{
             "role": "user",
             "content": text.truncate(
-                f"[Latest retained message compacted from role={latest_role} because it alone exceeded the provider context budget.]\n{latest_text}",
+                f"{lead}[Latest retained message compacted from role={latest_role} because it alone exceeded the provider context budget.]\n{latest_text}",
                 remaining_chars,
             ),
         }]

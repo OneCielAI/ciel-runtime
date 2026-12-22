@@ -51,6 +51,12 @@ CLAUDE_COMPACT_END = (
     "REMINDER: Do NOT call any tools. Respond with plain text only — an <analysis> block "
     "followed by a <summary> block. Tool calls will be rejected and you will fail the task."
 )
+# Captured from the real Claude Code 2.1.354 reactive compact request. Keep the
+# older contract too: installations need not upgrade their native CLI together.
+CLAUDE_COMPACT_SUMMARY_END = (
+    "REMINDER: Do NOT call any tools. Respond with plain text only — a <summary> block. "
+    "Tool calls will be rejected and you will fail the task."
+)
 
 
 def native_compact_text(content: Any) -> str:
@@ -96,7 +102,7 @@ def compact_instruction_kind(text: Any) -> str | None:
     if (lowered.startswith(CLAUDE_COMPACT_TEXT_PREFIX.casefold())
         and CLAUDE_COMPACT_TASK.casefold() in lowered
         and "your summary should include the following sections:" in lowered
-        and lowered.endswith(CLAUDE_COMPACT_END.casefold())):
+        and lowered.endswith((CLAUDE_COMPACT_END.casefold(), CLAUDE_COMPACT_SUMMARY_END.casefold()))):
         return "claude"
     if (lowered.startswith(CLAUDE_COMPACT_TASK.casefold())
         and "your summary should include the following sections:" in lowered

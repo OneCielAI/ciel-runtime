@@ -15,6 +15,7 @@ from ciel_runtime_support.architecture import MessageProtocol
 
 
 JsonObject = dict[str, Any]
+RUNTIME_SYSTEM_CONTEXT_MARKER = "[Runtime system context]"
 
 
 @dataclass(frozen=True)
@@ -203,7 +204,7 @@ def inline_anthropic_system_role_messages(
             {
                 **message,
                 "role": "user",
-                "content": f"[Runtime system context]\n{text}" if text else "[Runtime system context]",
+                "content": f"{RUNTIME_SYSTEM_CONTEXT_MARKER}\n{text}" if text else RUNTIME_SYSTEM_CONTEXT_MARKER,
             }
         )
     if not changed:
