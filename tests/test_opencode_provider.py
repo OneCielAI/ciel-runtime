@@ -1306,5 +1306,24 @@ class OpenCodeProviderTests(unittest.TestCase):
         self.assertIn('"cache_creation_input_tokens": 50', output)
 
 
+class OpenCodeEmptyModelTests(unittest.TestCase):
+    """An endpoint change empties the model; ``model`` reached the upstream (2026-12-22)."""
+
+    def test_an_empty_model_is_never_launched_as_the_literal_model(self):
+        for provider in ("opencode", "opencode-go"):
+            pcfg = dict(ciel_runtime.provider_default_configurations()[provider], current_model="")
+            with self.subTest(provider=provider), mock.patch.object(
+                    ciel_runtime, "upstream_model_ids", return_value=["model-a", "model-b"]):
+                selected, lines = ciel_runtime.ensure_current_model_from_provider_list(provider, pcfg)
+                self.assertFalse(selected)
+                self.assertEqual("", pcfg["current_model"])
+                self.assertIn("choose one", " ".join(lines))
+
+    def test_a_configured_model_is_kept_without_reading_the_catalog(self):
+        pcfg = dict(ciel_runtime.provider_default_configurations()["opencode"])
+        with mock.patch.object(ciel_runtime, "upstream_model_ids",
+                               side_effect=AssertionError("catalog not needed")):
+            self.assertEqual((True, []), ciel_runtime.ensure_current_model_from_provider_list("opencode", pcfg))
+
 if __name__ == "__main__":
     unittest.main()

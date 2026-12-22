@@ -1,0 +1,80 @@
+{
+  "deepseek-v4.1-flash": {
+    "exit": 0,
+    "result": "E2E-DONE",
+    "upstream": [
+      {
+        "path": "/inference/openai/v1/chat/completions",
+        "model": "deepseek-v4.1-flash",
+        "stream": true,
+        "fields": [
+          "max_tokens",
+          "messages",
+          "model",
+          "reasoning_effort",
+          "stream",
+          "tools"
+        ],
+        "has_tool_result": false
+      },
+      {
+        "path": "/inference/openai/v1/chat/completions",
+        "model": "deepseek-v4.1-flash",
+        "stream": true,
+        "fields": [
+          "max_tokens",
+          "messages",
+          "model",
+          "reasoning_effort",
+          "stream",
+          "tools"
+        ],
+        "has_tool_result": true
+      }
+    ],
+    "router": []
+  },
+  "subq-savant-1.4-free": {
+    "exit": 0,
+    "result": "E2E-DONE",
+    "upstream": [
+      {
+        "path": "/inference/openai/v1/responses",
+        "model": "subq-savant-1.4-free",
+        "stream": true,
+        "fields": [
+          "include",
+          "input",
+          "instructions",
+          "max_output_tokens",
+          "model",
+          "reasoning",
+          "safety_identifier",
+          "store",
+          "stream",
+          "tools"
+        ],
+        "has_tool_result": false
+      },
+      {
+        "path": "/inference/openai/v1/responses",
+        "model": "subq-savant-1.4-free",
+        "stream": true,
+        "fields": [
+          "include",
+          "input",
+          "instructions",
+          "max_output_tokens",
+          "model",
+          "reasoning",
+          "safety_identifier",
+          "store",
+          "stream",
+          "tools"
+        ],
+        "has_tool_result": true
+      }
+    ],
+    "router": []
+  }
+}

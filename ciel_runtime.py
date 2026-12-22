@@ -550,7 +550,7 @@ from ciel_runtime_support.web_endpoints import build_web_endpoint_report, config
 from ciel_runtime_support.web_ui import render_router_home_page, render_web_chat_page
 from ciel_runtime_support.web_ui_controller import WebUiConstants, WebUiController, WebUiDisplayPorts, WebUiHttpPorts, WebUiProjectionPorts
 from ciel_runtime_support.windows_console_input import WindowsConsoleInputWriter
-from ciel_runtime_support.token_estimate import estimate_tokens
+from ciel_runtime_support.token_estimate import ListPayloadEstimate, estimate_tokens
 from ciel_runtime_support.windows_conpty import WindowsConPtySession, conpty_enabled
 from ciel_runtime_support.windows_console_input import _windows_console_utf16_units as project_windows_console_utf16_units
 
@@ -2477,6 +2477,7 @@ def prompt_compaction_services() -> PromptCompactionServices:
             llm_compact_messages=maybe_build_llm_compacted_messages,
             write_activity=write_context_compact_activity,
             log=router_log,
+            list_estimate=ListPayloadEstimate,
         ),
     )
 
@@ -2895,7 +2896,7 @@ def _codex_turn_recovery_services() -> codex_turn_recovery.CodexTurnRecoveryServ
     return codex_turn_recovery.CodexTurnRecoveryServices(should_retry=should_retry_preamble_only_turn, collect_message=collect_provider_message_for_responses, log=router_log, is_plan_mode=plan_mode_active, prepare_reasoning_budget_retry=lambda provider, pcfg, body: codex_turn_recovery.prepare_provider_reasoning_output_budget_retry(provider, pcfg, body, adapter_for=configured_provider_adapter, contract_for=provider_contract_config, resolve_model=resolve_requested_model, select_protocol=select_provider_protocol))
 def recover_codex_preamble_only_turn(handler: Any, provider: str, pcfg: dict[str, Any], body: dict[str, Any], message: dict[str, Any]) -> dict[str, Any]:
     return codex_turn_recovery.recover_preamble_only_turn(handler, provider, pcfg, body, message, _codex_turn_recovery_services())
-def forward_anthropic_via_responses(handler: Any, provider: str, pcfg: dict[str, Any], body: dict[str, Any], model: str) -> None: AnthropicResponsesBridge(AnthropicResponsesBridgePorts(AnthropicResponsesProjectionPorts(anthropic_messages_to_openai_responses, openai_response_to_anthropic_message, provider_upstream_model, apply_provider_adapter_request_policy, lambda provider, config, request, protocol: dict(configured_provider_adapter(provider, config).normalize_client_request_for_protocol(provider_contract_config(provider, config), request, protocol))), AnthropicResponsesTransportPorts(provider_endpoint, provider_headers, post_json_with_rate_retry, open_provider_request_with_key_retry, provider_request_timeout_seconds), AnthropicResponsesOutputPorts(write_anthropic_message_response, write_json, ResponsesAnthropicStreamWriter(openai_response_to_anthropic_message).forward))).forward(handler, provider, pcfg, body, model)
+def forward_anthropic_via_responses(handler: Any, provider: str, pcfg: dict[str, Any], body: dict[str, Any], model: str, client_tools: dict[str, Any] | None = None) -> None: AnthropicResponsesBridge(AnthropicResponsesBridgePorts(AnthropicResponsesProjectionPorts(anthropic_messages_to_openai_responses, openai_response_to_anthropic_message, provider_upstream_model, apply_provider_adapter_request_policy, lambda provider, config, request, protocol: dict(configured_provider_adapter(provider, config).normalize_client_request_for_protocol(provider_contract_config(provider, config), request, protocol))), AnthropicResponsesTransportPorts(provider_endpoint, provider_headers, post_json_with_rate_retry, open_provider_request_with_key_retry, provider_request_timeout_seconds), AnthropicResponsesOutputPorts(write_anthropic_message_response, write_json, ResponsesAnthropicStreamWriter(openai_response_to_anthropic_message).forward))).forward(handler, provider, pcfg, body, model, client_tools)
 def forward_openai_chat_compatible(handler: Any, provider: str, pcfg: dict[str, Any], body: dict[str, Any], protocol: str) -> None: openai_chat_compatibility_bridge.OpenAIChatCompatibilityBridge(openai_chat_compatibility_bridge.OpenAIChatCompatibilityPorts(openai_chat_compatibility_bridge.OpenAIChatCompatibilityProjection(openai_chat_to_anthropic_messages, anthropic_message_to_openai_chat_completion, anthropic_messages_to_openai_responses, openai_response_to_anthropic_message), openai_chat_compatibility_bridge.OpenAIChatCompatibilityRouting(collect_anthropic_message_for_responses, collect_ollama_message_for_responses, provider_upstream_model, apply_provider_adapter_request_policy), openai_chat_compatibility_bridge.OpenAIChatCompatibilityTransport(provider_endpoint, provider_headers, post_json_with_rate_retry, provider_request_timeout_seconds), openai_chat_compatibility_bridge.OpenAIChatCompatibilityOutput(write_json))).forward(handler, provider, pcfg, body, protocol)
 def _router_request_context() -> RouterRequestContext:
     assembly = router_request_assembly

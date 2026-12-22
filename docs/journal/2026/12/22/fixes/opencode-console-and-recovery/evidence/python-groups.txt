@@ -1,0 +1,15 @@
+Windows 11, Python 3.11, scripts/run_test_group.py
+unit      exit=0  Ran 6157 tests  OK (skipped=130)
+router    exit=0  Ran 1816 tests  OK (skipped=1)
+channel   exit=0  Ran 649 tests   OK (skipped=80)
+runtime   exit=0  Ran 483 tests   OK (skipped=19)
+
+Linux container, Python 3.11, same tree (18 changed files compared by SHA-256)
+router                               Ran 1816 tests  OK (skipped=2)
+channel                              Ran 649 tests   OK (skipped=81)
+runtime                              Ran 483 tests   OK (skipped=19)
+unit --shard 1/3                     Ran 2060 tests  OK (skipped=32)
+unit --shard 2/3 --exclude real      Ran 2127 tests  OK (skipped=98)
+unit --shard 3/3                     Ran 2249 tests  OK (skipped=144)
+unit --only (29 files between them)  Ran 311 tests   OK (skipped=11)
+unit --only test_work_mod_real_backend.py  Ran 121 tests  OK (skipped=4)

@@ -29,12 +29,32 @@ class PromptCompactionRuntime:
     llm_compact_messages: Callable[..., list[dict[str, Any]] | None]
     write_activity: Callable[..., Any]
     log: Callable[[str, str], Any]
+    # An item-by-item estimate of a list payload (token_estimate.ListPayloadEstimate).
+    # None keeps measuring every candidate payload with ``estimate_tokens``.
+    list_estimate: Callable[[dict[str, Any], str], Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class PromptCompactionServices:
     text: PromptCompactionText
     runtime: PromptCompactionRuntime
+
+
+class _WholePayloadFit:
+    """The list-estimate contract for an estimator that only measures whole payloads."""
+
+    def __init__(self, estimate_tokens: Callable[..., int], envelope: dict[str, Any], key: str) -> None:
+        self._estimate, self._envelope, self._key = estimate_tokens, envelope, key
+        self._items: list[Any] = []
+
+    def add(self, item: Any) -> None:
+        self._items.append(item)
+
+    def add_within(self, item: Any, budget_tokens: int) -> bool:
+        if self._estimate({**self._envelope, self._key: [*self._items, item]}) > budget_tokens:
+            return False
+        self._items.append(item)
+        return True
 
 
 def _budget_suffix_start(
@@ -169,11 +189,14 @@ def compact_chat_messages_for_budget(
     if first_user is not None:
         fixed_prefix.append(first_user)
     fixed_prefix.append(summary)
+    fit = (runtime.list_estimate({"tools": tools}, "messages") if runtime.list_estimate
+           else _WholePayloadFit(runtime.estimate_tokens, {"tools": tools}, "messages"))
+    for message in fixed_prefix:
+        fit.add(message)
     for message in reversed(non_system):
         if first_user is not None and message is first_user:
             continue
-        candidate = fixed_prefix + list(reversed(preserved_tail + [message]))
-        if runtime.estimate_tokens({"messages": candidate, "tools": tools}) <= budget_tokens:
+        if fit.add_within(message, budget_tokens):
             preserved_tail.append(message)
         else:
             omitted_reversed.append(message)

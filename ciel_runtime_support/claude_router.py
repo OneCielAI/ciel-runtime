@@ -473,6 +473,8 @@ def handle_claude_messages_post(
                 pcfg,
                 responses_projection_body,
                 upstream_model,
+                # Calls come back under the names a local client declared.
+                *((client_declared_body,) if local_request and client_declared_body.get("tools") else ()),
             )
             return
         body = strip_openai_responses_reasoning_envelopes(body)

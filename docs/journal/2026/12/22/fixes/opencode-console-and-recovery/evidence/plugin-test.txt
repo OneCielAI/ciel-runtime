@@ -1,0 +1,22 @@
+2.1.351 (Claude Code)
+
+These plugin directory checks do not change the result below.
+
+The directory also runs a safety scan and a policy review that this command does not.
+
+✔ Validation passed
+(pass) legacy rework exhaustion metadata cannot suppress pending review wakes [191.55ms]
+(pass) manual message tracking attests only a proven exact native delivery: true [149.12ms]
+(pass) manual message tracking attests only a proven exact native delivery: false [150.23ms]
+(pass) SendMessage and terminal questions in forks preserve native arguments without Work reads [147.67ms]
+(pass) completion is a full update plus guidance, never a parallel-ledger veto [183.28ms]
+
+tests\workflow.test.ts:
+(pass) a slow start host phase does not hold session.start or commands [590.23ms]
+(pass) main hears of its first workflow item once, woken only when idle [458.53ms]
+(pass) a workflow notice appended while main works wakes main once it is idle [816.15ms]
+(pass) /work-mode workflow lists stage, owner, proposal and request [380.03ms]
+
+ 145 pass
+ 0 fail
+Ran 145 tests across 7 files. [55.59s]

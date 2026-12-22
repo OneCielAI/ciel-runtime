@@ -7,7 +7,9 @@ import urllib.error
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from .protocols.claude_client_responses import localize_for_responses
 from .remote_bridge import REMOTE_BRIDGE_CONFIG_MARKER
+from .tool_response_names import restore_message_tool_names
 from .upstream_error_policy import UpstreamFailure, anthropic_error_type_for_status
 
 
@@ -82,13 +84,19 @@ class AnthropicResponsesBridge:
         config: dict[str, Any],
         body: dict[str, Any],
         model: str,
+        client_tools: dict[str, Any] | None = None,
     ) -> None:
+        """``client_tools`` carries the local client's declared tools: a provider
+        may rename them upstream, and calls must come back under those names."""
         projection = self._ports.projection
         transport = self._ports.transport
         output = self._ports.output
         upstream_model = projection.normalize_model(provider, config, model)
         try:
             client_body = projection.normalize_client(provider, config, body, "openai_responses") if projection.normalize_client else body
+            # A remote client is told what cannot be carried; local Claude Code is not.
+            if config.get(REMOTE_BRIDGE_CONFIG_MARKER) is not True:
+                client_body = localize_for_responses(client_body)
             request = projection.to_responses(
                 client_body,
                 upstream_model,
@@ -126,7 +134,8 @@ class AnthropicResponsesBridge:
                     stream=True,
                 )
                 try:
-                    output.stream_response(handler, response, upstream_model)
+                    output.stream_response(handler, response, upstream_model,
+                                           **({"client_tools": client_tools} if client_tools else {}))
                 finally:
                     response.close()
                 return
@@ -166,6 +175,8 @@ class AnthropicResponsesBridge:
         except (TypeError, ValueError) as exc:
             self._write_error(handler, 502, str(exc))
             return
+        if client_tools:
+            message = restore_message_tool_names(message, client_tools)
         output.write_message(handler, message, False)
 
 

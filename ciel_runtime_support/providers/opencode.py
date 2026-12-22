@@ -188,6 +188,11 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
             operation = self.select_protocol("anthropic_messages", config)
         return super().resolve_endpoint(operation, config)
 
+    def requires_catalog_model_selection(self, config: ProviderConfig) -> bool:
+        """An emptied model (endpoint change) is chosen again, never sent as ``model``."""
+        del config
+        return True
+
     def legacy_model_protocols(self) -> Mapping[str, MessageProtocol]:
         from .opencode_catalog import OPENCODE_ZEN_LEGACY_MODEL_PROTOCOLS
 

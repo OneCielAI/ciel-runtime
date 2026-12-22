@@ -176,6 +176,8 @@ class ProviderContractMatrixTests(unittest.TestCase):
         expected = {
             "vllm": {"", "model", "my-model"},
             "sglang": {"", "model"},
+            "opencode": {"", "model"},
+            "opencode-go": {"", "model"},
             "lm-studio": {"", "model", "local-model"},
             "self-hosted-nim": {"", "model"},
         }

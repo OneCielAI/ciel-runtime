@@ -55,6 +55,7 @@ let sidePanelReviewDelivery = []
 // Display-only selection in the side pane; never persisted.
 let sidePaneView = { receipt: null, page: 0 }
 let observatorySettings = null
+let observatorySettingsError = ''
 let observatoryParallel = null
 const noticedSideHandoffs = new Set()
 const noticedSideReviews = new Set()
@@ -1048,14 +1049,23 @@ function syncObservatoryParallel(state, explicit = false) {
   observatoryParallel = next
   return changed
 }
+// Settings need no native observation, which takes many router round trips on a
+// large ledger: they are read beside it and drawn as soon as they land.
+async function readObservatorySettings($, identity) {
+  try {
+    const settings = await parallelCall($, 'work_live_settings')
+    if (await sessionId($) !== identity) return
+    observatorySettings = settings
+    observatorySettingsError = ''
+  } catch (error) { observatorySettingsError = clipped(error?.message || error, 180) }
+  $.ui.invalidate('ui.render')
+}
 async function observatoryRefresh($, identity) {
+  const settings = readObservatorySettings($, identity)
   try { await parallelObserveNative($) } catch { /* The pane still shows the last projection. */ }
-  const [settings, parallel] = await Promise.all([
-    parallelCall($, 'work_live_settings').catch(() => null),
-    parallelState($, identity).catch(() => null),
-  ])
+  const parallel = await parallelState($, identity).catch(() => null)
+  await settings
   if (await sessionId($) !== identity) return
-  if (settings) observatorySettings = settings
   if (parallel) syncObservatoryParallel(parallel, true)
   try {
     const mailbox = await sideMailboxCall($, 'work_side_status')
@@ -1336,7 +1346,7 @@ async function graphicAction($, identity, data) {
   else if (action === 'view')
     await displayState($, identity, old => ({ ...old, tab: 'work', obsWork: 0,
       obsView: WORK_VIEWS[(WORK_VIEWS.indexOf(workView(old, classedNodes(view0))) + 1) % WORK_VIEWS.length] }))
-  else if (action === 'refresh') { await openDetails($, null, identity); await observatoryRefresh($, identity) }
+  else if (action === 'refresh') await refreshObservatory($, null, identity)
   else if (action === 'work' && id) await openDetails($, id, identity)
   else if (action === 'receipt' && id)
     await displayState($, identity, old => ({ ...old, tab: 'side', sideReceipt: id, detailPage: 0 }))
@@ -1357,6 +1367,11 @@ async function withinBudget(reading, ms, fallback) {
   try {
     return await Promise.race([reading, new Promise(resolve => { timer = setTimeout(() => resolve(fallback), ms) })])
   } finally { clearTimeout(timer) }
+}
+// The press does not wait for the projections: an opened pane already reads them
+// in the background and redraws when they land.
+async function refreshObservatory($, id, origin) {
+  if (await openDetails($, id, origin) !== 'opened') void observatoryRefresh($, origin).catch(() => {})
 }
 // Resolves 'opened', 'off' or 'unavailable'. Router waits share the press budget.
 async function openDetails($, id = null, origin = null, focus = true, onlyIfEmpty = false) {
@@ -4615,7 +4630,7 @@ function resetParallelHostState(ending = false) {
   for (const id of retiredParallelAgents) ownParallelAgent(id)
   parallelExitAttempts.clear(); retiredParallelAgents.clear(); parallelAbsentSince.clear()
   parallelQuestionFlight = null; failedParallelQuestionPushes.clear()
-  noticedParallelReviews.clear(); parallelWakeFlights.clear(); pendingParallelReviews = []; pendingParallelQuestions = []; presentedParallelQuestions.clear(); pendingParallelReviewVersion = null; settledParallelReviews.clear(); observatoryReviews = []; observatoryParallel = null
+  noticedParallelReviews.clear(); parallelWakeFlights.clear(); pendingParallelReviews = []; pendingParallelQuestions = []; presentedParallelQuestions.clear(); pendingParallelReviewVersion = null; settledParallelReviews.clear(); observatoryReviews = []; observatoryParallel = null; observatorySettingsError = ''
   parallelFailures.length = 0; parallelPumpRunning = false; parallelPumpAgain = false; parallelPumpResendTried = null
   nativeObserving = null; lastNativeConfirmed = null
 }
@@ -7004,8 +7019,8 @@ export function register(on) {
         key: 'obs-' + name, plain: true, hotkey, ...(name === section ? { autoFocus: true } : {}),
         label: (name === section ? '[' : '') + label + (name === section ? ']' : ''), onPress: () => chooseSection(name) })) })
     const common = [
-      Button({ key: 'detail-refresh', plain: true, hotkey: 'r', label: 'Refresh', onPress: async () => {
-        await openDetails($, valid ? view.id : null, origin); await observatoryRefresh($, origin) } }),
+      Button({ key: 'detail-refresh', plain: true, hotkey: 'r', label: 'Refresh',
+        onPress: () => refreshObservatory($, valid ? view.id : null, origin) }),
       Button({ key: 'detail-close', plain: true, hotkey: 'q', label: 'Close', onPress: () => $.ui.close({ id: PANE }) }),
     ]
     if (!valid) {
@@ -7191,7 +7206,9 @@ export function register(on) {
       const settings = observatorySettings?.settings || []
       const page = pageOf(settings, state?.settingsPage, mobile ? 6 : 10)
       rows.push(text('All Work settings · live · ' + (observatorySettings?.provider || 'provider unknown'), { color:'suggestion' }))
-      if (!settings.length) rows.push(text('Settings unavailable: router host bridge not reachable.', { color:'error' }))
+      if (!settings.length) rows.push(observatorySettingsError
+        ? text('Settings unavailable: ' + observatorySettingsError, { color:'error' })
+        : text('Reading settings from the router…', { color:'warning' }))
       for (const setting of page.rows) {
         const value = setting.status === 'unreadable' ? 'unreadable'
           : typeof setting.value === 'string' ? setting.value : JSON.stringify(setting.value)

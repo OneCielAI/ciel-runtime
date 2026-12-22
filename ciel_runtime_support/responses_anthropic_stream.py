@@ -9,6 +9,7 @@ from typing import Any, Callable, Iterable
 
 from .protocols.openai_responses import _commentary_to_redacted_block
 from .remote_bridge import is_remote_bridge_request
+from .tool_response_names import client_tool_name
 
 
 def _iter_events(response: Iterable[Any]) -> Iterable[dict[str, Any]]:
@@ -68,6 +69,7 @@ class ResponsesAnthropicStreamWriter:
         handler: Any,
         response: Iterable[Any],
         fallback_model: str,
+        client_tools: dict[str, Any] | None = None,
     ) -> None:
         handler.send_response(200)
         handler.send_header("content-type", "text/event-stream")
@@ -317,6 +319,8 @@ class ResponsesAnthropicStreamWriter:
                 or ""
             ).strip()
             name = str(item.get("name") or "").strip()
+            if client_tools:
+                name = client_tool_name(name, client_tools)
             if not call_id or not name:
                 if required:
                     raise _StreamProjectionError(

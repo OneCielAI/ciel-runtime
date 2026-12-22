@@ -18,6 +18,7 @@ from .work_parallel_question import _worker_question
 from .work_parallel_fork_lookup import _fork_attribution, _fork_identity
 
 from .work_parallel_workspace_cleanup import _remove_workspace
+from .work_lineage_leases import lineage_leases
 from .work_parallel_schemas import TOOL_NAMES as TOOL_NAMES, schemas as schemas
 from .work_parallel_projection import (EVIDENCE_GROUPS as EVIDENCE_GROUPS, MODEL_LEASE_LIMIT, MODEL_TEXT_LIMIT,
                                        OWNER_OFFLINE, OWNER_OFFLINE_TEXT, _NO_WORKSPACE_PATH, _clip,
@@ -1105,6 +1106,28 @@ def _adopt_lineage_p0(store, board_store, identity, log=None):
         return
     if adopted and log is not None:
         log("INFO", "work_p0_lineage_adopted roots=" + ",".join(row["root_id"] for row in adopted))
+
+
+def _add_lineage_leases(view, store, board_store, identity, board, log=None):
+    """Show a continued conversation where its predecessor's forks worked."""
+    try:
+        rows = lineage_leases(store.read(), board_store, identity, board)
+    except (WorkParallelError, tree.WorkPlanError, OSError, ValueError) as error:
+        if log is not None:
+            log("WARN", "work_lineage_leases_failed error=" + type(error).__name__ + ": " + str(error)[:200])
+        return
+    if rows:
+        view["lineage_leases"] = rows
+        view["lineage_leases_note"] = _lineage_note()
+
+
+def _lineage_note():
+    from .runtime_paths import WORKSPACE_STATE_DIR
+    from .work_workflow_prompts import render
+    try:
+        return render(WORKSPACE_STATE_DIR, "lineage_leases_note")[0]
+    except Exception:  # noqa: BLE001 - an unreadable override never hides the rows
+        return render(None, "lineage_leases_note")[0]
 
 
 def _board_or_none(board_store):
@@ -4058,9 +4081,11 @@ def run(name, args, board_store, identity, config, save_config, log=None):
         caller = (args.get("_host") or {}).get("launch_nonce") if host_read else None
         if host_read:
             _adopt_lineage_p0(store, board_store, identity, log)
-        return json.dumps(project(store, identity, _board_or_none(board_store),
-                                  host_view=host_read, caller_nonce=caller,
-                                  config=config if isinstance(config, dict) else None), ensure_ascii=False)
+        board = _board_or_none(board_store)
+        view = project(store, identity, board, host_view=host_read, caller_nonce=caller,
+                       config=config if isinstance(config, dict) else None)
+        _add_lineage_leases(view, store, board_store, identity, board, log)
+        return json.dumps(view, ensure_ascii=False)
     host, ready = host_context(args, config)
     if not identity.startswith("claude:"):
         raise WorkParallelError("native adapter unsupported")

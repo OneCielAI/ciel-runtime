@@ -519,6 +519,11 @@ TEXTS: dict[str, str] = {
     # Recovery context after main takes an item over (work_lease_takeover).
     # {workspace} is the recorded path as is: a repr() doubled every Windows
     # backslash and main could not copy it.
+    # Leases the conversation this one continues still records (work_lineage_leases).
+    'lineage_leases_note': (
+        'These leases belong to the conversation this one continues. Their forks do not run here and cannot '
+        'be resumed here. Their files remain in the listed workspaces: check them before redoing an item, and '
+        "give the workspace path to the fork you dispatch for it."),
     'takeover_next_step_workspace': (
         'Main executes {item_id} directly in exact workspace "{workspace}" (main\'s shell cwd does not switch '
         "automatically). Read item details with work_status(item_id='{item_id}')."),
