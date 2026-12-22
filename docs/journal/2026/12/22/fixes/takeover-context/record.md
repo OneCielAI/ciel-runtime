@@ -32,3 +32,12 @@ The actual workspace contains the ciel-barcode-rust path component and exists. M
 * Real claude.exe with both mods and a real isolated router ([driver](evidence/mod_load_e2e.py), [result](evidence/mod-load-result.json)): the second turn's Work summary carries next.root_id and active_goal_waits for the waiting goal. Debug log: no module refusal; only the engine's re-entry skips.
 
 Not verified: no live takeover was performed on the Barcode board. Receipt acceptance, notification wording or router health are not proof that native execution resumed.
+
+# Release
+
+* Pushed d5f610886631fbd9610874516023603f041e7a9f to theta; publish run 50992687934 succeeded with every job ([CI](evidence/publish-ci.json), [package](evidence/published.json)).
+* Installed 0.2.51-theta.20261222-065936.d5f6108 on HOME (its three parallel overlays kept), user npm, Celly and Grant. Each installed copy passed the real claude.exe mod-load check ([result](evidence/installed-qa.json)).
+* The isolation check after those runs saw ~/.claude.json change; the live sessions rewrite that file and it holds no fixture marker. settings.json and the statusline script did not change ([check](evidence/profile-check.json)).
+* Routers on 9465, 9467, 9468 and 9469 restarted onto the new version with the ownership-checked command; 9466 was offline ([result](evidence/router-adoption.json)).
+* Grant's router on 8872 still runs ae17ad4: the restart command cannot read the sandbox workspace config under this account. No process was signalled and no permission was changed.
+* Linux: unit 1636, 2200 and 2183, real backend 121, router 1814, channel 649, runtime 483 passed. The one-process unit run hit its 900 second limit; the five failures of shard 2 came from a test copy without docs/journal and passed with it.

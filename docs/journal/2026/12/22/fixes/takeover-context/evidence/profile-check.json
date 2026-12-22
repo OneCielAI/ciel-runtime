@@ -1,0 +1,7 @@
+{
+  "settings_json_changed": false,
+  "statusline_changed": false,
+  "claude_json_changed": true,
+  "claude_json_fixture_markers": 0,
+  "note": "~/.claude.json is rewritten by the live Claude sessions; no fixture workspace, key or model name appears in it."
+}

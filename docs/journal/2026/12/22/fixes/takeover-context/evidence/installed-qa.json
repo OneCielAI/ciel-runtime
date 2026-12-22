@@ -1,0 +1,34 @@
+[
+  {
+    "target": "home",
+    "version": "0.2.51-theta.20261222-065936.d5f6108",
+    "native_cli_ok": true,
+    "new_detail_text": true,
+    "active_goal_waits": true,
+    "summary_in_request": true
+  },
+  {
+    "target": "npm",
+    "version": "0.2.51-theta.20261222-065936.d5f6108",
+    "native_cli_ok": true,
+    "new_detail_text": true,
+    "active_goal_waits": true,
+    "summary_in_request": true
+  },
+  {
+    "target": "celly",
+    "version": "0.2.51-theta.20261222-065936.d5f6108",
+    "native_cli_ok": true,
+    "new_detail_text": true,
+    "active_goal_waits": true,
+    "summary_in_request": true
+  },
+  {
+    "target": "grant",
+    "version": "0.2.51-theta.20261222-065936.d5f6108",
+    "native_cli_ok": true,
+    "new_detail_text": true,
+    "active_goal_waits": true,
+    "summary_in_request": true
+  }
+]

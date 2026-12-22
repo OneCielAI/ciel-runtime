@@ -1,0 +1,44 @@
+[
+  {
+    "port": 9465,
+    "ok": true,
+    "skipped": null,
+    "version_after": "0.2.51-theta.20261222-065936.d5f6108",
+    "failure": null
+  },
+  {
+    "port": 9466,
+    "ok": null,
+    "skipped": "offline; no process signalled",
+    "version_after": null,
+    "failure": null
+  },
+  {
+    "port": 9467,
+    "ok": true,
+    "skipped": null,
+    "version_after": "0.2.51-theta.20261222-065936.d5f6108",
+    "failure": null
+  },
+  {
+    "port": 9468,
+    "ok": true,
+    "skipped": null,
+    "version_after": "0.2.51-theta.20261222-065936.d5f6108",
+    "failure": null
+  },
+  {
+    "port": 9469,
+    "ok": true,
+    "skipped": null,
+    "version_after": "0.2.51-theta.20261222-065936.d5f6108",
+    "failure": null
+  },
+  {
+    "port": 8872,
+    "ok": false,
+    "skipped": null,
+    "version_after": "0.2.51-theta.20261221-205208.ae17ad4",
+    "failure": "PermissionError reading the sandbox workspace config before the old router was signalled"
+  }
+]

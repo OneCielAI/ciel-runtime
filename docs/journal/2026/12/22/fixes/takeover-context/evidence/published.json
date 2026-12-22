@@ -1,0 +1,21 @@
+{
+  "version": "0.2.51-theta.20261222-065936.d5f6108",
+  "gitHead": "d5f610886631fbd9610874516023603f041e7a9f",
+  "dist": {
+    "shasum": "27418ed047cbd8529042c9196ce166fb13f300b2",
+    "tarball": "https://registry.npmjs.org/@one-ciel-ai/ciel-runtime/-/ciel-runtime-0.2.51-theta.20261222-065936.d5f6108.tgz",
+    "fileCount": 717,
+    "integrity": "sha512-PKPLeLpRklbNKF8voMstMX4U2+VcoWfGIQ7HNE7ZgdwQvxneqE4Ib+A89rxnBsK0WikBO/UEs1g0fSBeTD4z8w==",
+    "signatures": [
+      {
+        "sig": "MEQCIAa1CSOkyR0DNimDAqVwF8DMOyKLr5DIkJVeS3DZP9fvAiA9S84V8GCygPJYvFpjriz8YbV3smHZn+27Tmv0Ov3Nig==",
+        "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+      },
+      {
+        "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+        "sig": "MEUCIA7aYEHQDeTEsaEfvrpabH7ez81bTl+QHh/7LqXk0R5tAiEA2v213XkEfbEm6oJTjofyv62A233Z+bhTSp6jkytGIJs="
+      }
+    ],
+    "unpackedSize": 11539536
+  }
+}
