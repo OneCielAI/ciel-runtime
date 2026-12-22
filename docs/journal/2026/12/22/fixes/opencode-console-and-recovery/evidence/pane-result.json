@@ -1,0 +1,28 @@
+{
+  "router_up": true,
+  "shell_found": true,
+  "open_shot": "saved",
+  "refresh_shot": "saved",
+  "open": {
+    "error": null,
+    "settings_header": "All Work settings · live · cielairouter",
+    "bridge_unreachable": false,
+    "provider_unknown": false,
+    "hook_skipped": false,
+    "settings_unavailable": false,
+    "page_line": "Settings 1/6"
+  },
+  "refresh": {
+    "error": null,
+    "settings_header": "All Work settings · live · cielairouter",
+    "bridge_unreachable": false,
+    "provider_unknown": false,
+    "hook_skipped": false,
+    "settings_unavailable": false,
+    "page_line": "Settings 1/6"
+  },
+  "ready": true,
+  "seconds_to_settings": 1.2,
+  "leftover_processes": [],
+  "scratch_removed": true
+}

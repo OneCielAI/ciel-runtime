@@ -56,6 +56,15 @@ Their forks' transcripts were not copied into the new conversation.
 - The first Linux router run failed four tests: the Responses forward always passed a sixth argument.
   It is now passed only when a local client declared tools; the router group then passed.
 - Mod validation and test output: `evidence/plugin-test.txt` (claude 2.1.351).
+- Live pane (claude 2.1.356 in a real terminal, real launcher, loopback stub, dummy key): the Settings
+  tab listed the settings 1.2 s after `/work-mode settings`; 13 s after `r` there was no error text
+  or hook-skip notice (`evidence/settings-pane.png`, `evidence/pane-result.json`). The driver uses
+  `console_driver.py` (2026-10-10 session-backup-safety) and `shot_title.ps1` (2026-11-18 approval).
+
+# Release
+
+- Committed locally; the push to `theta` failed at authentication (`gh` reports the token invalid and
+  Git Credential Manager lists no account). Publish and local install have not happened.
 
 # Limits
 
