@@ -1,0 +1,61 @@
+{
+  "version": "0.2.51-theta.20261223-040418.a48a194",
+  "publish_run": 51240665244,
+  "targets": [
+    {
+      "target": "home",
+      "previous": "0.2.51-theta.20261222-230058.ef4a82a",
+      "version": "0.2.51-theta.20261223-040418.a48a194",
+      "commit": "a48a194aaa190205752d281e3a12cad5f5a2f01d",
+      "writes": 8,
+      "merged_local_overlays": [],
+      "kept_local_only": [
+        "ciel_runtime_support/work_parallel.py",
+        "ciel_runtime_support/work_parallel_mcp.py",
+        "ciel_runtime_support/work_parallel_stranded.py"
+      ],
+      "applied": true
+    },
+    {
+      "target": "npm",
+      "previous": "0.2.51-theta.20261222-230058.ef4a82a",
+      "version": "0.2.51-theta.20261223-040418.a48a194",
+      "commit": "a48a194aaa190205752d281e3a12cad5f5a2f01d",
+      "writes": 8,
+      "merged_local_overlays": [],
+      "kept_local_only": [],
+      "applied": true
+    },
+    {
+      "target": "celly",
+      "previous": "0.2.51-theta.20261222-230058.ef4a82a",
+      "version": "0.2.51-theta.20261223-040418.a48a194",
+      "commit": "a48a194aaa190205752d281e3a12cad5f5a2f01d",
+      "writes": 8,
+      "merged_local_overlays": [],
+      "kept_local_only": [],
+      "applied": true
+    }
+  ],
+  "installed_home_session": {
+    "ready": true,
+    "seconds_to_settings": 1.1,
+    "hook_skipped": false
+  },
+  "routers_restarted": [
+    {
+      "port": 9468,
+      "previous_pid": 56896,
+      "pid": 83912,
+      "version": "0.2.51-theta.20261223-040418.a48a194",
+      "ok": true
+    },
+    {
+      "port": 9524,
+      "previous_pid": 44188,
+      "pid": 77564,
+      "version": "0.2.51-theta.20261223-040418.a48a194",
+      "ok": true
+    }
+  ]
+}

@@ -49,8 +49,20 @@ No validation, refusal or wait was added.
 - Work-related unit files (170, without the real-backend files): 2,797 tests passed on Windows (104 skipped)
   and on Linux (172 skipped).
 
+# Release
+
+Evidence: `evidence/rollout.json`.
+
+- Published `0.2.51-theta.20261223-040418.a48a194` (gitHead `a48a194`); every CI job passed.
+- Installed on HOME (three local overlays kept), user npm and Celly. The installed HOME copy loaded the mod in
+  a real Claude Code session without a hook error.
+- Idle routers 9468 and 9524 were restarted and report the new version. Routers 9469, 9465 and 9385 were
+  handling requests and were left running on their earlier versions.
+- Grant (8872) and Prody were not updated.
+
 # Limits
 
 - An existing `SOW/sow-template.md` is not rewritten: the runtime writes the default once and never overwrites it.
 - Stored prompt overrides keep their own text.
+- A session that was already open keeps the skill and main text it loaded until it is restarted.
 - Whether agents now write fuller SOWs is not measured.
