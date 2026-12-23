@@ -41,6 +41,8 @@ No validation, refusal or wait was added.
 
 - The new test fails on the previous texts and passes on the new ones.
 - Mod suites: `ciel-work` 145/145, `ciel-work-gate` 14/14; both validate.
+- Work-related unit files (170, without the real-backend files): 2,797 tests passed on Windows (104 skipped)
+  and on Linux (172 skipped).
 
 # Limits
 
