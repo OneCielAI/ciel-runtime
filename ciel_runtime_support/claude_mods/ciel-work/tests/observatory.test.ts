@@ -26,6 +26,7 @@ const SETTINGS = [
   { key: 'claude_background_agents_enabled', label: 'Background agents', value: null, kind: 'boolean', status: 'unreadable' },
   { key: 'work_parallel_model_p0', label: 'P0 Work fork model', value: 'inherit', kind: 'enum', status: 'inherit',
     choices: ['inherit', 'm-a', 'm-b', 'm-c', 'm-d', 'm-e'] }]
+let REWORK_REVIEW: Record<string, unknown> | null = null
 function host(on) {
   const s = { writes: [], calls: [] }
   on('session.id', () => ({ value: 'session-a' }))
@@ -35,7 +36,8 @@ function host(on) {
     let value = {}
     if (e.tool === 'work_status') value = e.args.detail ? DETAIL : SNAPSHOT
     if (e.tool === 'work_live_settings') { if (e.args.key) s.writes.push([e.args.key, e.args.value]); value = { settings: SETTINGS, provider: 'p' } }
-    if (e.tool === 'work_parallel_status') value = { version: 1, active_device: 0, leases: {}, policy: { max_active: 5, p1_reserved: 1 } }
+    if (e.tool === 'work_parallel_status') value = { version: 1, active_device: 0, leases: {}, policy: { max_active: 5, p1_reserved: 1 },
+      ...(REWORK_REVIEW ? { review: { version: 1, pending: [REWORK_REVIEW] } } : {}) }
     if (e.tool === 'work_side_status') value = { side_inbox_receipts: ACTIVE_ACTORS === 'failures' ? FAILURE_RECEIPTS
       : ACTIVE_ACTORS === 'p0' ? [
       { receipt_id: 'receipt-p0', stage: 'processing', processing: { owner: 'side' },
@@ -110,6 +112,22 @@ test('graphical SSE view shows a Walkie emergency as P0 and keeps it under the u
     expect(text).toContain('Server down')
     await ui.unmount()
   } finally { ACTIVE_ACTORS = false }
+})
+
+// Prody 2026-12-23: the rework line lost the item's priority.
+test('graphical view names the priority of a rework review', async ($, on) => {
+  REWORK_REVIEW = { lease_id: 'r1', item_id: 'n2120', item_title: 'Billing', priority: 'P4',
+    state: 'rework_ready', decision: 'rework', replacement_lease_id: 'r2' }
+  try {
+    host(on)
+    await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
+    await $.command.run({ command: 'work-mode', args: 'view all' })
+    const ui = await $.ui.mount(pane('terminal', 100) as any)
+    await ui.resize({ columns: 100, rows: 30, in: 'obs-graphic' })
+    const rows = (await ui.findAll({ type: 'Text', in: 'obs-graphic' })).map(row => row.text)
+    expect(rows.find(text => text.includes('◆'))).toContain('P4 · ')
+    await ui.unmount()
+  } finally { REWORK_REVIEW = null }
 })
 
 // A Client takes keys only after a click. These are the controls a keyboard
@@ -266,8 +284,8 @@ test('graphical pane clears finalized reviews on host status updates without man
 
   const before = await graphic()
   expect(before).toContain('DEVICE 2/6 slots · REVIEW 3')
-  expect(before).toContain('Awaiting main review · n2866')
-  expect(before).toContain('Awaiting main review · n2871')
+  expect(before).toContain('Awaiting main review · P3 · n2866')
+  expect(before).toContain('Awaiting main review · P3 · n2871')
 
   // Main finalizes n2866 and n2871; the next host status read (Stop) advances review.version without manual Refresh.
   parallelReply = {
@@ -286,7 +304,7 @@ test('graphical pane clears finalized reviews on host status updates without man
   expect(after).not.toContain('Awaiting main review')
   expect(after).not.toContain('n2866')
   expect(after).not.toContain('n2871')
-  expect(after).toContain('Rework · n2777')
+  expect(after).toContain('Rework · P1 · n2777')
   await ui.unmount()
 })
 

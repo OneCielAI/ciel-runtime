@@ -108,6 +108,12 @@ TEXTS: dict[str, str] = {
         'The latest host state already has this item assigned. This call did not start another fork. '
         'Read the returned lease and native evidence before reporting a failure or capacity leak. '
         'A slot reservation alone is not proof of processing; do not add a wait merely because this duplicate dispatch did not start.'),
+    # Returned to main when no slot is free (or nothing can be picked): the
+    # holders are listed with a delayed one's start time.
+    'mod_dispatch_not_started': (
+        "새 포크를 시작하지 않았습니다. 오류가 아니라 현재 슬롯·후보 상태이며 보드와 리스는 바뀌지 않았습니다. "
+        "holders의 reserved 리스에 start_at이 있으면 호스트가 그 시각에 직접 시작하므로 다시 호출하거나 해제하지 마십시오. "
+        "남은 아이템은 보드에 그대로 있습니다. 다른 독립 작업을 하거나 할 일이 없으면 턴을 끝내십시오."),
     # Returned to main when a dispatched fork waits its priority start delay.
     'mod_dispatch_scheduled': (
         "Work 아이템 {item}은 lease {lease}로 예약됐고 포크 {name}은 {priority} 시작 지연 {seconds}초 뒤({start_at}) "

@@ -147,10 +147,44 @@ for (const autoAssigned of [true, false]) {
       expect(body.lease_id).toBe('auto-lease')
       expect(body.native.status).toBe('running')
       expect(body.instruction).toContain('did not start another fork')
-    } else expect(result.deny).toContain('capacity reached')
+    } else {
+      // Prody 2026-12-23: a full slot is not a tool error ("permission denied").
+      expect(result.deny).toBeUndefined()
+      const body = JSON.parse(result.result)
+      expect(body.dispatch).toBe('not_started')
+      expect(body.reason).toContain('capacity reached')
+    }
     expect(spawns).toBe(0)
   })
 }
+
+// Prody 2026-12-23: main ran work_parallel_run while the only P4 slot was held
+// by its own rework reservation, waiting the P4 start delay.
+test('a full slot answers with the holding rework lease and its start time, not a denial', async ($, on) => {
+  const s = setup(on, {phase:'executing'})
+  const clock = mock.clock(on)
+  const held = {id:'rework-lease',item_id:'n2120',priority:'P4',role:'resume',state:'reserved',slot:true,owner_process:'own'}
+  s.parallelStatus = () => ({...HOST_REPLIES.work_parallel_status,version:1,leases:{[held.id]:held},
+    policy:{enabled:true,paused:true}})
+  s.parallelEvent = args => args.event === 'reserve'
+    ? {isError:true,content:[{type:'text',text:'active slot capacity reached for P4 (1/1)'}]}
+    : {recorded:true}
+  s.nativeCheck = e => {
+    const nonce = e.input?.ciel_work_gate_probe
+    return nonce ? {decision:'ask',plugin:'ciel-work-gate',reason:'ciel-work-gate 1 ' + nonce} : {decision:'allow'}
+  }
+  let spawns = 0
+  on('agent.spawn', () => {spawns++; return {agentId:'unexpected'}})
+  await $.session.start({surface:'terminal',isInteractive:true,cwd:'/isolated'})
+  await clock.settle()
+  const result = await $.tool.call({tool:T+'work_parallel_run'})
+  expect(result.deny).toBeUndefined()
+  const body = JSON.parse(result.result)
+  expect(body.dispatch).toBe('not_started')
+  expect(body.holders).toEqual([{item_id:'n2120',lease_id:'rework-lease',priority:'P4',role:'resume',state:'reserved'}])
+  expect(body.instruction).toContain('오류가 아니라')
+  expect(spawns).toBe(0)
+})
 
 test('parked recovery reconciles a currently running native fork without claiming delivery', async ($, on) => {
   const s = setup(on)
@@ -1461,6 +1495,27 @@ test('native Work rows show priority and item IDs without changing dispatch iden
   expect(s.rendered.props.name).toBe(name)
   await mount('unrelated-fork')
   expect(s.rendered.props.body).toBeUndefined()
+})
+
+// Prody 2026-12-23: a finished rework fork's row fell back to its raw launch
+// name once its lease left the open-lease view.
+test('a finished Work row keeps its priority and item ID, with the board reference', async ($, on) => {
+  const s = inspection(on)
+  const name = 'work-rework-' + 'b'.repeat(31) + '-a1'
+  let done = false
+  s.parallelStatus = () => ({ version: done ? 6 : 5, leases: done ? {} : { lease: {
+    host_id: 'rework-fixture', agent_name: name, item_id: 'n2120', item_ref: '162844', priority: 'P4', role: 'resume', state: 'running' } } })
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
+  await $.command.run({ command: 'work-mode', args: 'view all' })
+  const mount = async () => (await $.ui.mount({ plugin:'ciel-work', component:'AgentRow', requestId:'rework-fixture',
+    surface:'terminal', props:{id:'rework-fixture',name,type:'fork',status:'completed',label:'Submitting report',
+      rowIds:['rework-fixture'],isHidden:false} })).unmount()
+  await mount()
+  expect(s.rendered.props.body).toBe('p4-[n2120, 162844] - Submitting report')
+  done = true
+  await $.command.run({ command: 'work-mode', args: 'view all' })
+  await mount()
+  expect(s.rendered.props.body).toBe('p4-[n2120, 162844] - Submitting report')
 })
 
 const BAND = { plugin: 'ciel-work', component: 'AbovePrompt', surface: 'terminal', viewport: { columns: 80, rows: 40 }, props: {

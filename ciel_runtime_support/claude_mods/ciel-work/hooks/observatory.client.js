@@ -264,7 +264,7 @@ export default function Observatory(props, surface) {
   }
   const reviews = props.parallel?.reviews || []
   for (const [index, review] of reviews.slice(0, 2).entries())
-    children.push(line('review-' + index, '  ◆ ' + [review.status, review.item, review.title].filter(Boolean).join(' · '), C.yellow))
+    children.push(line('review-' + index, '  ◆ ' + [review.status, review.priority, review.item, review.title].filter(Boolean).join(' · '), C.yellow))
   if (reviews.length > 2)
     children.push(line('review-more', '  ◆ +' + (reviews.length - 2) + ' more · /work-mode parallel', C.yellow))
   const confirmedList = Array.isArray(props.parallel?.confirmed) ? props.parallel.confirmed : []

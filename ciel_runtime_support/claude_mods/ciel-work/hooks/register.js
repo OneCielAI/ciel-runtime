@@ -1047,6 +1047,7 @@ function syncObservatoryParallel(state, explicit = false) {
   }
   const changed = parallelDisplaySignature(prev) !== parallelDisplaySignature(next)
   observatoryParallel = next
+  for (const lease of Object.values(next.leases || {})) rememberForkRow(lease?.host_id, lease)
   return changed
 }
 // Settings need no native observation, which takes many router round trips on a
@@ -1319,6 +1320,7 @@ function graphicProps(identity, view, state) {
         item: r.item_id, goal: r.goal_id || '', title: r.item_title, priority: r.effective_priority || r.priority, agent: r.agent_name || r.agent_id,
         status: r.native?.status, seen: r.native?.last_seen_at })),
       reviews: parallelPresentedReviews(parallelReviews(observatoryParallel)).slice(0, 8).map(r => ({ item:r.item_id, title:r.item_title || r.title || '',
+        priority:r.priority || observatoryParallel?.leases?.[r.replacement_lease_id]?.priority || '',
         status:parallelReviewLabel(r, observatoryParallel) })),
       failure: parallelPaneFailure(observatoryParallel),
       dispatch: paneDispatch(observatoryParallel),
@@ -1868,6 +1870,18 @@ async function workToolCall($, e, next) {
 const parallelTerminal = new Set(['idle', 'completed', 'failed', 'killed'])
 const parallelPending = new Map()
 const parallelBound = new Map()
+// Prody 2026-12-23: a finished fork leaves the open-lease view and its agent
+// row fell back to the raw launch name. Keep what each bound agent worked on.
+const forkRowLabels = new Map()
+function rememberForkRow(agentId, row) {
+  const priority = row?.effective_priority || row?.priority
+  if (!agentId || !/^n[0-9]+$/.test(row?.item_id || '') || !/^P[0-5]$/.test(priority || '')) return
+  const before = forkRowLabels.get(agentId)
+  forkRowLabels.delete(agentId)
+  forkRowLabels.set(agentId, { item_id:row.item_id, priority, item_ref:row.item_ref || before?.item_ref,
+    item_title:row.item_title || before?.item_title })
+  if (forkRowLabels.size > 200) forkRowLabels.delete(forkRowLabels.keys().next().value)
+}
 // Every native Work fork is host-owned. Its task notification is transport
 // chatter, never a user message for main, whether the fork is active or retired.
 const ownedParallelAgents = new Set()
@@ -3733,6 +3747,7 @@ async function parallelP0Spawn($) {
       { host_id:spawned.agentId, agent_name:key })
   } finally { parallelPending.delete(key) }
   request.host_id = spawned.agentId
+  rememberForkRow(spawned.agentId, request)
   parallelBound.set(spawned.agentId, { lease_id:request.lease_id, scope, role:'worker' })
   seedSowAssignment(request, spawned.agentId)
   scheduleNativeObservation($)
@@ -3793,6 +3808,17 @@ async function parallelDirectSpawn($, key, request) {
           lease_id:assigned.id, agent_id:assigned.host_id || null, state:assigned.state, slot:assigned.slot,
           native:assigned.native || null, version:fresh.version, instruction:T('mod_dispatch_existing') }) }
       }
+      // Prody 2026-12-23: main's own rework reservation held the only P4 slot
+      // while waiting its start delay, and the refusal was shown as "permission
+      // denied". A full slot (or nothing to pick) is an answer, not an error.
+      if (/capacity reached/.test(String(error?.message || error)) || !request.item_id) {
+        parallelPending.delete(key)
+        const refusal = String(error?.message || error)
+        const reason = /(?:active slot|total P1-P5 fork) capacity reached[^)\n]*\)?|no eligible candidate/.exec(refusal)?.[0]
+        return { result: JSON.stringify({ dispatch:'not_started', item_id:request.item_id,
+          reason:reason || clipped(refusal, 300),
+          holders:slotHolders(fresh), instruction:T('mod_dispatch_not_started') }) }
+      }
     }
     if (event !== 'rework_dispatch') noteLostReserve(key, error)
     throw error
@@ -3809,6 +3835,14 @@ async function parallelDirectSpawn($, key, request) {
     return { result:JSON.stringify({ dispatch:'reconciling', item_id:request.item_id, lease_id:request.lease_id }) }
   }
   return parallelLaunchReserved($, key, request, r, scope)
+}
+// The leases holding Work slots, with the start time of a delayed one.
+function slotHolders(state) {
+  return Object.values(state?.leases || {}).filter(lease => lease.slot === true).slice(0, 8).map(lease => {
+    const delayed = [...delayedLaunches.values()].find(row => row.lease_id === lease.id)
+    return { item_id:lease.item_id, lease_id:lease.id, priority:lease.priority, role:lease.role, state:lease.state,
+      ...(delayed ? { start_at:new Date(delayed.start_at).toISOString() } : {}) }
+  })
 }
 // A started fork's priority start delay (work_fork_start_delay on the router).
 const DELAYED_START_MAX_MS = 3600000
@@ -4025,6 +4059,7 @@ async function parallelLaunchReserved($, key, request, r, scope, canLaunch = nul
       { host_id:p0Spawn.agentId, agent_name:p0Key }) }
     finally { parallelPending.delete(p0Key) }
     request.host_id = p0Spawn.agentId
+    rememberForkRow(p0Spawn.agentId, request)
     parallelBound.set(p0Spawn.agentId, { lease_id:request.lease_id, scope, role:'worker' })
     seedSowAssignment(request, p0Spawn.agentId)
     scheduleNativeObservation($)
@@ -4139,6 +4174,7 @@ async function parallelLaunchReserved($, key, request, r, scope, canLaunch = nul
   request.host_id = spawned.agentId
   parallelPending.delete(key)
   parallelBound.set(spawned.agentId, { lease_id: request.lease_id, scope, role: request.role || 'worker' })
+  rememberForkRow(spawned.agentId, request)
   seedSowAssignment(request, spawned.agentId)
   // The spawn result is not evidence; the observer confirms it from the list.
   scheduleNativeObservation($)
@@ -6777,7 +6813,8 @@ export function register(on) {
     }
     const lease = Object.values(observatoryParallel?.leases || {}).find(row => row.host_id === agent.id)
     const assignment = lease && { ...lease, ...parallelPending.get(agent.name) }
-      || parallelPending.get(agent.name)
+      || parallelPending.get(agent.name) || forkRowLabels.get(agent.id)
+    rememberForkRow(agent.id, assignment)
     const id = assignment?.item_id
     const priority = assignment?.effective_priority || assignment?.priority
     if (!/^n[0-9]+$/.test(id || '') || !/^P[0-5]$/.test(priority || '')) return next(e)
