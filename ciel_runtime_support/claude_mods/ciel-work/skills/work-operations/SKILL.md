@@ -38,20 +38,86 @@ leases are authoritative; this skill does not authorize work.
 ## Write and attach the SOW
 
 - **Before writing, open and read the template file** at
-  `work_status(format="json").sow.template`; do not write a SOW from memory.
-  The workspace settings are `work_sow_template` and `work_sow_dir`. The
-  defaults are `<workspace>/SOW` and `<SOW folder>/sow-template.md`. Do not
-  modify the configured reference template while drafting an item's SOW.
+  `work_status(format="json").sow.template`. A workspace can configure its own
+  (`work_sow_template`, folder `work_sow_dir`); then follow that one. The default
+  is `<workspace>/SOW/sow-template.md` and has the format below. Do not modify
+  the template file while drafting an item's SOW.
 - Save a separate document such as `<SOW folder>/<item ID> <short title>/sow.md`.
-  Include the background, goal and non-goals, scope and constraints, planned
-  files/functions and changes, verification commands and expected results,
-  evidence locations, completion criteria, risks and rollback, and deliverables.
-- A small item can be short, but still write these three: **goal and non-goals**,
-  a **QA table** (what is checked, method, expected result, evidence path), and
-  **risks and rollback**. If one does not apply, say so in one line with the
-  reason. A list of prohibitions does not replace non-goals or risks, and
-  completion criteria do not replace the QA table. The template is a guide,
-  not a layout the runtime checks.
+
+### SOW format
+
+```markdown
+---
+type: sow
+title: <작업 제목>
+item_id: <Work 아이템 ID>
+status: draft
+---
+
+# <작업 제목>
+
+## 1. 오버뷰
+배경 사실, 현재 동작, 왜 하는가.
+
+## 2. 목표 / 비목표
+- 목표: 측정 가능한 결과
+- 비목표: 이번에 하지 않는 것
+
+## 3. 범위와 제약
+- 바꾸면 안 되는 것 (인터페이스, 파일, 데이터)
+- 따를 저장소 규칙·코딩 표준
+- 선행 조건·대기
+
+## 4. 구현 구체화
+| 파일 | 함수·위치 | 변경 | 이유 |
+|---|---|---|---|
+| | | | |
+
+단계: 포크 하나가 끝내고 검증할 수 있는 크기로 나눈 순서.
+
+## 5. QA 검증 방법
+| QA | 검증 대상 | 방법 (명령·E2E·스크린샷·로그) | 기대 결과 | 증거 경로 |
+|---|---|---|---|---|
+| QA-1 | | | | |
+
+## 6. 완료 기준
+
+## 7. 위험과 롤백
+
+## 8. 산출물
+```
+
+How to fill it in:
+
+| Section | Write | Not enough |
+| --- | --- | --- |
+| 1 | What happens today, why it must change, and the source (`file:line`, message link) | Only message numbers or links |
+| 2 | Goals a reader can measure; non-goals that name nearby work left out | A list of prohibitions |
+| 3 | Interfaces, files and data that must not change; approvals and waits needed first | "Do not touch TEST" alone |
+| 4 | One row per file or function to change, then steps one fork can finish and verify. For research, list what to read and the question each answers | A to-do list with no location |
+| 5 | One row per claim: exact command or screen, the expected result, and where the evidence is saved | "Test it", or completion criteria instead of a table |
+| 6 | The conditions for calling it done, by QA number | Repeating the to-do list |
+| 7 | What can go wrong, how it is noticed, and how to undo it | Left out because the work is small |
+| 8 | Each file or report, with its path | "Report the result" |
+
+A filled QA table:
+
+```markdown
+| QA | 검증 대상 | 방법 (명령·E2E·스크린샷·로그) | 기대 결과 | 증거 경로 |
+|---|---|---|---|---|
+| QA-1 | CSV 첫 줄이 머리글이다 | `python -m pytest tests/test_export.py -k header` | exit 0, 수정 전에는 실패 | `evidence/header.txt` |
+| QA-2 | 버튼으로 파일이 내려받아진다 | 보고서 화면에서 Export 클릭 | `report.csv` 저장, 행 수가 화면과 같음 | `evidence/export.png` |
+```
+
+- A small item can be short, but still write **goal and non-goals**, the
+  **QA table**, and **risks and rollback**. If one does not apply, say so in one
+  line with the reason.
+- Give separate requests separate SOWs. If one SOW holds work that needs its own
+  approval or its own fork, split it into child items.
+- The format is a guide, not a layout the runtime checks.
+
+### Attach it
+
 - **Pass `sow` when creating the item**, not only as a later update. Read the
   configured template and write the actual document, then include its path in
   `work_plan_set` or `work_node_add`. Each nested child can also carry `sow`:

@@ -207,6 +207,17 @@ class WorkTextsTests(unittest.TestCase):
                 with self.subTest(text=label, phrase=phrase):
                     self.assertIn(phrase, text)
 
+    def test_the_skill_carries_the_default_sow_format_and_how_to_fill_it(self):
+        """User 2026-12-22: the skill is opened anyway, so it gives the SOW format itself."""
+        skill = (HOOKS.parent / "skills/work-operations/SKILL.md").read_text(encoding="utf-8")
+        lines = [line for line in work_texts.TEXTS["sow_template"].splitlines()
+                 if line.strip() and not line.startswith("<!--")]
+        block = skill.split("### SOW format", 1)[1].split("```markdown\n", 1)[1].split("\n```", 1)[0]
+        self.assertEqual(lines, [line for line in block.splitlines() if line.strip()])
+        for phrase in ("How to fill it in", "| QA-1 |", "risks and rollback", "not a layout the runtime checks"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, skill)
+
     def test_every_work_text_is_a_managed_prompt(self):
         with tempfile.TemporaryDirectory() as raw:
             names = {row["name"] for row in prompts.listing(Path(raw))["prompts"]}

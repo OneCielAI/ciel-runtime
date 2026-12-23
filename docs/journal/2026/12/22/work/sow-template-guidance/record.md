@@ -35,6 +35,11 @@ template; write goal/non-goals, the QA table and risks for small work too.
 The mod test caps the prompt context at 4,000 characters. The limit was kept: three existing sentences in
 `mod_instructions` (turn end, shell permission, history note) were shortened with the same rules.
 
+Follow-up request the same evening: the skill is opened anyway, so give the SOW method there. The
+`work-operations` skill now carries the default format itself, a table of what each section needs and what is
+not enough, and a filled QA table. A configured template still takes precedence. A test compares the format in
+the skill with `sow_template`, so the two cannot drift apart.
+
 No validation, refusal or wait was added.
 
 # QA
