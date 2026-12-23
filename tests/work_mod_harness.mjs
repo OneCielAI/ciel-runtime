@@ -1752,7 +1752,7 @@ const scenarios = {
     $.agent.spawn = async () => { spawned++; return { agentId:'unexpected' } }
     const run = await handlers['tool.call']($, { tool:'mcp__ciel-runtime-router__work_parallel_run',
       item_id:'n227', priority:'P1', role:'worker', expected_version:11 }, next({}))
-    return { deny:run.deny, calls, spawned }
+    return { deny:run.deny, result:run.result ? JSON.parse(run.result) : null, calls, spawned }
   },
   async 'parallel-direct-spawn-started'() {
     const parallel = { version: 11, active_device: 0,

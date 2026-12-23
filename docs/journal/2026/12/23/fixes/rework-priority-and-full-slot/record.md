@@ -43,6 +43,8 @@ timestamp: 2026-12-23T00:00:00Z
 | ciel-work-gate mod 시험 | `claude plugin test` | 14 pass, 0 fail |
 | mod 검증 | `claude plugin validate` 2건 | 통과 |
 | 문구 의존 Python 시험 (Linux, py311) | pytest 22개 파일 | 290 passed, 3 skipped |
+| 1차 theta CI (run 51294734289) | unit 2/3 | 실패 1건: 용량 거절을 `deny`로 기대하던 시험. 기대값 갱신 |
+| 전체 Python 시험 (Linux, py311) | unit / router / channel / runtime | 6159 / 1817 / 649 / 483 OK |
 
 # 한계
 

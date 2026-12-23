@@ -1538,12 +1538,18 @@ class WorkModWriteGateTests(unittest.TestCase):
                          result["restart"], result)
 
     def test_parallel_reservation_refusals_are_not_reported_as_read_failures(self):
-        for detail in ('active slot capacity reached for P1 (1/1)', 'no eligible candidate'):
-            with self.subTest(detail=detail):
-                result = self.run_scenario('parallel-reservation-error-label', detail)
-                self.assertEqual('work_parallel_event (reserve) failed: ' + detail, result['deny'])
-                self.assertEqual(['reserve'], result['calls'])
-                self.assertEqual(0, result['spawned'])
+        detail = 'no eligible candidate'
+        result = self.run_scenario('parallel-reservation-error-label', detail)
+        self.assertEqual('work_parallel_event (reserve) failed: ' + detail, result['deny'])
+        self.assertEqual(['reserve'], result['calls'])
+        self.assertEqual(0, result['spawned'])
+        # Prody 2026-12-23: a full slot is an answer, not a tool error.
+        detail = 'active slot capacity reached for P1 (1/1)'
+        result = self.run_scenario('parallel-reservation-error-label', detail)
+        self.assertNotIn('deny', result)
+        self.assertEqual(('not_started', detail), (result['result']['dispatch'], result['result']['reason']))
+        self.assertEqual(['reserve'], result['calls'])
+        self.assertEqual(0, result['spawned'])
         result = self.run_scenario('parallel-reservation-error-label', 'status offline')
         self.assertEqual('Parallel read failed: status offline', result['deny'])
         self.assertEqual([], result['calls'])
