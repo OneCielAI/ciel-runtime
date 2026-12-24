@@ -1,0 +1,37 @@
+{
+  "fork_started": true,
+  "fork_prompt_has_sow_text": true,
+  "fork_gets_unattached_sow": true,
+  "fork_gets_sow_path": false,
+  "fork_told_to_read_sow_first": true,
+  "main_told_title_only_steps": true,
+  "template_has_work_order": true,
+  "ready": true,
+  "done": true,
+  "error": null,
+  "shot": "saved",
+  "main_request_has": {
+    "메인이 QA를 직접 다시 실행": true,
+    "QA 기대 결과(값·상태·종료 코드)의 구체성을 검수": true,
+    "벤치마킹과 반영": true,
+    "ciel-work": true
+  },
+  "template_replaced": true,
+  "template_has_qa_steps": true,
+  "template_marked": true,
+  "router_start_upgraded_it": false,
+  "template_headings": [
+    "## 1. 오버뷰",
+    "## 2. 목표 / 비목표",
+    "## 3. 범위와 제약",
+    "## 4. 벤치마킹",
+    "## 5. 구현 구체화",
+    "## 6. 목업",
+    "## 7. QA 검증 방법",
+    "## 8. 완료 기준",
+    "## 9. 위험과 롤백",
+    "## 10. 산출물"
+  ],
+  "leftover_processes": [],
+  "scratch_removed": false
+}

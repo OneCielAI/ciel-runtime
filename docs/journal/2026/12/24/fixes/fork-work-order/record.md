@@ -44,3 +44,8 @@ timestamp: 2026-12-24T00:00:00Z
 
 # 배포
 
+- theta `0.2.51-theta.20261224-153152.80eb6e3`: run 51612443784, 모든 게이트 통과.
+- 로컬 HOME, npm 전역, Celly에 설치. 세 곳 모두 `claude plugin validate` 통과. HOME은 로컬 수정본 `work_parallel_mcp.py`를 병합(충돌 없음).
+- 설치본(HOME)으로 실제 세션을 돌려 연결 안 된 SOW의 원문이 포크에 실리는 것을 확인: [결과](evidence/installed-unlinked-result.json).
+- 재시작: 9524(이 작업공간)만. 9385(Celly)·9465(Walkie)·9468은 모델 요청 처리 중이라 다음 세션 재시작 때 적용. 9469는 꺼져 있음.
+- Eric 컨테이너에는 설치하지 않음(`5558617`).
