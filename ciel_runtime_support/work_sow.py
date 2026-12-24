@@ -9,8 +9,8 @@ So the runtime only:
 
 - keeps two settings: the SOW folder (``work_sow_dir``, default
   ``<workspace root>/SOW``) and the template file (``work_sow_template``,
-  default ``<SOW folder>/sow-template.md``, written once from the managed
-  prompt ``sow_template`` when it is missing);
+  default ``<SOW folder>/sow-template.md``, written from the managed prompt
+  ``sow_template`` and replaced by a newer default while nobody edits it);
 - stores an optional ``sow`` reference on an item (``work_plan_set``,
   ``work_node_add``, ``work_node_update``, REST), which its steps inherit;
 - tells main and forks where the template and the folder are.
@@ -22,6 +22,7 @@ or retroactive execution gate is introduced. Template writes are best effort.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,16 @@ CONFIG_SECTION = "work_sow"
 DEFAULT_FOLDER = "SOW"
 DEFAULT_TEMPLATE = "sow-template.md"
 _FIELDS = {DIR_KEY: "dir", TEMPLATE_KEY: "template"}
+# A written default ends with the SHA-256 of the text above it (LF line ends):
+# while they match, nobody edited it and any later version replaces it.
+_STAMP = b"<!-- ciel-runtime-default-template sha256:"
+# Defaults written before that mark existed, recognised by their digest. Closed
+# list: every default written from 2026-12-24 on carries the mark.
+_PREVIOUS_DEFAULTS = frozenset({
+    "7981234b0f6a9d36aacf3e404f0558bdbeaa9c731a3496a71cdd24807cae16b1",  # 2026-12-18
+    "032c22cdd9d64372ffeb39e96c97e30cc94959c625d74d610b0e232765a75d62",  # 2026-12-19
+    "9f86fd941c6d988c462378441435b178dc305a8a6816b1191791485020226883",  # 2026-12-22
+})
 
 
 # --- settings -------------------------------------------------------------
@@ -138,20 +149,61 @@ def enforce_created(config, before, after):
 def ensure_template(config: Any, state_dir: Path | None = None, root: Path | str | None = None) -> Path:
     """The template file agents are pointed to.
 
-    The default location gets the managed ``sow_template`` text once, when the
-    file is missing; a configured path is the person's own file and is never
-    written. Best effort: a failed write still returns the path.
+    The default location gets the managed ``sow_template`` text when the file is
+    missing or is an unchanged earlier default; a configured path is the person's
+    own file and is never written. Best effort: a failed write still returns the path.
     """
-    path = template_path(config, root)
-    if str(_section(config).get("template") or "").strip() or path.is_file():
-        return path
+    _write_default(config, state_dir, root, create=True)
+    return template_path(config, root)
+
+
+def upgrade_template(config: Any, state_dir: Path | None = None, root: Path | str | None = None) -> bool:
+    """Replace an unchanged default template with the current one; never creates a file.
+
+    Run at router start, so an installed version's template reaches the
+    workspace without waiting for Work to be used. True when it was rewritten.
+    """
     try:
+        return _write_default(config, state_dir, root, create=False)
+    except Exception:  # noqa: BLE001 - a reference file never stops router start
+        return False
+
+
+def _write_default(config: Any, state_dir: Path | None, root: Path | str | None, *, create: bool) -> bool:
+    if str(_section(config).get("template") or "").strip():
+        return False
+    path = template_path(config, root)
+    try:
+        held = None
+        if path.is_file():
+            if path.stat().st_size > 65536:
+                return False
+            held = path.read_bytes().replace(b"\r\n", b"\n")
+            if not _unchanged_default(held):
+                return False
+        elif not create:
+            return False
         from .work_workflow_prompts import effective
+        content = _stamped(effective(state_dir, "sow_template").encode("utf-8"))
+        if content == held:
+            return False
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(effective(state_dir, "sow_template"), encoding="utf-8")
+        path.write_text(content.decode("utf-8"), encoding="utf-8")
     except OSError:
-        pass
-    return path
+        return False
+    return True
+
+
+def _stamped(body: bytes) -> bytes:
+    """A default template with its own digest, which marks it as not edited."""
+    return body + _STAMP + hashlib.sha256(body).hexdigest().encode("ascii") + b" -->\n"
+
+
+def _unchanged_default(data: bytes) -> bool:
+    body, found, mark = data.rpartition(_STAMP)
+    if found:
+        return mark == hashlib.sha256(body).hexdigest().encode("ascii") + b" -->\n"
+    return hashlib.sha256(data).hexdigest() in _PREVIOUS_DEFAULTS
 
 
 def context(config: Any, state_dir: Path | None = None, root: Path | str | None = None) -> dict[str, str]:
@@ -184,4 +236,4 @@ def set_on(doc: dict[str, Any], node_id: str, raw: Any) -> bool:
 
 
 __all__ = ["DIR_KEY", "KEYS", "MAX_SOW", "TEMPLATE_KEY", "context", "ensure_template", "guidance", "normalize", "set_on",
-           "set_value", "sow_dir", "template_path", "text", "value", "workspace_root"]
+           "set_value", "sow_dir", "template_path", "text", "upgrade_template", "value", "workspace_root"]

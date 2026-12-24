@@ -75,16 +75,35 @@ status: draft
 
 단계: 포크 하나가 끝내고 검증할 수 있는 크기로 나눈 순서.
 
-## 5. QA 검증 방법
-| QA | 검증 대상 | 방법 (명령·E2E·스크린샷·로그) | 기대 결과 | 증거 경로 |
-|---|---|---|---|---|
-| QA-1 | | | | |
+## 5. 목업
+구현 전에 결과 모습을 만들어 SOW 폴더의 mockups/에 두고 연결합니다. 화면 작업은 현재 화면 스크린샷과 HTML 목업(과 그 스크린샷), 화면이 없으면 예시 명령·출력, 요청·응답, 흐름도를 넣습니다.
 
-## 6. 완료 기준
+| 화면·산출물 | 형식 (HTML·스크린샷·흐름도·예시 출력) | 파일 | 확인할 점 |
+|---|---|---|---|
+| | | mockups/ | |
 
-## 7. 위험과 롤백
+## 6. QA 검증 방법
+메인이 검수 때 그대로 따라 실행해 같은 결과를 확인할 수 있게 적습니다. '재실행'·'비교 확인' 같은 방법 이름이나 '정상 동작'·'성공'·'이상 없음' 같은 모호한 기대 결과는 쓰지 말고, QA마다 아래처럼 명령·클릭·입력값과 검증 가능한 구체적 기대 결과(정확한 출력값·종료 코드·HTTP 상태/필드·화면 문구/요소 상태)를 씁니다.
 
-## 8. 산출물
+| QA | 검증 대상 | 통과 기준 (구체적 값·상태) | 증거 경로 |
+|---|---|---|---|
+| QA-1 | | | |
+
+### QA-1 <검증 대상>
+- 전제 조건: 환경, 데이터, 계정, 먼저 해 둘 일
+
+| 단계 | 실행 (명령·클릭·입력값) | 기대 결과 (정확한 값·문구·상태·종료 코드) | 남길 증거 |
+|---|---|---|---|
+| 1 | | | |
+| 2 | | | |
+
+- 실패로 볼 조건과 그때 할 일:
+
+## 7. 완료 기준
+
+## 8. 위험과 롤백
+
+## 9. 산출물
 ```
 
 How to fill it in:
@@ -95,23 +114,34 @@ How to fill it in:
 | 2 | Goals a reader can measure; non-goals that name nearby work left out | A list of prohibitions |
 | 3 | Interfaces, files and data that must not change; approvals and waits needed first | "Do not touch TEST" alone |
 | 4 | One row per file or function to change, then steps one fork can finish and verify. For research, list what to read and the question each answers | A to-do list with no location |
-| 5 | One row per claim: exact command or screen, the expected result, and where the evidence is saved | "Test it", or completion criteria instead of a table |
-| 6 | The conditions for calling it done, by QA number | Repeating the to-do list |
-| 7 | What can go wrong, how it is noticed, and how to undo it | Left out because the work is small |
-| 8 | Each file or report, with its path | "Report the result" |
+| 5 | For UI work, a screenshot of the current screen and an HTML mockup (with its screenshot) of the target, under `mockups/` and linked here; otherwise example commands and output, request/response or a flow diagram | A text description of the screen |
+| 6 | One summary row per claim, then numbered steps for each QA: preconditions, the exact command, click or input of each step, concrete expected results (exact output, exit code, HTTP status/fields, UI text/state), the evidence it leaves, and what counts as failure. Main reviews before `work_execute` that expected results are concrete | Method names ("run it again", "compare", "E2E") or vague expected results ("works", "succeeds", "OK") with no verifiable values |
+| 7 | The conditions for calling it done, by QA number | Repeating the to-do list |
+| 8 | What can go wrong, how it is noticed, and how to undo it | Left out because the work is small |
+| 9 | Each file or report, with its path | "Report the result" |
 
-A filled QA table:
+A filled QA:
 
 ```markdown
-| QA | 검증 대상 | 방법 (명령·E2E·스크린샷·로그) | 기대 결과 | 증거 경로 |
-|---|---|---|---|---|
-| QA-1 | CSV 첫 줄이 머리글이다 | `python -m pytest tests/test_export.py -k header` | exit 0, 수정 전에는 실패 | `evidence/header.txt` |
-| QA-2 | 버튼으로 파일이 내려받아진다 | 보고서 화면에서 Export 클릭 | `report.csv` 저장, 행 수가 화면과 같음 | `evidence/export.png` |
+| QA | 검증 대상 | 통과 기준 (구체적 값·상태) | 증거 경로 |
+|---|---|---|---|
+| QA-1 | 버튼으로 받은 CSV가 화면과 같다 | 첫 줄이 `id,name,total`이고 총 13행(머리글 1 + 데이터 12) | `evidence/qa1/` |
+
+### QA-1 버튼으로 받은 CSV가 화면과 같다
+- 전제 조건: `npm start`로 띄운 로컬 서버, 시드 데이터 12건
+
+| 단계 | 실행 (명령·클릭·입력값) | 기대 결과 (정확한 값·문구·상태·종료 코드) | 남길 증거 |
+|---|---|---|---|
+| 1 | `python -m pytest tests/test_export.py -k header` | exit 0, `1 passed` (수정 전에는 `AssertionError`로 exit 1) | `evidence/qa1/header.txt` |
+| 2 | `http://127.0.0.1:3000/report` 에서 Export 클릭 | `report.csv` 다운로드 완료, 에러 배너 미표시 | `evidence/qa1/export.png` |
+| 3 | `python -c "rows=open('report.csv').read().splitlines(); print(rows[0], len(rows))"` | `id,name,total 13` (머리글 1 + 화면의 12건) | `evidence/qa1/rows.txt` |
+
+- 실패로 볼 조건과 그때 할 일: 행 수가 13이 아니거나 머리글이 다르면 완료 처리하지 않고 빠진 행을 기록
 ```
 
 - A small item can be short, but still write **goal and non-goals**, the
-  **QA table**, and **risks and rollback**. If one does not apply, say so in one
-  line with the reason.
+  **QA steps**, and **risks and rollback**. If one does not apply, say so in one
+  line with the reason. A UI change needs its **mockup** however small it is.
 - Give separate requests separate SOWs. If one SOW holds work that needs its own
   approval or its own fork, split it into child items.
 - The format is a guide, not a layout the runtime checks.
@@ -166,6 +196,8 @@ A filled QA table:
   `detail.verification`. Where the SOW and the board note disagree, follow the
   board and say so in the report. With no SOW, or one you cannot read, follow
   the board note and assignment; do not stop or ask only because of it.
+- Where the SOW has mockups, build to them and put a screenshot of the real
+  screen in the evidence.
 - A rework assignment may also carry `sow_addendum`. Read it with the original
   SOW: it adds review instructions and QA, and does not replace the original.
 - While running, the host may send a SOW update when the reference or document
@@ -180,10 +212,15 @@ A filled QA table:
 
 ## Review as main
 
-Open the evidence yourself before `work_parallel_item_review`
-(`approve` or `rework`, with `expected_finalization_version`). A fork's "pass"
-is not evidence. When the item has a SOW, also check the reported QA results
-against its QA section; the decision still rests on the evidence. A missing
+Verify the fork's work yourself before `work_parallel_item_review`
+(`approve` or `rework`, with `expected_finalization_version`): **re-run each
+QA** in the SOW steps and the leaf note (command, E2E run or screen) and compare
+the real screen with the mockups. Check that each QA's expected result is
+concrete (exact values, exit codes, HTTP status/fields, UI text/state — not
+vague "works"/"OK"); if it is vague, tighten it to a verifiable expected result
+and verify against it. Then open the fork's evidence and changes. A fork's
+"pass" is not evidence, and reading its evidence files alone is not a review.
+Where you cannot run a QA yourself, say why in the review `evidence`. A missing
 SOW is never by itself a reason for rework.
 
 When requesting `rework` with additional instructions, save them as a separate

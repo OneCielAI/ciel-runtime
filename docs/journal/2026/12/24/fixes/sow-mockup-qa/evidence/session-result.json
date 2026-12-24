@@ -1,0 +1,28 @@
+{
+  "ready": true,
+  "done": true,
+  "error": null,
+  "shot": "saved",
+  "main_request_has": {
+    "메인이 QA를 직접 다시 실행": true,
+    "QA 기대 결과(값·상태·종료 코드)의 구체성을 검수": true,
+    "ciel-work": true
+  },
+  "template_replaced": true,
+  "template_has_qa_steps": true,
+  "template_marked": true,
+  "router_start_upgraded_it": false,
+  "template_headings": [
+    "## 1. 오버뷰",
+    "## 2. 목표 / 비목표",
+    "## 3. 범위와 제약",
+    "## 4. 구현 구체화",
+    "## 5. 목업",
+    "## 6. QA 검증 방법",
+    "## 7. 완료 기준",
+    "## 8. 위험과 롤백",
+    "## 9. 산출물"
+  ],
+  "leftover_processes": [],
+  "scratch_removed": true
+}

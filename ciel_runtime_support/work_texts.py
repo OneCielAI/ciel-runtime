@@ -157,12 +157,14 @@ TEXTS: dict[str, str] = {
     'sow_guidance': (
         "SOW(작업 명세서): Work 보드에 목표를 만들 때 SOW 문서를 함께 작성해 그 경로를 아이템의 sow 필드에 넣으십시오 "
         "(work_plan_set·work_node_add, 아이템 ID가 필요하면 만든 직후 work_node_update). 쓰기 전에 템플릿 {template}을 "
-        "먼저 읽고 그 구성을 참고하십시오(참고용). 작은 업무는 짧게 써도 되지만 목표/비목표, QA 표(검증 대상·방법·기대 결과·증거 경로), "
-        "위험과 롤백은 적으십시오. 문서는 {dir} 아래 '<id> <설명>' 폴더에 둡니다. "
+        "먼저 읽고 그 구성을 참고하십시오(참고용). 작은 업무는 짧게 써도 되지만 목표/비목표, QA, 위험과 롤백은 적으십시오. "
+        "QA는 항목마다 전제 조건, 실행 단계(명령·클릭·입력값), 단계별 구체적 기대 결과(정확한 값·문구·상태·종료 코드, '정상 동작'·'성공' 금지), 남길 증거를 적고 "
+        "work_execute 전에 메인이 기대 결과가 구체적인지 검수합니다. 화면이 바뀌면 목업(HTML·스크린샷)을 만들어 mockups/에 넣고 연결합니다. "
+        "문서는 {dir} 아래 '<id> <설명>' 폴더에 둡니다. "
         "하위 스텝은 목표의 sow를 이어받고 포크 배정과 검수에 함께 전달됩니다. "
         "SOW가 없어도 배정·보고·검수는 막히지 않습니다."),
-    # The default template file (<SOW folder>/sow-template.md), written once when
-    # missing. Agents read it as a reference; nothing checks a SOW against it.
+    # The default template file (<SOW folder>/sow-template.md), written when
+    # missing and replaced while unedited (work_sow). A reference only; nothing checks a SOW against it.
     'sow_template': (
         "---\n"
         "type: sow\n"
@@ -170,7 +172,8 @@ TEXTS: dict[str, str] = {
         "item_id: <Work 아이템 ID>\n"
         "status: draft\n"
         "---\n"
-        "<!-- 참고용 SOW 템플릿입니다. 작은 업무는 짧게 써도 되지만 목표/비목표, QA 표, 위험과 롤백은 적으십시오. -->\n\n"
+        "<!-- 참고용 SOW 템플릿입니다. 작은 업무는 짧게 써도 되지만 목표/비목표, QA 실행 단계, 위험과 롤백은 적으십시오. "
+        "화면이 바뀌는 작업은 목업(HTML·스크린샷)도 넣으십시오. -->\n\n"
         "# <작업 제목>\n\n"
         "## 1. 오버뷰\n"
         "배경 사실, 현재 동작, 왜 하는가.\n\n"
@@ -186,13 +189,29 @@ TEXTS: dict[str, str] = {
         "|---|---|---|---|\n"
         "| | | | |\n\n"
         "단계: 포크 하나가 끝내고 검증할 수 있는 크기로 나눈 순서.\n\n"
-        "## 5. QA 검증 방법\n"
-        "| QA | 검증 대상 | 방법 (명령·E2E·스크린샷·로그) | 기대 결과 | 증거 경로 |\n"
-        "|---|---|---|---|---|\n"
-        "| QA-1 | | | | |\n\n"
-        "## 6. 완료 기준\n\n"
-        "## 7. 위험과 롤백\n\n"
-        "## 8. 산출물\n"),
+        "## 5. 목업\n"
+        "구현 전에 결과 모습을 만들어 SOW 폴더의 mockups/에 두고 연결합니다. 화면 작업은 현재 화면 스크린샷과 "
+        "HTML 목업(과 그 스크린샷), 화면이 없으면 예시 명령·출력, 요청·응답, 흐름도를 넣습니다.\n\n"
+        "| 화면·산출물 | 형식 (HTML·스크린샷·흐름도·예시 출력) | 파일 | 확인할 점 |\n"
+        "|---|---|---|---|\n"
+        "| | | mockups/ | |\n\n"
+        "## 6. QA 검증 방법\n"
+        "메인이 검수 때 그대로 따라 실행해 같은 결과를 확인할 수 있게 적습니다. '재실행'·'비교 확인' 같은 방법 이름이나 "
+        "'정상 동작'·'성공'·'이상 없음' 같은 모호한 기대 결과는 쓰지 말고, QA마다 아래처럼 명령·클릭·입력값과 "
+        "검증 가능한 구체적 기대 결과(정확한 출력값·종료 코드·HTTP 상태/필드·화면 문구/요소 상태)를 씁니다.\n\n"
+        "| QA | 검증 대상 | 통과 기준 (구체적 값·상태) | 증거 경로 |\n"
+        "|---|---|---|---|\n"
+        "| QA-1 | | | |\n\n"
+        "### QA-1 <검증 대상>\n"
+        "- 전제 조건: 환경, 데이터, 계정, 먼저 해 둘 일\n\n"
+        "| 단계 | 실행 (명령·클릭·입력값) | 기대 결과 (정확한 값·문구·상태·종료 코드) | 남길 증거 |\n"
+        "|---|---|---|---|\n"
+        "| 1 | | | |\n"
+        "| 2 | | | |\n\n"
+        "- 실패로 볼 조건과 그때 할 일:\n\n"
+        "## 7. 완료 기준\n\n"
+        "## 8. 위험과 롤백\n\n"
+        "## 9. 산출물\n"),
     # One line for the person at session start.
     'mod_notice': (
         "Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing appro"
@@ -206,15 +225,15 @@ TEXTS: dict[str, str] = {
         "ork_node_add / work_node_update).\n  1. 관련 코드: 파일 경로, 함수·클래스, 읽은 근거.\n  2. 기술 스펙: 범위, 바꾸면 안 "
         "되는 것, 인터페이스, 제약.\n  3. 분석: 현재 동작, 원인 또는 설계 근거.\n  4. 수정·개발 계획: 순서가 있는 구체적인 스텝. 스텝 하나는 포크 하나가"
         " 끝내고 검증할 수 있는 크기.\n  5. 검수 조건: 스텝마다 통과 조건과 테스트 방법(명령, 기대 결과, 남길 증거).\n"
-        "- SOW는 work_status의 sow.template 파일을 먼저 읽고 씁니다. 작은 업무도 목표/비목표·QA 표·위험과 롤백을 적습니다.\n"
-        "- 계획이 준비되면 work_execut"
-        "e를 호출합니다. 실행 가능한 leaf는 호스트가 우선순위와 슬롯에 따라 포크에 배정합니다.\n- 포크가 결과를 내면 증거를"
-        " 직접 열어 보고 work_parallel_item_review로 승인하거나 재작업을 요청합니다. 포크가 쓴 'pass'는 증거가 아닙니다.\n"
+        "- SOW는 work_status의 sow.template을 먼저 읽고 씁니다(목표/비목표·QA 단계·위험과 롤백, 화면은 목업). "
+        "work_execute 전 QA 기대 결과(값·상태·종료 코드)의 구체성을 검수합니다.\n"
+        "- 계획 후 work_execute를 호출하면 실행 가능한 leaf가 포크에 배정됩니다.\n"
+        "- 포크 결과는 메인이 QA를 직접 다시 실행해 확인한 뒤 work_parallel_item_review로 승인·재작업합니다(포크 'pass'·증거만으로 승인 금지).\n"
         "- 구현 항목을 분석만 한 결과로 완료하지 마십시오. 버튼·호출부에 연결되지 않은 함수나 placeholder는 미완료입니다. "
         "실제 동작과 명령/API 로그·결정적 스크린샷 경로를 확인합니다. 전체 이식은 원본 목록과 대상 구현·검증 대응표로 확인하며, "
         "자식이 전부 done이어도 누락은 계속 구현합니다. 미완료 증거를 보존해 pending/in_progress로 정정합니다.\n"
-        "- 검수할 때 함께 확인합니다: 그 결과가 사용자 또는 요청이 온 채널(Walkie 스레드 등)에 적절히 보고됐는지, 보고가 빠졌으면 메인이 보고합니다. "
-        "결과나 보드에 게이트·대기·차단 사항이 적혀 있으면 그 차단이 실제로 맞는지 원본을 직접 조회해 확인하고, 틀렸거나 이미 풀렸으면 대기를 해제합니다.\n"
+        "- 검수 때 결과가 요청 채널(Walkie 스레드 등)·사용자에게 보고됐는지 보고, 빠졌으면 메인이 보고합니다. "
+        "적힌 게이트·대기·차단은 원본을 직접 조회해 틀렸거나 풀렸으면 대기를 해제합니다.\n"
         "- 메인의 주된 일은 대기(hold)·차단(blocked) 아이템의 차단을 해결하고 Work 보드 아이템을 처리해 끝내는 것입니다. "
         "메인이 할 수 있는 다음 조치(결정, 확인, 승인 요청, 재배정)를 대기처럼 남겨 두지 말고 직접 처리하십시오. "
         "끝난 포크(종료, 목록에서 사라짐, 호스트가 종료를 알림)를 진행 중이라고 말하지 말고, 남은 결과를 검토해 정상 인계나 재배정으로 이어 가십시오.\n"
@@ -438,6 +457,7 @@ TEXTS: dict[str, str] = {
         "완료 보고(event='completion')의 artifact에는 파일 경로나 40자리 Git 커밋 ID가 아니라 실제 산출물 파일 바이트의 64자리 소문자 SHA-256 해시만 넣으십시오(파일 경로·커밋 ID는 evidence에 기재, 할당 작업트리가 없으면 detail.workspace는 생략하거나 null). "
         "work_parallel_report가 실패하거나 ciel-runtime MCP 연결이 끊겨 호출할 수 없으면 기다리지 말고 같은 내용(리스 ID·event·결과·남은 일·다음 단계)을 SendMessage(to=\"main\")로 메인에 보내고 작업공간 저널에도 남기십시오. "
         "배정에 sow가 있으면 그 SOW 문서를 참고해 범위와 검증 방법을 정하십시오(sow_template은 형식 참고용). "
+        "SOW에 목업이 있으면 그 모습대로 구현하고 실제 화면 스크린샷을 증거로 남기십시오. "
         "SOW가 없으면 보드 note대로 진행합니다."),
     # The complete work_parallel_report event=question contract (question_wait).
     # Appended to a fork prompt only when the router advertises the
@@ -488,10 +508,13 @@ TEXTS: dict[str, str] = {
     'mod_review_checks': (
         "검수할 때 함께 확인하십시오. (1) 이 결과가 사용자 또는 요청이 온 채널(Walkie 스레드 등)에 적절히 보고됐는지 확인하고, "
         "빠졌으면 메인이 보고하십시오. (2) 결과나 보드에 게이트·대기·차단 사항이 있으면 원본을 직접 조회해 그 차단이 실제로 맞는지 "
-        "확인하고, 틀렸거나 이미 풀렸으면 대기를 해제하십시오. (3) 결과에 sow가 있으면 그 SOW 문서도 참고해 검수하십시오."),
+        "확인하고, 틀렸거나 이미 풀렸으면 대기를 해제하십시오. (3) 결과에 sow가 있으면 그 SOW 문서도 참고해 검수하고, "
+        "QA 기대 결과가 '정상 동작'·'성공'처럼 모호하면 정확한 값·상태·종료 코드로 구체화해 검증하십시오. "
+        "(4) SOW의 QA 실행 단계와 note의 검수 조건을 메인이 직접 다시 실행(명령·E2E·화면)해 포크가 한 일을 확인하고, 목업이 있으면 "
+        "실제 화면과 비교하십시오. 포크의 증거 파일을 읽는 것만으로 승인하지 말고, 직접 실행할 수 없는 항목은 그 이유를 검수 evidence에 적으십시오."),
     # Main is told at its turn end that fork results await its review.
     'mod_review_reminder': (
-        "Ciel Work: 포크 결과 {count}건이 메인의 검수를 기다립니다(아이템 {items}). 검수는 메인의 일입니다. 각 결과의 증거를 직접 열어 보고 {c"
+        "Ciel Work: 포크 결과 {count}건이 메인의 검수를 기다립니다(아이템 {items}). 검수는 메인의 일입니다. 각 결과의 QA 항목을 직접 다시 실행해 확인하고 {c"
         "all} 로 approve하거나 rework를 요청하십시오. 목록은 /work-mode parallel 에서 볼 수 있습니다."),
     # The pane while the board is being loaded.
     'mod_pane_loading': (

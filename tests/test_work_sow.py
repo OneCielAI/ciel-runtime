@@ -8,6 +8,7 @@ The user (2026-12-19): "우리툴에서는 sow의 형식을 강제하는게아�
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from ciel_runtime_support import work_mcp_tools as m
@@ -62,7 +63,7 @@ class WorkSowTests(unittest.TestCase):
         self.plan()
         text = self.template.read_text(encoding="utf-8")
         self.assertTrue(text.startswith("---\ntype: sow\n"), text[:40])
-        for heading in ("## 1. 오버뷰", "## 4. 구현 구체화", "## 5. QA 검증 방법", "참고용"):
+        for heading in ("## 1. 오버뷰", "## 4. 구현 구체화", "## 5. 목업", "## 6. QA 검증 방법", "참고용"):
             self.assertIn(heading, text)
         self.template.write_text("my own template\n", encoding="utf-8")
         self.call("work_node_add", title="another goal", expected_version=self.store.read()["version"])
@@ -72,6 +73,55 @@ class WorkSowTests(unittest.TestCase):
         response = self.call("work_node_add", title="third goal", expected_version=self.store.read()["version"])
         self.assertIn(str(mine), response["text"])
         self.assertFalse(mine.exists())
+
+    def test_an_unchanged_earlier_default_gets_the_current_template(self):
+        # User 2026-12-24: every version upgrade must bring its template to a
+        # workspace whose file nobody edited; an edited one stays.
+        import hashlib
+        from ciel_runtime_support.work_texts import TEXTS
+        earlier = "---\ntype: sow\n---\nearlier default\n"
+        digest = hashlib.sha256(earlier.encode()).hexdigest()
+        self.template.parent.mkdir(parents=True, exist_ok=True)
+        # A default written before the mark existed, with CRLF line ends.
+        self.template.write_bytes(earlier.replace("\n", "\r\n").encode())
+        with patch.object(sow, "_PREVIOUS_DEFAULTS", sow._PREVIOUS_DEFAULTS | {digest}):
+            self.assertTrue(sow.upgrade_template(self.config, self.directory))
+        current = self.template.read_text(encoding="utf-8")
+        self.assertTrue(current.startswith(TEXTS["sow_template"]))
+        self.assertFalse(sow.upgrade_template(self.config, self.directory))
+
+    def test_every_later_version_replaces_the_default_it_wrote_and_keeps_an_edit(self):
+        # No list to maintain: the written file says what it was.
+        sow.ensure_template(self.config, self.directory)
+        written = self.template.read_bytes().replace(b"\r\n", b"\n")
+        for release in ("release two\n", "release three\n"):
+            with patch.dict("ciel_runtime_support.work_workflow_prompts.DEFAULTS", {"sow_template": release}):
+                self.assertTrue(sow.upgrade_template(self.config, self.directory))
+            self.assertTrue(self.template.read_text(encoding="utf-8").startswith(release))
+        # Saved with CRLF line ends it is still the unedited current default.
+        self.template.write_bytes(written.replace(b"\n", b"\r\n"))
+        self.assertFalse(sow.upgrade_template(self.config, self.directory))
+        with patch.dict("ciel_runtime_support.work_workflow_prompts.DEFAULTS", {"sow_template": "release four\n"}):
+            self.assertTrue(sow.upgrade_template(self.config, self.directory))
+        for edited in (written.replace(b"##", b"###", 1), written + b"my note\n", b"my own template\n"):
+            self.template.write_bytes(edited)
+            self.assertFalse(sow.upgrade_template(self.config, self.directory))
+            sow.ensure_template(self.config, self.directory)
+            self.assertEqual(edited, self.template.read_bytes())
+
+    def test_router_start_creates_no_template_and_leaves_a_configured_one(self):
+        self.assertFalse(sow.upgrade_template(self.config, self.directory))
+        self.assertFalse(self.template.exists())
+        # An unreadable prompt store never stops router start.
+        sow.ensure_template(self.config, self.directory)
+        with patch("ciel_runtime_support.work_workflow_prompts.effective", side_effect=ValueError("bad store")):
+            self.assertFalse(sow.upgrade_template(self.config, self.directory))
+        self.template.unlink()
+        mine = self.directory / "mine.md"
+        mine.write_text("mine\n", encoding="utf-8")
+        self.config["work_sow"]["template"] = str(mine)
+        self.assertFalse(sow.upgrade_template(self.config, self.directory))
+        self.assertEqual("mine\n", mine.read_text(encoding="utf-8"))
 
     def test_a_sow_reference_is_an_optional_field_at_creation_and_steps_inherit_it(self):
         response = self.plan(sow="C:/work/SOW/n1 x/sow.md")

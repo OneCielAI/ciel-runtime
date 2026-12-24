@@ -259,7 +259,7 @@ from ciel_runtime_support.prompt_compaction import compact_responses_input_for_b
 from ciel_runtime_support.prompt_injection import append_anthropic_system_texts as project_append_anthropic_system_texts
 from ciel_runtime_support.prompt_injection import normalize_anthropic_system_role_messages as project_normalize_anthropic_system_role_messages
 from ciel_runtime_support.prompt_injection import normalize_anthropic_system_role_messages_by_strategy as project_normalize_anthropic_system_role_messages_by_strategy
-from ciel_runtime_support import work_ledger_runtime
+from ciel_runtime_support import work_ledger_runtime, work_sow
 from ciel_runtime_support.grok_launch import launch as _launch_grok
 from ciel_runtime_support.remote_instructions import RemoteInstructionResult, RemoteInstructionSynchronizer, SynchronizedLaunch
 from ciel_runtime_support.remote_instructions import held_company_prompt, instruction_runtime, panel_rows as project_remote_instruction_panel_rows
@@ -2996,7 +2996,7 @@ def _router_server_context() -> RouterServerContext:
         router_server_runtime.RouterServerEffects(os.chmod, sys.stderr, router_server_runtime.logging_request_errors(ThreadingHTTPServer, router_log), start_managed_router_lifetime_watchdog,  # RouterServerRuntime raises the listen backlog to ROUTER_REQUEST_QUEUE_SIZE
                                                   lambda bind_host: configure_requested_web_endpoints(ROUTER_PORT, ROUTER_HOST, bind_host,
                                                                                                        config=load_config()),
-                                                   configure_router_server_transport, lambda: (_ROUTER_LOG_DISPATCHER.start(), _SESSION_API_KEYS.attach_markers(), migrate_work_ledger_storage(), start_router_services())[-1], lambda: (stop_router_services(), _ROUTER_LOG_DISPATCHER.flush())[0], lambda path: fault_log.enable(path, "router"), lambda: router_stall_watch.start(fault_log.record_handle(), lambda timeout: isinstance(http_json(f"{ROUTER_BASE}/health", headers=_ROUTER_ACCESS_POLICY.health_headers(ROUTER_BASE, load_config(), router_external_access_token), timeout=timeout), dict), router_log)),
+                                                   configure_router_server_transport, lambda: (_ROUTER_LOG_DISPATCHER.start(), _SESSION_API_KEYS.attach_markers(), migrate_work_ledger_storage(), upgrade_work_sow_template(), start_router_services())[-1], lambda: (stop_router_services(), _ROUTER_LOG_DISPATCHER.flush())[0], lambda path: fault_log.enable(path, "router"), lambda: router_stall_watch.start(fault_log.record_handle(), lambda timeout: isinstance(http_json(f"{ROUTER_BASE}/health", headers=_ROUTER_ACCESS_POLICY.health_headers(ROUTER_BASE, load_config(), router_external_access_token), timeout=timeout), dict), router_log)),
     )
     return RouterServerContext(
         health=RouterHealthPresentationPorts(VERSION, SOURCE_FINGERPRINT, RouterHealthRuntimePorts(os.getpid, active_router_client_pids), getpass.getuser, HOME, ROUTER_INSTANCE_DIR, ROUTER_WORKSPACE, ROUTER_PORT, ROUTER_INSTANCE_ID, current_alias),
@@ -3786,6 +3786,10 @@ def router_listener_reachable() -> bool:
 def router_client_supervisor() -> RouterClientSupervisor: return RouterClientSupervisor(ROUTER_BASE, RouterClientSupervisorPorts(router_health=router_health, listener_reachable=router_listener_reachable, health_matches_current=router_health_matches_current, health_config_matches_current=router_health_config_matches_current, health_summary=router_health_summary, start_router=start_router_if_needed, log=router_log, process_alive=lambda: pid_file_process_alive(PID_PATH)))
 def expire_work_ledger_history(now: float) -> int: return work_ledger_runtime.expire(CONFIG_DIR, now)
 def migrate_work_ledger_storage() -> None: work_ledger_runtime.migrate_on_start(CONFIG_DIR, router_log)
+
+def upgrade_work_sow_template() -> None:
+    if work_sow.upgrade_template(load_config(), WORKSPACE_STATE_DIR):
+        router_log("INFO", "work_sow_template_upgraded")
 
 def ensure_managed_router_running_for_client() -> bool:
     return router_client_supervisor().ensure_running()

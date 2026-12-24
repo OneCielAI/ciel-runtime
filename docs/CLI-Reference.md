@@ -421,11 +421,13 @@ ciel-runtimectl work set work_sow_requirement required  # 신규 생성에 SOW �
 감지해 해당 작업자에게 알리며 새 실행 승인으로 취급하지 않는다.
 
 - 템플릿: `work_sow_template`이 비어 있으면 `<SOW 폴더>/sow-template.md`를 쓰고, 파일이 없을 때
-  관리 프롬프트 `sow_template`의 내용으로 한 번 만든다. 직접 지정한 파일은 런타임이 쓰지 않는다.
+  관리 프롬프트 `sow_template`의 내용으로 한 번 만든다. 이전 버전이 만든 기본 템플릿이 고치지 않은 채
+  남아 있으면 라우터가 시작할 때와 Work 상태를 읽을 때 새 기본 내용으로 바꾼다(기본 템플릿 끝의 해시
+  표시로 고치지 않았는지 판단한다). 직접 고친 파일과 직접 지정한 파일은 런타임이 쓰지 않는다.
 - 안내: SOW 없이 새 목표를 만들면(`work_plan_set`, 최상위 `work_node_add`) 응답 끝에 템플릿 경로와
   SOW 폴더를 알려 주는 관리 프롬프트 `sow_guidance`가 붙는다. `work_status(format=json)`의 `sow`에도
   `{template, dir}`가 있다. 메인 지침(`mod_instructions`), 스킬, `sow` 필드 설명도 같은 내용을 안내한다:
-  쓰기 전에 템플릿을 읽고, 작은 업무에도 목표/비목표·QA 표·위험과 롤백을 적는다. 내용은 검사하지 않는다.
+  쓰기 전에 템플릿을 읽고, 작은 업무에도 목표/비목표·QA 실행 단계(구체적 기대 결과 포함)·위험과 롤백을 적는다. 내용은 검사하지 않는다.
 - 아이템 필드: `work_plan_set`, `work_node_add`, `work_node_update`(나중에 입력·수정, 빈 문자열은 삭제)와
   REST `plan-set`/`node-add`/`node-update`가 선택 필드 `sow`(보통 SOW 문서 경로, 자유 형식, 최대 1024자)를
   받는다. 하위 아이템은 가장 가까운 상위의 `sow`를 이어받고, 포크 배정(`sow`, `sow_template`)과

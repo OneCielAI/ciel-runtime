@@ -135,8 +135,9 @@ DEFAULTS: dict[str, str] = {
         "screenshot|log|output, sha256), deviations, open_issues}. 연결된 QA는 모두 들어가야 합니다. "
         "fail이나 not_run은 사실대로 보고합니다. QA가 빠졌거나 파일이 없거나 해시가 틀리면 거부됩니다."),
     "main_review": (
-        "이 스텝을 직접 검수합니다. 증거 파일과 변경 내용을 열어 보십시오. 포크가 쓴 'pass'는 증거가 "
-        "아닙니다. work_parallel_item_review를 qa_verdicts[](id, verdict pass|fail, note)와 함께 "
+        "이 스텝을 직접 검수합니다. QA 항목을 직접 다시 실행해 결과를 확인하고, 증거 파일과 변경 내용을 열어 보십시오. "
+        "QA 기대 결과가 '정상 동작'·'성공'처럼 모호하면 정확한 값·상태·종료 코드 기준으로 구체화해 확인합니다. "
+        "포크가 쓴 'pass'는 증거가 아닙니다. work_parallel_item_review를 qa_verdicts[](id, verdict pass|fail, note)와 함께 "
         "호출합니다. 모든 QA가 통과하고 evidence_checked=true일 때만 approve합니다. 그렇지 않으면 "
         "{failed_qa[], observed, fix, evidence_required}로 rework를 요청합니다."),
     # The gate checker's texts (user 2026-12-06): main's instruction request,
