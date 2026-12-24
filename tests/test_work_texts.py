@@ -202,6 +202,9 @@ class WorkTextsTests(unittest.TestCase):
         self.assertIn("구체적 기대 결과", template)
         self.assertNotIn("필요한 장만", template)
         self.assertIn("기대 결과", work_texts.TEXTS["mod_review_checks"])
+        # A fork reads its SOW first and works from its own step (2026-12-24).
+        self.assertIn("작업을 시작하기 전에 그 문서를 끝까지 읽고", work_texts.TEXTS["mod_fork_rules"])
+        self.assertIn("스텝별 작업지시", template)
         skill = (HOOKS.parent / "skills/work-operations/SKILL.md").read_text(encoding="utf-8")
         field = next(s for s in work_tool_schemas() if s["name"] == "work_plan_set")["inputSchema"]["properties"]["sow"]
         for label, text in (("skill", skill.casefold()), ("field", field["description"].casefold())):

@@ -157,13 +157,30 @@ TEXTS: dict[str, str] = {
     'sow_guidance': (
         "SOW(작업 명세서): Work 보드에 목표를 만들 때 SOW 문서를 함께 작성해 그 경로를 아이템의 sow 필드에 넣으십시오 "
         "(work_plan_set·work_node_add, 아이템 ID가 필요하면 만든 직후 work_node_update). 쓰기 전에 템플릿 {template}을 "
-        "먼저 읽고 그 구성을 참고하십시오(참고용). 작은 업무는 짧게 써도 되지만 목표/비목표, 벤치마킹, QA, 위험과 롤백은 적으십시오. "
+        "먼저 읽고 그 구성을 참고하십시오(참고용). 작은 업무는 짧게 써도 되지만 목표/비목표, 벤치마킹, QA, 위험과 롤백은 적으십시오. 스텝별 작업지시(할 일·대상·통과 QA·건드리지 말 것)를 포크가 그대로 따를 수 있게 씁니다. "
         "벤치마킹은 타 제품·유사 제품을 출처와 함께 조사하고, SOW의 어디에 어떻게 반영했는지(미반영이면 이유)를 적습니다. "
         "QA는 항목마다 전제 조건, 실행 단계(명령·클릭·입력값), 단계별 구체적 기대 결과(정확한 값·문구·상태·종료 코드, '정상 동작'·'성공' 금지), 남길 증거를 적고 "
         "work_execute 전에 메인이 기대 결과가 구체적인지 검수합니다. 화면이 바뀌면 목업(HTML·스크린샷)을 만들어 mockups/에 넣고 연결합니다. "
         "문서는 {dir} 아래 '<id> <설명>' 폴더에 둡니다. "
         "하위 스텝은 목표의 sow를 이어받고 포크 배정과 검수에 함께 전달됩니다. "
         "SOW가 없어도 배정·보고·검수는 막히지 않습니다."),
+    # Put ahead of a fork's assignment with the SOW text itself (user 2026-12-24).
+    'mod_fork_sow_document': (
+        "아래 <sow>는 이 아이템의 작업 명세(SOW) 원문입니다({path}). 자기 아이템의 작업지시·범위·통과 QA를 이 문서대로 "
+        "수행하고, 다른 스텝은 수행하지 마십시오."),
+    'mod_fork_sow_found': (
+        "아래 <sow>는 아직 연결되지 않았지만 item_id가 이 아이템이나 상위 아이템을 가리키는 문서입니다({path}). "
+        "내용이 자기 아이템과 맞을 때만 따르고, 그 사실을 보고에 적으십시오."),
+    'mod_fork_sow_truncated': "문서가 길어 앞부분만 실었습니다. 작업 전에 {path} 전체를 읽으십시오.",
+    # Advice appended to work_plan_set / work_node_add / work_execute (user
+    # 2026-12-24: forks must know exactly what to do); never a refusal.
+    'work_briefing_gaps': (
+        "포크 작업지시 안내(차단 아님): 다음 {count}개 스텝은 note와 SOW가 없어 포크가 제목만 받습니다: {items}. "
+        "각 leaf note에 할 일(순서)·대상 파일·화면·통과 조건(명령과 기대 값)·건드리지 말 것을 적거나(work_node_update), "
+        "스텝별 작업지시를 담은 SOW를 만들어 sow 필드에 연결하십시오."),
+    'work_sow_unlinked': (
+        "연결 안 된 SOW(차단 아님): {links}. 포크는 아이템이나 상위 아이템에 연결된 SOW만 받습니다. "
+        "그 아이템의 문서가 맞으면 work_node_update(id=<아이템>, sow=<경로>)로 연결하십시오."),
     # The default template file (<SOW folder>/sow-template.md), written when
     # missing and replaced while unedited (work_sow). A reference only; nothing checks a SOW against it.
     'sow_template': (
@@ -194,7 +211,12 @@ TEXTS: dict[str, str] = {
         "| 파일 | 함수·위치 | 변경 | 이유 |\n"
         "|---|---|---|---|\n"
         "| | | | |\n\n"
-        "단계: 포크 하나가 끝내고 검증할 수 있는 크기로 나눈 순서.\n\n"
+        "### 스텝별 작업지시\n"
+        "포크 하나가 끝내고 검증할 수 있는 크기로 순서대로 나눕니다. 포크는 자기 줄만 읽고도 무엇을 어디에 어떻게 하고 "
+        "무엇으로 통과를 확인하는지 알 수 있어야 합니다.\n\n"
+        "| 스텝 (Work 아이템 ID) | 할 일 (동작 순서) | 대상 파일·화면·데이터 | 통과 QA | 건드리지 말 것 |\n"
+        "|---|---|---|---|---|\n"
+        "| | | | | |\n\n"
         "## 6. 목업\n"
         "구현 전에 결과 모습을 만들어 SOW 폴더의 mockups/에 두고 연결합니다. 화면 작업은 현재 화면 스크린샷과 "
         "HTML 목업(과 그 스크린샷), 화면이 없으면 예시 명령·출력, 요청·응답, 흐름도를 넣습니다.\n\n"
@@ -227,8 +249,7 @@ TEXTS: dict[str, str] = {
     'mod_instructions': (
         "Ciel Work 모드는 아이템 단위로 계획하고 실행하는 방식이며, 네이티브 Plan Mode가 아닙니다.\n\n메인의 역할 (필수 규칙).\n메인은 계획자이자 검수자"
         "입니다. 실행은 기본적으로 Work 포크가 합니다. 메인의 컨텍스트는 요청 이해, 분석, 설계, 검수에 씁니다. 필요하면 메인이 직접 코드를 고칠 수 있습니다.\n- 새"
-        " Work 아이템을 만들거나 받을 때, 포크가 그것만 보고 일할 수 있도록 다음을 보드에 적습니다(목표와 각 leaf의 note, work_plan_set / w"
-        "ork_node_add / work_node_update).\n  1. 관련 코드: 파일 경로, 함수·클래스, 읽은 근거.\n  2. 기술 스펙: 범위, 바꾸면 안 "
+        " Work 아이템을 만들거나 받을 때, 포크가 그것만 보고 일할 수 있도록 다음을 보드에 적습니다(목표와 각 leaf의 note). SOW는 sow 필드에 연결해야 포크가 받습니다.\n  1. 관련 코드: 파일 경로, 함수·클래스, 읽은 근거.\n  2. 기술 스펙: 범위, 바꾸면 안 "
         "되는 것, 인터페이스, 제약.\n  3. 분석: 현재 동작, 원인 또는 설계 근거.\n  4. 수정·개발 계획: 순서가 있는 구체적인 스텝. 스텝 하나는 포크 하나가"
         " 끝내고 검증할 수 있는 크기.\n  5. 검수 조건: 스텝마다 통과 조건과 테스트 방법(명령, 기대 결과, 남길 증거).\n"
         "- SOW는 work_status의 sow.template을 먼저 읽고 씁니다(목표/비목표·벤치마킹과 반영·QA 단계·위험과 롤백, 화면은 목업). "
@@ -462,7 +483,9 @@ TEXTS: dict[str, str] = {
         "질문이나 결과는 현재 리스의 work_parallel_report로 기록할 수 있습니다. "
         "완료 보고(event='completion')의 artifact에는 파일 경로나 40자리 Git 커밋 ID가 아니라 실제 산출물 파일 바이트의 64자리 소문자 SHA-256 해시만 넣으십시오(파일 경로·커밋 ID는 evidence에 기재, 할당 작업트리가 없으면 detail.workspace는 생략하거나 null). "
         "work_parallel_report가 실패하거나 ciel-runtime MCP 연결이 끊겨 호출할 수 없으면 기다리지 말고 같은 내용(리스 ID·event·결과·남은 일·다음 단계)을 SendMessage(to=\"main\")로 메인에 보내고 작업공간 저널에도 남기십시오. "
-        "배정에 sow가 있으면 그 SOW 문서를 참고해 범위와 검증 방법을 정하십시오(sow_template은 형식 참고용). "
+        "배정에 sow가 있으면 작업을 시작하기 전에 그 문서를 끝까지 읽고(원문이 지시문에 실려 있으면 그것이 그 문서입니다), 자기 아이템의 작업지시(할 일·대상·건드리지 말 것)와 통과 QA를 "
+        "그대로 수행한 뒤 QA별 실제 결과를 보고하십시오(sow_template은 형식 참고용). sow가 없으면 sow_candidates(아직 연결되지 않은 문서)나 SOW 폴더"
+        "(sow_template이 있는 폴더)에서 자기 아이템이나 상위 아이템을 다루는 문서를 읽고 따르며, 사용한 경로를 보고에 적으십시오. "
         "SOW에 목업이 있으면 그 모습대로 구현하고 실제 화면 스크린샷을 증거로 남기십시오. "
         "SOW가 없으면 보드 note대로 진행합니다."),
     # The complete work_parallel_report event=question contract (question_wait).

@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
@@ -218,6 +220,127 @@ def guidance(config: Any, state_dir: Path | None = None, root: Path | str | None
     return render(state_dir, "sow_guidance", template=where["template"], dir=where["dir"])[0]
 
 
+# --- what a fork will receive ---------------------------------------------
+
+_MAX_NAMED, _MAX_DOCS = 12, 200
+
+
+def briefing_advice(config: Any, state_dir: Path | None, doc: dict[str, Any], scope: str,
+                    root: Path | str | None = None) -> str:
+    """Advice for main about what forks under ``scope`` will receive; '' when nothing is missing.
+
+    A fork gets its item's note and the SOW attached to the item or an ancestor.
+    This names unfinished steps that have neither, and SOW documents written for
+    these items that no item references. Advice only: nothing is attached,
+    refused or held.
+    """
+    nodes = {row["id"]: row for row in doc.get("nodes", [])}
+    if scope not in nodes:
+        return ""
+    children: dict[str, list[str]] = {}
+    for row in nodes.values():
+        children.setdefault(row.get("parent_id") or "", []).append(row["id"])
+
+    subtree, waiting = [], [scope]
+    while waiting:
+        ident = waiting.pop()
+        subtree.append(ident)
+        waiting.extend(reversed(children.get(ident, [])))
+    bare = [ident for ident in subtree
+            if not children.get(ident) and nodes[ident].get("status") != "done"
+            and not str(nodes[ident].get("note") or "").strip()
+            and not any(text(row.get("sow")) for row in _chain(nodes, ident))]
+    related = {ident for ident in [*subtree, *(row["id"] for row in _chain(nodes, scope))]
+               if nodes[ident].get("status") != "done" and not text(nodes[ident].get("sow"))}
+    unlinked = _unlinked_documents(config, doc, related, root)
+    from .work_workflow_prompts import render
+    advice = ""
+    if bare:
+        names = ", ".join(bare[:_MAX_NAMED]) + (" …" if len(bare) > _MAX_NAMED else "")
+        advice += "\n" + render(state_dir, "work_briefing_gaps", count=len(bare), items=names)[0]
+    if unlinked:
+        links = "; ".join(ident + " <- " + path for ident, path in unlinked[:_MAX_NAMED])
+        advice += "\n" + render(state_dir, "work_sow_unlinked", links=links)[0]
+    return advice
+
+
+def _chain(nodes: dict[str, Any], ident: str) -> list[dict[str, Any]]:
+    """The item and its ancestors, the item first."""
+    rows: list[dict[str, Any]] = []
+    while ident in nodes and nodes[ident] not in rows:
+        rows.append(nodes[ident])
+        ident = nodes[ident].get("parent_id") or ""
+    return rows
+
+
+def candidate_documents(config: Any, doc: dict[str, Any], item_id: str, root: Path | str | None = None) -> list[str]:
+    """SOW documents written for this item (or an ancestor) that nobody attached.
+
+    Sent with a fork's assignment when the item has no attached SOW, so a
+    document main wrote and did not attach still reaches the fork; the fork
+    judges whether it is about its item. Nothing is attached to the board.
+    """
+    rows = _chain({row["id"]: row for row in doc.get("nodes", [])}, item_id)
+    if any(text(row.get("sow")) for row in rows):
+        return []
+    found = _unlinked_documents(config, doc, {row["id"] for row in rows}, root)
+    return list(dict.fromkeys(path for _, path in found))[:5]
+
+
+_MAX_BODY = 20000
+
+
+def fork_document(config: Any, path_text: str, root: Path | str | None = None) -> dict[str, Any] | None:
+    """The SOW text to put in a fork's prompt: {path, text, truncated}, or None.
+
+    Only Markdown or text files inside the workspace or the SOW folder are read;
+    any other reference reaches the fork as a path, which it opens under its own
+    file permissions.
+    """
+    base = Path(root) if root is not None else workspace_root()
+    try:
+        path = _resolve(path_text, base).resolve()
+        inside = any(path.is_relative_to(folder.resolve()) for folder in (base, sow_dir(config, root)))
+        if not inside or path.suffix.lower() not in (".md", ".markdown", ".txt") or not path.is_file():
+            return None
+        with path.open("rb") as handle:
+            raw = handle.read(_MAX_BODY * 4 + 1)
+    except (OSError, ValueError, RuntimeError):
+        return None
+    body = raw.decode("utf-8", "replace").lstrip("\ufeff").replace("\r\n", "\n")
+    if not body.strip():
+        return None
+    return {"path": str(path), "text": body[:_MAX_BODY], "truncated": len(body) > _MAX_BODY}
+
+
+def _unlinked_documents(config: Any, doc: dict[str, Any], wanted: set[str],
+                        root: Path | str | None = None) -> list[tuple[str, str]]:
+    """(item id, path) of SOW documents whose ``item_id`` names a wanted item and nothing references."""
+    if not wanted:
+        return []
+    base = Path(root) if root is not None else workspace_root()
+
+    def key(path: Path) -> str:
+        return os.path.normcase(os.path.abspath(path))
+
+    linked = {key(_resolve(text(row.get("sow")), base)) for row in doc.get("nodes", []) if text(row.get("sow"))}
+    linked.add(key(template_path(config, root)))
+    found = []
+    try:
+        for path in islice(sorted(sow_dir(config, root).rglob("*.md")), _MAX_DOCS):
+            if key(path) in linked or not path.is_file():
+                continue
+            with path.open("rb") as handle:
+                head = handle.read(2048).decode("utf-8", "replace")
+            item = re.search(r"(?m)^item_id:[ \t]*(.+?)[ \t\r]*$", head)
+            if item is None or not re.search(r"(?m)^type:[ \t]*sow[ \t\r]*$", head):
+                continue
+            found.extend((ident, str(path)) for ident in re.findall(r"\bn\d+\b", item.group(1)) if ident in wanted)
+    except OSError:
+        pass
+    return found
+
+
 # --- the board field ------------------------------------------------------
 
 def set_on(doc: dict[str, Any], node_id: str, raw: Any) -> bool:
@@ -235,5 +358,5 @@ def set_on(doc: dict[str, Any], node_id: str, raw: Any) -> bool:
     return True
 
 
-__all__ = ["DIR_KEY", "KEYS", "MAX_SOW", "TEMPLATE_KEY", "context", "ensure_template", "guidance", "normalize", "set_on",
+__all__ = ["DIR_KEY", "KEYS", "MAX_SOW", "TEMPLATE_KEY", "briefing_advice", "candidate_documents", "context", "fork_document", "ensure_template", "guidance", "normalize", "set_on",
            "set_value", "sow_dir", "template_path", "text", "upgrade_template", "value", "workspace_root"]

@@ -4032,6 +4032,25 @@ def _gate_project(store, identity, board, *, host_id=None, models_only=False, fo
     return view
 
 
+def _sow_for_fork(config, board_store, item_id):
+    """The SOW text a fork is given: sow_document, plus sow_candidates when nothing is attached."""
+    try:
+        from .work_sow import candidate_documents, fork_document
+        settings = config if isinstance(config, dict) else {}
+        board = board_store.read()
+        item_id = str(item_id or "")
+        attached = (_item_details(board).get(item_id, {}).get("item_sow") or {}).get("path")
+        found = [] if attached else candidate_documents(settings, board, item_id)
+        paths = [attached] if attached else found
+        document = fork_document(settings, paths[0]) if paths else None
+    except Exception:  # noqa: BLE001 - a reference for the fork never stops a dispatch
+        return {}
+    result = {"sow_candidates": found} if found else {}
+    if document:
+        result["sow_document"] = {**document, "attached": bool(attached)}
+    return result
+
+
 def _with_start_delay(config, assignment):
     """Name the priority's start delay in a reservation (work_fork_start_delay).
 
@@ -4051,6 +4070,7 @@ def _dispatched(config, board_store, assignment, log=None):
     (work_fork_start_trace). The record never blocks the dispatch.
     """
     result = _with_start_delay(config, assignment)
+    result.update(_sow_for_fork(config, board_store, result.get("item_id")))
     from .work_fork_start_trace import record_dispatch
     record_dispatch(board_store, result, log=log)
     return result
@@ -4326,6 +4346,7 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                            "item_note": _clip(item.get("item_note"), 8000), "goal_title": _clip(item.get("goal_title"), 300),
                            "item_path": [_clip(t, 120) for t in (item.get("item_path") or [])[:8]],
                            **reference_projection(item.get("item_sow")),
+                           **_sow_for_fork(config, board_store, lease["item_id"]),
                            "dispatch_without_approval": True}, ensure_ascii=False)
     if event == "p0_launch_spawning":
         if actor is not None or host.get("internal") is not True:

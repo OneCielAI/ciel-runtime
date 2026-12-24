@@ -80,7 +80,12 @@ status: draft
 |---|---|---|---|
 | | | | |
 
-단계: 포크 하나가 끝내고 검증할 수 있는 크기로 나눈 순서.
+### 스텝별 작업지시
+포크 하나가 끝내고 검증할 수 있는 크기로 순서대로 나눕니다. 포크는 자기 줄만 읽고도 무엇을 어디에 어떻게 하고 무엇으로 통과를 확인하는지 알 수 있어야 합니다.
+
+| 스텝 (Work 아이템 ID) | 할 일 (동작 순서) | 대상 파일·화면·데이터 | 통과 QA | 건드리지 말 것 |
+|---|---|---|---|---|
+| | | | | |
 
 ## 6. 목업
 구현 전에 결과 모습을 만들어 SOW 폴더의 mockups/에 두고 연결합니다. 화면 작업은 현재 화면 스크린샷과 HTML 목업(과 그 스크린샷), 화면이 없으면 예시 명령·출력, 요청·응답, 흐름도를 넣습니다.
@@ -121,7 +126,7 @@ How to fill it in:
 | 2 | Goals a reader can measure; non-goals that name nearby work left out | A list of prohibitions |
 | 3 | Interfaces, files and data that must not change; approvals and waits needed first | "Do not touch TEST" alone |
 | 4 | How comparable products and public implementations handle the same problem, each with its source (official docs, repository, release notes), and which SOW section took what from it, or why not. Write "확인 못 함" for what you could not verify | Product names from memory with no source, or research with no line saying what changed in the SOW |
-| 5 | One row per file or function to change, then steps one fork can finish and verify. For research, list what to read and the question each answers | A to-do list with no location |
+| 5 | One row per file or function to change, then one work order per step (what to do in order, the target, the QA that passes it, what not to touch) so a fork can act on its own row; then steps one fork can finish and verify. For research, list what to read and the question each answers | A to-do list with no location |
 | 6 | For UI work, a screenshot of the current screen and an HTML mockup (with its screenshot) of the target, under `mockups/` and linked here; otherwise example commands and output, request/response or a flow diagram | A text description of the screen |
 | 7 | One summary row per claim, then numbered steps for each QA: preconditions, the exact command, click or input of each step, concrete expected results (exact output, exit code, HTTP status/fields, UI text/state), the evidence it leaves, and what counts as failure. Main reviews before `work_execute` that expected results are concrete | Method names ("run it again", "compare", "E2E") or vague expected results ("works", "succeeds", "OK") with no verifiable values |
 | 8 | The conditions for calling it done, by QA number | Repeating the to-do list |
@@ -156,6 +161,10 @@ A filled QA:
 
 ### Attach it
 
+- A fork receives only its leaf note and the SOW **attached** to the item or an
+  ancestor. A document you wrote but did not attach never reaches it. Plan, add
+  and execute results name steps that would arrive with only a title and SOW
+  documents that are not attached.
 - **Pass `sow` when creating the item**, not only as a later update. Read the
   configured template and write the actual document, then include its path in
   `work_plan_set` or `work_node_add`. Each nested child can also carry `sow`:
@@ -198,12 +207,15 @@ A filled QA:
 
 - Work in the assigned worktree (`work_parallel_status` →
   `leases[<id>].workspace.path`) and stay inside the assigned leaf.
-- If the assignment carries `sow`, read that document first: follow its scope
-  and implementation plan, run each QA it lists, and put each QA's command,
+- If the assignment carries `sow`, read that whole document before working
+  (its text is normally included ahead of the assignment, as `<sow>`):
+  follow your step's work order and scope, run each QA it lists for your step, and put each QA's command,
   result and evidence path in the completion `evidence` and
   `detail.verification`. Where the SOW and the board note disagree, follow the
-  board and say so in the report. With no SOW, or one you cannot read, follow
-  the board note and assignment; do not stop or ask only because of it.
+  board and say so in the report. With no SOW, read the `sow_candidates` in
+  the assignment (documents nobody attached yet) or look in the SOW folder for
+  one about your item or its parents, and report the path you used; if there
+  is none or you cannot read it, follow the board note and assignment; do not stop or ask only because of it.
 - Where the SOW has mockups, build to them and put a screenshot of the real
   screen in the evidence.
 - A rework assignment may also carry `sow_addendum`. Read it with the original

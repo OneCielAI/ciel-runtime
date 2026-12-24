@@ -1002,7 +1002,7 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
             return root
 
         doc, root = store.transaction(plan, expected_version=expected)
-        hint = _sow_hint(config, state_dir, args) if not root_id else ""
+        hint = (_sow_hint(config, state_dir, args) if not root_id else "") + _briefing(config, state_dir, doc, root)
         if doc.get("active_root") != root:
             return _after(doc, f"Plan for goal {root} saved and queued behind the active goal {doc['active_root']}; "
                                "it becomes active when that goal is done, or earlier with work_select." + hint)
@@ -1025,7 +1025,7 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
             return node
 
         doc, node = store.transaction(add, expected_version=expected)
-        hint = _sow_hint(config, state_dir, args) if not parent else ""
+        hint = (_sow_hint(config, state_dir, args) if not parent else "") + _briefing(config, state_dir, doc, node)
         if not parent and doc.get("active_root") != node:
             return _after(doc, f"Added goal {node}, queued behind the active goal {doc['active_root']}; "
                                "it becomes active when that goal is done, or earlier with work_select." + hint)
@@ -1164,8 +1164,11 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
         root_id = args.get("root_id")
         if root_id is not None and (not isinstance(root_id, str) or not root_id.strip()):
             raise tree.WorkPlanError("root_id must be a goal id")
-        return _execute(store, approval_ask, args.get("user_confirmed") is True, expected_version=expected,
-                        root_id=root_id)
+        answer = _execute(store, approval_ask, args.get("user_confirmed") is True, expected_version=expected,
+                          root_id=root_id)
+        board = store.read()
+        goal = tree.resolve_item_id(board, root_id) or board.get("active_root")
+        return answer + _briefing(config, state_dir, board, goal)
     if name == "work_replan":
         doc, _ = store.transaction(lambda d: tree.set_phase(d, tree.PHASE_PLANNING), expected_version=expected)
         return _after(doc, "Work returned to the planning phase.")
@@ -1228,6 +1231,15 @@ def _sow_hint(config: dict[str, Any] | None, state_dir: Path | None, args: dict[
         from .work_sow import guidance
         return "\n" + guidance(config or {}, state_dir)
     except Exception:  # noqa: BLE001 - advice never fails the call that created the goal
+        return ""
+
+
+def _briefing(config: dict[str, Any] | None, state_dir: Path | None, doc: dict[str, Any], scope: Any) -> str:
+    """Advice about steps that would reach a fork with only a title (never refused)."""
+    try:
+        from .work_sow import briefing_advice
+        return briefing_advice(config or {}, state_dir, doc, str(scope or ""))
+    except Exception:  # noqa: BLE001 - advice never fails the call that changed the board
         return ""
 
 

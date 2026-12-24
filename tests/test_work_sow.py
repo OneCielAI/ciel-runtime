@@ -57,7 +57,67 @@ class WorkSowTests(unittest.TestCase):
         execute = self.call("work_execute", expected_version=self.store.read()["version"])
         self.assertFalse(execute["error"], execute)
         self.assertEqual("executing", self.store.read()["phase"])
-        self.assertNotIn("SOW", execute["text"])
+        # Advice about title-only steps, never a hold.
+        self.assertIn("차단 아님", execute["text"])
+
+    def test_main_is_told_which_steps_would_reach_a_fork_with_only_a_title(self):
+        # User 2026-12-24: a fork must know exactly what to do. Eric's board had
+        # 29 of 49 open steps with an empty note and no SOW.
+        response = self.plan()
+        self.assertIn("2개 스텝", response["text"])
+        self.assertIn("n3, n4", response["text"])
+        self.call("work_node_update", id="n3", note="edit a.py, run pytest -k a, expect exit 0",
+                  expected_version=self.store.read()["version"])
+        execute = self.call("work_execute", expected_version=self.store.read()["version"])
+        self.assertIn("1개 스텝", execute["text"])
+        self.assertNotIn("n3, n4", execute["text"])
+        added = self.call("work_node_add", parent_id="n2", title="three", note="do x", within_scope=True,
+                          expected_version=self.store.read()["version"])
+        self.assertNotIn("제목만", added["text"])
+
+    def test_a_written_but_unattached_sow_is_pointed_out_until_it_is_linked(self):
+        self.plan()
+        folder = self.directory / "sows"
+        folder.mkdir(parents=True, exist_ok=True)
+        written = folder / "n2 access.md"
+        written.write_bytes("---\r\ntype: sow\r\nitem_id: old-board n2\r\n---\r\nsteps\r\n".encode())
+        (folder / "other.md").write_text("---\ntype: sow\nitem_id: n99\n---\n", encoding="utf-8")
+        (folder / "notes.md").write_text("item_id: n2\n", encoding="utf-8")
+        execute = self.call("work_execute", expected_version=self.store.read()["version"])
+        self.assertIn("n2 <- " + str(written), execute["text"])
+        self.assertNotIn("other.md", execute["text"])
+        self.assertNotIn("notes.md", execute["text"])
+        self.assertNotIn("sow", self.node("n2"))  # advice only, nothing is attached
+        # The fork of a step under it still gets the document.
+        from ciel_runtime_support.work_parallel_mcp import _dispatched
+        reserved = _dispatched(self.config, self.store, {"item_id": "n3", "priority": "P3", "lease_id": "x"})
+        self.assertEqual([str(written)], reserved["sow_candidates"])
+        self.assertEqual({"path": str(written.resolve()), "text": "---\ntype: sow\nitem_id: old-board n2\n---\nsteps\n",
+                          "truncated": False, "attached": False}, reserved["sow_document"])
+        self.call("work_node_update", id="n2", sow=str(written), expected_version=self.store.read()["version"])
+        added = self.call("work_node_add", parent_id="n2", title="three", within_scope=True,
+                          expected_version=self.store.read()["version"])
+        self.assertNotIn("연결 안 된 SOW", added["text"])
+        self.assertNotIn("제목만", added["text"])
+        linked = _dispatched(self.config, self.store, {"item_id": "n3", "priority": "P3", "lease_id": "x"})
+        self.assertNotIn("sow_candidates", linked)
+        self.assertTrue(linked["sow_document"]["attached"])
+
+    def test_only_workspace_or_sow_folder_text_files_are_put_in_a_prompt(self):
+        folder = self.directory / "sows"
+        folder.mkdir(parents=True, exist_ok=True)
+        root = self.directory / "workspace"
+        root.mkdir()
+        outside = self.directory / "secret.md"
+        outside.write_text("token", encoding="utf-8")
+        key = folder / "id_rsa"
+        key.write_text("private", encoding="utf-8")
+        for path in (outside, key, folder / "missing.md"):
+            self.assertIsNone(sow.fork_document(self.config, str(path), root))
+        long = folder / "long.md"
+        long.write_text("a" * 25000, encoding="utf-8")
+        given = sow.fork_document(self.config, str(long), root)
+        self.assertEqual((20000, True), (len(given["text"]), given["truncated"]))
 
     def test_the_default_template_is_written_once_and_a_configured_one_never(self):
         self.plan()

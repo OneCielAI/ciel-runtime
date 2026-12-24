@@ -2839,6 +2839,15 @@ function reworkSowHint(request) {
   return request.sow_addendum ? ' ' + T('mod_fork_sow_addendum',
     { addendum:JSON.stringify(request.sow_addendum) }) + ' ' : ''
 }
+// The SOW text itself, ahead of the assignment: a fork must not depend on
+// opening a path to learn what to do.
+function sowDocumentBlock(r) {
+  const d = r.sow_document
+  if (!d || typeof d.text !== 'string') return ''
+  const path = String(d.path)
+  return '\n' + (d.attached ? T('mod_fork_sow_document', { path }) : T('mod_fork_sow_found', { path }))
+    + (d.truncated ? ' ' + T('mod_fork_sow_truncated', { path }) : '') + '\n<sow>\n' + d.text + '\n</sow>\n'
+}
 function parallelAssignment(r) {
   const role = r.role === 'resume' ? 'resume' : 'worker'
   return JSON.stringify({ item_id:r.item_id, title:r.item_title || '', note:r.item_note || '',
@@ -2851,6 +2860,8 @@ function parallelAssignment(r) {
     ...(r.item_sow && typeof r.item_sow === 'object' ? { sow:r.item_sow } : {}),
     ...(typeof r.item_sow_revision === 'string' ? { sow_revision:r.item_sow_revision } : {}),
     ...(r.sow_addendum && typeof r.sow_addendum === 'object' ? { sow_addendum:r.sow_addendum } : {}),
+    // Documents written for this item that nobody attached (the router finds them).
+    ...(Array.isArray(r.sow_candidates) && r.sow_candidates.length && !r.item_sow ? { sow_candidates:r.sow_candidates } : {}),
     ...(typeof cached?.sow?.template === 'string' ? { sow_template:cached.sow.template } : {}) })
 }
 function boardTitleMap(board) {
@@ -3726,7 +3737,7 @@ async function parallelP0Spawn($) {
   const prompt = 'Execute exactly this P0 Work assignment immediately. Native fork context and permissions are inherited; '
     + 'the configured P0 fork model is applied by the request gate. '
     + 'Report a question or result only through work_parallel_report using the exact worker_token. '
-    + 'Do not configure policy or accept your result. ' + forkRules() + ' Assignment JSON:\n' + parallelAssignment(request)
+    + 'Do not configure policy or accept your result. ' + forkRules() + sowDocumentBlock(request) + ' Assignment JSON:\n' + parallelAssignment(request)
   await parallelEvent($, { event:'p0_launch_spawning', intent_id:request.intent_id,
     lease_id:request.lease_id, dispatch_name:key }, { internal:true })
   let spawned
@@ -4043,7 +4054,7 @@ async function parallelLaunchReserved($, key, request, r, scope, canLaunch = nul
     const p0Prompt = 'Execute exactly this P0 Work assignment immediately. Native fork context and permissions are inherited; '
       + 'the configured P0 fork model is applied by the request gate. '
       + 'Report a question or result only through work_parallel_report using the exact worker_token. '
-      + 'Do not configure policy or accept your result. ' + forkRules() + ' Assignment JSON:\n' + parallelAssignment(request)
+      + 'Do not configure policy or accept your result. ' + forkRules() + sowDocumentBlock(request) + ' Assignment JSON:\n' + parallelAssignment(request)
     await parallelEvent($, { event:'p0_launch_spawning', intent_id:request.intent_id,
       lease_id:request.lease_id, dispatch_name:p0Key }, { internal:true })
     let p0Spawn
@@ -4080,7 +4091,7 @@ async function parallelLaunchReserved($, key, request, r, scope, canLaunch = nul
     + reworkHandoffWarning(request) + reworkSowHint(request)
     + (request.role === 'resume' && request.rework_evidence ? 'Main requested rework: ' + clipped(request.rework_evidence, 1600) + '. ' : '')
     + 'Report a question or result only through work_parallel_report using the exact worker_token. '
-    + 'Do not configure policy or accept your result. ' + forkRules() + ' Assignment JSON:\n' + parallelAssignment(request)
+    + 'Do not configure policy or accept your result. ' + forkRules() + sowDocumentBlock(request) + ' Assignment JSON:\n' + parallelAssignment(request)
   const rework = request.role === 'resume'
   // The capability above is host-only. Persist the exact launch name before
   // the native call; after an unknown outcome the backend refuses token rotation.
