@@ -1518,6 +1518,19 @@ test('a finished Work row keeps its priority and item ID, with the board referen
   expect(s.rendered.props.body).toBe('p4-[n2120, 162844] - Submitting report')
 })
 
+// Eric 2026-12-23: --continue opened a new conversation and its empty board
+// said only "no goal" while 19 goals sat in the previous one.
+test('an empty board names the conversation that holds the open goals', async ($, on) => {
+  const s = setup(on, { phase: 'planning', active_root: null, total: 0, breakdown: [], nodes: [],
+    previous_boards: [{ session_id: '313a0903-46a5-4339-a220-53cfdb55a95f', open_goals: 19 }] })
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/isolated' })
+  const ui = await $.ui.mount({ ...BAND, viewport: { columns: 160, rows: 40 }, props: { ...BAND.props, bodyColumns: 160 } } as any)
+  const text = (await ui.findAll({ type: 'Button' })).map(row => row.props.label).join('\n')
+  expect(text).toContain('19 open goals: ciel-runtime --resume 313a0903-46a5-4339-a220-53cfdb55a95f')
+  expect(text).not.toContain('no goal')
+  await ui.unmount()
+})
+
 const BAND = { plugin: 'ciel-work', component: 'AbovePrompt', surface: 'terminal', viewport: { columns: 80, rows: 40 }, props: {
   hasSurvey: false, isWorking: false, maxRows: 16, bodyColumns: 80, scroll: { offset: 0, bodyRows: 15 }, view: {} } } as const
 // The Work & SSE observatory (5266982) draws its Work tab as a graphic Client on

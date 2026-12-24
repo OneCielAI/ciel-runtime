@@ -1,0 +1,71 @@
+{
+  "a": {
+    "ready": true,
+    "tool_running": true,
+    "error": null,
+    "shot": "saved",
+    "continued_in": [
+      [
+        "07488391",
+        "74875725"
+      ]
+    ],
+    "boards": {
+      "37118a7e7e08": [
+        "E2E lineage goal",
+        "Only step"
+      ]
+    },
+    "lineage_before_restart": [
+      {
+        "session": "claude:74875725-31b4-4431-830d-665375301eac",
+        "canonical": "claude:07488391-61dc-4fdd-82c2-1d2ed57e95e5",
+        "authority": "native-parked-handoff"
+      }
+    ]
+  },
+  "b_marker_removed": true,
+  "b": {
+    "ready": true,
+    "error": null,
+    "shot": "saved",
+    "shows_board": true,
+    "no_goal": false,
+    "lineage": [
+      {
+        "session": "claude:74875725-31b4-4431-830d-665375301eac",
+        "canonical": "claude:07488391-61dc-4fdd-82c2-1d2ed57e95e5",
+        "authority": "native-parked-handoff"
+      }
+    ],
+    "boards": {
+      "37118a7e7e08": [
+        "E2E lineage goal",
+        "Only step"
+      ]
+    }
+  },
+  "c": {
+    "ready": true,
+    "error": null,
+    "shot": "saved",
+    "hint": "w: Work 0/0 · 1 open goals: ciel-runtime --resume 07488391-61dc-4fdd-82c2-1d2ed57e95e5 [+]                                                                      ",
+    "boards": {
+      "37118a7e7e08": [
+        "E2E lineage goal",
+        "Only step"
+      ]
+    },
+    "lineage_rows": 1
+  },
+  "parent": "07488391",
+  "child": "74875725",
+  "upstream_calls": [
+    "ToolSearch",
+    "mcp__ciel-runtime-router__work_plan_set",
+    "Bash",
+    "Bash"
+  ],
+  "leftover_processes": [],
+  "scratch_removed": true
+}

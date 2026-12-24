@@ -108,6 +108,12 @@ TEXTS: dict[str, str] = {
         'The latest host state already has this item assigned. This call did not start another fork. '
         'Read the returned lease and native evidence before reporting a failure or capacity leak. '
         'A slot reservation alone is not proof of processing; do not add a wait merely because this duplicate dispatch did not start.'),
+    # Shown with an empty Work board when another conversation of the same
+    # project still has open goals. Advice only.
+    'work_previous_board': (
+        "이 대화의 Work 보드는 비어 있습니다. 보드는 대화마다 따로 저장되며 지워진 것이 아닐 수 있습니다. "
+        "같은 프로젝트의 다른 대화에 미결 목표가 남아 있습니다(대화 ID (미결 목표 수)): {sessions}. "
+        "같은 목표를 새로 만들기 전에 사용자에게 `ciel-runtime --resume <대화 ID>`로 그 대화를 이어갈지 확인하십시오."),
     # Returned to main when no slot is free (or nothing can be picked): the
     # holders are listed with a delayed one's start time.
     'mod_dispatch_not_started': (

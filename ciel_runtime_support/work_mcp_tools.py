@@ -371,6 +371,23 @@ def _host_verified(args: dict[str, Any], config: dict[str, Any]) -> bool:
     return True
 
 
+def _previous_board_fields(state_dir: Path, identity: str | None, doc: dict[str, Any]) -> dict[str, Any]:
+    """For an empty board: where this project's open goals are (Eric 2026-12-23)."""
+    if doc["nodes"] or not identity:
+        return {}
+    try:
+        from .work_plan_store import WorkPlanStore
+        from .work_session_lineage import previous_boards
+        rows = previous_boards(state_dir, identity, WorkPlanStore)
+    except Exception:  # noqa: BLE001 - advice never fails a status read
+        return {}
+    if not rows:
+        return {}
+    from .work_texts import TEXTS
+    listed = ", ".join(f"{row['session_id']} ({row['open_goals']})" for row in rows)
+    return {"previous_boards": rows, "previous_boards_note": TEXTS["work_previous_board"].format(sessions=listed)}
+
+
 def dispatch_work_tool(
     request_id: Any,
     name: str,
@@ -922,6 +939,7 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
             state['side_reviews'] = [{key: row.get(key) for key in ('receipt_id', 'kind', 'action', 'item_id', 'summary', 'reply', 'source')}
                                      for row in pending_reviews(doc)]
             state['side_intake_enabled'] = (config or {}).get('work_side_intake', {}).get('enabled') is True
+            state.update(_previous_board_fields(state_dir, identity, doc))
             # Where the SOW template and folder are (a reference only; nothing
             # reads a SOW to decide anything).
             try:
@@ -964,6 +982,9 @@ def _run(name: str, args: dict[str, Any], store: WorkPlanStore, approval_ask: bo
         rendered = tree.render(doc, max_lines=104, all_goals=args.get("all_goals") is True)
         from .side_workload import format_active_forks_lines
         fork_lines = format_active_forks_lines(_active_forks_for(doc, identity))
+        note = _previous_board_fields(state_dir, identity, doc).get('previous_boards_note')
+        if note:
+            rendered += "\n" + note
         return rendered + ("\n" + "\n".join(fork_lines) if fork_lines else "")
     if name == "work_plan_set":
         spec = {"title": args.get("goal"), "note": args.get("note", ""), "children": args.get("children") or []}

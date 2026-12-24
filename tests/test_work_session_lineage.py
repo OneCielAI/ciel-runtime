@@ -165,6 +165,105 @@ class WorkLineageTests(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(expected, json.loads(result.stdout))
 
+    def transcript(self, sid, continued_in=None, folder="project", extra=()):
+        path = self.directory.parent / "projects" / folder / f"{sid}.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        rows = [{"type": "user", "sessionId": sid, "message": {"role": "user", "content": "hello"}}, *extra]
+        if continued_in:
+            rows.append({"type": "continued-in", "sessionId": sid, "continuedInSessionId": continued_in})
+        path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        return path
+
+    def forget_native_records(self):
+        for path in self.directory.iterdir():
+            path.unlink()
+
+    def test_continued_in_record_keeps_the_board_after_the_live_handoff_is_gone(self):
+        # Eric 2026-12-23: the backgrounded copy first reached the router after
+        # the parked original had exited, and showed an empty board.
+        self.forget_native_records()
+        self.transcript("parent", continued_in="12345678-child")
+        self.transcript("12345678-child")
+        child = session_work_plan_store(self.root, self.child)
+        self.assertEqual(self.source.read_snapshot(), child.read_snapshot())
+        self.assertEqual(self.source.path, child.path)
+        child.transaction(lambda doc: add_node(doc, None, "continued"), expected_version=1)
+        self.assertEqual(2, self.source.read_snapshot()["version"])
+        self.assertTrue(_path(self.root, self.child).with_name("work-lineage.json").exists())
+
+    def test_continued_in_chain_reaches_the_original_board(self):
+        self.forget_native_records()
+        self.transcript("parent", continued_in="12345678-child")
+        self.transcript("12345678-child", continued_in="87654321-grandchild")
+        self.transcript("87654321-grandchild")
+        grandchild = session_work_plan_store(self.root, "claude:87654321-grandchild")
+        self.assertEqual(self.source.read_snapshot(), grandchild.read_snapshot())
+        self.assertEqual(self.source.path, grandchild.path)
+
+    def test_continued_in_appended_after_a_first_read_is_found(self):
+        self.forget_native_records()
+        self.transcript("parent")
+        self.transcript("12345678-child")
+        child = session_work_plan_store(self.root, self.child)
+        self.assertEqual([], child.read_snapshot()["nodes"])
+        self.transcript("parent", continued_in="12345678-child")
+        self.assertEqual(self.source.read_snapshot(), child.read_snapshot())
+
+    def test_continued_in_never_replaces_a_board_the_copy_already_saved(self):
+        self.forget_native_records()
+        own = WorkPlanStore(_path(self.root, self.child))
+        own.transaction(lambda doc: add_node(doc, None, "made in the copy"))
+        self.transcript("parent", continued_in="12345678-child")
+        self.transcript("12345678-child")
+        child = session_work_plan_store(self.root, self.child)
+        self.assertEqual(own.read_snapshot(), child.read_snapshot())
+        child.transaction(lambda doc: add_node(doc, None, "still its own"), expected_version=1)
+        self.assertEqual(1, self.source.read_snapshot()["version"])
+
+    def test_only_a_top_level_record_in_the_same_project_links(self):
+        self.forget_native_records()
+        quoted = {"type": "user", "message": {"content": json.dumps(
+            {"type": "continued-in", "continuedInSessionId": "12345678-child"})}}
+        self.transcript("parent", extra=[quoted])
+        self.transcript("12345678-child")
+        self.transcript("parent", continued_in="12345678-child", folder="other-project")
+        self.assertEqual([], session_work_plan_store(self.root, self.child).read_snapshot()["nodes"])
+        self.assertFalse(_path(self.root, self.child).with_name("work-lineage.json").exists())
+
+    def test_an_empty_conversation_is_told_which_board_has_open_goals(self):
+        # Eric 2026-12-23: --continue opened a new conversation beside 19 open goals.
+        from ciel_runtime_support.work_session_lineage import previous_boards
+        self.forget_native_records()
+        self.transcript("parent")
+        self.transcript("fresh")
+        self.transcript("boardless")
+        rows = previous_boards(self.root, "claude:fresh", WorkPlanStore)
+        self.assertEqual([("parent", 1)], [(row["session_id"], row["open_goals"]) for row in rows])
+        self.assertEqual([], session_work_plan_store(self.root, "claude:fresh").read_snapshot()["nodes"])
+        self.assertEqual([], previous_boards(self.root, "claude:parent", WorkPlanStore))
+        # A conversation that has not written its transcript yet is told the same.
+        self.assertEqual(["parent"], [row["session_id"] for row in
+                                      previous_boards(self.root, "claude:no-transcript", WorkPlanStore)])
+
+    def test_work_status_of_an_empty_board_names_the_previous_conversation(self):
+        from ciel_runtime_support import work_mcp_tools as tools
+        from ciel_runtime_support.work_plan_store import session_work_plan_store as store
+        self.forget_native_records()
+        self.transcript("parent")
+        self.transcript("fresh")
+
+        def status(session, **args):
+            return tools.dispatch_work_tool(1, "work_status", {"session_id": session, **args},
+                load_config=lambda: {}, state_dir=self.root,
+                respond=lambda _id, text, is_error=False: {"text": text, "error": is_error},
+                store=store(self.root, session))
+        for args in ({}, {"projection": "display"}):
+            state = json.loads(status("claude:fresh", format="json", **args)["text"])
+            self.assertEqual(["parent"], [row["session_id"] for row in state["previous_boards"]], args)
+            self.assertIn("ciel-runtime --resume", state["previous_boards_note"])
+        self.assertIn("parent (1)", status("claude:fresh")["text"])
+        self.assertNotIn("previous_boards", json.loads(status("claude:parent", format="json")["text"]))
+
     def test_unrelated_session_is_isolated(self):
         self.assertEqual([], session_work_plan_store(self.root, "claude:unrelated").read_snapshot()["nodes"])
         self.assertEqual([], session_work_plan_store(self.root, "codex:12345678-child").read_snapshot()["nodes"])

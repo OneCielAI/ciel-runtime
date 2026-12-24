@@ -1301,12 +1301,17 @@ function graphicRows(identity, view, state) {
 function graphicSelected(state) {
   return Number((state?.tab === 'side' ? state?.obsSide : state?.obsWork) || 0)
 }
+// Eric 2026-12-23: an empty board while a previous conversation holds the open goals.
+function previousBoardLine(board) {
+  const row = !board?.active_root && board?.previous_boards?.[0]
+  return row ? row.open_goals + ' open goals: ciel-runtime --resume ' + row.session_id : ''
+}
 function graphicProps(identity, view, state) {
   const policy = observatoryParallel?.policy || {}
   const nodes = classedNodes(view)
   return { tab: state?.tab === 'side' ? 'side' : 'work', selected: graphicSelected(state), p1: state?.obsP1 === true,
     version: cached?.version,
-    active: cached?.active_root?.title || '', done: cached?.done || 0, total: cached?.total || 0,
+    active: cached?.active_root?.title || previousBoardLine(cached), done: cached?.done || 0, total: cached?.total || 0,
     nodes, view: workView(state, nodes), receipts: graphicReceipts(identity),
     actors: sideActors(identity).map(actor => ({ id: actor.id, receipt: actor.receipt_id,
       runtime: 'native fork (main context)', reserved: actor.reserved, lease_until: actor.lease_until })),
@@ -6842,7 +6847,8 @@ export function register(on) {
     const counts = cached ? { progress: panelRows(cached, 'progress').length, queue: queueOf(cached).length,
       completed: panelRows(cached, 'completed').length } : { progress: 0, queue: 0, completed: 0 }
     const heading = !cached ? 'Work unavailable — /work-mode status'
-      : !cached.active_root ? 'Work mode: no plan yet — /work-mode help'
+      : !cached.active_root ? (previousBoardLine(cached) ? 'Work: empty here — ' + previousBoardLine(cached)
+        : 'Work mode: no plan yet — /work-mode help')
       : 'Work ' + (cached.phase === 'planning' ? 'planning' : 'running') + ' ' + cached.done + '/' + cached.total
         + (cached.focus?.node_ids?.length ? ' [FOCUS-FIRST ' + cached.focus.node_ids.join(',') + ']' : '')
         + ' — ' + itemTitle(cached.active_root, width)
@@ -6855,7 +6861,7 @@ export function register(on) {
       const summary = !cached ? 'Work unavailable' : 'Work ' + cached.done + '/' + cached.total
         + (current ? ' ' + (current.status === 'blocked' ? '[!]' : current.waiting_on ? '◷' : current.status === 'in_progress' ? '[~]' : '[ ]') + ' ' + clipped(current.title || current.path?.at(-1) || '', width)
           + (current.waiting_on ? ' ◷ ' + clipped(current.waiting_on, 40) : '')
-          : cached.active_root ? ' complete' : ' no goal')
+          : cached.active_root ? ' complete' : previousBoardLine(cached) ? ' · ' + previousBoardLine(cached) : ' no goal')
       work.push(strip('work-summary', [
         Button({ key: 'work-expand', plain: true, autoFocus: true, hotkey: 'w',
           label: clipped(summary, Math.max(1, width - 4)) + ' [+]',
