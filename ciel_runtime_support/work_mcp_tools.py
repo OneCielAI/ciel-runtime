@@ -33,7 +33,7 @@ _SOW = {"type": "string",
         "description": ("SOW document reference: pass it in sow when creating a goal or child with work_plan_set "
                         "or work_node_add; work_node_update changes it later (empty clears). "
                         "Before writing the document, read the template at work_status(format=json).sow.template; even for "
-                        "small work include goal/non-goals, step-by-step QA (commands and expected results) and risks/rollback, and for UI work an HTML/screenshot mockup "
+                        "small work include goal/non-goals, a benchmark of comparable products and how it was applied, step-by-step QA (commands and expected results) and risks/rollback, and for UI work an HTML/screenshot mockup "
                         "(advice, never checked). "
                         "See ciel-work:work-operations for usage hints. Steps inherit the nearest "
                         "ancestor reference; absence never blocks execution.")}

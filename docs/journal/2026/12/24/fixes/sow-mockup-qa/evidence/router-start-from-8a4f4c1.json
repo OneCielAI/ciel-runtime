@@ -1,0 +1,21 @@
+{
+  "unedited_earlier_default": {
+    "healthy": true,
+    "file_unchanged": false,
+    "has_mockup_section": true,
+    "has_benchmark": true,
+    "has_qa_steps": true,
+    "logged": true,
+    "stderr_tail": ""
+  },
+  "edited_by_a_person": {
+    "healthy": true,
+    "file_unchanged": true,
+    "has_mockup_section": false,
+    "has_benchmark": false,
+    "has_qa_steps": true,
+    "logged": false,
+    "stderr_tail": ""
+  },
+  "scratch_removed": true
+}

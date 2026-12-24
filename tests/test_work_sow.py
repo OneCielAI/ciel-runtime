@@ -63,7 +63,7 @@ class WorkSowTests(unittest.TestCase):
         self.plan()
         text = self.template.read_text(encoding="utf-8")
         self.assertTrue(text.startswith("---\ntype: sow\n"), text[:40])
-        for heading in ("## 1. 오버뷰", "## 4. 구현 구체화", "## 5. 목업", "## 6. QA 검증 방법", "참고용"):
+        for heading in ("## 1. 오버뷰", "## 4. 벤치마킹", "## 5. 구현 구체화", "## 6. 목업", "## 7. QA 검증 방법", "참고용"):
             self.assertIn(heading, text)
         self.template.write_text("my own template\n", encoding="utf-8")
         self.call("work_node_add", title="another goal", expected_version=self.store.read()["version"])

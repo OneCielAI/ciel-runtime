@@ -68,21 +68,28 @@ status: draft
 - 따를 저장소 규칙·코딩 표준
 - 선행 조건·대기
 
-## 4. 구현 구체화
+## 4. 벤치마킹
+타 제품·유사 제품·공개 구현이 같은 문제를 어떻게 푸는지 공식 문서·저장소·릴리스 노트에서 조사하고, 이 SOW에 어떻게 반영했는지 적습니다. 확인하지 못한 것은 '확인 못 함'으로 쓰고, 비교 대상이 없으면 찾아본 범위와 이유를 적습니다.
+
+| 제품·구현 | 해당 기능·방식 | 출처 (URL·문서·버전) | SOW 반영 (섹션·내용) 또는 미반영 이유 |
+|---|---|---|---|
+| | | | |
+
+## 5. 구현 구체화
 | 파일 | 함수·위치 | 변경 | 이유 |
 |---|---|---|---|
 | | | | |
 
 단계: 포크 하나가 끝내고 검증할 수 있는 크기로 나눈 순서.
 
-## 5. 목업
+## 6. 목업
 구현 전에 결과 모습을 만들어 SOW 폴더의 mockups/에 두고 연결합니다. 화면 작업은 현재 화면 스크린샷과 HTML 목업(과 그 스크린샷), 화면이 없으면 예시 명령·출력, 요청·응답, 흐름도를 넣습니다.
 
 | 화면·산출물 | 형식 (HTML·스크린샷·흐름도·예시 출력) | 파일 | 확인할 점 |
 |---|---|---|---|
 | | | mockups/ | |
 
-## 6. QA 검증 방법
+## 7. QA 검증 방법
 메인이 검수 때 그대로 따라 실행해 같은 결과를 확인할 수 있게 적습니다. '재실행'·'비교 확인' 같은 방법 이름이나 '정상 동작'·'성공'·'이상 없음' 같은 모호한 기대 결과는 쓰지 말고, QA마다 아래처럼 명령·클릭·입력값과 검증 가능한 구체적 기대 결과(정확한 출력값·종료 코드·HTTP 상태/필드·화면 문구/요소 상태)를 씁니다.
 
 | QA | 검증 대상 | 통과 기준 (구체적 값·상태) | 증거 경로 |
@@ -99,11 +106,11 @@ status: draft
 
 - 실패로 볼 조건과 그때 할 일:
 
-## 7. 완료 기준
+## 8. 완료 기준
 
-## 8. 위험과 롤백
+## 9. 위험과 롤백
 
-## 9. 산출물
+## 10. 산출물
 ```
 
 How to fill it in:
@@ -113,12 +120,13 @@ How to fill it in:
 | 1 | What happens today, why it must change, and the source (`file:line`, message link) | Only message numbers or links |
 | 2 | Goals a reader can measure; non-goals that name nearby work left out | A list of prohibitions |
 | 3 | Interfaces, files and data that must not change; approvals and waits needed first | "Do not touch TEST" alone |
-| 4 | One row per file or function to change, then steps one fork can finish and verify. For research, list what to read and the question each answers | A to-do list with no location |
-| 5 | For UI work, a screenshot of the current screen and an HTML mockup (with its screenshot) of the target, under `mockups/` and linked here; otherwise example commands and output, request/response or a flow diagram | A text description of the screen |
-| 6 | One summary row per claim, then numbered steps for each QA: preconditions, the exact command, click or input of each step, concrete expected results (exact output, exit code, HTTP status/fields, UI text/state), the evidence it leaves, and what counts as failure. Main reviews before `work_execute` that expected results are concrete | Method names ("run it again", "compare", "E2E") or vague expected results ("works", "succeeds", "OK") with no verifiable values |
-| 7 | The conditions for calling it done, by QA number | Repeating the to-do list |
-| 8 | What can go wrong, how it is noticed, and how to undo it | Left out because the work is small |
-| 9 | Each file or report, with its path | "Report the result" |
+| 4 | How comparable products and public implementations handle the same problem, each with its source (official docs, repository, release notes), and which SOW section took what from it, or why not. Write "확인 못 함" for what you could not verify | Product names from memory with no source, or research with no line saying what changed in the SOW |
+| 5 | One row per file or function to change, then steps one fork can finish and verify. For research, list what to read and the question each answers | A to-do list with no location |
+| 6 | For UI work, a screenshot of the current screen and an HTML mockup (with its screenshot) of the target, under `mockups/` and linked here; otherwise example commands and output, request/response or a flow diagram | A text description of the screen |
+| 7 | One summary row per claim, then numbered steps for each QA: preconditions, the exact command, click or input of each step, concrete expected results (exact output, exit code, HTTP status/fields, UI text/state), the evidence it leaves, and what counts as failure. Main reviews before `work_execute` that expected results are concrete | Method names ("run it again", "compare", "E2E") or vague expected results ("works", "succeeds", "OK") with no verifiable values |
+| 8 | The conditions for calling it done, by QA number | Repeating the to-do list |
+| 9 | What can go wrong, how it is noticed, and how to undo it | Left out because the work is small |
+| 10 | Each file or report, with its path | "Report the result" |
 
 A filled QA:
 
@@ -140,7 +148,7 @@ A filled QA:
 ```
 
 - A small item can be short, but still write **goal and non-goals**, the
-  **QA steps**, and **risks and rollback**. If one does not apply, say so in one
+  **benchmark**, the **QA steps**, and **risks and rollback**. If one does not apply, say so in one
   line with the reason. A UI change needs its **mockup** however small it is.
 - Give separate requests separate SOWs. If one SOW holds work that needs its own
   approval or its own fork, split it into child items.
