@@ -1,0 +1,70 @@
+{
+  "checks": {
+    "fork_running_with_slot": true,
+    "fork_turn_in_flight_at_exit": true,
+    "owner_dead_after_exit": true,
+    "lease_not_orphaned_while_away": true,
+    "resume_bound_same_session": true,
+    "no_orphan_release_for_lease": true,
+    "recovery_request_reached_fork": true,
+    "same_lease_submitted": true,
+    "same_host_id": true,
+    "same_workspace": true,
+    "no_second_generation_lease": true,
+    "fork_used_p3_before_restart": true,
+    "fork_used_p3_after_restart": false,
+    "guard_unchanged": false
+  },
+  "session_id": "claude:ff343c3b-72cb-4cb6-94fb-54c495062ab7",
+  "lease_before": {
+    "id": "e0d017db7aa14610bb2c2ae3462c0d92",
+    "scope": "claude:ff343c3b-72cb-4cb6-94fb-54c495062ab7",
+    "item_id": "n3",
+    "state": "running",
+    "slot": true,
+    "host_id": "aa334911ad544b1c6",
+    "agent_name": "work-auto-my447u9b-pepvk37e55k",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-d9221a2999364daef6ff4330",
+    "owner_pid": 79184,
+    "owner_identity": true
+  },
+  "orphan_lines_phase1": [],
+  "owner_identity_after_exit": "",
+  "lease_after_exit": {
+    "id": "e0d017db7aa14610bb2c2ae3462c0d92",
+    "scope": "claude:ff343c3b-72cb-4cb6-94fb-54c495062ab7",
+    "item_id": "n3",
+    "state": "running",
+    "slot": true,
+    "host_id": "aa334911ad544b1c6",
+    "agent_name": "work-auto-my447u9b-pepvk37e55k",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-d9221a2999364daef6ff4330",
+    "owner_pid": 79184,
+    "owner_identity": true
+  },
+  "lease_after": {
+    "id": "e0d017db7aa14610bb2c2ae3462c0d92",
+    "scope": "claude:ff343c3b-72cb-4cb6-94fb-54c495062ab7",
+    "item_id": "n3",
+    "state": "submitted",
+    "slot": false,
+    "host_id": "aa334911ad544b1c6",
+    "agent_name": "work-auto-my447u9b-pepvk37e55k",
+    "workspace": "<root>\\workspace\\.claude\\worktrees\\work-parallel-d9221a2999364daef6ff4330",
+    "owner_pid": 79184,
+    "owner_identity": true
+  },
+  "lease_count_after": 1,
+  "orphan_lines_after": [],
+  "fork_models_before_restart": [
+    "stub-fork-p3"
+  ],
+  "fork_models_after_restart": [
+    "stub-model"
+  ],
+  "main_models": [
+    "stub-model"
+  ],
+  "success": false,
+  "fork_in_flight": true
+}
