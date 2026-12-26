@@ -1,0 +1,7 @@
+2026-12-26T07:03:46.734Z [DEBUG] hooks module ciel-work-gate@inline loaded (worker, environment 2, tier user); events: tool.run,session.compact,agent.spawn,turn.step,tool.call,tool.check
+2026-12-26T07:03:52.495Z [DEBUG] [ciel-work-gate] $.ui.log (to debug): ciel-work-gate DIAG classify agent=ab5db86edaef spawn=yes listed=true row={"spawnedBy":"ciel-work","type":"fork","name":"work-auto-my42pmvr-ok4hrirtmim","kind":"local_agent","taskStatus":"running"}
+2026-12-26T07:03:52.521Z [DEBUG] [ciel-work-gate] $.ui.log (to debug): ciel-work-gate fork-model agent=ab5db86edaef step=0 model=ciel-runtime-cielairouter-stub-fork-p3
+2026-12-26T07:04:53.401Z [DEBUG] [ciel-work-gate] $.ui.log (to debug): ciel-work-gate DIAG classify agent=ab5db86edaef spawn=yes listed=true row={"spawnedBy":"ciel-work","type":"fork","name":"work-auto-my42pmvr-ok4hrirtmim","kind":"local_agent","taskStatus":"running"}
+2026-12-26T07:05:04.577Z [DEBUG] hooks module ciel-work-gate@inline loaded (worker, environment 2, tier user); events: tool.run,session.compact,agent.spawn,turn.step,tool.call,tool.check
+2026-12-26T07:05:05.262Z [DEBUG] [ciel-work-gate] $.ui.log (to debug): ciel-work-gate DIAG classify agent=ab5db86edaef spawn=yes listed=true row={"type":"fork","name":"work-auto-my42pmvr-ok4hrirtmim","kind":"local_agent","taskStatus":"running"}
+2026-12-26T07:05:05.681Z [DEBUG] [ciel-work-gate] $.ui.log (to debug): ciel-work-gate DIAG classify agent=ab5db86edaef spawn=yes listed=true row={"type":"fork","name":"work-auto-my42pmvr-ok4hrirtmim","kind":"local_agent","taskStatus":"running"}

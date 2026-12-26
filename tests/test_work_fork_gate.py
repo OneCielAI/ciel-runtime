@@ -86,6 +86,17 @@ class WorkForkGateTests(unittest.TestCase):
         self.assertEqual(ALIAS_MAIN, value["first"])
         self.assertEqual("model-p2", value["second"])
 
+    def test_a_fork_resumed_after_restart_keeps_its_priority_model(self):
+        # test1 2026-12-26: a resumed fork is listed without spawnedBy and ran on
+        # main's model. A bound lease or ciel-work's spawn record keeps its slot.
+        value = self.scenario("fork_model_resumed_fork_without_spawner")
+        self.assertEqual("model-p2", value["byLease"])
+        self.assertEqual("model-p0", value["bySpawn"])
+        # Nothing proves the other one is a Work fork: its model and calls are untouched.
+        self.assertEqual(ALIAS_MAIN, value["stranger"])
+        self.assertTrue(value["strangerNext"])
+        self.assertLessEqual(value["strangerReads"], 1)
+
     def test_rework_fork_before_bind_uses_its_replacement_lease_priority(self):
         self.assertEqual("model-p2", self.scenario("fork_model_rework_name_before_bind")["first"])
 

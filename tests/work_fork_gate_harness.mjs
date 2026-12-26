@@ -518,6 +518,28 @@ await scenario('fork_model_unknown_lease_not_cached', async () => {
   const second = await step(gate, w, { agentId: 'f3', index: 1, model: ALIAS_MAIN })
   return { first: first?.model, second: second?.model }
 })
+// test1 2026-12-26: after a restart the engine lists a resumed fork with no
+// spawnedBy. It keeps its slot's model when ciel-work's spawn record or a bound
+// lease proves it is a Work fork; a fork nothing proves stays untouched.
+await scenario('fork_model_resumed_fork_without_spawner', async () => {
+  const resumed = { id: 'r1', type: 'fork', status: 'running', name: 'work-mb1q2r3s-abcd12', description: 'Work item' }
+  const gate = await load()
+  const byLease = world({ rows: [resumed], leases: runningLease('r1', { priority: 'P2' }), forkModels: MODELS })
+  const leaseStep = await step(gate, byLease, { agentId: 'r1', index: 0, model: ALIAS_MAIN })
+  const gate2 = await load()
+  const bySpawn = world({ rows: [{ ...resumed, id: 'r2' }], leases: { 'lease-2': { id: 'lease-2', state: 'running',
+    host_id: 'other-host', dispatch_name: 'work-mb1q2r3s-abcd12', priority: 'P0' } }, forkModels: MODELS })
+  const spawnNext = nextFor(bySpawn, 'spawn', 'ciel-work')
+  await gate2.hooks['agent.spawn'](bySpawn.$, { name: 'work-mb1q2r3s-abcd12', subagentType: 'fork',
+    description: 'Work item', __newId: 'r2' }, spawnNext)
+  const spawnStep = await step(gate2, bySpawn, { agentId: 'r2', index: 0, model: ALIAS_MAIN })
+  const gate3 = await load()
+  const stranger = world({ rows: [{ ...resumed, id: 'r3' }], leases: runningLease('somebody-else', { priority: 'P2' }), forkModels: MODELS })
+  const strangerStep = await step(gate3, stranger, { agentId: 'r3', index: 0, model: ALIAS_MAIN })
+  const strangerBash = await call(gate3, stranger, { tool: 'mcp__ciel-runtime-router__work_execute', tool_use_id: 't9', agentId: 'r3' })
+  return { byLease: leaseStep?.model, bySpawn: spawnStep?.model, stranger: strangerStep?.model,
+    strangerReads: routerCalls(stranger).length, strangerNext: strangerBash.nextCalled }
+})
 await scenario('fork_model_side', async () => {
   const gate = await load()
   const w = world({ rows: [{ id: 's9', type: 'fork', status: 'running', spawnedBy: 'ciel-work', description: 'Side SSE 0123456789ab' }], forkModels: MODELS })

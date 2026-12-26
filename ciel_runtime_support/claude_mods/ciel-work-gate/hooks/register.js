@@ -72,13 +72,37 @@ async function classify($, agentId) {
   }
   // agent.list is the authority for rules 1-2; the spawn record covers a fork
   // not yet (or no longer) listed.
-  const owned = row ? row.spawnedBy === OWNER && (row.type === 'fork' || row.type === FRESH_SIDE_TYPE || row.type === FRESH_CHECKER_TYPE) : spawn !== null
+  const ownType = row && (row.type === 'fork' || row.type === FRESH_SIDE_TYPE || row.type === FRESH_CHECKER_TYPE)
+  // A fork resumed after a restart is listed with no spawnedBy (claude 2.1.358,
+  // test1 2026-12-26): every P3 fork then ran on main's model. ciel-work's spawn
+  // record for this exact agent id, or a Work lease bound to it, still shows it
+  // is ours. Both are engine ids, never a name the model chose.
+  const owned = row
+    ? ownType && (row.spawnedBy === OWNER || (!row.spawnedBy && (spawn !== null || await boundToLease($, agentId))))
+    : spawn !== null
   if (!owned) return { kind: 'other' }
   const shape = spawn || { name: typeof row.name === 'string' && row.name ? row.name : null,
     subagentType: row.type, description: typeof row.description === 'string' ? row.description : '' }
   if (sideShape(shape)) return { kind: 'side', mainModel: shape.description.endsWith(' main-model'),
     checker: shape.description.startsWith('Side gate-check ') }
   return { kind: 'work', name: shape.name }
+}
+
+// Whether a Work lease of this conversation is bound to this exact agent id.
+// Asked only for a listed fork the engine names no spawner for; cached briefly.
+const bound = new Map()
+async function boundToLease($, agentId) {
+  const cached = bound.get(agentId)
+  if (cached && cached.until > Date.now()) return cached.value
+  let value = false
+  try {
+    const state = await routerJson($, 'work_parallel_status', { projection: 'gate', host_id: agentId })
+    value = Object.values(state?.leases || {}).some(lease => lease?.host_id === agentId)
+  } catch (error) {
+    note($, 'lease-bind-unreadable agent=' + shortId(agentId) + ' ' + (error?.gateFault ? error.message : 'read failed'))
+  }
+  remember(bound, agentId, { value, until: Date.now() + 30000 }, 400)
+  return value
 }
 
 // The one place a router credential is read (lead ruling G1). B6 replaces this
