@@ -45,5 +45,14 @@ timestamp: 2026-12-26T15:00:00Z
 
 # 한계
 
-- 라우터 프로세스가 재시작되면 메모리 내 `(session_id, agent_id) -> model` 캐시는 초기화되므로, 재시작 직후 해당 에이전트의 `subagent` 턴이 한 번 지나기 전에 도착한 `auxiliary` 요청은 lease 조회가 불가할 경우 기존 모델을 사용한다.
+- 라우터 프로세스가 재시작되면 메모리 내 `(session_id, agent_id) -> model` 기록은 비워지므로, 재시작 뒤 그 에이전트의 턴 요청이 한 번도 지나기 전에 도착한 `auxiliary`·`compaction` 요청은 요청에 적힌 모델 그대로 나간다. 이번 E2E에서는 그런 순서가 관측되지 않았다.
 - 재개 포크 도구 미로드 로컬 응답은 무한 루프를 막기 위해 에이전트당 1회만 동작하며, 두 번째 요청부터는 업스트림으로 통과시킨다.
+
+# 배포
+
+- theta `0.2.51-theta.20261226-211520.aabfcbb`: run `52007607116`, 모든 게이트 통과 및 npm `theta` 발행.
+- 로컬 HOME, npm 전역, Celly 3곳에 설치. 세 곳 모두 `ciel-work-gate` `claude plugin validate` 통과.
+- 설치본(HOME)으로 같은 격리 E2E 2종을 실행해 모두 통과 확인:
+  - 일반 재개([installed-e2e.json](evidence/installed-e2e.json)): child·aux·Phase 2 모두 `stub-fork-p3`, lease `submitted`, errors 0, router ERROR 0.
+  - `parentLastUuid` 해석 불가([installed-e2e-unresolvable.json](evidence/installed-e2e-unresolvable.json)): child·aux `stub-fork-p3`, Phase 2 잘린 첫 턴 로컬 차단 후 다음 턴 `tools=86`으로 `work_parallel_report` 호출·lease `submitted`, errors 0, router ERROR 0.
+- 라우터 재시작: 유휴 상태였던 9467(`ciel-barcode`), 9469(`e:\test1`), 9524(`ciel-runtime`) 재시작 완료(`0.2.51-theta.20261226-211520.aabfcbb` 확인). 9385(Celly)·9465(Walkie)는 모델 요청 처리 중이라 건너뛰었고, 9468은 이전 rollout과 같이 유지. 게이트는 claude가 시작할 때 불러오므로 실행 중인 세션은 다음 세션 재시작 때 적용된다.
