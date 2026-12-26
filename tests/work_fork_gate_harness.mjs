@@ -540,6 +540,41 @@ await scenario('fork_model_resumed_fork_without_spawner', async () => {
   return { byLease: leaseStep?.model, bySpawn: spawnStep?.model, stranger: strangerStep?.model,
     strangerReads: routerCalls(stranger).length, strangerNext: strangerBash.nextCalled }
 })
+// test1 2026-12-26: Explore/general-purpose agents a P3 worker started ran on
+// main's model. An agent spawned inside a Work actor's loop, at any depth, uses
+// that actor's slot; main's own subagents keep theirs, and Work tool rules stay
+// those of an ordinary subagent.
+await scenario('fork_model_worker_children', async () => {
+  const gate = await load()
+  const w = world({ rows: [workRow('f1'), { id: 'c1', type: 'Explore', status: 'running', description: 'look', parentId: 'f1' },
+    { id: 'g1', type: 'general-purpose', status: 'running', description: 'deeper', parentId: 'c1' },
+    { id: 'u1', type: 'general-purpose', status: 'running', description: 'mine' }],
+    leases: runningLease('f1', { priority: 'P2' }), forkModels: MODELS })
+  const worker = await step(gate, w, { agentId: 'f1', index: 0, model: ALIAS_MAIN })
+  const listedChild = await step(gate, w, { agentId: 'c1', index: 0, model: ALIAS_MAIN })
+  const grandchild = await step(gate, w, { agentId: 'g1', index: 0, model: ALIAS_MAIN })
+  // Not listed yet: the spawn event names its parent (a model's own Agent call).
+  const spawnNext = nextFor(w, 'spawn', 'engine')
+  await gate.hooks['agent.spawn'](w.$, { subagentType: 'general-purpose', description: 'x', prompt: 'p',
+    parentAgentId: 'f1', __newId: 'c2' }, spawnNext)
+  const spawnedChild = await step(gate, w, { agentId: 'c2', index: 0, model: ALIAS_MAIN })
+  // A definition that names its own model gets the session's alias form.
+  const namedModel = await step(gate, w, { agentId: 'c1', index: 1, model: 'claude-haiku-4-5' })
+  const mainChild = await step(gate, w, { agentId: 'u1', index: 0, model: ALIAS_MAIN })
+  const childTool = await call(gate, w, { tool: 'mcp__ciel-runtime-router__work_execute', tool_use_id: 'tc1', agentId: 'c1' })
+  const sideGate = await load()
+  const side = world({ rows: [{ id: 's9', type: 'fork', status: 'running', spawnedBy: 'ciel-work', description: 'Side SSE 0123456789ab' },
+    { id: 'sc', type: 'Explore', status: 'running', description: 'look', parentId: 's9' }], forkModels: MODELS })
+  const sideChild = await step(sideGate, side, { agentId: 'sc', index: 0, model: ALIAS_MAIN })
+  const directGate = await load()
+  const direct = world({ rows: [workRow('f2'), { id: 'd1', type: 'Explore', status: 'running', description: 'look', parentId: 'f2' }],
+    leases: runningLease('f2', { priority: 'P2' }), forkModels: MODELS })
+  const directChild = await step(directGate, direct, { agentId: 'd1', index: 0, model: 'claude-haiku-4-5' })
+  return { worker: worker?.model, listedChild: listedChild?.model, grandchild: grandchild?.model,
+    spawnedChild: spawnedChild?.model, namedModel: namedModel?.model, mainChild: mainChild?.model,
+    childToolNext: childTool.nextCalled, childToolDeny: childTool.result?.deny ?? null,
+    sideChild: sideChild?.model, directChild: directChild?.model }
+})
 await scenario('fork_model_side', async () => {
   const gate = await load()
   const w = world({ rows: [{ id: 's9', type: 'fork', status: 'running', spawnedBy: 'ciel-work', description: 'Side SSE 0123456789ab' }], forkModels: MODELS })

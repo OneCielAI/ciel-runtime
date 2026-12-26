@@ -57,11 +57,11 @@ function sideShape(shape) {
     && SIDE_DESCRIPTION.test(shape.description)
 }
 // Resolve only engine-attributed Work actors, never from a model's chosen name.
-async function classify($, agentId) {
+// `rows` is a $.agent.list() answer the caller already read (null: unreadable).
+async function classify($, agentId, rows) {
   if (typeof agentId !== 'string' || !agentId) return { kind: 'main' }
   const spawn = spawns.get(agentId) || null
-  let rows = null
-  try { rows = await $.agent.list() } catch { rows = null }
+  if (rows === undefined) rows = await agentRows($)
   const listed = Array.isArray(rows)
   const row = listed ? rows.find(agent => agent?.id === agentId) || null : null
   if (!spawn && !listed) {
@@ -86,6 +86,33 @@ async function classify($, agentId) {
   if (sideShape(shape)) return { kind: 'side', mainModel: shape.description.endsWith(' main-model'),
     checker: shape.description.startsWith('Side gate-check ') }
   return { kind: 'work', name: shape.name }
+}
+async function agentRows($) {
+  try { return await $.agent.list() } catch { return null }
+}
+
+// The agent each subagent was spawned inside (agent.spawn parentAgentId), keyed
+// by the subagent's id; $.agent.list() parentId covers one spawned before this
+// module loaded. test1 2026-12-26: Explore and general-purpose agents a P3
+// worker started ran on main's model, because only the worker itself was
+// classified as Work.
+const parents = new Map()
+// The Work actor whose model slot an agent's requests use: the agent itself
+// when it is a Work or side actor, else the nearest one it was spawned under.
+// Only engine ids are followed. null leaves the agent's model alone.
+async function modelOwner($, agentId) {
+  const rows = await agentRows($)
+  const seen = new Set()
+  let id = agentId
+  while (typeof id === 'string' && id && !seen.has(id) && seen.size < 8) {
+    seen.add(id)
+    const actor = await classify($, id, rows)
+    if (actor.kind === 'work' || actor.kind === 'side') return { id, actor, inherited: id !== agentId }
+    if (actor.kind !== 'other') return null
+    const row = Array.isArray(rows) ? rows.find(agent => agent?.id === id) : null
+    id = parents.get(id) || (typeof row?.parentId === 'string' ? row.parentId : null)
+  }
+  return null
 }
 
 // Whether a Work lease of this conversation is bound to this exact agent id.
@@ -191,13 +218,14 @@ function slotNames(state, slot) {
   return { alias, upstream: typeof upstream === 'string' && upstream ? upstream : alias }
 }
 async function forkModel($, agentId) {
-  const fork = await classify($, agentId)
-  if (fork.kind !== 'work' && fork.kind !== 'side') return null
-  const cached = forkModels.get(agentId)
+  const owner = await modelOwner($, agentId)
+  if (!owner) return null
+  const { id: ownerId, actor: fork, inherited } = owner
+  const cached = forkModels.get(ownerId)
   if (cached && cached.until > Date.now()) return cached.names
   const statusArgs = fork.kind === 'side'
     ? { projection: 'gate', models_only: true }
-    : { projection: 'gate', for_model: true, host_id: agentId }
+    : { projection: 'gate', for_model: true, host_id: ownerId }
   const state = await routerJson($, 'work_parallel_status', statusArgs)
   if (!state?.fork_models || typeof state.fork_models.models !== 'object' || state.fork_models.models === null) return null
   let names = null
@@ -206,13 +234,13 @@ async function forkModel($, agentId) {
   // model, which is main's own).
   if (fork.kind === 'side' && fork.mainModel) {
     names = mainNames(state)
-    note($, 'fork-model-side-main agent=' + shortId(agentId))
+    note($, 'fork-model-side-main agent=' + shortId(ownerId))
   } else if (fork.kind === 'side') names = slotNames(state, 'side')
   else {
     const leases = Object.values(state.leases || {})
     // A rework launch name embeds its replacement lease id (reworkForkLeaseId).
     const rework = fork.name ? /^work-rework-([\s\S]+)-a[1-9]\d{0,2}$/.exec(fork.name)?.[1] : null
-    const lease = leases.find(row => row?.host_id === agentId)
+    const lease = leases.find(row => row?.host_id === ownerId)
       || (fork.name ? leases.find(row => row?.dispatch_name === fork.name || row?.agent_name === fork.name) : null)
       || (rework ? leases.find(row => row?.id === rework) || null : null)
     const priority = lease ? (lease.effective_priority || lease.priority) : null
@@ -221,12 +249,14 @@ async function forkModel($, agentId) {
     const override = lease ? state.fork_models.overrides?.[lease.id] : null
     if (override && typeof override.alias === 'string' && override.alias)
       names = { alias: override.alias, upstream: typeof override.upstream === 'string' && override.upstream ? override.upstream : override.alias }
-    if (!names) note($, 'fork-model-inherit agent=' + shortId(agentId) + ' lease=' + (lease ? 'found' : 'missing')
+    if (!names) note($, 'fork-model-inherit agent=' + shortId(agentId)
+      + (inherited ? ' owner=' + shortId(ownerId) : '')
+      + ' lease=' + (lease ? 'found' : 'missing')
       + ' priority=' + (typeof priority === 'string' ? priority.slice(0, 2) : '-'))
     // Without a lease yet the answer is not cached, so the next step looks again.
     if (!lease) return names
   }
-  remember(forkModels, agentId, { names, until: Date.now() + 30000 }, 400)
+  remember(forkModels, ownerId, { names, until: Date.now() + 30000 }, 400)
   return names
 }
 // Main session model (user requirement 2026-11-15): one choice per workspace
@@ -252,11 +282,18 @@ async function mainModel($, e) {
   }
   return names
 }
-function requestModel(names, current) {
+// Whether this session's requests name router aliases (seen on any step). A
+// subagent whose own definition names another model (haiku, a full id) still
+// gets the form the session's requests use: the router sends an unknown
+// claude-* name to main's model.
+let routedLaunch = false
+function requestModel(names, current, agentStep = false) {
   if (!names) return null
   // Router launches send the ciel-runtime-<provider>- alias; direct gateway and
   // plain-id launches send the upstream id.
-  return typeof current === 'string' && current.startsWith('ciel-runtime-') ? names.alias : names.upstream
+  const routed = typeof current === 'string' && current.startsWith('ciel-runtime-')
+  if (routed) routedLaunch = true
+  return routed || (agentStep && routedLaunch) ? names.alias : names.upstream
 }
 
 export function register(on) {
@@ -282,8 +319,12 @@ export function register(on) {
   })
   on('agent.spawn', async ($, e, next) => {
     const result = await next(e)
-    if (next.origin?.plugin === OWNER && typeof result?.agentId === 'string' && result.agentId)
-      remember(spawns, result.agentId, spawnShape(e), 400)
+    const agentId = typeof result?.agentId === 'string' && result.agentId ? result.agentId : null
+    if (next.origin?.plugin === OWNER && agentId)
+      remember(spawns, agentId, spawnShape(e), 400)
+    // Any origin: a worker's own Agent calls are the model's, not ciel-work's.
+    if (agentId && typeof e.parentAgentId === 'string' && e.parentAgentId && e.parentAgentId !== agentId)
+      remember(parents, agentId, e.parentAgentId, 400)
     return result
   })
 
@@ -298,7 +339,7 @@ export function register(on) {
       return yield* next({ ...e, model })
     }
     let model = null
-    try { model = requestModel(await forkModel($, e.agentId), e.model) } catch (error) {
+    try { model = requestModel(await forkModel($, e.agentId), e.model, true) } catch (error) {
       note($, 'fork-model-unreadable agent=' + shortId(e.agentId) + ' ' + (error?.gateFault ? error.message : 'read failed'))
     }
     if (!model || model === e.model) return yield* next(e)

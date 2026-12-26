@@ -12,7 +12,9 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from .agent_request_routing import default_agent_routing, tools_not_loaded_text
 from .agent_router import COMMON_RUNTIME_ROUTER_CAPABILITIES, RouterCapability
+from .anthropic_response_writer import AnthropicResponseWriter
 from . import fork_model_quota
 from .provider_failover import FailoverRequested, failover_service, maybe_fail_over
 from .oauth_routing import anthropic_request_run, open_with_oauth
@@ -316,6 +318,16 @@ def handle_claude_messages_post(
         headers.get("x-claude-code-request-class") or "").strip().lower() in (
             "subagent", "workflow", "auxiliary", "side_reply")
     channel_request = local_request and not agent_request
+    # Per-agent model and resumed-fork tool handling; one per router process.
+    agents = default_agent_routing()
+    if local_request:
+        # An agent's summary/compaction runs on its own turns' model (agent_request_routing).
+        agent_model = agents.model_for(headers, body)
+        if agent_model:
+            router_log("INFO", f"agent request model: class={str(headers.get('x-claude-code-request-class') or '')[:20]} "
+                               f"agent={str(headers.get('x-claude-code-agent-id') or '')[:12]} "
+                               f"{str(body.get('model') or '')[:120]} -> {agent_model[:120]}")
+            body = {**body, "model": agent_model}
     raw_body = copy.deepcopy(body) if local_request else body
     # SSE side events are native forks: their requests already carry main's
     # inherited history and pass through unchanged. A legacy side envelope that
@@ -368,6 +380,15 @@ def handle_claude_messages_post(
         return
     if local_request and maybe_handle_advisor_request(self, provider, pcfg, body):
         event_bus.publish(level="info", category="advisor.short_circuit", message="advisor request handled locally", request_id=request_id, provider=provider, model=str(body.get("model") or ""))
+        return
+    # A resumed Work fork turn declaring none of its Work tools ends here once;
+    # decided on the client's own tool list (agent_request_routing).
+    if local_request and agents.tools_not_loaded(headers, raw_body, cfg):
+        event_bus.publish(level="warning", category="work_fork.tools_not_loaded", message="resumed Work fork turn without its Work tools answered locally", request_id=request_id, provider=provider, model=str(body.get("model") or ""))
+        router_log("WARNING", f"work fork tools not loaded: agent={str(headers.get('x-claude-code-agent-id') or '')[:12]} "
+                              f"tools={len(raw_body.get('tools') or [])}; answered locally once")
+        AnthropicResponseWriter(write_json).text(self, str(body.get("model") or ""), tools_not_loaded_text(),
+                                                 bool(body.get("stream")))
         return
     if local_request:
         body = strip_autonomous_advisor_server_tools(provider, body)

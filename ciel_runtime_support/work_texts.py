@@ -17,6 +17,14 @@ TEXTS: dict[str, str] = {
     # model left out required arguments, so nothing ran. Without this the turn
     # ended silently and the model repeated the same call (kimbob 2026-12-08).
     'router_dropped_tool_call_notice': '[ciel-runtime] Not run: these tool calls left out required arguments, so nothing was executed.\n{calls}\nCall the tool again with every required argument from its schema.',
+    # Router answer for a resumed Work fork turn whose request declared only the
+    # tools its transcript had called (Claude Code's empty-prefix resume,
+    # agent_request_routing; aux-e2e 2026-12-26). It ends that turn; the
+    # coordinator's next message runs on the full tool list.
+    'router_fork_tools_not_loaded': (
+        '[ciel-runtime] This resumed turn did not load the Work tools (neither work_parallel_report nor '
+        'ToolSearch was available), so no work was done in it and no subagent was started. The '
+        "coordinator's next message continues this Work item with the full tool list."),
     # A worker report that reached the router before the host bound its lease,
     # and the bind did not land while the report waited (work_parallel_mcp.report).
     'worker_report_bind_pending': 'worker lease is not bound yet: the Work host records this fork right after its launch returns, and that record has not arrived. Nothing was reported. Report again with the same arguments in a few seconds.',

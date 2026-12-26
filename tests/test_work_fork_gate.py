@@ -100,6 +100,24 @@ class WorkForkGateTests(unittest.TestCase):
     def test_rework_fork_before_bind_uses_its_replacement_lease_priority(self):
         self.assertEqual("model-p2", self.scenario("fork_model_rework_name_before_bind")["first"])
 
+    def test_agents_a_worker_starts_use_the_workers_priority_model(self):
+        # test1 2026-12-26: a P3 worker's Explore/general-purpose agents ran on main's model.
+        value = self.scenario("fork_model_worker_children")
+        self.assertEqual("model-p2", value["worker"])
+        self.assertEqual("model-p2", value["listedChild"])
+        self.assertEqual("model-p2", value["grandchild"])
+        self.assertEqual("model-p2", value["spawnedChild"])
+        # A definition's own model gets the session's alias form, not the upstream id.
+        self.assertEqual("model-p2", value["namedModel"])
+        # Main's own subagent keeps its model.
+        self.assertEqual(ALIAS_MAIN, value["mainChild"])
+        # Only the model is inherited: Work tool rules stay those of an ordinary subagent.
+        self.assertTrue(value["childToolNext"])
+        self.assertIsNone(value["childToolDeny"])
+        self.assertEqual("model-side", value["sideChild"])
+        # A direct-gateway session (no router alias seen) sends the upstream id.
+        self.assertEqual("up-p2", value["directChild"])
+
     def test_side_fork_uses_side_model(self):
         self.assertEqual("model-side", self.scenario("fork_model_side")["first"])
 
