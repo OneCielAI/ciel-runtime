@@ -53,4 +53,7 @@ timestamp: 2026-12-28T00:00:00Z
 
 # 배포
 
-진행 중.
+- 커밋: `5233173` (`theta` 브랜치 푸시)
+- GitHub Actions `Publish to npm` (`52359907749`): 전 Job 통과 (`python-minimum`, `quality`, `unit` 1–3, `unit-real-backend`, `router`, `channel`, `runtime`, `publish`)
+- npm 배포 버전: `@one-ciel-ai/ciel-runtime@0.2.51-theta.20261228-185604.5233173` (`theta` 태그)
+- 로컬 전역 설치 확인: `npm install -g @one-ciel-ai/ciel-runtime@theta` 완료, 설치본 `SKILL.md` SHA-256(`707e7f8a...`)이 커밋 `5233173`과 일치하며 `work_texts.py`의 `sow_guidance` 새 문구 반영 확인.
