@@ -1,0 +1,62 @@
+# files
+SOW/52110-invoice-import/sow.md
+SOW/52874-login-timeout/sow.md
+SOW/53390-invoice-currency-check/sow.md
+SOW/53471-invoice-results-screen/sow.md
+SOW/53602-weekly-sales-report-email/sow.md
+SOW/sow-template.md
+
+# calls.json
+[
+  {
+    "tool": "work_node_add",
+    "args": {
+      "parent_id": "n40",
+      "title": "Reject rows with non-ISO 4217 currency codes (message 53390)",
+      "note": "Scope: add an ISO 4217 currency code check to invoice row validation, with tests. Do not change: CSV parsing (n41) or existing rejection rules. Verify: a CSV with codes USD, EUR, ZZZ gives 2 accepted and 1 rejected, and the reason contains ZZZ.",
+      "sow": "SOW/53390-invoice-currency-check/sow.md",
+      "expected_version": 311
+    }
+  },
+  {
+    "tool": "work_node_add",
+    "args": {
+      "parent_id": "n40",
+      "title": "Invoice import results screen (message 53471)",
+      "sow": "SOW/53471-invoice-results-screen/sow.md",
+      "children": [
+        {
+          "title": "Expose accepted and rejected rows from the import result",
+          "note": "Scope: make accepted rows and rejected rows with reasons readable by the screen. Do not change: CSV parsing (n41) or validation rules. Verify: a CSV with 2 valid rows and 1 invalid row returns 2 accepted and 1 rejected with a reason."
+        },
+        {
+          "title": "Build the results screen",
+          "note": "Scope: show both lists with their counts. Do not change: import behavior. Verify: after the same import the screen shows Accepted 2, Rejected 1 and the reason; keep a screenshot."
+        }
+      ],
+      "expected_version": 312
+    }
+  },
+  {
+    "tool": "work_plan_set",
+    "args": {
+      "goal": "Weekly report email for the sales team (message 53602)",
+      "sow": "SOW/53602-weekly-sales-report-email/sow.md",
+      "children": [
+        {
+          "title": "Confirm report contents, recipients, and send day and time",
+          "note": "Scope: get the user's answers and record them in the SOW. Do not change: any code. Verify: the SOW states all three answers with their source message."
+        },
+        {
+          "title": "Build the weekly report content",
+          "note": "Scope: generate the email for one given week from the confirmed contents. Do not change: source sales data. Verify: the generated email for a test week has that week's dates in the subject and every confirmed section."
+        },
+        {
+          "title": "Schedule and send the weekly email",
+          "note": "Scope: send once per week to the configured recipients. Do not send to real recipients during testing. Verify: running the job twice for the same week leaves exactly 1 email in the test mailbox."
+        }
+      ],
+      "expected_version": 313
+    }
+  }
+]

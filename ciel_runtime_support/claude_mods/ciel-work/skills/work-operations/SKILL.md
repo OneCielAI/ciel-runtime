@@ -42,7 +42,38 @@ leases are authoritative; this skill does not authorize work.
   (`work_sow_template`, folder `work_sow_dir`); then follow that one. The default
   is `<workspace>/SOW/sow-template.md` and has the format below. Do not modify
   the template file while drafting an item's SOW.
-- Save a separate document such as `<SOW folder>/<item ID> <short title>/sow.md`.
+- Save each SOW as its own document inside its request's folder, as below.
+
+### Where to save it: one folder per request
+
+Every SOW of the same root item, or of the same request number, goes in **one**
+first-level folder of the SOW folder:
+
+```text
+<SOW folder>/
+  <anchor>-<short-title>/        one folder for the whole request
+    sow.md                       the root item's SOW
+    <step-title>.md              a child item's SOW
+    <step-title>-rework-1.md     a rework addendum for that item
+    <step-title>/sow.md          a child that has its own mockups or evidence
+    mockups/
+```
+
+- **Look for the folder before creating one.** Read the `sow` paths of the
+  request's items with `work_status(format="json", root_id="<root id>")`, then
+  list the SOW folder for the request number. If either shows a folder, save the
+  new document there. This also holds for a step added in a later session, by
+  another agent, or under a new root for the same request. If there are already
+  several, use the one that holds the root item's SOW.
+- **The anchor is one ID that does not change**: the number of the request that
+  started the work (message, issue or ticket). Without one, use the root item
+  ID; if that is not assigned yet, use the short title alone. Do not start
+  another folder because a child item, a follow-up message or a new phase has
+  its own number. Write those related IDs inside the document.
+- Go no deeper than `<anchor>-<short-title>/<step-title>/` for SOW documents.
+- Leave existing folders where they are. Items refer to those paths, so moving
+  or renaming one breaks the reference.
+- This is advice. The runtime does not check where a SOW is saved.
 
 ### SOW format
 
@@ -155,8 +186,9 @@ A filled QA:
 - A small item can be short, but still write **goal and non-goals**, the
   **benchmark**, the **QA steps**, and **risks and rollback**. If one does not apply, say so in one
   line with the reason. A UI change needs its **mockup** however small it is.
-- Give separate requests separate SOWs. If one SOW holds work that needs its own
-  approval or its own fork, split it into child items.
+- Give separate requests separate SOWs, each in its own request folder. If one
+  SOW holds work that needs its own approval or its own fork, split it into child
+  items; their SOWs stay in the same request folder.
 - The format is a guide, not a layout the runtime checks.
 
 ### Attach it
@@ -170,16 +202,17 @@ A filled QA:
   `work_plan_set` or `work_node_add`. Each nested child can also carry `sow`:
 
   ```text
-  work_plan_set(goal="Implement export", sow="SOW/export/sow.md",
-                children=[{title:"Export phase", sow:"SOW/export/phase.md",
+  work_plan_set(goal="Implement export", sow="SOW/4821-export/sow.md",
+                children=[{title:"Export phase", sow:"SOW/4821-export/export-phase.md",
                            children:[{title:"Verify export"}]}],
                 expected_version=<current board version>)
   work_node_add(parent_id="<parent id>", title="Verify cancellation",
-                sow="SOW/cancellation/sow.md",
+                sow="SOW/4821-export/verify-cancellation.md",
                 expected_version=<current board version>)
   ```
 
-  The document path does not need to contain an item ID. For an existing item,
+  Here 4821 is the request number, and the step added later goes in the same
+  folder. The document path does not need to contain an item ID. For an existing item,
   or if the chosen filename needs its newly assigned ID, save the document and
   attach or replace the reference with `work_node_update`:
 
@@ -244,7 +277,8 @@ Where you cannot run a QA yourself, say why in the review `evidence`. A missing
 SOW is never by itself a reason for rework.
 
 When requesting `rework` with additional instructions, save them as a separate
-addendum document (for example `<SOW folder>/<item ID> <short title>/rework-1.md`)
+addendum document beside that item's SOW, in the same request folder (for example
+`<SOW folder>/<anchor>-<short-title>/<step-title>-rework-1.md`)
 and pass `sow_addendum="<path>"` to `work_parallel_item_review`. This keeps
 the original item SOW intact and delivers the addendum to the rework fork
 alongside it.

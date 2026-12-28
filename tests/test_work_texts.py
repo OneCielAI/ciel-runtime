@@ -223,6 +223,24 @@ class WorkTextsTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, skill)
 
+    def test_sows_of_one_request_are_told_to_share_one_folder(self):
+        """2026-12-28: Prody's request 179734 ended up in several top-level SOW folders,
+        because the guidance suggested one folder per item. Advice only, never checked."""
+        skill = (HOOKS.parent / "skills/work-operations/SKILL.md").read_text(encoding="utf-8")
+        for phrase in ("one folder per request", "Look for the folder before creating one",
+                       "Leave existing folders where they are", "The runtime does not check where a SOW is saved"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, skill)
+        self.assertNotIn("<item ID> <short title>", skill)
+        # Every document in the attach examples belongs to one request.
+        folders = set(re.findall(r'"SOW/([^/"]+)/', skill))
+        self.assertEqual(1, len(folders), folders)
+        guidance = work_texts.TEXTS["sow_guidance"]
+        for phrase in ("요청 하나당 폴더 하나", "같은 루트 아이템·같은 요청 번호", "이미 쓰는 폴더가 있는지 먼저 확인"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, guidance)
+        self.assertNotIn("'<id> <설명>' 폴더", guidance)
+
     def test_every_work_text_is_a_managed_prompt(self):
         with tempfile.TemporaryDirectory() as raw:
             names = {row["name"] for row in prompts.listing(Path(raw))["prompts"]}

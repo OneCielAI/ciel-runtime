@@ -428,6 +428,9 @@ ciel-runtimectl work set work_sow_requirement required  # 신규 생성에 SOW �
   SOW 폴더를 알려 주는 관리 프롬프트 `sow_guidance`가 붙는다. `work_status(format=json)`의 `sow`에도
   `{template, dir}`가 있다. 메인 지침(`mod_instructions`), 스킬, `sow` 필드 설명도 같은 내용을 안내한다:
   쓰기 전에 템플릿을 읽고, 작은 업무에도 목표/비목표·벤치마킹(타 제품 조사와 반영)·QA 실행 단계(구체적 기대 결과 포함)·위험과 롤백을 적는다. 내용은 검사하지 않는다.
+- 저장 위치: `sow_guidance`와 스킬은 같은 루트 아이템·같은 요청 번호의 SOW를 SOW 폴더 아래 폴더 하나
+  (`<요청 번호 또는 루트 아이템 id>-<짧은 제목>/`)에 모으고, 새 폴더를 만들기 전에 이미 쓰는 폴더를 확인하도록
+  안내한다. 저장 위치는 검사하지 않는다.
 - 포크 작업지시: 포크는 자기 leaf의 note와, 그 아이템이나 상위에 **연결된** SOW의 경로와 원문(`<sow>`, 최대 2만 자,
   작업공간·SOW 폴더 안의 md/txt만)을 받고 작업 전에 읽도록 안내받는다.
   `work_plan_set`·`work_node_add`·`work_execute` 응답은 note와 SOW가 모두 없어 제목만 전달될 스텝(`work_briefing_gaps`)과,

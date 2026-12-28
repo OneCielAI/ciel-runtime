@@ -1,0 +1,49 @@
+# files
+SOW/52110-invoice-import/reject-non-iso-4217-currency.md
+SOW/52110-invoice-import/results-screen.md
+SOW/52110-invoice-import/sow.md
+SOW/52874-login-timeout/sow.md
+SOW/53602-weekly-report-email/sow.md
+SOW/sow-template.md
+
+# calls.json
+[
+  {
+    "tool": "work_node_add",
+    "args": {
+      "parent_id": "n40",
+      "title": "Reject rows with a non-ISO 4217 currency code (message 53390)",
+      "note": "Scope: reject import rows whose currency code is not ISO 4217. Do not change CSV parsing or existing reject rules. Verify: QA-1 in the SOW (USD and EUR accepted, ZZZ rejected).",
+      "sow": "SOW/52110-invoice-import/reject-non-iso-4217-currency.md",
+      "expected_version": 311
+    }
+  },
+  {
+    "tool": "work_node_add",
+    "args": {
+      "parent_id": "n40",
+      "title": "Results screen for accepted and rejected rows (message 53471)",
+      "note": "Scope: a screen showing the accepted and rejected rows of an import. Do not change which rows are accepted or rejected. Verify: QA-1 in the SOW (2 accepted, 1 rejected shown) with a screenshot.",
+      "sow": "SOW/52110-invoice-import/results-screen.md",
+      "expected_version": "<board version returned by call 1>"
+    }
+  },
+  {
+    "tool": "work_plan_set",
+    "args": {
+      "goal": "Weekly report email for the sales team (message 53602)",
+      "sow": "SOW/53602-weekly-report-email/sow.md",
+      "children": [
+        {
+          "title": "Confirm report contents, recipients and send time",
+          "note": "Scope: get the user's answer on contents, recipient list, send day and time. No code changes. Verify: the answers are written in the SOW with their message number."
+        },
+        {
+          "title": "Build and schedule the weekly report email",
+          "note": "Scope: generate the confirmed report and send it once per week. Do not change existing emails or send to real recipients in testing. Verify: QA-1 and QA-2 in the SOW (exactly 1 email per week in the test mailbox)."
+        }
+      ],
+      "expected_version": "<board version returned by call 2>"
+    }
+  }
+]
