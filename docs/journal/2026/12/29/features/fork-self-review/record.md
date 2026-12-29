@@ -121,4 +121,13 @@ QA 9의 화면은 대기 시간을 둔 별도 실행(세션 `claude:1be9ccce-…
 
 # 배포
 
-배포 후 기록한다.
+- 커밋: `ae96eeb` (`theta` 브랜치 푸시)
+- GitHub Actions `Publish to npm` (`52597493490`): 전 Job 통과 (`python-minimum`, `quality`, `unit` 1–3, `unit-real-backend`, `router`, `channel`, `runtime`, `publish`)
+- npm 배포 버전: `@one-ciel-ai/ciel-runtime@0.2.51-theta.20261229-195211.ae96eeb` (`theta` 태그)
+- 로컬 전역 설치: 바뀐 제품 파일 17개의 SHA-256이 커밋과 일치
+- 설치본으로 QA 1~5와 같은 E2E를 한 번 더 실행: 검사 25개 전부 통과([결과](evidence/installed-e2e.json))
+- 이미 실행 중인 세션과 라우터는 재시작해야 새 버전을 쓴다. 원격 호스트에는 설치하지 않았다.
+
+# 완료
+
+요구 1~9 구현, 검증, 배포를 마쳤다. 남은 항목은 "확인하지 못한 것"과 "관찰"에 적은 두 가지뿐이다.
