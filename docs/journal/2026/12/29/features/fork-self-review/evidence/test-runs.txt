@@ -1,0 +1,30 @@
+# Windows, python scripts/run_test_group.py unit --shard i/6 (isolated temp config, CIEL_RUNTIME_* dropped)
+shard 1/6: Ran 1067 tests in 231.639s OK (skipped=42) exit=0 
+shard 2/6: Ran 925 tests in 280.293s OK (skipped=13) exit=0 
+shard 3/6: Ran 924 tests in 211.320s OK (skipped=14) exit=0 
+shard 4/6: Ran 935 tests in 1926.645s OK (skipped=8) exit=0 
+shard 5/6: Ran 1293 tests in 793.963s OK (skipped=50) exit=0 
+shard 6/6: Ran 1076 tests in 884.152s OK (skipped=3) exit=0 
+
+# Windows, python scripts/run_test_group.py router|channel|runtime
+router: Ran 1817 tests in 487.581s OK (skipped=1) exit=0
+channel: Ran 649 tests in 27.456s OK (skipped=80) exit=0
+runtime: Ran 483 tests in 13.933s OK (skipped=19) exit=0
+
+# Linux, docker exec ciel-runtime-test-py311 (Python 3.11.18, node v24.22.0), tree 200b3c79 = the committed content
+Running unit test group (28 files)
+Ran 1262 tests in 1500.080s
+OK (skipped=143)
+exit=0
+
+# claude plugin validate / test
+validate-work: ✔ Validation passed exit=0 
+validate-gate: ✔ Validation passed exit=0 
+plugin-test-work:  149 pass  0 fail Ran 149 tests across 7 files. [98.44s] exit=0 
+plugin-test-gate:  14 pass  0 fail Ran 14 tests across 3 files. [2.41s] exit=0 
+
+# ruff check ciel_runtime_support + changed tests: All checks passed
+# npm run check:docs: Documentation metadata checks passed (30 Markdown files)
+# npm pack --dry-run: exit 0
+# tool schema bytes (all Work parallel tools): before 11772, after 11953, limit 12000
+# after splitting one test: tests/test_work_fork_reviews.py 32 tests OK on Windows, 32 OK (skipped=1, no 57dbfb3 source) on Linux

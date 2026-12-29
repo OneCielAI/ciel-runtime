@@ -73,7 +73,7 @@ class StrandedLaunchRestTests(rw.ReworkFixture):
     recover_stranded = rw.BrokenRetainedWorktreeTests.recover_stranded
 
     def controller(self):
-        config = {"work_mode": True, **self.config}
+        config = {"work_mode": True, "work_fork_review_min": 0, **self.config}
         controller = WorkHttpController(WorkHttpServices(
             self.tmp / "state", lambda: config, lambda: SCOPE,
             lambda identity: {"session_id": identity, "last_observed": None},
@@ -185,7 +185,7 @@ class ParallelViewTests(unittest.TestCase):
         self.store = WorkParallelStore(self.tmp / "work-parallel.json")
         self.review = {"version": 3, "stranded_version": 7, "pending": [], "truncated": False}
         self.controller = WorkHttpController(WorkHttpServices(
-            self.tmp / "state", lambda: {"work_mode": True}, lambda: SCOPE,
+            self.tmp / "state", lambda: {"work_mode": True, "work_fork_review_min": 0}, lambda: SCOPE,
             lambda identity: {"session_id": identity, "last_observed": None},
             HttpResponseAdapter.write_json, "test-instance",
             parallel_status=lambda identity, board: self.projection(), parallel_store=lambda: self.store))
@@ -339,7 +339,7 @@ class OperatorAuditTests(unittest.TestCase):
         self.store = WorkParallelStore(self.tmp / "config" / "work-parallel.json")
         self.store.configure({"enabled": True}, capability_ready=True, expected_version=0)
         self.saved = []
-        self.config = {"work_mode": True}
+        self.config = {"work_mode": True, "work_fork_review_min": 0}
         self.controller = WorkHttpController(WorkHttpServices(
             self.state, lambda: self.config, lambda: SCOPE,
             lambda identity: {"session_id": identity, "last_observed": None},

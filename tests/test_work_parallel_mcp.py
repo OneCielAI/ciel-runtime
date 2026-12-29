@@ -74,7 +74,8 @@ def _make_env(tmp_path):
                 return board, result
             return current, result
 
-    config = {"work_parallel_host": {"token": SECRET, "capability_ready": True}}
+    # These fixtures report completions with no review records (work_fork_reviews has its own tests).
+    config = {"work_parallel_host": {"token": SECRET, "capability_ready": True}, "work_fork_review_min": 0}
 
     def run(name, host=None, **args):
         args.setdefault("expected_version", store.read()["version"])

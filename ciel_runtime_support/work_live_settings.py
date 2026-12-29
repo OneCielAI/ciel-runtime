@@ -38,8 +38,9 @@ def known_keys():
     from .work_fork_start_delay import KEYS as START_DELAY_KEYS
     from .work_parallel_total import KEY as TOTAL_KEY
     from .work_sow import KEYS as SOW_KEYS
+    from .work_fork_reviews import KEY as FORK_REVIEW_KEY
     return (*BASIC, INJECTION_KEY, *CLAUDE_KEYS, REMOVAL_KEY, *KEYS, TOTAL_KEY, *START_DELAY_KEYS, *MODEL_KEYS, DISCOVERY_FILE_KEY, *SIDE_KEYS, GATE_KEY, GATE_ENABLED, GATE_RUN, IDLE_REMINDER_KEY, WORKTREE_RETENTION_KEY,
-            *(PREFIX + name for name in FIELDS), *WORKFLOW_KEYS, *WORKFLOW_MENU_KEYS, *SOW_KEYS)
+            *(PREFIX + name for name in FIELDS), *WORKFLOW_KEYS, *WORKFLOW_MENU_KEYS, *SOW_KEYS, FORK_REVIEW_KEY)
 
 
 def _basic(config, key):
@@ -101,6 +102,13 @@ def _set(config, key, value, save):
             from .work_sow import set_value as set_sow
             try:
                 set_sow(config, key, value)
+            except ValueError as error:
+                raise WorkPlanError(str(error)) from None
+            save(config)
+        elif key == 'work_fork_review_min':
+            from .work_fork_reviews import set_value as set_fork_reviews
+            try:
+                set_fork_reviews(config, value)
             except ValueError as error:
                 raise WorkPlanError(str(error)) from None
             save(config)
@@ -319,6 +327,10 @@ def settings(config, args, save, *, load=None):
     from .work_worktree_retention import KEY as WORKTREE_RETENTION_KEY, retention_days as worktree_retention_days
     projected.append({'key': WORKTREE_RETENTION_KEY, 'label': menu_text(WORKTREE_RETENTION_KEY, language),
                       'value': worktree_retention_days(config), 'kind': 'number', 'status': 'next_retention_sweep'})
+    # How many times a fork reviews its own result before main gets it (user 2026-12-29).
+    from .work_fork_reviews import KEY as FORK_REVIEW_KEY, minimum as fork_review_min
+    projected.append({'key': FORK_REVIEW_KEY, 'label': menu_text(FORK_REVIEW_KEY, language),
+                      'value': fork_review_min(config), 'kind': 'number', 'status': 'next_completion_report'})
     # Statement of Work: the SOW folder and the template file agents are pointed
     # to; a reference only, never a hold on anything (user 2026-12-19).
     from .work_sow import sow_dir, template_path, value as sow_value

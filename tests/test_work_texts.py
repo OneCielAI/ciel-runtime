@@ -241,6 +241,39 @@ class WorkTextsTests(unittest.TestCase):
                 self.assertIn(phrase, guidance)
         self.assertNotIn("'<id> <설명>' 폴더", guidance)
 
+    def test_a_fork_is_told_to_review_its_own_result_before_it_submits(self):
+        """User 2026-12-29: the fork session itself reviews at least {min} times before main
+        gets the result, including holes in the QA, existing features, and kept records."""
+        fork = work_texts.TEXTS["mod_fork_review"]
+        for phrase in ("이 포크 세션이 스스로 자기 결과를 최소 {min}회", "QA 방법의 허점", "고장 나도 통과하는 검사",
+                       "함께 쓰는 기존 기능을 실제로 시험", "스크린샷", "명령·출력·종료 코드", "detail.reviews=",
+                       "하지 않은 리뷰를 적지 마십시오", "회차마다 조건을 바꾸십시오", "conditions가 앞 회차와 같은 기록은 세지 않습니다",
+                       "리워크도 이전 기록을 다시 쓰지 말고", "detail.review_skip_reason", "막히는 것은 아닙니다"):
+            with self.subTest(text="fork", phrase=phrase):
+                self.assertIn(phrase, fork)
+        self.assertNotIn("보고 전", work_texts.TEXTS["mod_fork_rules"])
+        skill = (HOOKS.parent / "skills/work-operations/SKILL.md").read_text(encoding="utf-8")
+        section = " ".join(skill.split("## Work as a fork", 1)[1].split("\n## ", 1)[0].split())
+        for phrase in ("The fork session does these reviews itself", "work_fork_review_min", "holes in the QA itself",
+                       "Test the existing features that share what you changed", "a screenshot for a screen, a log",
+                       "Change the conditions in every round", "never a dead end", "As a rework fork",
+                       "Never write down a review you did not do"):
+            with self.subTest(text="skill", phrase=phrase):
+                self.assertIn(phrase, section)
+        # Main writes the varied conditions and the rework's exact success conditions.
+        for phrase in ("### 조건별 테스트", "| 조건 | 바꾸는 것 | 구체적 값 |", "| 회차 | 이번에 쓸 조건 (C-n) |"):
+            with self.subTest(text="template", phrase=phrase):
+                self.assertIn(phrase, work_texts.TEXTS["sow_template"])
+        rework = skill.split("### Ask for rework", 1)[1].split("\n## Tool map", 1)[0]
+        for phrase in ("The success condition of each QA, exactly", "## 3. QA 성공 조건", "2회 이상, 회차마다 다른 조건",
+                       "`sow_addendum=\"<path>\"`"):
+            with self.subTest(text="rework", phrase=phrase):
+                self.assertIn(phrase, rework)
+        # The review is the fork's own work, not another agent's.
+        for text in (fork, work_texts.TEXTS["guard_report_reviews_recovery"]):
+            self.assertNotIn("하위 에이전트", text)
+        self.assertNotIn("subagent (not a fork)", section)
+
     def test_every_work_text_is_a_managed_prompt(self):
         with tempfile.TemporaryDirectory() as raw:
             names = {row["name"] for row in prompts.listing(Path(raw))["prompts"]}

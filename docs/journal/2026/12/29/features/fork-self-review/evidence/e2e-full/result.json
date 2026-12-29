@@ -1,0 +1,351 @@
+{
+  "variant": "full",
+  "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\self-review-e2e-2h7as297",
+  "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\theta-ci-1214\\.local\\work-p0-dispatch-status",
+  "router_port": 51862,
+  "checks": {
+    "flow_finished": true,
+    "prompt_tells_two_reviews": true,
+    "prompt_tells_to_vary_conditions": true,
+    "prompt_names_the_way_out": true,
+    "w1_returned_0_of_2": true,
+    "w1_return_explains_both_ways": true,
+    "lease_still_running_after_w1": true,
+    "w2_same_conditions_not_counted": true,
+    "lease_still_running_after_w2": true,
+    "w3_submitted": true,
+    "main_review_row_lists_two_reviews_with_conditions": true,
+    "rework_accepted_without_advice": true,
+    "rework_fork_started": true,
+    "rework_prompt_has_evidence_with_line_breaks": true,
+    "rework_prompt_has_instructions_with_line_breaks": true,
+    "rework_prompt_has_findings": true,
+    "rework_prompt_tells_to_reproduce_first": true,
+    "rework_prompt_tells_two_reviews_again": true,
+    "x1_skip_reason_submitted": true,
+    "main_review_row_carries_the_skip_reason": true,
+    "main_approved_the_rework_result": true,
+    "ctl_get_shows_the_value": true,
+    "ctl_set_5_is_read_back": true,
+    "ctl_refuses_11": true,
+    "guard_unchanged": true
+  },
+  "session_id": "claude:199774c8-ed9c-468a-b2cc-6a93363f0741",
+  "leases": [
+    {
+      "id": "b60668e291af488bb5f2b1ac2cccd6cf",
+      "item_id": "n3",
+      "role": "worker",
+      "state": "done",
+      "slot": false,
+      "priority": "P3"
+    },
+    {
+      "id": "11005a81f81c8cd99b4d03710158a1d7",
+      "item_id": "n3",
+      "role": "resume",
+      "state": "done",
+      "slot": false,
+      "priority": "P3"
+    }
+  ],
+  "results": {
+    "xsearch": {
+      "text": "",
+      "is_error": false,
+      "transcript": "agent-a10d217411f9354fb.jsonl"
+    },
+    "x1": {
+      "text": "{\"lease_id\": \"11005a81f81c8cd99b4d03710158a1d7\", \"version\": 12, \"item_id\": \"n3\", \"state\": \"submitted\", \"slot_released\": true}",
+      "is_error": false,
+      "transcript": "agent-a10d217411f9354fb.jsonl"
+    },
+    "wsearch": {
+      "text": "",
+      "is_error": false,
+      "transcript": "agent-a4b26d75ef938ab5b.jsonl"
+    },
+    "w1": {
+      "text": "completion reviews required: 0 of 2 recorded in detail.reviews; this completion was not recorded and the lease is still running. To submit without more reviews, add detail.review_skip_reason with the reason.\n완료 보고에 자체 리뷰 기록이 설정된 횟수보다 적어 되돌렸습니다. 보고 실패나 연결 오류가 아니며, 리스와 슬롯은 그대로입니다.\n둘 중 하나를 고르십시오. (1) 부족한 횟수만큼 스스로 리뷰하고 같은 리스·같은 worker_token으로 completion을 다시 보고합니다. SOW의 포크 자체 리뷰에 적힌 방법을 따르고 회차마다 detail.reviews=[{\"checked\":\"무엇을 어떻게 확인했는지\",\"conditions\":\"이번 회차에 바꾼 조건과 값\",\"evidence\":\"스크린샷·로그 파일 경로\",\"findings\":\"발견·수정한 결함과 남은 문제, 없으면 없음\"}]에 한 건씩 적습니다. 네 필드가 모두 필요하고, 앞 회차와 조건이 같은 기록은 세지 않으므로 회차마다 입력값·데이터·권한·순서·환경 중 하나를 바꿔 시험합니다. (2) 리뷰를 더 할 수 없거나 이 작업에 맞지 않으면 detail.review_skip_reason에 이유를 적어 다시 보고합니다. 그대로 제출되고 이유가 메인에 전달됩니다. 하지 않은 리뷰를 적지 마십시오. 남은 일이 있으면 handoff로 보고해도 됩니다.",
+      "is_error": true,
+      "transcript": "agent-a4b26d75ef938ab5b.jsonl"
+    },
+    "w2": {
+      "text": "completion reviews required: 1 of 2 recorded in detail.reviews (review 2 has the same conditions as review 1); this completion was not recorded and the lease is still running. To submit without more reviews, add detail.review_skip_reason with the reason.\n완료 보고에 자체 리뷰 기록이 설정된 횟수보다 적어 되돌렸습니다. 보고 실패나 연결 오류가 아니며, 리스와 슬롯은 그대로입니다.\n둘 중 하나를 고르십시오. (1) 부족한 횟수만큼 스스로 리뷰하고 같은 리스·같은 worker_token으로 completion을 다시 보고합니다. SOW의 포크 자체 리뷰에 적힌 방법을 따르고 회차마다 detail.reviews=[{\"checked\":\"무엇을 어떻게 확인했는지\",\"conditions\":\"이번 회차에 바꾼 조건과 값\",\"evidence\":\"스크린샷·로그 파일 경로\",\"findings\":\"발견·수정한 결함과 남은 문제, 없으면 없음\"}]에 한 건씩 적습니다. 네 필드가 모두 필요하고, 앞 회차와 조건이 같은 기록은 세지 않으므로 회차마다 입력값·데이터·권한·순서·환경 중 하나를 바꿔 시험합니다. (2) 리뷰를 더 할 수 없거나 이 작업에 맞지 않으면 detail.review_skip_reason에 이유를 적어 다시 보고합니다. 그대로 제출되고 이유가 메인에 전달됩니다. 하지 않은 리뷰를 적지 마십시오. 남은 일이 있으면 handoff로 보고해도 됩니다.",
+      "is_error": true,
+      "transcript": "agent-a4b26d75ef938ab5b.jsonl"
+    },
+    "w3": {
+      "text": "{\"lease_id\": \"b60668e291af488bb5f2b1ac2cccd6cf\", \"version\": 4, \"item_id\": \"n3\", \"state\": \"submitted\", \"slot_released\": true}",
+      "is_error": false,
+      "transcript": "agent-a4b26d75ef938ab5b.jsonl"
+    },
+    "search": {
+      "text": "",
+      "is_error": false,
+      "transcript": "199774c8-ed9c-468a-b2cc-6a93363f0741.jsonl"
+    },
+    "plan": {
+      "text": "Plan for goal n1 saved; Work is in the planning phase.\nSOW(작업 명세서): Work 보드에 목표를 만들 때 SOW 문서를 함께 작성해 그 경로를 아이템의 sow 필드에 넣으십시오 (work_plan_set·work_node_add, 아이템 ID가 필요하면 만든 직후 work_node_update). 쓰기 전에 템플릿 C:\\Users\\djlov\\AppData\\Local\\Temp\\self-review-e2e-2h7as297\\workspace\\SOW\\sow-template.md을 먼저 읽고 그 구성을 참고하십시오(참고용). 작은 업무는 짧게 써도 되지만 목표/비목표, 벤치마킹, QA, 위험과 롤백은 적으십시오. 스텝별 작업지시(할 일·대상·통과 QA·건드리지 말 것)를 포크가 그대로 따를 수 있게 씁니다. 벤치마킹은 타 제품·유사 제품을 출처와 함께 조사하고, SOW의 어디에 어떻게 반영했는지(미반영이면 이유)를 적습니다. QA는 항목마다 전제 조건, 실행 단계(명령·클릭·입력값), 단계별 구체적 기대 결과(정확한 값·문구·상태·종료 코드, '정상 동작'·'성공' 금지), 남길 증거를 적고 work_execute 전에 메인이 기대 결과가 구체적인지 검수합니다. 화면이 바뀌면 목업(HTML·스크린샷)을 만들어 mockups/에 넣고 연결합니다. 문서는 C:\\Users\\djlov\\AppData\\Local\\Temp\\self-review-e2e-2h7as297\\workspace\\SOW 아래에 요청 하나당 폴더 하나('<요청 번호 또는 루트 아이템 id>-<짧은 제목>')로 모읍니다. 같은 루트 아이템·같은 요청 번호의 하위 아이템과 나중에 추가한 작업의 SOW도 그 폴더 안에 두고, 새 폴더를 만들기 전에 이미 쓰는 폴더가 있는지 먼저 확인하십시오. 하위 스텝은 목표의 sow를 이어받고 포크 배정과 검수에 함께 전달됩니다. SOW가 없어도 배정·보고·검수는 막히지 않습니다.\n포크 작업지시 안내(차단 아님): 다음 1개 스텝은 note와 SOW가 없어 포크가 제목만 받습니다: n3. 각 leaf note에 할 일(순서)·대상 파일·화면·통과 조건(명령과 기대 값)·건드리지 말 것을 적거나(work_node_update), 스텝별 작업지시를 담은 SOW를 만들어 sow 필드에 연결하십시오.\nVersion: 1 (expected_version for the next change)\n\nWork phase: planning\nActive goal progress: 0/1 steps done\n[ ] n1 Self-review probe goal\n  [ ] n2 Phase 1\n    [ ] n3 Write the self-review marker",
+      "is_error": false,
+      "transcript": "199774c8-ed9c-468a-b2cc-6a93363f0741.jsonl"
+    },
+    "exec": {
+      "text": "Plan approved; Work is in the executing phase. Start with the next step and record evidence.\nVersion: 2 (expected_version for the next change)\n\nWork phase: executing\nActive goal progress: 0/1 steps done\n[ ] n1 Self-review probe goal\n  [ ] n2 Phase 1\n    [ ] n3 Write the self-review marker\n포크 작업지시 안내(차단 아님): 다음 1개 스텝은 note와 SOW가 없어 포크가 제목만 받습니다: n3. 각 leaf note에 할 일(순서)·대상 파일·화면·통과 조건(명령과 기대 값)·건드리지 말 것을 적거나(work_node_update), 스텝별 작업지시를 담은 SOW를 만들어 sow 필드에 연결하십시오.",
+      "is_error": false,
+      "transcript": "199774c8-ed9c-468a-b2cc-6a93363f0741.jsonl"
+    },
+    "rstatus1": {
+      "text": "{\"version\": 5, \"policy\": {\"enabled\": true, \"paused\": false, \"priority_limits\": {\"P1\": 5, \"P2\": 3, \"P3\": 1, \"P4\": 1, \"P5\": 1}, \"thresholds\": {\"P2\": 1.0, \"P3\": 1.0, \"P4\": 1.0, \"P5\": 1.0}, \"launches_per_minute\": 4, \"discovery_text\": \"작업큐에 여유가 생기면 이 세션에서 사용할 수 있는 검색 수단으로 최근 미결 아이템이 있는지 확인하고 스스로 할 일을 찾아라. 우선순위 P1→P5, 같은 우선순위에서는 최신순으로 검색해서 픽업하라.\", \"test_override\": true}, \"active_device\": 0, \"active_by_priority\": {\"P1\": 0, \"P2\": 0, \"P3\": 0, \"P4\": 0, \"P5\": 0}, \"total_limit\": 2, \"leases\": {\"b60668e291af488bb5f2b1ac2cccd6cf\": {\"id\": \"b60668e291af488bb5f2b1ac2cccd6cf\", \"item_id\": \"n3\", \"priority\": \"P3\", \"role\": \"worker\", \"state\": \"submitted\", \"slot\": false, \"host_id\": \"a4b26d75ef938ab5b\", \"agent_name\": \"work-auto-my92aslf-79q34pqa7ur\", \"dispatch_name\": \"work-auto-my92aslf-79q34pqa7ur\", \"plan_version\": 2, \"artifact\": \"a1ab8805146fc9c0eb086838912a4ab465389fe405448fe2d18e10f21ccee08d\", \"rework\": 0, \"workspace\": {\"path\": \"C:\\\\Users\\\\djlov\\\\AppData\\\\Local\\\\Temp\\\\self-review-e2e-2h7as297\\\\workspace\\\\.claude\\\\worktrees\\\\work-parallel-dc6e4d17fcb0c855aad0fbdd\", \"branch\": \"work-parallel/dc6e4d17fcb0c855aad0fbdd505489d63f9409c568fd35ffa54310f7cb191ca3\", \"head\": \"11844636be131f382c5a853821aa88885230f471\", \"status\": \"ready\"}, \"item_title\": \"Write the self-review marker\", \"item_ref\": \"\", \"goal_id\": \"n1\", \"goal_title\": \"Self-review probe goal\", \"item_path\": [\"Self-review probe goal\", \"Phase 1\", \"Write the self-review marker\"]}}, \"lease_counts\": {\"submitted\": 1}, \"leases_truncated\": false, \"takeovers\": [], \"forks\": {\"schema\": \"native-fork-evidence/1\", \"rule\": \"A fork counts as processing only when the native agent list showed it pending or running within the last 30 seconds. A reserved slot, a running lease state or a bound host id alone is not evidence. The main session is the coordinator and is never a fork; side actors are counted separately.\", \"available\": true, \"group_labels\": {\"legacy_reviewer\": \"Legacy reviewer (57dbfb3, read-only, draining)\"}, \"evidence_version\": 1, \"fresh_seconds\": 30, \"observed_at\": 1798570271.2165523, \"confirmed_count\": 0, \"counts\": {\"confirmed\": 0, \"waiting\": 0, \"reservation\": 0, \"uncertain\": 0, \"validating\": 1, \"ended\": 0, \"legacy_reviewer\": 0}, \"confirmed\": [], \"waiting\": [], \"reservation\": [], \"uncertain\": [], \"validating\": [{\"lease_id\": \"b60668e291af488bb5f2b1ac2cccd6cf\", \"item_id\": \"n3\", \"item_title\": \"Write the self-review marker\", \"item_ref\": \"\", \"goal_id\": \"n1\", \"goal_title\": \"Self-review probe goal\", \"item_path\": [\"Self-review probe goal\", \"Phase 1\", \"Write the self-review marker\"], \"priority\": \"P3\", \"role\": \"worker\", \"state\": \"submitted\", \"effective_priority\": \"P3\", \"slot\": false, \"agent_name\": \"work-auto-my92aslf-79q34pqa7ur\", \"agent_id\": \"a4b26d75ef938ab5b\", \"rework\": 0, \"reserved_at\": 1798570267.4829905, \"bound_at\": null, \"state_changed_at\": null, \"native\": {\"status\": \"idle\", \"first_seen_at\": 1798570271.2165523, \"last_seen_at\": 1798570271.2165523, \"status_changed_at\": 1798570271.2165523, \"missing_since\": null, \"terminal_at\": null}, \"evidence\": \"validating\"}], \"ended\": [], \"legacy_reviewer\": []}, \"coordination\": {\"version\": 6, \"runs\": [{\"agent_id\": \"a4b26d75ef938ab5b\", \"agent_name\": \"work-auto-my92aslf-79q34pqa7ur\", \"approval_generation\": 1, \"assigned_todos\": [\"n3\"], \"bound_at\": 1798570269.0368676, \"exit\": {\"digest\": \"967eae526a1acbb63b0e336177e4c3c545168532bcb6edaa5095970b71900a73\", \"kind\": \"completion\"}, \"exit_attempts\": 0, \"fingerprint\": \"4a9b2d085b6a1f8212afec7484fac92d13f455f391b684fb3e7dea599730f468\", \"generation\": 1, \"item_id\": \"n3\", \"lease_id\": \"b60668e291af488bb5f2b1ac2cccd6cf\", \"native_seen_at\": 1798570271.223592, \"native_status\": \"idle\", \"priority\": \"P3\", \"recovery\": {\"attempts\": 0, \"error_code\": null, \"state\": \"none\"}, \"replaced_by\": null, \"reserved_at\": 1798570268.0742455, \"role\": \"worker\", \"root_id\": \"n1\", \"scope\": \"claude:199774c8-ed9c-468a-b2cc-6a93363f0741\", \"state\": \"terminal\", \"state_changed_at\": 1798570271.223592, \"workspace\": {\"branch\": \"work-parallel/dc6e4d17fcb0c855aad0fbdd505489d63f9409c568fd35ffa54310f7cb191ca3\", \"head\": \"11844636be131f382c5a853821aa88885230f471\", \"path\": \"C:\\\\Users\\\\djlov\\\\AppData\\\\Local\\\\Temp\\\\self-review-e2e-2h7as297\\\\workspace\\\\.claude\\\\worktrees\\\\work-parallel-dc6e4d17fcb0c855aad0fbdd\"}}], \"receipts\": [{\"digest\": \"967eae526a1acbb63b0e336177e4c3c545168532bcb6edaa5095970b71900a73\", \"lease_id\": \"b60668e291af488bb5f2b1ac2cccd6cf\", \"kind\": \"completion\", \"created_at\": 1798570269.4804094}], \"pending_questions\": [], \"truncated\": false}, \"review\": {\"version\": 3, \"stranded_version\": 0, \"pending\": [{\"lease_id\": \"b60668e291af488bb5f2b1ac2cccd6cf\", \"item_id\": \"n3\", \"root_id\": \"n1\", \"priority\": \"P3\", \"artifact\": \"a1ab8805146fc9c0eb086838912a4ab465389fe405448fe2d18e10f21ccee08d\", \"completion_receipt\": \"967eae526a1acbb63b0e336177e4c3c545168532bcb6edaa5095970b71900a73\", \"fingerprint\": \"4a9b2d085b6a1f8212afec7484fac92d13f455f391b684fb3e7dea599730f468\", \"summary\": \"wrote the marker\", \"coverage\": [{\"item_id\": \"n3\", \"verified\": true}], \"verification\": \"QA-1: type marker.txt -> aux-ok, exit 0\\nSelf-reviews before submission: 2\\n1. checked: round 1: read marker.txt and compared it with QA-1 | conditions: admin account, 12 rows | findings: none | evidence: evidence/review1/marker.txt\\n2. checked: round 2: read marker.txt and compared it with QA-1 | conditions: viewer account, 0 rows | findings: none | evidence: evidence/review2/marker.txt\", \"workspace\": {\"path\": \"C:\\\\Users\\\\djlov\\\\AppData\\\\Local\\\\Temp\\\\self-review-e2e-2h7as297\\\\workspace\\\\.claude\\\\worktrees\\\\work-parallel-dc6e4d17fcb0c855aad0fbdd\", \"branch\": \"work-parallel/dc6e4d17fcb0c855aad0fbdd505489d63f9409c568fd35ffa54310f7cb191ca3\", \"head\": \"11844636be131f382c5a853821aa88885230f471\", \"dirty\": false, \"changed_count\": 0, \"changed_files\": [], \"diff_stat\": \"\"}, \"state\": \"pending\", \"decision_id\": null, \"decision\": null, \"evidence\": null, \"replacement_lease_id\": null, \"replacement_generation\": null, \"stages\": null, \"wake\": {\"state\": \"appended\", \"attempts\": 1}, \"launch\": {\"state\": \"none\", \"attempt\": 0}, \"blocked\": null, \"review_pin\": \"rp1:8d3fa5b8c27283bc74c8921b9a1eb10e72803428d8f6fb9c2749031ea8f1b0c4\", \"approval_changed\": false, \"item_title\": \"Write the self-review marker\", \"item_ref\": \"\", \"goal_title\": \"Self-review probe goal\", \"item_path\": [\"Self-review probe goal\", \"Phase 1\", \"Write the self-review marker\"], \"coverage_count\": 1, \"changed_before_bind\": \"not_applicable\"}], \"truncated\": false, \"ended_count\": 0}, \"legacy_reviews\": [], \"device\": {\"active_slots\": 0, \"p0_active\": 0, \"capacity\": 2, \"priority_limits\": {\"P1\": 5, \"P2\": 3, \"P3\": 1, \"P4\": 1, \"P5\": 1}, \"total_limit\": 2, \"active_by_priority\": {\"P1\": 0, \"P2\": 0, \"P3\": 0, \"P4\": 0, \"P5\": 0}, \"this_session_by_priority\": {\"P1\": 0, \"P2\": 0, \"P3\": 0, \"P4\": 0, \"P5\": 0}, \"other_sessions_by_priority\": {\"P1\": 0, \"P2\": 0, \"P3\": 0, \"P4\": 0, \"P5\": 0}, \"paused\": false, \"enabled\": true, \"note\": \"This session's slots; each session has its own priority limits and other sessions' forks never take them. A slot is not proof that a fork is running.\"}, \"runtime\": \"claude\", \"codex_adapter\": \"unsupported\", \"limitations\": [\"dispatch is limited by concurrent fork slots and the launch rate, not by provider usage observations\", \"external discovery requires a configured authenticated source connector\"], \"wait_boost\": {\"eligible\": false, \"ordinary_allowed\": false, \"behavior\": null, \"reason\": \"none\", \"item_id\": null, \"title\": null, \"root_id\": null, \"priority\": null, \"mixed_version_best_effort\": false, \"mixed_version_warning\": null}, \"capabilities\": [\"question_wait\", \"execute_root\", \"durable_recovery_attempt\", \"gate_checker\", \"restart_revival\", \"gate_resume\", \"wait_check\", \"launch_preflight\"], \"root_priorities\": [{\"root_id\": \"n1\", \"title\": \"Self-review probe goal\", \"canonical_priority\": \"\", \"effective_priority\": \"\"}], \"priority_diagnosis\": {\"rows\": [{\"priority\": \"P0\", \"limit\": null, \"active\": 0, \"held_for_parked\": 0, \"unfinished\": 0, \"candidates\": 0, \"blocked\": {\"waiting\": 0, \"planning\": 0, \"not_ready\": 0, \"fenced\": 0, \"stranded\": 0}, \"fenced_states\": {}, \"total_full\": false, \"free\": null, \"goals\": [], \"state\": \"no_work\", \"reason\": \"no unfinished item\"}, {\"priority\": \"P1\", \"limit\": 5, \"active\": 0, \"held_for_parked\": 0, \"unfinished\": 0, \"candidates\": 0, \"blocked\": {\"waiting\": 0, \"planning\": 0, \"not_ready\": 0, \"fenced\": 0, \"stranded\": 0}, \"fenced_states\": {}, \"total_full\": false, \"free\": 5, \"state\": \"no_work\", \"reason\": \"no unfinished item\"}, {\"priority\": \"P2\", \"limit\": 3, \"active\": 0, \"held_for_parked\": 0, \"unfinished\": 0, \"candidates\": 0, \"blocked\": {\"waiting\": 0, \"planning\": 0, \"not_ready\": 0, \"fenced\": 0, \"stranded\": 0}, \"fenced_states\": {}, \"total_full\": false, \"free\": 3, \"state\": \"no_work\", \"reason\": \"no unfinished item\"}, {\"priority\": \"P3\", \"limit\": 1, \"active\": 0, \"held_for_parked\": 0, \"unfinished\": 1, \"candidates\": 0, \"blocked\": {\"waiting\": 0, \"planning\": 0, \"not_ready\": 0, \"fenced\": 1, \"stranded\": 0}, \"fenced_states\": {\"submitted\": 1}, \"total_full\": false, \"free\": 1, \"state\": \"no_candidates\", \"reason\": \"free slot but no runnable item (already has an open lease 1; open leases: submitted 1)\"}, {\"priority\": \"P4\", \"limit\": 1, \"active\": 0, \"held_for_parked\": 0, \"unfinished\": 0, \"candidates\": 0, \"blocked\": {\"waiting\": 0, \"planning\": 0, \"not_ready\": 0, \"fenced\": 0, \"stranded\": 0}, \"fenced_states\": {}, \"total_full\": false, \"free\": 1, \"state\": \"no_work\", \"reason\": \"no unfinished item\"}, {\"priority\": \"P5\", \"limit\": 1, \"active\": 0, \"held_for_parked\": 0, \"unfinished\": 0, \"candidates\": 0, \"blocked\": {\"waiting\": 0, \"planning\": 0, \"not_ready\": 0, \"fenced\": 0, \"stranded\": 0}, \"fenced_states\": {}, \"total_full\": false, \"free\": 1, \"state\": \"no_work\", \"reason\": \"no unfinished item\"}], \"summary\": \"P1-P5 total 0/2 · P3 0/1 no candidates (free slot but no runnable item (already has an open lease 1; open leases: submitted 1))\", \"attention\": [\"P3\"], \"attention_digest\": \"f317bec7202651e9\", \"policy\": {\"enabled\": true, \"paused\": false}, \"launch_rate_reached\": false, \"lease_bound\": {\"open\": 0, \"max\": 100}, \"total\": {\"limit\": 2, \"active\": 0, \"held_for_parked\": 0, \"free\": 2}}, \"fork_models\": {\"provider\": \"cielairouter\", \"models\": {\"P0\": null, \"P1\": \"ciel-runtime-cielairouter-stub-fork-p3\", \"P2\": \"ciel-runtime-cielairouter-stub-fork-p3\", \"P3\": \"ciel-runtime-cielairouter-stub-fork-p3\", \"P4\": \"ciel-runtime-cielairouter-stub-fork-p3\", \"P5\": \"ciel-runtime-cielairouter-stub-fork-p3\", \"side\": null}, \"upstream\": {\"P0\": null, \"P1\": \"stub-fork-p3\", \"P2\": \"stub-fork-p3\", \"P3\": \"stub-fork-p3\", \"P4\": \"stub-fork-p3\", \"P5\": \"stub-fork-p3\", \"side\": null}, \"ids\": {\"P0\": null, \"P1\": \"stub-fork-p3\", \"P2\": \"stub-fork-p3\", \"P3\": \"stub-fork-p3\", \"P4\": \"stub-fork-p3\", \"P5\": \"stub-fork-p3\", \"side\": null}, \"forced_model\": false, \"main\": {\"model\": null, \"upstream\": null, \"id\": null}, \"status\": {\"work_main_model\": \"inherit\", \"work_parallel_model_p0\": \"inherit\", \"work_parallel_model_p1\": \"active\", \"work_parallel_model_p2\": \"active\", \"work_parallel_model_p3\": \"active\", \"work_parallel_model_p4\": \"active\", \"work_parallel_model_p5\": \"active\", \"work_side_intake_model\": \"inherit\"}}}",
+      "is_error": false,
+      "transcript": "199774c8-ed9c-468a-b2cc-6a93363f0741.jsonl"
+    },
+    "review1": {
+      "text": "{\"decision\":\"rework\",\"lease_id\":\"b60668e291af488bb5f2b1ac2cccd6cf\",\"item_id\":\"n3\",\"state\":\"rework_ready\",\"finalization_version\":9,\"replacement_generation\":2}",
+      "is_error": false,
+      "transcript": "199774c8-ed9c-468a-b2cc-6a93363f0741.jsonl"
+    },
+    "rstatus2": {
+      "text": "{\"version\": 13, \"policy\": {\"enabled\": true, \"paused\": false, \"priority_limits\": {\"P1\": 5, \"P2\": 3, \"P3\": 1, \"P4\": 1, \"P5\": 1}, \"thresholds\": {\"P2\": 1.0, \"P3\": 1.0, \"P4\": 1.0, \"P5\": 1.0}, \"launches_per_minute\": 4, \"discovery_text\": \"작업큐에 여유가 생기면 이 세션에서 사용할 수 있는 검색 수단으로 최근 미결 아이템이 있는지 확인하고 스스로 할 일을 찾아라. 우선순위 P1→P5, 같은 우선순위에서는 최신순으로 검색해서 픽업하라.\", \"test_override\": true}, \"active_device\": 0, \"active_by_priority\": {\"P1\": 0, \"P2\": 0, \"P3\": 0, \"P4\": 0, \"P5\": 0}, \"total_limit\": 2, \"leases\": {\"11005a81f81c8cd99b4d03710158a1d7\": {\"id\": \"11005a81f81c8cd99b4d03710158a1d7\", \"item_id\": \"n3\", \"priority\": \"P3\", \"role\": \"resume\", \"state\": \"submitted\", \"slot\": false, \"host_id\": \"a10d217411f9354fb\", \"agent_name\": \"work-rework-11005a81f81c8cd99b4d03710158a1d7-a1\", \"dispatch_name\": \"work-rework-11005a81f81c8cd99b4d03710158a1d7-a1\", \"plan_version\": 2, \"artifact\": \"a1ab8805146fc9c0eb086838912a4ab465389fe405448fe2d18e10f21ccee08d\", \"rework\": 1, \"workspace\": {\"path\": \"C:\\\\Users\\\\djlov\\\\AppData\\\\Local\\\\Temp\\\\self-review-e2e-2h7as297\\\\workspace\\\\.claude\\\\worktrees\\\\work-parallel-dc6e4d17fcb0c855aad0fbdd\", \"branch\": \"work-parallel/dc6e4d17fcb0c855aad0fbdd505489d63f9409c568fd35ffa54310f7cb191ca3\", \"head\": \"11844636be131f382c5a853821aa88885230f471\", \"status\": \"ready\"}, \"item_title\": \"Write the self-review marker\", \"item_ref\": \"\", \"goal_id\": \"n1\", \"goal_title\": \"Self-review probe goal\", \"item_path\": [\"Self-review probe goal\", \"Phase 1\", \"Write the self-review marker\"]}}, \"lease_counts\": {\"done\": 1, \"submitted\": 1}, \"leases_truncated\": false, \"takeovers\": [], \"forks\": {\"schema\": \"native-fork-evidence/1\", \"rule\": \"A fork counts as processing only when the native agent list showed it pending or running within the last 30 seconds. A reserved slot, a running lease state or a bound host id alone is not evidence. The main session is the coordinator and is never a fork; side actors are counted separately.\", \"available\": true, \"group_labels\": {\"legacy_reviewer\": \"Legacy reviewer (57dbfb3, read-only, draining)\"}, \"evidence_version\": 2, \"fresh_seconds\": 30, \"observed_at\": 1798570278.7942138, \"confirmed_count\": 0, \"counts\": {\"confirmed\": 0, \"waiting\": 0, \"reservation\": 0, \"uncertain\": 0, \"validating\": 1, \"ended\": 1, \"legacy_reviewer\": 0}, \"confirmed\": [], \"waiting\": [], \"reservation\": [], \"uncertain\": [], \"validating\": [{\"lease_id\": \"11005a81f81c8cd99b4d03710158a1d7\", \"item_id\": \"n3\", \"item_title\": \"Write the self-review marker\", \"item_ref\": \"\", \"goal_id\": \"n1\", \"goal_title\": \"Self-review probe goal\", \"item_path\": [\"Self-review probe goal\", \"Phase 1\", \"Write the self-review marker\"], \"priority\": \"P3\", \"role\": \"resume\", \"state\": \"submitted\", \"effective_priority\": \"P3\", \"slot\": false, \"agent_name\": \"work-rework-11005a81f81c8cd99b4d03710158a1d7-a1\", \"agent_id\": \"a10d217411f9354fb\", \"rework\": 1, \"reserved_at\": 1798570274.3006935, \"bound_at\": null, \"state_changed_at\": null, \"native\": {\"status\": \"idle\", \"first_seen_at\": 1798570278.7942138, \"last_seen_at\": 1798570278.7942138, \"status_changed_at\": 1798570278.7942138, \"missing_since\": null, \"terminal_at\": null}, \"evidence\": \"validating\"}], \"ended\": [{\"lease_id\": \"b60668e291af488bb5f2b1ac2cccd6cf\", \"item_id\": \"n3\", \"item_title\": \"Write the self-review marker\", \"item_ref\": \"\", \"goal_id\": \"n1\", \"goal_title\": \"Self-review probe goal\", \"item_path\": [\"Self-review probe goal\", \"Phase 1\", \"Write the self-review marker\"], \"priority\": \"P3\", \"role\": \"worker\", \"state\": \"done\", \"effective_priority\": \"P3\", \"slot\": false, \"agent_name\": \"work-auto-my92aslf-79q34pqa7ur\", \"agent_id\": \"a4b26d75ef938ab5b\", \"rework\": 0, \"reserved_at\": 1798570267.4829905, \"bound_at\": null, \"state_changed_at\": null, \"native\": {\"status\": \"idle\", \"first_seen_at\": 1798570271.2165523, \"last_seen_at\": 1798570271.2165523, \"status_changed_at\": 1798570271.2165523, \"missing_since\": 1798570278.7942138, \"terminal_at\": null}, \"evidence\": \"ended\", \"terminal_reason\": \"done\"}], \"legacy_reviewer\": []}, \"coordination\": {\"version\": 11, \"runs\": [{\"agent_id\": \"a10d217411f9354fb\", \"agent_name\": \"work-rework-11005a81f81c8cd99b4d03710158a1d7-a1\", \"approval_generation\": 1, \"assigned_todos\": [\"n3\"], \"bound_at\": 1798570275.9926007, \"exit\": {\"digest\": \"8ac83c0f5029496c0f9e33101d15d766edd377bcebc9fe947707e336117a158c\", \"kind\": \"completion\"}, \"exit_attempts\": 0, \"fingerprint\": \"4a9b2d085b6a1f8212afec7484fac92d13f455f391b684fb3e7dea599730f468\", \"generation\": 2, \"item_id\": \"n3\", \"lease_id\": \"11005a81f81c8cd99b4d03710158a1d7\", \"native_seen_at\": 1798570278.818964, \"native_status\": \"idle\", \"priority\": \"P3\", \"recovery\": {\"attempts\": 0, \"error_code\": null, \"state\": \"none\"}, \"replaced_by\": null, \"reserved_at\": 1798570274.8281164, \"role\": \"resume\", \"root_id\": \"n1\", \"scope\": \"claude:199774c8-ed9c-468a-b2cc-6a93363f0741\", \"state\": \"terminal\", \"state_changed_at\": 1798570278.818964, \"workspace\": {\"branch\": \"work-parallel/dc6e4d17fcb0c855aad0fbdd505489d63f9409c568fd35ffa54310f7cb191ca3\", \"head\": \"11844636be131f382c5a853821aa88885230f471\", \"path\": \"C:\\\\Users\\\\djlov\\\\AppData\\\\Local\\\\Temp\\\\self-review-e2e-2h7as297\\\\workspace\\\\.claude\\\\worktrees\\\\work-parallel-dc6e4d17fcb0c855aad0fbdd\"}}], \"receipts\": [{\"digest\": \"8ac83c0f5029496c0f9e33101d15d766edd377bcebc9fe947707e336117a158c\", \"lease_id\": \"11005a81f81c8cd99b4d03710158a1d7\", \"kind\": \"completion\", \"created_at\": 1798570276.049313}], \"pending_questions\": [], \"truncated\": false}, \"review\": {\"version\": 15, \"stranded_version\": 0, \"pending\": [{\"lease_id\": \"11005a81f81c8cd99b4d03710158a1d7\", \"item_id\": \"n3\", \"root_id\": \"n1\", \"priority\": \"P3\", \"artifact\": \"a1ab8805146fc9c0eb086838912a4ab465389fe405448fe2d18e10f21ccee08d\", \"completion_receipt\": \"8ac83c0f5029496c0f9e33101d15d766edd377bcebc9fe947707e336117a158c\", \"fingerprint\": \"4a9b2d085b6a1f8212afec7484fac92d13f455f391b684fb3e7dea599730f468\", \"summary\": \"wrote the marker\", \"coverage\": [{\"item_id\": \"n3\", \"verified\": true}], \"verification\": \"QA-1: type marker.txt -> aux-ok, exit 0\\nSelf-reviews before submission: 1 of 2 required; the fork submitted without the rest: fixture rework: the marker file is the whole change and QA-1 was rerun once\\n1. checked: round 1: read marker.txt and compared it with QA-1 | conditions: input: the item id | findings: none | evidence: evidence/review1/marker.txt\", \"workspace\": {\"path\": \"C:\\\\Users\\\\djlov\\\\AppData\\\\Local\\\\Temp\\\\self-review-e2e-2h7as297\\\\workspace\\\\.claude\\\\worktrees\\\\work-parallel-dc6e4d17fcb0c855aad0fbdd\", \"branch\": \"work-parallel/dc6e4d17fcb0c855aad0fbdd505489d63f9409c568fd35ffa54310f7cb191ca3\", \"head\": \"11844636be131f382c5a853821aa88885230f471\", \"dirty\": false, \"changed_count\": 0, \"changed_files\": [], \"diff_stat\": \"\"}, \"state\": \"pending\", \"decision_id\": null, \"decision\": null, \"evidence\": null, \"replacement_lease_id\": null, \"replacement_generation\": null, \"stages\": null, \"wake\": {\"state\": \"appended\", \"attempts\": 1}, \"launch\": {\"state\": \"none\", \"attempt\": 0}, \"blocked\": null, \"review_pin\": \"rp1:424f77ad0f0a3fc5b5a9377f986795e51ca728af8170da2b77bb63f512f6c41d\", \"approval_changed\": false, \"item_title\": \"Write the self-review marker\", \"item_ref\": \"\", \"goal_title\": \"Self-review probe goal\", \"item_path\": [\"Self-review probe goal\", \"Phase 1\", \"Write the self-review marker\"], \"coverage_count\": 1, \"changed_before_bind\": false}], \"truncated\": false, \"ended_count\": 0}, \"legacy_reviews\": [], \"device\": {\"active_slots\": 0, \"p0_active\": 0, \"capacity\": 2, \"priority_limits\": {\"P1\": 5, \"P2\": 3, \"P3\": 1, \"P4\": 1, \"P5\": 1}, \"total_limit\": 2, \"active_by_priority\": {\"P1\": 0, \"P2\": 0, \"P3\": 0, \"P4\": 0, \"P5\": 0}, \"this_session_by_priority\": {\"P1\": 0, \"P2\": 0, \"P3\": 0, \"P4\": 0, \"P5\": 0}, \"other_sessions_by_priority\": {\"P1\": 0, \"P2\": 0, \"P3\": 0, \"P4\": 0, \"P5\": 0}, \"paused\": false, \"enabled\": true, \"note\": \"This session's slots; each session has its own priority limits and other sessions' forks never take them. A slot is not proof that a fork is running.\"}, \"runtime\": \"claude\", \"codex_adapter\": \"unsupported\", \"limitations\": [\"dispatch is limited by concurrent fork slots and the launch rate, not by provider usage observations\", \"external discovery requires a configured authenticated source connector\"], \"wait_boost\": {\"eligible\": false, \"ordinary_allowed\": false, \"behavior\": null, \"reason\": \"none\", \"item_id\": null, \"title\": null, \"root_id\": null, \"priority\": null, \"mixed_version_best_effort\": false, \"mixed_version_warning\": null}, \"capabilities\": [\"question_wait\", \"execute_root\", \"durable_recovery_attempt\", \"gate_checker\", \"restart_revival\", \"gate_resume\", \"wait_check\", \"launch_preflight\"], \"root_priorities\": [{\"root_id\": \"n1\", \"title\": \"Self-review probe goal\", \"canonical_priority\": \"\", \"effective_priority\": \"\"}], \"priority_diagnosis\": {\"rows\": [{\"priority\": \"P0\", \"limit\": null, \"active\": 0, \"held_for_parked\": 0, \"unfinished\": 0, \"candidates\": 0, \"blocked\": {\"waiting\": 0, \"planning\": 0, \"not_ready\": 0, \"fenced\": 0, \"stranded\": 0}, \"fenced_states\": {}, \"total_full\": false, \"free\": null, \"goals\": [], \"state\": \"no_work\", \"reason\": \"no unfinished item\"}, {\"priority\": \"P1\", \"limit\": 5, \"active\": 0, \"held_for_parked\": 0, \"unfinished\": 0, \"candidates\": 0, \"blocked\": {\"waiting\": 0, \"planning\": 0, \"not_ready\": 0, \"fenced\": 0, \"stranded\": 0}, \"fenced_states\": {}, \"total_full\": false, \"free\": 5, \"state\": \"no_work\", \"reason\": \"no unfinished item\"}, {\"priority\": \"P2\", \"limit\": 3, \"active\": 0, \"held_for_parked\": 0, \"unfinished\": 0, \"candidates\": 0, \"blocked\": {\"waiting\": 0, \"planning\": 0, \"not_ready\": 0, \"fenced\": 0, \"stranded\": 0}, \"fenced_states\": {}, \"total_full\": false, \"free\": 3, \"state\": \"no_work\", \"reason\": \"no unfinished item\"}, {\"priority\": \"P3\", \"limit\": 1, \"active\": 0, \"held_for_parked\": 0, \"unfinished\": 1, \"candidates\": 0, \"blocked\": {\"waiting\": 0, \"planning\": 0, \"not_ready\": 0, \"fenced\": 1, \"stranded\": 0}, \"fenced_states\": {\"submitted\": 1}, \"total_full\": false, \"free\": 1, \"state\": \"no_candidates\", \"reason\": \"free slot but no runnable item (already has an open lease 1; open leases: submitted 1)\"}, {\"priority\": \"P4\", \"limit\": 1, \"active\": 0, \"held_for_parked\": 0, \"unfinished\": 0, \"candidates\": 0, \"blocked\": {\"waiting\": 0, \"planning\": 0, \"not_ready\": 0, \"fenced\": 0, \"stranded\": 0}, \"fenced_states\": {}, \"total_full\": false, \"free\": 1, \"state\": \"no_work\", \"reason\": \"no unfinished item\"}, {\"priority\": \"P5\", \"limit\": 1, \"active\": 0, \"held_for_parked\": 0, \"unfinished\": 0, \"candidates\": 0, \"blocked\": {\"waiting\": 0, \"planning\": 0, \"not_ready\": 0, \"fenced\": 0, \"stranded\": 0}, \"fenced_states\": {}, \"total_full\": false, \"free\": 1, \"state\": \"no_work\", \"reason\": \"no unfinished item\"}], \"summary\": \"P1-P5 total 0/2 · P3 0/1 no candidates (free slot but no runnable item (already has an open lease 1; open leases: submitted 1))\", \"attention\": [\"P3\"], \"attention_digest\": \"f317bec7202651e9\", \"policy\": {\"enabled\": true, \"paused\": false}, \"launch_rate_reached\": false, \"lease_bound\": {\"open\": 0, \"max\": 100}, \"total\": {\"limit\": 2, \"active\": 0, \"held_for_parked\": 0, \"free\": 2}}, \"fork_models\": {\"provider\": \"cielairouter\", \"models\": {\"P0\": null, \"P1\": \"ciel-runtime-cielairouter-stub-fork-p3\", \"P2\": \"ciel-runtime-cielairouter-stub-fork-p3\", \"P3\": \"ciel-runtime-cielairouter-stub-fork-p3\", \"P4\": \"ciel-runtime-cielairouter-stub-fork-p3\", \"P5\": \"ciel-runtime-cielairouter-stub-fork-p3\", \"side\": null}, \"upstream\": {\"P0\": null, \"P1\": \"stub-fork-p3\", \"P2\": \"stub-fork-p3\", \"P3\": \"stub-fork-p3\", \"P4\": \"stub-fork-p3\", \"P5\": \"stub-fork-p3\", \"side\": null}, \"ids\": {\"P0\": null, \"P1\": \"stub-fork-p3\", \"P2\": \"stub-fork-p3\", \"P3\": \"stub-fork-p3\", \"P4\": \"stub-fork-p3\", \"P5\": \"stub-fork-p3\", \"side\": null}, \"forced_model\": false, \"main\": {\"model\": null, \"upstream\": null, \"id\": null}, \"status\": {\"work_main_model\": \"inherit\", \"work_parallel_model_p0\": \"inherit\", \"work_parallel_model_p1\": \"active\", \"work_parallel_model_p2\": \"active\", \"work_parallel_model_p3\": \"active\", \"work_parallel_model_p4\": \"active\", \"work_parallel_model_p5\": \"active\", \"work_side_intake_model\": \"inherit\"}}}",
+      "is_error": false,
+      "transcript": "199774c8-ed9c-468a-b2cc-6a93363f0741.jsonl"
+    },
+    "review2": {
+      "text": "{\"decision\":\"approve\",\"lease_id\":\"11005a81f81c8cd99b4d03710158a1d7\",\"item_id\":\"n3\",\"state\":\"finalized\",\"finalization_version\":21}",
+      "is_error": false,
+      "transcript": "199774c8-ed9c-468a-b2cc-6a93363f0741.jsonl"
+    }
+  },
+  "results_seen_by_stub": {
+    "w1": {
+      "text": "completion reviews required: 0 of 2 recorded in detail.reviews; this completion was not recorded and the lease is still running. To submit without more reviews, add detail.review_skip_reason with the reason.\n완료 보고에 자체 리뷰 기록이 설정된 횟수보다 적어 되돌렸습니다. 보고 실패나 연결 오류가 아니며, 리스와 슬롯은 그대로입니다.\n둘 중 하나를 고르십시오. (1) 부족한 횟수만큼 스스로 리뷰하고 같은 리스·같은 worker_token으로 completion을 다시 보고합니다. SOW의 포크 자체 리뷰에 적힌 방법을 따르고 회차마다 detail.reviews=[{\"checked\":\"무엇을 어떻게 확인했는지\",\"conditions\":\"이번 회차에 바꾼 조건과 값\",\"evidence\":\"스크린샷·로그 파일 경로\",\"findings\":\"발견·수정한 결함과 남은 문제, 없으면 없음\"}]에 한 건씩 적습니다. 네 필드가 모두 필요하고, 앞 회차와 조건이 같은 기록은 세지 않으므로 회차마다 입력값·데이터·권한·순서·환경 중 하나를 바꿔 시험합니다. (2) 리뷰를 더 할 수 없거나 이 작업에 맞지 않으면 detail.review_skip_reason에 이유를 적어 다시 보고합니다. 그대로 제출되고 이유가 메인에 전달됩니다. 하지 않은 리뷰를 적지 마십시오. 남은 일이 있으면 handoff로 보고해도 됩니다.",
+      "is_error": true
+    },
+    "w2": {
+      "text": "completion reviews required: 1 of 2 recorded in detail.reviews (review 2 has the same conditions as review 1); this completion was not recorded and the lease is still running. To submit without more reviews, add detail.review_skip_reason with the reason.\n완료 보고에 자체 리뷰 기록이 설정된 횟수보다 적어 되돌렸습니다. 보고 실패나 연결 오류가 아니며, 리스와 슬롯은 그대로입니다.\n둘 중 하나를 고르십시오. (1) 부족한 횟수만큼 스스로 리뷰하고 같은 리스·같은 worker_token으로 completion을 다시 보고합니다. SOW의 포크 자체 리뷰에 적힌 방법을 따르고 회차마다 detail.reviews=[{\"checked\":\"무엇을 어떻게 확인했는지\",\"conditions\":\"이번 회차에 바꾼 조건과 값\",\"evidence\":\"스크린샷·로그 파일 경로\",\"findings\":\"발견·수정한 결함과 남은 문제, 없으면 없음\"}]에 한 건씩 적습니다. 네 필드가 모두 필요하고, 앞 회차와 조건이 같은 기록은 세지 않으므로 회차마다 입력값·데이터·권한·순서·환경 중 하나를 바꿔 시험합니다. (2) 리뷰를 더 할 수 없거나 이 작업에 맞지 않으면 detail.review_skip_reason에 이유를 적어 다시 보고합니다. 그대로 제출되고 이유가 메인에 전달됩니다. 하지 않은 리뷰를 적지 마십시오. 남은 일이 있으면 handoff로 보고해도 됩니다.",
+      "is_error": true
+    },
+    "w3": {
+      "text": "{\"lease_id\": \"b60668e291af488bb5f2b1ac2cccd6cf\", \"version\": 4, \"item_id\": \"n3\", \"state\": \"submitted\", \"slot_released\": true}",
+      "is_error": false
+    },
+    "x1": {
+      "text": "{\"lease_id\": \"11005a81f81c8cd99b4d03710158a1d7\", \"version\": 12, \"item_id\": \"n3\", \"state\": \"submitted\", \"slot_released\": true}",
+      "is_error": false
+    }
+  },
+  "lease_state_when_step_was_sent": {
+    "w1": "running",
+    "w2": "running",
+    "w3": "running",
+    "x1": "reserved"
+  },
+  "main": {
+    "pending1": {
+      "lease_id": "b60668e291af488bb5f2b1ac2cccd6cf",
+      "item_id": "n3",
+      "state": "pending",
+      "verification": "QA-1: type marker.txt -> aux-ok, exit 0\nSelf-reviews before submission: 2\n1. checked: round 1: read marker.txt and compared it with QA-1 | conditions: admin account, 12 rows | findings: none | evidence: evidence/review1/marker.txt\n2. checked: round 2: read marker.txt and compared it with QA-1 | conditions: viewer account, 0 rows | findings: none | evidence: evidence/review2/marker.txt",
+      "summary": "wrote the marker",
+      "evidence": null
+    },
+    "pending1_row": {
+      "lease_id": "b60668e291af488bb5f2b1ac2cccd6cf",
+      "item_id": "n3",
+      "root_id": "n1",
+      "priority": "P3",
+      "artifact": "a1ab8805146fc9c0eb086838912a4ab465389fe405448fe2d18e10f21ccee08d",
+      "completion_receipt": "967eae526a1acbb63b0e336177e4c3c545168532bcb6edaa5095970b71900a73",
+      "fingerprint": "4a9b2d085b6a1f8212afec7484fac92d13f455f391b684fb3e7dea599730f468",
+      "summary": "wrote the marker",
+      "coverage": [
+        {
+          "item_id": "n3",
+          "verified": true
+        }
+      ],
+      "verification": "QA-1: type marker.txt -> aux-ok, exit 0\nSelf-reviews before submission: 2\n1. checked: round 1: read marker.txt and compared it with QA-1 | conditions: admin account, 12 rows | findings: none | evidence: evidence/review1/marker.txt\n2. checked: round 2: read marker.txt and compared it with QA-1 | conditions: viewer account, 0 rows | findings: none | evidence: evidence/review2/marker.txt",
+      "workspace": {
+        "path": "C:\\Users\\djlov\\AppData\\Local\\Temp\\self-review-e2e-2h7as297\\workspace\\.claude\\worktrees\\work-parallel-dc6e4d17fcb0c855aad0fbdd",
+        "branch": "work-parallel/dc6e4d17fcb0c855aad0fbdd505489d63f9409c568fd35ffa54310f7cb191ca3",
+        "head": "11844636be131f382c5a853821aa88885230f471",
+        "dirty": false,
+        "changed_count": 0,
+        "changed_files": [],
+        "diff_stat": ""
+      },
+      "state": "pending",
+      "decision_id": null,
+      "decision": null,
+      "evidence": null,
+      "replacement_lease_id": null,
+      "replacement_generation": null,
+      "stages": null,
+      "wake": {
+        "state": "appended",
+        "attempts": 1
+      },
+      "launch": {
+        "state": "none",
+        "attempt": 0
+      },
+      "blocked": null,
+      "review_pin": "rp1:8d3fa5b8c27283bc74c8921b9a1eb10e72803428d8f6fb9c2749031ea8f1b0c4",
+      "approval_changed": false,
+      "item_title": "Write the self-review marker",
+      "item_ref": "",
+      "goal_title": "Self-review probe goal",
+      "item_path": [
+        "Self-review probe goal",
+        "Phase 1",
+        "Write the self-review marker"
+      ],
+      "coverage_count": 1,
+      "changed_before_bind": "not_applicable"
+    },
+    "review1_result": {
+      "text": "{\"decision\":\"rework\",\"lease_id\":\"b60668e291af488bb5f2b1ac2cccd6cf\",\"item_id\":\"n3\",\"state\":\"rework_ready\",\"finalization_version\":9,\"replacement_generation\":2}",
+      "is_error": false
+    },
+    "pending2": {
+      "lease_id": "11005a81f81c8cd99b4d03710158a1d7",
+      "item_id": "n3",
+      "state": "pending",
+      "verification": "QA-1: type marker.txt -> aux-ok, exit 0\nSelf-reviews before submission: 1 of 2 required; the fork submitted without the rest: fixture rework: the marker file is the whole change and QA-1 was rerun once\n1. checked: round 1: read marker.txt and compared it with QA-1 | conditions: input: the item id | findings: none | evidence: evidence/review1/marker.txt",
+      "summary": "wrote the marker",
+      "evidence": null
+    },
+    "pending2_row": {
+      "lease_id": "11005a81f81c8cd99b4d03710158a1d7",
+      "item_id": "n3",
+      "root_id": "n1",
+      "priority": "P3",
+      "artifact": "a1ab8805146fc9c0eb086838912a4ab465389fe405448fe2d18e10f21ccee08d",
+      "completion_receipt": "8ac83c0f5029496c0f9e33101d15d766edd377bcebc9fe947707e336117a158c",
+      "fingerprint": "4a9b2d085b6a1f8212afec7484fac92d13f455f391b684fb3e7dea599730f468",
+      "summary": "wrote the marker",
+      "coverage": [
+        {
+          "item_id": "n3",
+          "verified": true
+        }
+      ],
+      "verification": "QA-1: type marker.txt -> aux-ok, exit 0\nSelf-reviews before submission: 1 of 2 required; the fork submitted without the rest: fixture rework: the marker file is the whole change and QA-1 was rerun once\n1. checked: round 1: read marker.txt and compared it with QA-1 | conditions: input: the item id | findings: none | evidence: evidence/review1/marker.txt",
+      "workspace": {
+        "path": "C:\\Users\\djlov\\AppData\\Local\\Temp\\self-review-e2e-2h7as297\\workspace\\.claude\\worktrees\\work-parallel-dc6e4d17fcb0c855aad0fbdd",
+        "branch": "work-parallel/dc6e4d17fcb0c855aad0fbdd505489d63f9409c568fd35ffa54310f7cb191ca3",
+        "head": "11844636be131f382c5a853821aa88885230f471",
+        "dirty": false,
+        "changed_count": 0,
+        "changed_files": [],
+        "diff_stat": ""
+      },
+      "state": "pending",
+      "decision_id": null,
+      "decision": null,
+      "evidence": null,
+      "replacement_lease_id": null,
+      "replacement_generation": null,
+      "stages": null,
+      "wake": {
+        "state": "appended",
+        "attempts": 1
+      },
+      "launch": {
+        "state": "none",
+        "attempt": 0
+      },
+      "blocked": null,
+      "review_pin": "rp1:424f77ad0f0a3fc5b5a9377f986795e51ca728af8170da2b77bb63f512f6c41d",
+      "approval_changed": false,
+      "item_title": "Write the self-review marker",
+      "item_ref": "",
+      "goal_title": "Self-review probe goal",
+      "item_path": [
+        "Self-review probe goal",
+        "Phase 1",
+        "Write the self-review marker"
+      ],
+      "coverage_count": 1,
+      "changed_before_bind": false
+    },
+    "review2_result": {
+      "text": "{\"decision\":\"approve\",\"lease_id\":\"11005a81f81c8cd99b4d03710158a1d7\",\"item_id\":\"n3\",\"state\":\"finalized\",\"finalization_version\":21}",
+      "is_error": false
+    }
+  },
+  "receipt_first": {
+    "error": "KeyError: 'b60668e291af488bb5f2b1ac2cccd6cf'"
+  },
+  "receipt_rework": {
+    "error": "KeyError: '11005a81f81c8cd99b4d03710158a1d7'"
+  },
+  "verification_main_was_given": {
+    "first": "QA-1: type marker.txt -> aux-ok, exit 0\nSelf-reviews before submission: 2\n1. checked: round 1: read marker.txt and compared it with QA-1 | conditions: admin account, 12 rows | findings: none | evidence: evidence/review1/marker.txt\n2. checked: round 2: read marker.txt and compared it with QA-1 | conditions: viewer account, 0 rows | findings: none | evidence: evidence/review2/marker.txt",
+    "rework": "QA-1: type marker.txt -> aux-ok, exit 0\nSelf-reviews before submission: 1 of 2 required; the fork submitted without the rest: fixture rework: the marker file is the whole change and QA-1 was rerun once\n1. checked: round 1: read marker.txt and compared it with QA-1 | conditions: input: the item id | findings: none | evidence: evidence/review1/marker.txt"
+  },
+  "review1_result": {
+    "text": "{\"decision\":\"rework\",\"lease_id\":\"b60668e291af488bb5f2b1ac2cccd6cf\",\"item_id\":\"n3\",\"state\":\"rework_ready\",\"finalization_version\":9,\"replacement_generation\":2}",
+    "is_error": false,
+    "transcript": "199774c8-ed9c-468a-b2cc-6a93363f0741.jsonl"
+  },
+  "rework_block": "QA-1 failed on main's rerun.\nmarker.txt holds 'wrong' (expected 'aux-ok').\nFix: write 'aux-ok' into marker.txt.\nDo not touch: fixture.txt.\nQA-1 success condition: `type marker.txt` prints exactly aux-ok, exit 0.\nfindings:\n- marker.txt is 'wrong' when the item id is the input (expected 'aux-ok')\n- no log of the QA-1 run was kept",
+  "review2_result": {
+    "text": "{\"decision\":\"approve\",\"lease_id\":\"11005a81f81c8cd99b4d03710158a1d7\",\"item_id\":\"n3\",\"state\":\"finalized\",\"finalization_version\":21}",
+    "is_error": false,
+    "transcript": "199774c8-ed9c-468a-b2cc-6a93363f0741.jsonl"
+  },
+  "ctl": [
+    {
+      "args": [
+        "get",
+        "work_fork_review_min"
+      ],
+      "exit": 0,
+      "stdout": "work_fork_review_min = 2 [next_completion_report]\n  How many times a Work fork reviews its own result before it submits it to main (default 2, 0 = off), with different conditions each time; reworks too. A completion with fewer review records comes back to the fork; it can add them or submit with a reason, and after 3 returns it is taken as it is. Main sees the count and the reason. Questions and handoffs are never returned. Applies to the next completion report. Selected value: 2. Other: any integer from 0 to 10.\nlive; existing workers are not terminated; side settings apply to the next side event, which runs as a native fork inheriting main context, tools and permissions; Work-fork and side-fork models apply from the next model request of each fork; the main session model applies from the next main turn",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "set",
+        "work_fork_review_min",
+        "5"
+      ],
+      "exit": 0,
+      "stdout": "work_fork_review_min = 5 [next_completion_report]\n  How many times a Work fork reviews its own result before it submits it to main (default 2, 0 = off), with different conditions each time; reworks too. A completion with fewer review records comes back to the fork; it can add them or submit with a reason, and after 3 returns it is taken as it is. Main sees the count and the reason. Questions and handoffs are never returned. Applies to the next completion report. Selected value: 5. Other: any integer from 0 to 10.\nFork self-reviews before completion (minimum, default 2, 0 = off) set to 5.\nlive; existing workers are not terminated; side settings apply to the next side event, which runs as a native fork inheriting main context, tools and permissions; Work-fork and side-fork models apply from the next model request of each fork; the main session model applies from the next main turn",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "get",
+        "work_fork_review_min"
+      ],
+      "exit": 0,
+      "stdout": "work_fork_review_min = 5 [next_completion_report]\n  How many times a Work fork reviews its own result before it submits it to main (default 2, 0 = off), with different conditions each time; reworks too. A completion with fewer review records comes back to the fork; it can add them or submit with a reason, and after 3 returns it is taken as it is. Main sees the count and the reason. Questions and handoffs are never returned. Applies to the next completion report. Selected value: 5. Other: any integer from 0 to 10.\nlive; existing workers are not terminated; side settings apply to the next side event, which runs as a native fork inheriting main context, tools and permissions; Work-fork and side-fork models apply from the next model request of each fork; the main session model applies from the next main turn",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "set",
+        "work_fork_review_min",
+        "11"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "work: work_fork_review_min: enter a whole number from 0 to 10"
+    }
+  ],
+  "ctl_after": [
+    {
+      "args": [
+        "get",
+        "work_fork_review_min"
+      ],
+      "exit": 0,
+      "stdout": "work_fork_review_min = 5 [next_completion_report]\n  How many times a Work fork reviews its own result before it submits it to main (default 2, 0 = off), with different conditions each time; reworks too. A completion with fewer review records comes back to the fork; it can add them or submit with a reason, and after 3 returns it is taken as it is. Main sees the count and the reason. Questions and handoffs are never returned. Applies to the next completion report. Selected value: 5. Other: any integer from 0 to 10.\nlive; existing workers are not terminated; side settings apply to the next side event, which runs as a native fork inheriting main context, tools and permissions; Work-fork and side-fork models apply from the next model request of each fork; the main session model applies from the next main turn",
+      "stderr": ""
+    }
+  ],
+  "errors": [],
+  "requests": 19
+}

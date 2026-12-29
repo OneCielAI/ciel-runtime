@@ -419,6 +419,9 @@ ciel-runtimectl work set work_sow_requirement required  # 신규 생성에 SOW �
 리워크는 `work_parallel_item_review(decision="rework", sow_addendum="별첨 경로", ...)`로
 원래 SOW를 유지하면서 별첨을 전달한다. 실행 중 문서/참조 변경은 기존 호스트 관측에서
 감지해 해당 작업자에게 알리며 새 실행 승인으로 취급하지 않는다.
+검수에 적은 `evidence`(최대 2,000자), `rework_instructions`(최대 20,000자), `findings`, `rework`는 리워크 포크의
+첫 지시에 그대로 실린다. evidence만 적은 리워크도 접수되며, 응답의 `rework_advice`가 결함 재현 조건과
+QA 성공 조건을 함께 적도록 안내한다.
 
 - 템플릿: `work_sow_template`이 비어 있으면 `<SOW 폴더>/sow-template.md`를 쓰고, 파일이 없을 때
   관리 프롬프트 `sow_template`의 내용으로 한 번 만든다. 이전 버전이 만든 기본 템플릿이 고치지 않은 채
@@ -436,6 +439,21 @@ ciel-runtimectl work set work_sow_requirement required  # 신규 생성에 SOW �
   `work_plan_set`·`work_node_add`·`work_execute` 응답은 note와 SOW가 모두 없어 제목만 전달될 스텝(`work_briefing_gaps`)과,
   아이템을 가리키지만 연결되지 않은 SOW 문서(`work_sow_unlinked`)를 알려 준다. 그런 문서는 포크 배정의
   `sow_candidates`에도 실린다(보드에는 연결하지 않는다). 안내일 뿐 차단하지 않는다.
+- 제출 전 자체 리뷰: 포크 세션은 완료 보고를 메인에 제출하기 전에 자기 결과를 스스로 최소 `work_fork_review_min`회
+  (기본 2, 0~10, 0 = 끔) 리뷰하고 회차마다 `detail.reviews[]`에 `{checked, conditions, evidence, findings}`를 적는다.
+  `conditions`는 그 회차에 바꾼 조건(입력값·데이터·권한·순서·환경)이며, 앞 회차와 같은 조건의 기록은 세지 않는다.
+  리워크 포크도 처음부터 같은 횟수를 한다. 회차별로 무엇을 어떤 조건에서 볼지는 메인이 SOW의 `조건별 테스트`와
+  `포크 자체 리뷰` 표에 적고, 없으면 포크가 기본 관점을 쓴다. 기록이 모자란 완료 보고는
+  저장되지 않고 포크에 되돌아가며 리스는 실행 상태로 남는다. 막다른 길이 되지 않도록 항상 우회할 수 있다:
+  포크가 `detail.review_skip_reason`에 이유를 적으면 그대로 제출되고, 같은 리스를 3번 되돌린 뒤에는 그대로 받으며,
+  질문과 인계(`handoff`)는 되돌리지 않고, 메인은 설정을 0으로 바꿀 수 있다. 횟수와 이유는 완료 영수증의
+  `verification`에 붙어 메인 검수에 전달된다. 라우터는 기록 수만 세고 내용은 판단하지 않는다.
+
+  ```bash
+  ciel-runtimectl work set work_fork_review_min 5        # 최소 5회
+  ciel-runtimectl work set work_fork_review_min 0        # 끔
+  ciel-runtimectl work set work_fork_review_min default  # 기본값 2
+  ```
 - 아이템 필드: `work_plan_set`, `work_node_add`, `work_node_update`(나중에 입력·수정, 빈 문자열은 삭제)와
   REST `plan-set`/`node-add`/`node-update`가 선택 필드 `sow`(보통 SOW 문서 경로, 자유 형식, 최대 1024자)를
   받는다. 하위 아이템은 가장 가까운 상위의 `sow`를 이어받고, 포크 배정(`sow`, `sow_template`)과

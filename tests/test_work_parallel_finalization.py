@@ -82,7 +82,8 @@ class MainReviewTests(unittest.TestCase):
         git(self.repo, "commit", "-m", "base")
         self.board = Board(self.tmp / "work-plan.json")
         self.store = WorkParallelStore(self.tmp / "work-parallel.json")
-        self.config = {"work_parallel_host": {"token": SECRET, "capability_ready": True}}
+        # These fixtures report completions with no review records (work_fork_reviews has its own tests).
+        self.config = {"work_parallel_host": {"token": SECRET, "capability_ready": True}, "work_fork_review_min": 0}
         runtime_patch = patch("ciel_runtime_support.runtime_paths.CONFIG_DIR", self.tmp / "config")
         runtime_patch.start()
         self.addCleanup(runtime_patch.stop)

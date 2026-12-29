@@ -421,7 +421,8 @@ class WorkParallelStrandedStore:
         return self._change(apply, expected_version)
 
     def decide(self, lease_id, decision_id, decision_body_digest, evidence, replacement_lease_id,
-               *, expected_version, expected_review_pin=None, sow_addendum=None):
+               *, expected_version, expected_review_pin=None, sow_addendum=None,
+               rework_details=None):
         require(text(lease_id, 200) and text(decision_id, 200) and digest(decision_body_digest)
                 and text(evidence, 2_000) and text(replacement_lease_id, 200), "stranded decision")
         from .work_parallel_finalization import rework_sow_addendum
@@ -443,9 +444,10 @@ class WorkParallelStrandedStore:
                        wake={"state": "acknowledged", "attempt_id": None,
                              "attempts": row["wake"]["attempts"], "updated_at": time.time()},
                        updated_at=time.time())
+            from .work_sow_addenda import save, save_details
             if addendum is not None:
-                from .work_sow_addenda import save
                 save(self.path, row, addendum)
+            save_details(self.path, row, rework_details)
             return row
         return self._change(apply, expected_version)
 

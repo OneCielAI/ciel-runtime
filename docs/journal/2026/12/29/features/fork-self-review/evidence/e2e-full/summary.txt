@@ -1,0 +1,51 @@
+{
+ "variant": "full",
+ "checks": {
+  "flow_finished": true,
+  "prompt_tells_two_reviews": true,
+  "prompt_tells_to_vary_conditions": true,
+  "prompt_names_the_way_out": true,
+  "w1_returned_0_of_2": true,
+  "w1_return_explains_both_ways": true,
+  "lease_still_running_after_w1": true,
+  "w2_same_conditions_not_counted": true,
+  "lease_still_running_after_w2": true,
+  "w3_submitted": true,
+  "main_review_row_lists_two_reviews_with_conditions": true,
+  "rework_accepted_without_advice": true,
+  "rework_fork_started": true,
+  "rework_prompt_has_evidence_with_line_breaks": true,
+  "rework_prompt_has_instructions_with_line_breaks": true,
+  "rework_prompt_has_findings": true,
+  "rework_prompt_tells_to_reproduce_first": true,
+  "rework_prompt_tells_two_reviews_again": true,
+  "x1_skip_reason_submitted": true,
+  "main_review_row_carries_the_skip_reason": true,
+  "main_approved_the_rework_result": true,
+  "ctl_get_shows_the_value": true,
+  "ctl_set_5_is_read_back": true,
+  "ctl_refuses_11": true,
+  "guard_unchanged": true
+ },
+ "failed": [],
+ "leases": [
+  {
+   "id": "b60668e291af488bb5f2b1ac2cccd6cf",
+   "item_id": "n3",
+   "role": "worker",
+   "state": "done",
+   "slot": false,
+   "priority": "P3"
+  },
+  {
+   "id": "11005a81f81c8cd99b4d03710158a1d7",
+   "item_id": "n3",
+   "role": "resume",
+   "state": "done",
+   "slot": false,
+   "priority": "P3"
+  }
+ ],
+ "errors": []
+}
+exit=0

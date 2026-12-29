@@ -811,7 +811,13 @@ def _approval_changed(cstate, board, lease_id):
         return True
 
 
-def _worker_event(store, board_store, lease, args):
+def _completion_receipt_recorded(store, lease):
+    run = coordination(store).read().get("runs", {}).get(lease["id"]) or {}
+    recorded = run.get("exit") or {}
+    return recorded.get("kind") == "completion" and digest(recorded.get("digest"))
+
+
+def _worker_event(store, board_store, lease, args, review_min=0):
     event = args.get("event")
     if event == "review" or lease["role"] == "reviewer":
         raise WorkParallelError("reviewer reports are retired; main reviews completed results")
@@ -835,7 +841,21 @@ def _worker_event(store, board_store, lease, args):
     # Prody 2026-11-22 n1076 split (receipt stored, ledger refused) cannot recur.
     from .work_parallel_report_shape import completion_detail, completion_report, handoff_report
     shape_notes = []
+    review_text = ""
     if event in ("result", "completion"):
+        # The one exception (user 2026-12-29): a completion with fewer review
+        # records than work_fork_review_min goes back to the fork, with the ways
+        # around it (work_fork_reviews). Nothing is written and the lease keeps
+        # running. A retry of a completion whose receipt is already durable only
+        # finishes the ledger half, so it is not held.
+        from .work_fork_reviews import returned, settled, shortage, take, with_records
+        lacking = shortage(args.get("detail"), review_min)
+        if lacking and not _completion_receipt_recorded(store, lease) and returned(lease["id"]):
+            raise WorkParallelError(lacking)
+        # The records go into the receipt's verification text below, whatever
+        # shape the rest of the detail has.
+        detail, review_text = take(args.get("detail"), review_min)
+        args = {**args, "detail": detail}
         args, shape_notes = completion_report(lease, args, evidence)
         evidence = args["evidence"]
     elif event == "handoff":
@@ -860,9 +880,10 @@ def _worker_event(store, board_store, lease, args):
         kind = "review" if event == "review" else "completion"
         if assignment is not None:
             if workflow_report is not None:
-                detail = workflow_report["receipt_detail"]
+                detail = with_records(workflow_report["receipt_detail"], review_text)
             else:
                 detail, note = completion_detail(lease, args.get("detail"), evidence)
+                detail = with_records(detail, review_text)
                 if note:
                     shape_notes.append(note)
             cstate = coord.read()
@@ -910,6 +931,8 @@ def _worker_event(store, board_store, lease, args):
         side.close_lease_intents(lease["id"], expected_version=side.read()["version"])
     result = {"lease_id": lease["id"], "version": d["version"], "item_id": lease["item_id"],
               "state": d["leases"][lease["id"]]["state"], "slot_released": True}
+    if event in ("result", "completion"):
+        settled(lease["id"])
     if shape_notes:
         result["notes"] = shape_notes
     return result
@@ -956,7 +979,8 @@ def report(args, board_store, config, *, bind_wait=None, on_bind_wait=None, cloc
     ``on_bind_wait(lease_id, seconds, bound)`` is told how long a report on an
     unbound reservation waited. ``bind_wait`` defaults to REPORT_BIND_WAIT_SECONDS.
     """
-    del config
+    from .work_fork_reviews import minimum
+    review_min = minimum(config if isinstance(config, dict) else None)
     store = ledger()
     d = store.read()
     token = args.get("worker_token")
@@ -971,7 +995,7 @@ def report(args, board_store, config, *, bind_wait=None, on_bind_wait=None, cloc
             on_bind_wait(lease["id"], clock() - started, not _awaiting_bind(lease))
         if _awaiting_bind(lease):
             raise WorkParallelError(_bind_pending_text())
-    return json.dumps(_worker_event(store, board_store, lease, args), ensure_ascii=False)
+    return json.dumps(_worker_event(store, board_store, lease, args, review_min), ensure_ascii=False)
 
 
 def worker_capability_scope(args):
@@ -2364,6 +2388,15 @@ def review_decision_id(lease_id, decision):
     return "review:" + lease_id + ":" + decision
 
 
+def _rework_advice(decision, addendum, details):
+    """Advice on a rework that says only why, not what to do (user 2026-12-29); never a refusal."""
+    if decision != "rework" or addendum is not None or details is not None:
+        return {}
+    from .runtime_paths import WORKSPACE_STATE_DIR
+    from .work_workflow_prompts import render
+    return {"rework_advice": render(WORKSPACE_STATE_DIR, "work_rework_gaps")[0]}
+
+
 def _main_review(store, board_store, identity, host, args):
     """Run or resume the cross-store main review saga without a spanning lock.
 
@@ -2480,7 +2513,9 @@ def _main_review(store, board_store, identity, host, args):
         if decision == "rework" and replacement_id is None:
             replacement_id = hashlib.sha256((lease_id + chr(0) + str(decision_id)).encode()).hexdigest()[:32]
         from .work_parallel_finalization import decision_digest, rework_sow_addendum
+        from .work_sow_addenda import rework_details
         addendum = rework_sow_addendum(decision, args.get("sow_addendum"))
+        details = rework_details(args) if decision == "rework" else None
         body_digest = decision_digest(lease_id, decision, evidence,
                                       args.get("findings"), args.get("rework_instructions"), addendum)
         try:
@@ -2490,7 +2525,7 @@ def _main_review(store, board_store, identity, host, args):
                 lease_id, decision, decision_id, evidence, decision_body_digest=body_digest,
                 expected_version=fstate["version"], replacement_lease_id=replacement_id,
                 expected_review_pin=expected_pin if row["decision"] is None else None,
-                sow_addendum=addendum)
+                sow_addendum=addendum, rework_details=details)
             if workflow_root is not None:
                 from .work_workflow_parallel import review_apply
                 review_apply(board_store, workflow_root, store.read()["leases"][lease_id], decision, args)
@@ -2498,7 +2533,7 @@ def _main_review(store, board_store, identity, host, args):
             if workflow_root is not None:
                 from .work_workflow_parallel import step_approved_after_board
                 step_approved_after_board(board_store, workflow_root)
-            return {**rolled, "approval_changed": changed}
+            return {**rolled, "approval_changed": changed, **_rework_advice(decision, addendum, details)}
         except WorkParallelConflict:
             if expected_pin is None or attempt + 1 == attempts:
                 raise
@@ -3081,15 +3116,18 @@ def _stranded_review(store, board_store, identity, host, args, finalization_vers
     elif decision != "rework":
         raise WorkParallelError("stranded review already decided differently")
     from .work_parallel_finalization import decision_digest, rework_sow_addendum
+    from .work_sow_addenda import rework_details
     addendum = rework_sow_addendum("rework", args.get("sow_addendum"))
+    details = rework_details(args)
     body_digest = decision_digest(lease_id, "rework", evidence,
                                   args.get("findings"), args.get("rework_instructions"), addendum)
     replacement_id = row["replacement_lease_id"] or hashlib.sha256(
         (lease_id + chr(0) + str(decision_id)).encode()).hexdigest()[:32]
     _finalization_write(rows, lambda version: rows.decide(
         lease_id, decision_id, body_digest, evidence, replacement_id, expected_version=version,
-        expected_review_pin=pin_for_store, sow_addendum=addendum))
-    return _stranded_roll_forward(store, board_store, identity, host, lease_id)
+        expected_review_pin=pin_for_store, sow_addendum=addendum, rework_details=details))
+    return {**_stranded_roll_forward(store, board_store, identity, host, lease_id),
+            **_rework_advice("rework", addendum, details)}
 
 
 def _stranded_roll_forward(store, board_store, identity, host, lease_id):

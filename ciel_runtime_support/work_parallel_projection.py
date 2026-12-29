@@ -451,10 +451,12 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
                 continue
             raw = raw_reviews[row["lease_id"]]
             row["updated_at"] = raw["updated_at"]
-            from .work_sow_addenda import read as read_addendum
+            from .work_sow_addenda import read as read_addendum, read_details
             addendum = read_addendum(reviews_store.path, raw)
             if addendum is not None:
                 row["sow_addendum"] = addendum
+            if host_view and (instructions := read_details(reviews_store.path, raw)) is not None:
+                row["rework_details"] = instructions
             if raw.get("decision") is None:
                 from .work_parallel_finalization import review_pin
                 row["review_pin"] = review_pin(raw)
@@ -484,10 +486,12 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
                 ended.append(view)
                 continue
             view = _stranded_view(source)
-            from .work_sow_addenda import read as read_addendum
+            from .work_sow_addenda import read as read_addendum, read_details
             addendum = read_addendum(side_store.path, source)
             if addendum is not None:
                 view["sow_addendum"] = addendum
+            if host_view and (instructions := read_details(side_store.path, source)) is not None:
+                view["rework_details"] = instructions
             merged.append(view)
         merged.sort(key=lambda row: (row["updated_at"], row["lease_id"]), reverse=True)
         ended.sort(key=lambda row: (row["stranded"]["observed_at"], row["lease_id"]), reverse=True)
@@ -610,6 +614,11 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
         # Forks of this conversation a sweep released while it had no router;
         # the host resumes them (revive_orphaned) before it dispatches anew.
         from .work_parallel import restart_revivable
+        # The number the host puts in a fork's prompt; the report path reads the
+        # setting itself. Absent from an older router, so the mod says nothing.
+        if config is not None:
+            from .work_fork_reviews import minimum
+            view["fork_review_min"] = minimum(config)
         view["restart_revivable"] = [
             {"lease_id": lease["id"], "item_id": lease["item_id"], "priority": lease["priority"],
              "host_id": lease["host_id"], "agent_name": lease["agent_name"]}

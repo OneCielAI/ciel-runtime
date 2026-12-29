@@ -1,0 +1,20 @@
+[ko] menu row 41/69: 포크 완료 보고 전 자체 리뷰 최소 횟수 (기본 2, 0 = 끔): 2
+[ko] choices: ['0', '1', '2', '3', '4', '5', '7', '10', '텍스트 편집…', '뒤로'] -> ['0', '1', '2', '3', '4', '5', '7', '10', '__edit__', 'back']
+[ko] help: Work 포크가 결과를 메인에 제출하기 전에 스스로 리뷰하는 최소 횟수입니다(기본 2, 0 = 끔). 회차마다 조건을 달리해야 세며 리워크도 같습니다. 리뷰 기록이 모자란 완료 보고는 포크에 되돌아가며, 포크는 리뷰를 더 하거나 이유를 적어 제출할 수 있습니다. 3번 되돌린 뒤에는 그대로 받습니다. 횟수와 이유는 메인에 표시됩니다. 질문과 인계는 되돌리지 않습니다. 다음 완료 보고부터 적용됩니다. 선택 값: 2. 기타: 0~10 사이의 정수를 입력할 수 있습니다.
+[ko] after choosing 4: 포크 완료 보고 전 자체 리뷰 최소 횟수 (기본 2, 0 = 끔): 4 | saved 4 | 포크 완료 보고 전 자체 리뷰 최소 횟수 (기본 2, 0 = 끔)을(를) 4(으)로 설정했습니다.
+[ko] 11 refused: WorkPlanError: work_fork_review_min: enter a whole number from 0 to 10
+[en] menu row 41/69: Fork self-reviews before completion (minimum, default 2, 0 = off): 2
+[en] choices: ['0', '1', '2', '3', '4', '5', '7', '10', 'Edit text…', 'Back'] -> ['0', '1', '2', '3', '4', '5', '7', '10', '__edit__', 'back']
+[en] help: How many times a Work fork reviews its own result before it submits it to main (default 2, 0 = off), with different conditions each time; reworks too. A completion with fewer review records comes back to the fork; it can add them or submit with a reason, and after 3 returns it is taken as it is. Main sees the count and the reason. Questions and handoffs are never returned. Applies to the next completion report. Selected value: 2. Other: any integer from 0 to 10.
+[en] after choosing 4: Fork self-reviews before completion (minimum, default 2, 0 = off): 4 | saved 4 | Fork self-reviews before completion (minimum, default 2, 0 = off) set to 4.
+[en] 11 refused: WorkPlanError: work_fork_review_min: enter a whole number from 0 to 10
+[ja] menu row 41/69: フォーク完了報告前のセルフレビュー最小回数（既定 2、0 = オフ）: 2
+[ja] choices: ['0', '1', '2', '3', '4', '5', '7', '10', 'テキストを編集…', '戻る'] -> ['0', '1', '2', '3', '4', '5', '7', '10', '__edit__', 'back']
+[ja] help: Work フォークが結果をメインに提出する前に自分でレビューする最小回数です（既定 2、0 = オフ）。毎回条件を変えたものだけを数え、やり直しも同じです。記録が足りない完了報告はフォークに戻り、レビューを追加するか理由を書いて提出できます。3 回戻した後はそのまま受け取ります。回数と理由はメインに表示されます。質問と引き継ぎは戻しません。次の完了報告から適用されます。 選択値: 2。 その他: 0〜10 の整数を入力できます。
+[ja] after choosing 4: フォーク完了報告前のセルフレビュー最小回数（既定 2、0 = オフ）: 4 | saved 4 | フォーク完了報告前のセルフレビュー最小回数（既定 2、0 = オフ） を 4 に設定しました。
+[ja] 11 refused: WorkPlanError: work_fork_review_min: enter a whole number from 0 to 10
+[zh] menu row 41/69: 分支完成报告前自查的最少次数（默认 2，0 = 关闭）: 2
+[zh] choices: ['0', '1', '2', '3', '4', '5', '7', '10', '编辑文本…', '返回'] -> ['0', '1', '2', '3', '4', '5', '7', '10', '__edit__', 'back']
+[zh] help: Work 分支向主会话提交结果前自查的最少次数（默认 2，0 = 关闭）。每次条件不同才计数，返工同样适用。记录不足的完成报告会退回分支，分支可以补充自查，或写明原因后提交；退回 3 次后按原样接收。主会话会看到次数和原因。提问和交接不会退回。从下一次完成报告起生效。 所选值：2。 其他：可输入 0 到 10 之间的整数。
+[zh] after choosing 4: 分支完成报告前自查的最少次数（默认 2，0 = 关闭）: 4 | saved 4 | 已将分支完成报告前自查的最少次数（默认 2，0 = 关闭）设置为 4。
+[zh] 11 refused: WorkPlanError: work_fork_review_min: enter a whole number from 0 to 10

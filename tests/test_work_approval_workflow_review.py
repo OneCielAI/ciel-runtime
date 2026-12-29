@@ -52,7 +52,7 @@ class WorkflowReviewTests(unittest.TestCase):
         git(self.repo, "commit", "-m", "base")
         self.board = WorkPlanStore(self.tmp / "work-sessions" / "s" / "work-plan.json")
         self.store = WorkParallelStore(self.tmp / "work-parallel.json")
-        self.config = {"work_parallel_host": {"token": SECRET, "capability_ready": True},
+        self.config = {"work_fork_review_min": 0, "work_parallel_host": {"token": SECRET, "capability_ready": True},
                        "work_workflow": {"enabled": True}}
         runtime_patch = patch("ciel_runtime_support.runtime_paths.CONFIG_DIR", self.tmp / "config")
         runtime_patch.start()

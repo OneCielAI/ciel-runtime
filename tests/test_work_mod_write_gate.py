@@ -2492,6 +2492,34 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertTrue(typed["hasContract"], typed)
         self.assertTrue(typed["hasTypedCheck"], typed)
 
+    def test_a_fork_is_told_how_many_times_to_review_itself_only_by_a_router_that_counts(self):
+        # User 2026-12-29: the number is the workspace setting the router sends.
+        old = self.run_scenario("parallel-fork-prompt-self-review", "old")
+        self.assertEqual((1, False, True), (old["spawned"], old["hasReview"], old["hasRules"]), old)
+        for mode, count in (("2", "2"), ("5", "5")):
+            with self.subTest(mode=mode):
+                sent = self.run_scenario("parallel-fork-prompt-self-review", mode)
+                self.assertEqual((1, True, count), (sent["spawned"], sent["hasReview"], sent["count"]), sent)
+                self.assertTrue(sent["hasConditions"] and sent["hasSkip"], sent)
+                self.assertFalse(sent["rawPlaceholder"], sent)
+        for mode in ("0", "text"):
+            with self.subTest(mode=mode):
+                off = self.run_scenario("parallel-fork-prompt-self-review", mode)
+                self.assertEqual((1, False), (off["spawned"], off["hasReview"]), off)
+
+    def test_a_rework_fork_gets_all_of_mains_text_with_its_line_breaks(self):
+        # Found 2026-12-29: instructions and findings never reached the fork and
+        # the evidence was cut at 1,600 characters on one line.
+        full = self.run_scenario("parallel-rework-prompt", "details")
+        self.assertEqual((1, True), (full["spawned"], full["asRework"]), full)
+        self.assertTrue(full["evidenceWhole"] and full["hasDetails"] and full["hasGuide"], full)
+        self.assertTrue(full["beforeReport"] and full["hasReview"], full)
+        self.assertFalse(full["truncatedNote"], full)
+        self.assertTrue(self.run_scenario("parallel-rework-prompt", "truncated")["truncatedNote"])
+        alone = self.run_scenario("parallel-rework-prompt", "evidence-only")
+        self.assertTrue(alone["evidenceWhole"] and alone["hasGuide"], alone)
+        self.assertFalse(alone["hasDetails"], alone)
+
     def test_lost_reserve_reply_does_not_pin_the_priority_slot(self):
         result = self.run_scenario("parallel-lost-reserve-reply")
         self.assertFalse(result["stuck"], result)

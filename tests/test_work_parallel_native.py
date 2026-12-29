@@ -29,7 +29,8 @@ class Env:
     def __init__(self, root: Path):
         self.store = WorkParallelStore(root / "work-parallel.json")
         self.board = board()
-        self.config = {"work_parallel_host": {"token": SECRET, "capability_ready": True}}
+        # These fixtures report completions with no review records (work_fork_reviews has its own tests).
+        self.config = {"work_parallel_host": {"token": SECRET, "capability_ready": True}, "work_fork_review_min": 0}
 
     def run(self, name, host=None, scope=SCOPE, **args):
         args.setdefault("expected_version", self.store.read()["version"])

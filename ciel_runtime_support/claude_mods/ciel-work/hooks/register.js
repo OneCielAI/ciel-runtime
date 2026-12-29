@@ -2835,6 +2835,16 @@ async function mainParallelReview($, args) {
 function seedSowAssignment(request, agentId) {
   seedSowUpdate({ ...request, id:request.lease_id, host_id:agentId })
 }
+// What main asked for in a rework: its reason, then its own instructions,
+// findings and rework packet, which the router keeps beside the review row.
+function reworkRequest(request) {
+  if (request.role !== 'resume') return ''
+  const d = request.rework_details
+  const text = [request.rework_evidence, d?.text].filter(part => typeof part === 'string' && part.trim())
+    .map(part => part.trim()).join('\n')
+  return text ? '\nMain requested rework: ' + T('mod_fork_rework_details') + '\n<rework>\n' + text + '\n</rework>\n'
+    + (d?.truncated ? T('mod_fork_sow_truncated', { path:String(d.path) }) + '\n' : '') : ''
+}
 function reworkSowHint(request) {
   return request.sow_addendum ? ' ' + T('mod_fork_sow_addendum',
     { addendum:JSON.stringify(request.sow_addendum) }) + ' ' : ''
@@ -3125,6 +3135,7 @@ async function hostStatus($) {
     routerCapabilities = new Set(Array.isArray(state.capabilities)
       ? state.capabilities.filter(name => typeof name === 'string') : [])
     routerQuestionWait = routerCapabilities.has('question_wait')
+    forkReviewMin = Number.isSafeInteger(state.fork_review_min) ? state.fork_review_min : 0
     if (lifecycle === starts && syncObservatoryParallel(state)) {
       try { $.ui.invalidate('ui.render') } catch {}
     }
@@ -3148,8 +3159,12 @@ async function routerSupports($, capability) {
 // not restarted yet, so a fork is given the question_wait contract only when
 // the last host status advertised it.
 let routerQuestionWait = false
+// How many reviews of its own result a completion needs (work_fork_review_min,
+// user 2026-12-29). 0 also for a router from before it, which counts none.
+let forkReviewMin = 0
 function forkRules() {
-  return T('mod_worker_identity') + '\n\n' + T('mod_fork_rules') + (routerQuestionWait ? '\n\n' + T('mod_fork_question_wait') : '')
+  return T('mod_worker_identity') + '\n\n' + T('mod_fork_rules')
+    + (forkReviewMin > 0 ? '\n\n' + T('mod_fork_review', { min:forkReviewMin }) : '') + (routerQuestionWait ? '\n\n' + T('mod_fork_question_wait') : '')
     + (routerQuestionWait && routerCapabilities.has('wait_check') ? '\n\n' + T('mod_fork_wait_check') : '')
 }
 // The ledger version alone, for an event's expected_version: one small reply
@@ -4089,7 +4104,7 @@ async function parallelLaunchReserved($, key, request, r, scope, canLaunch = nul
   const prompt = 'Execute exactly this approved Work assignment' + (request.role === 'resume' ? ' as required rework' : '')
     + '. Native fork context/model/permission are inherited. '
     + reworkHandoffWarning(request) + reworkSowHint(request)
-    + (request.role === 'resume' && request.rework_evidence ? 'Main requested rework: ' + clipped(request.rework_evidence, 1600) + '. ' : '')
+    + reworkRequest(request)
     + 'Report a question or result only through work_parallel_report using the exact worker_token. '
     + 'Do not configure policy or accept your result. ' + forkRules() + sowDocumentBlock(request) + ' Assignment JSON:\n' + parallelAssignment(request)
   const rework = request.role === 'resume'
@@ -5403,6 +5418,7 @@ async function parallelStartRework($, state, dispatch = true, listed = pumpAgent
       ...(review.sow && typeof review.sow === 'object' ? { item_sow:review.sow } : {}),
       ...(typeof review.sow_revision === 'string' ? { item_sow_revision:review.sow_revision } : {}),
       ...(review.sow_addendum && typeof review.sow_addendum === 'object' ? { sow_addendum:review.sow_addendum } : {}),
+      ...(review.rework_details && typeof review.rework_details === 'object' ? { rework_details:review.rework_details } : {}),
       // This launch's own attempt number: the recorded count of earlier attempts plus one.
       launch_attempt:(Number(launch.attempt) || 0) + 1 }
     parallelPending.set(key, request)

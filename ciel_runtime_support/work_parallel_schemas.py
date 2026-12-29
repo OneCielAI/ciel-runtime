@@ -29,8 +29,11 @@ FIELDS = {
     "expected_review_pin": {"type": "string", "pattern": "^rp1:[0-9a-f]{64}$"},
     "decision": {"type": "string", "enum": ["approve", "rework", "close"]},
     "decision_id": {"type": "string"},
-    "findings": {"type": "array", "items": {"type": "string"}},
-    "rework_instructions": {"type": "string"},
+    # Both reach the rework fork word for word (work_sow_addenda). What to write in
+    # them is in the managed texts (mod_review_checks, the skill): the schemas of
+    # all tools together stay under 12 kB (test_each_tool_schema_lists_only_its_own_arguments).
+    "findings": {"type": "array", "items": {"type": "string"}, "description": "Delivered to the rework fork."},
+    "rework_instructions": {"type": "string", "description": "Delivered to the rework fork; max 20000."},
     "sow_addendum": {"type": "string", "maxLength": 1024,
                      "description": "Optional separate SOW addendum document reference for rework; supplements, never replaces, the original item SOW. No document content or format check."},
     "generation": {"type": "integer", "minimum": 1},
@@ -87,7 +90,7 @@ TOOL_OVERRIDES = {
                                     "proof. Calculate the actual file SHA-256; put file paths in evidence, along with commit IDs. "
                                     "On format errors, correct artifact and retry the same lease and event, not the same invalid call."},
         "detail": {"type": "object", "description": (
-            "completion: {summary, coverage: [{item_id, verified}], verification, workspace (omit or null when no worktree is bound)}; "
+            "completion: {summary, coverage: [{item_id, verified}], verification, reviews: [{checked, conditions, evidence, findings}], review_skip_reason, workspace (omit or null when no worktree is bound)}; "
             "handoff: {done, remaining, blockers, next_step, workspace}; done/remaining/blockers accept "
             "a string or an array of strings. workspace may be a path string, a Git snapshot object or null; "
             "a path alone is kept as an unverified note, not a clean/verified snapshot. "

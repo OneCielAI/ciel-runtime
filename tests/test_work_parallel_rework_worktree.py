@@ -152,7 +152,8 @@ class ReworkFixture(unittest.TestCase):
         # inert in the new runtime and is no longer a configurable setting.
         self.store._change(lambda doc: doc["policy"].update(max_rework=2),
                            self.store.read()["version"])
-        self.config = {"work_parallel_host": {"token": SECRET, "capability_ready": True}}
+        # The fixture reports carry no review records (work_fork_reviews has its own tests).
+        self.config = {"work_parallel_host": {"token": SECRET, "capability_ready": True}, "work_fork_review_min": 0}
         runtime_patch = patch("ciel_runtime_support.runtime_paths.CONFIG_DIR", self.tmp / "config")
         runtime_patch.start()
         self.addCleanup(runtime_patch.stop)

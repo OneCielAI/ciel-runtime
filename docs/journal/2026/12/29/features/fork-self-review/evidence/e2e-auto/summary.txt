@@ -1,0 +1,34 @@
+{
+ "variant": "auto",
+ "checks": {
+  "flow_finished": true,
+  "prompt_tells_two_reviews": true,
+  "prompt_tells_to_vary_conditions": true,
+  "prompt_names_the_way_out": true,
+  "w1_returned_0_of_2": true,
+  "w1_return_explains_both_ways": true,
+  "lease_still_running_after_w1": true,
+  "w2_returned": true,
+  "w3_returned": true,
+  "lease_still_running_after_w3": true,
+  "w4_taken_as_it_is": true,
+  "main_review_row_says_taken_after_3_returns": true,
+  "ctl_get_shows_the_value": true,
+  "ctl_set_5_is_read_back": true,
+  "ctl_refuses_11": true,
+  "guard_unchanged": true
+ },
+ "failed": [],
+ "leases": [
+  {
+   "id": "e424b5a563a74c71995acd6cd6e5f347",
+   "item_id": "n3",
+   "role": "worker",
+   "state": "done",
+   "slot": false,
+   "priority": "P3"
+  }
+ ],
+ "errors": []
+}
+exit=0

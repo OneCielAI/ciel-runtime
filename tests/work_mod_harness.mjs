@@ -2837,6 +2837,87 @@ const scenarios = {
       hasOkf:prompt.includes('OKF'),namesWaitFields:/waiting_on|release_hint/.test(prompt),
       hasTypedCheck:prompt.includes("kind:'external'")}
   },
+  // User 2026-12-29: the fork is told to review its own result N times, with
+  // the number the router sent; a router from before it sends none.
+  async 'parallel-fork-prompt-self-review'() {
+    const mode = process.argv[3]
+    let reserve=0; const spawned=[]
+    const {$}=host(async(tool,args)=>{
+      if(tool==='work_status') return text(snapshot())
+      if(tool==='work_parallel_status') return text({version:9,active_device:0,
+        policy:{enabled:true,paused:false,priority_limits:{P1:1,P2:0,P3:0,P4:0,P5:0}},leases:{},
+        ...(mode==='old' ? {} : {fork_review_min:mode==='text' ? '2' : Number(mode)})})
+      if(tool==='work_parallel_event'){
+        if(args.event==='reserve_next'){
+          if(++reserve>1) return {isError:true,...text('no eligible candidate')}
+          return text({lease_id:'L1',plan_version:7,item_id:'n2',priority:'P1',worker_token:'e'.repeat(64)})
+        }
+        return text({})
+      }
+      return text({})
+    })
+    $.session.repo=async()=>null; $.session.root=async()=>'/repo'
+    $.agent.spawn=async args=>{spawned.push(args);return {agentId:'agent-new'}}
+    await handlers['session.start']($,{isInteractive:true},next(undefined))
+    await sleep(20)
+    const prompt=spawned[0]?.prompt||''
+    return {spawned:spawned.length,hasReview:prompt.includes('제출 전 자체 리뷰'),
+      count:(prompt.match(/자기 결과를 최소 (\d+)회/)||[])[1]||null,
+      hasConditions:prompt.includes('회차마다 조건을 바꾸십시오'),hasSkip:prompt.includes('detail.review_skip_reason'),
+      rawPlaceholder:prompt.includes('{min}'),hasRules:prompt.includes('OKF')}
+  },
+  // Main's rework text reaches the rework fork whole, with its line breaks
+  // (found 2026-12-29: instructions and findings were never delivered and the
+  // evidence was cut at 1,600 characters on one line).
+  async 'parallel-rework-prompt'() {
+    const mode = process.argv[3]
+    const replacement = { id:'R2', item_id:'n2', priority:'P1', role:'resume', state:'reserved', slot:true, host_id:null, plan_version:7,
+      workspace:{ path:'C:/w/rework', branch:'work/n2', head:'abc' } }
+    const evidence = 'QA-1 failed.\n' + 'e'.repeat(1900) + '\nEND-OF-EVIDENCE'
+    const details = { text:'Fix write_row().\nfindings:\n- name with a comma gives 4 columns (expected 3)\nfailed_qa:\n- QA-1',
+      path:'C:/state/work-sow-addenda/abc.rework.json', truncated:mode==='truncated' }
+    const review = { lease_id:'L1', item_id:'n2', priority:'P1', state:'rework_ready', decision:'rework', evidence,
+      replacement_lease_id:'R2', replacement_generation:2, workspace:replacement.workspace,
+      ...(mode==='evidence-only' ? {} : {rework_details:details}), launch:{state:'none',attempt:0} }
+    const prompts=[]; const agents=[]
+    const {$,state}=host(async(tool,args)=>{
+      if(tool==='work_status') return text(snapshot())
+      if(tool==='work_parallel_status') return text({version:9,active_device:1,fork_review_min:2,
+        policy:{enabled:true,paused:false,priority_limits:{P1:2,P2:0,P3:0,P4:0,P5:0}},leases:{R2:replacement},review:{version:4,pending:[review]}})
+      if(tool==='work_parallel_event'){
+        if(args.event==='rework_launch_status') return text({finalization_version:4,launches:[{review_lease_id:'L1',lease_id:'R2',item_id:'n2',generation:2,
+          dispatch_name:review.launch.dispatch_name || null,state:review.launch.state,attempt:review.launch.attempt,
+          manual_requested:false,manual_from:null,intent_nonce_present:review.launch.state!=='none',same_process:true,
+          observed_agent_id:review.launch.agent_id || null}]})
+        if(args.event==='rework_dispatch') return text({lease_id:'R2',worker_token:'b'.repeat(64),plan_version:7,
+          item_id:'n2',priority:'P1',role:'resume',generation:2,workspace:replacement.workspace})
+        if(args.event==='rework_launch_intent'){review.launch={state:'launch_intent',attempt:(review.launch.attempt||0)+1,dispatch_name:args.dispatch_name};return text({...review.launch})}
+        if(args.event==='rework_spawn_observed'){review.launch={state:'spawn_observed',attempt:review.launch.attempt,dispatch_name:args.dispatch_name,agent_id:args.agent_id};return text({...review.launch})}
+        if(args.event==='bind'){ replacement.host_id=args._host?.host_id; replacement.state='running'; return text({}) }
+        if(args.event==='reserve_next') return {isError:true,...text('no eligible candidate')}
+        return text({})
+      }
+      return text({})
+    })
+    state.agents = agents
+    $.session.repo=async()=>null; $.session.root=async()=>'/repo'
+    $.agent.spawn=async args=>{
+      prompts.push(args.prompt)
+      const row={id:'agent-rework-'+prompts.length,name:args.name,status:'running'}
+      agents.push(row)
+      return {agentId:row.id}
+    }
+    await handlers['session.start']($,{isInteractive:true},next(undefined))
+    await handlers['turn.complete']($,{},next(undefined))
+    await handlers['turn.complete']($,{},next(undefined))
+    const prompt = prompts[0] || ''
+    const block = (prompt.match(/<rework>\n([\s\S]*?)\n<\/rework>/) || [])[1] || ''
+    return {spawned:prompts.length,asRework:prompt.includes('as required rework'),
+      evidenceWhole:block.startsWith(evidence),hasDetails:block.includes(details.text),
+      block:block.length,hasGuide:prompt.includes('메인의 리워크 지시입니다'),
+      truncatedNote:prompt.includes('C:/state/work-sow-addenda/abc.rework.json 전체를 읽으십시오'),
+      hasReview:prompt.includes('제출 전 자체 리뷰'),beforeReport:prompt.indexOf('</rework>') < prompt.indexOf('Report a question or result only')}
+  },
   async 'parallel-lost-reserve-reply'() {
     let reservation = null, attempts = 0, bound = false
     const calls = [], spawned = []

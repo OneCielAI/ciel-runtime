@@ -92,9 +92,12 @@ def decision_digest(lease_id, decision, evidence, findings=None, rework_instruct
             "findings": [] if findings is None else findings,
             "rework_instructions": "" if rework_instructions is None else rework_instructions}
     require(type(body["findings"]) is list and len(body["findings"]) <= 100
-            and all(text(value, 2_000) for value in body["findings"]), "decision findings")
-    require(type(body["rework_instructions"]) is str and len(body["rework_instructions"]) <= 2_000,
-            "rework instructions")
+            and all(text(value, 2_000) for value in body["findings"]),
+            "findings must be at most 100 entries of 1-2000 characters")
+    from .work_sow_addenda import INSTRUCTIONS_LIMIT
+    require(type(body["rework_instructions"]) is str and len(body["rework_instructions"]) <= INSTRUCTIONS_LIMIT,
+            "rework_instructions must be at most %d characters; put longer ones in a document and pass its path "
+            "as sow_addendum" % INSTRUCTIONS_LIMIT)
     if sow_addendum is not None:
         # Present only when main attached one, so a decision without an
         # addendum keeps the digest every earlier build recorded.
@@ -613,7 +616,8 @@ class WorkParallelFinalizationStore:
         return self._change(apply, expected_version)
 
     def decide(self, lease_id, decision, decision_id, evidence, *, decision_body_digest,
-               expected_version, replacement_lease_id=None, expected_review_pin=None, sow_addendum=None):
+               expected_version, replacement_lease_id=None, expected_review_pin=None, sow_addendum=None,
+               rework_details=None):
         # Each refusal names its field (Celly 2026-11-27: a 2,181-character
         # evidence came back as "review decision" alone).
         require(decision in ("approve", "rework", "close"), "review decision must be approve, rework or close")
@@ -642,9 +646,10 @@ class WorkParallelFinalizationStore:
                 require(text(replacement_lease_id, 200), "replacement lease required")
                 row.update(replacement_lease_id=replacement_lease_id,
                            replacement_generation=row["generation"] + 1)
+                from .work_sow_addenda import save, save_details
                 if addendum is not None:
-                    from .work_sow_addenda import save
                     save(self.path, row, addendum)
+                save_details(self.path, row, rework_details)
             return row
         return self._change(apply, expected_version)
 

@@ -1,0 +1,26 @@
+{
+ "variant": "off",
+ "checks": {
+  "flow_finished": true,
+  "prompt_has_no_review_section": true,
+  "w1_submitted_without_reviews": true,
+  "main_review_row_has_no_review_text": true,
+  "ctl_get_shows_the_value": true,
+  "ctl_set_5_is_read_back": true,
+  "ctl_refuses_11": true,
+  "guard_unchanged": true
+ },
+ "failed": [],
+ "leases": [
+  {
+   "id": "05b89d8f2be84ada887427c50ea78c6a",
+   "item_id": "n3",
+   "role": "worker",
+   "state": "done",
+   "slot": false,
+   "priority": "P3"
+  }
+ ],
+ "errors": []
+}
+exit=0

@@ -142,6 +142,24 @@ status: draft
 
 - 실패로 볼 조건과 그때 할 일:
 
+### 조건별 테스트
+같은 테스트를 같은 조건으로 다시 하면 같은 값만 나옵니다. 결과가 달라질 수 있는 조건을 골라 값까지 적습니다: 입력값·경계값, 데이터 양과 상태, 계정·권한, 순서·반복·동시 실행, 화면 크기·환경, 실패 상황(오류·끊김·빈 값).
+
+| 조건 | 바꾸는 것 | 구체적 값 | 실행 (명령·클릭·입력값) | 기대 결과 (정확한 값·문구·상태·종료 코드) | 남길 증거 |
+|---|---|---|---|---|---|
+| C-1 기준 | | | | | |
+| C-2 | | | | | |
+| C-3 | | | | | |
+
+### 포크 자체 리뷰
+포크가 제출하기 전에 스스로 회차별로 확인할 내용을 이 작업에 맞게 적습니다(기본 2회, 리워크도 2회 이상, 한 회차에 여러 줄 가능). 회차마다 위 표에서 다른 조건을 쓰고, '꼼꼼히 확인' 같은 말 대신 볼 파일·화면·데이터, 실행할 명령·클릭과 비교 대상, 결함으로 볼 조건을 씁니다.
+
+| 회차 | 이번에 쓸 조건 (C-n) | 볼 대상 (파일·화면·데이터) | 확인 방법 (명령·클릭·비교 대상) | 결함으로 볼 조건 | 남길 기록 (스크린샷·로그) |
+|---|---|---|---|---|---|
+| 1 증거와 QA 방법의 허점 | | | | | |
+| 2 요구사항·원본 대조 | | | | | |
+| 2 기존 기능 영향 | | | | | |
+
 ## 8. 완료 기준
 
 ## 9. 위험과 롤백
@@ -160,6 +178,8 @@ How to fill it in:
 | 5 | One row per file or function to change, then one work order per step (what to do in order, the target, the QA that passes it, what not to touch) so a fork can act on its own row; then steps one fork can finish and verify. For research, list what to read and the question each answers | A to-do list with no location |
 | 6 | For UI work, a screenshot of the current screen and an HTML mockup (with its screenshot) of the target, under `mockups/` and linked here; otherwise example commands and output, request/response or a flow diagram | A text description of the screen |
 | 7 | One summary row per claim, then numbered steps for each QA: preconditions, the exact command, click or input of each step, concrete expected results (exact output, exit code, HTTP status/fields, UI text/state), the evidence it leaves, and what counts as failure. Main reviews before `work_execute` that expected results are concrete | Method names ("run it again", "compare", "E2E") or vague expected results ("works", "succeeds", "OK") with no verifiable values |
+| 7, tests by condition | The conditions under which this piece of work could behave differently, each with its concrete value, how to run it and the exact expected result. Pick the ones that matter here: input and boundary values, amount and state of data, account and permission, order, repetition or parallel runs, screen size and environment, failures (error, disconnect, empty) | The same command listed several times, "various inputs", or a condition with no value |
+| 7, fork self-review | What the fork checks by itself in each round before it submits, written by main for this piece of work: which conditions (C-n) this round uses, different from the other rounds; the files, screens or data to open; the command, click or original to compare with; what counts as a defect; and the screenshot or log to keep | "Review twice", "check carefully", the same conditions in every round, or the same generic rows in every SOW |
 | 8 | The conditions for calling it done, by QA number | Repeating the to-do list |
 | 9 | What can go wrong, how it is noticed, and how to undo it | Left out because the work is small |
 | 10 | Each file or report, with its path | "Report the result" |
@@ -183,6 +203,32 @@ A filled QA:
 - 실패로 볼 조건과 그때 할 일: 행 수가 13이 아니거나 머리글이 다르면 완료 처리하지 않고 빠진 행을 기록
 ```
 
+Filled conditions and self-review rows, for the same export button:
+
+```markdown
+| 조건 | 바꾸는 것 | 구체적 값 | 실행 (명령·클릭·입력값) | 기대 결과 (정확한 값·문구·상태·종료 코드) | 남길 증거 |
+|---|---|---|---|---|---|
+| C-1 기준 | 없음 | 관리자 계정, 데이터 12건 | QA-1 | 첫 줄 `id,name,total`, 총 13행 | `evidence/qa1/` |
+| C-2 | 데이터 양 | 0건, 10,000건 | `seed.py --rows 0` / `--rows 10000` 뒤 Export | 0건: 머리글 1행. 10,000건: 10,001행, 5초 이내 | `evidence/c2/rows.txt` |
+| C-3 | 데이터 내용 | 이름이 `김,철수`와 `a"b` | 두 행을 넣고 Export 뒤 `csv.reader`로 읽기 | 열 3개 유지, 이름이 원본과 같음 | `evidence/c3/quotes.txt` |
+| C-4 | 계정·필터 | 조회 전용 계정, 필터 '이번 달' | 로그인 뒤 `/report` 열기, 관리자로 필터 적용 뒤 Export | 조회 전용: Export 버튼 없음. 필터: 화면의 행 수와 같음 | `evidence/c4/viewer.png`, `filter.png` |
+
+| 회차 | 이번에 쓸 조건 (C-n) | 볼 대상 (파일·화면·데이터) | 확인 방법 (명령·클릭·비교 대상) | 결함으로 볼 조건 | 남길 기록 (스크린샷·로그) |
+|---|---|---|---|---|---|
+| 1 증거와 QA 방법의 허점 | C-2 | `evidence/qa1/*`, `tests/test_export.py` | 0건·10,000건으로 Export. 내보내기 함수가 빈 파일을 쓰게 잠깐 바꾸고 `pytest -k header` 실행 후 되돌림 | 행 수가 다름, 고장 낸 코드에서도 통과함 | `evidence/review1/rows.txt`, `broken.txt` |
+| 2 요구사항·원본 대조 | C-3, C-4 | `/report` 화면, `report.csv` | 쉼표·따옴표가 든 이름과 조회 전용 계정으로 실행, 화면의 행 수·합계와 비교 | 열이 밀림, 필터가 반영되지 않음, 조회 전용 계정에서 버튼이 보임 | `evidence/review2/filter.png`, `viewer.png` |
+| 2 기존 기능 영향 | C-3의 데이터 | `report.js`를 쓰는 인쇄·PDF 버튼 | 인쇄와 PDF를 눌러 수정 전 결과와 비교, `npm test` | 인쇄·PDF 결과가 달라짐, exit 0이 아님 | `evidence/review2/print.png`, `npm-test.txt` |
+```
+
+- **Vary the conditions; do not repeat a test.** The same test under the same
+  conditions gives the same value, so a second run adds nothing. Give each round
+  different conditions from the table, and say the exact value of each.
+- **Main writes how the fork reviews itself.** The fork follows these rows before
+  it submits, so name real targets of this piece of work. Think of what its QA
+  would miss: a check that passes on broken code, a permission or default the QA
+  never sets, another feature on the same code. Give each leaf that needs its own
+  rows its own SOW or its own rows. Without them the fork falls back to
+  general views.
 - A small item can be short, but still write **goal and non-goals**, the
   **benchmark**, the **QA steps**, and **risks and rollback**. If one does not apply, say so in one
   line with the reason. A UI change needs its **mockup** however small it is.
@@ -257,6 +303,49 @@ A filled QA:
   content changes, or after a restart. Read the current SOW/addendum again,
   compare it with completed work and QA, and continue within the approved
   assignment. The notice is not new scope or approval.
+- **Review your own result before you submit it to main.** The fork session does
+  these reviews itself, at least as many times as the workspace setting
+  `work_fork_review_min` says (default 2, 0 = off). A rework starts the rounds
+  again; earlier records do not count for it. **Change the conditions in every
+  round** (input and boundary values, amount and state of data, account and
+  permission, order, repetition or parallel runs, screen size and environment,
+  failures): the same test under the same conditions only gives the same value,
+  so a round with the `conditions` of an earlier one is not counted. Follow the
+  SOW's `조건별 테스트` and `포크 자체 리뷰` rows for each round. Without them,
+  choose the conditions yourself and cover these views across the rounds:
+  1. **Evidence and QA method.** Compare every completion condition and QA with
+     the actual evidence on the final state, and look for holes in the QA itself:
+     a check that passes even when the thing is broken, a missing case, a vague
+     expected result.
+  2. **Requirements and existing features.** Do not assume your conclusion is
+     right. Read the SOW and note, the original and your actual changes again as a
+     reviewer would, and run what looks different, including permissions, defaults
+     and boundary values. Test the existing features that share what you changed,
+     and open the files of each QA step: a screenshot for a screen, a log
+     (command, output, exit code) for a run.
+
+  Reproduce each finding, fix only the ones that are right and inside your
+  assignment, and re-run the QA they affect. When the same problem comes back a
+  second time, stop and report it as remaining. Record each round:
+
+  ```text
+  detail={summary, coverage, verification,
+          reviews:[{checked:"what was checked and how",
+                    conditions:"what this round varied, with the values",
+                    evidence:"screenshot and log file paths",
+                    findings:"defects found and fixed, what is left, or none"}]}
+  ```
+
+  A completion with fewer rounds comes back with what is missing. **It is
+  never a dead end:** if you cannot review more, or it does not fit this work,
+  report again with `detail.review_skip_reason` and your reason; it is submitted
+  and main sees the reason. A lease returned three times is submitted as it is.
+  Questions and handoffs are never returned. Never write down a review you did
+  not do.
+- **As a rework fork**, read main's instructions (`<rework>`) and any addendum
+  first. Reproduce the failing condition main describes before changing anything,
+  fix it, confirm the exact success values under that same condition, then do
+  your review rounds with other conditions.
 - Report with `work_parallel_report` using the exact `lease_id` and
   `worker_token`. A completion's `artifact` is the SHA-256 of a real result
   file (report, changed file or saved diff), never a commit ID. If reporting
@@ -276,12 +365,61 @@ and verify against it. Then open the fork's evidence and changes. A fork's
 Where you cannot run a QA yourself, say why in the review `evidence`. A missing
 SOW is never by itself a reason for rework.
 
-When requesting `rework` with additional instructions, save them as a separate
-addendum document beside that item's SOW, in the same request folder (for example
-`<SOW folder>/<anchor>-<short-title>/<step-title>-rework-1.md`)
-and pass `sow_addendum="<path>"` to `work_parallel_item_review`. This keeps
-the original item SOW intact and delivers the addendum to the rework fork
-alongside it.
+The fork's own review rounds are at the end of the completion's `verification`
+(`Self-reviews before submission: ...`), with the reason when it submitted fewer
+than the setting asks for. They show where to look; they do not replace your
+review. If the count itself gets in the way of a fork, tell it to submit with
+`detail.review_skip_reason`, or change the number with
+`work_live_settings(key="work_fork_review_min", value="0")` (0 = off).
+
+### Ask for rework
+
+The rework fork acts on what you write, so say more than why it was returned.
+Give it all four, in the call itself or in an addendum document:
+
+- **Each defect** (`findings`, one entry each): the conditions and exact steps
+  that show it, the actual result and the expected one, and your evidence.
+- **What to fix, where, and what to leave alone** (`rework_instructions`).
+- **The success condition of each QA, exactly**: the command or click, and the
+  value, text, status or exit code it must give. If the first SOW was vague here,
+  make it exact now.
+- **The self-review rounds**, at least 2 again, with conditions that differ from
+  each other and from the ones already tried.
+
+`evidence` (up to 2,000 characters), `rework_instructions` (up to 20,000),
+`findings` and the `rework` packet all reach the rework fork word for word. A
+rework with `evidence` alone is still accepted; the reply only reminds you.
+
+For more than a few lines, write an addendum beside that item's SOW, in the same
+request folder (for example
+`<SOW folder>/<anchor>-<short-title>/<step-title>-rework-1.md`), and pass
+`sow_addendum="<path>"` to `work_parallel_item_review`. This keeps the original
+item SOW intact and delivers the addendum to the rework fork alongside it.
+
+```markdown
+# <작업 제목> 리워크 1
+원래 SOW: <경로> / 반려한 결과: <리스·보고서 경로>
+
+## 1. 결함과 재현
+| 결함 | 조건 (값·데이터·계정) | 재현 단계 | 실제 결과 | 기대 결과 | 증거 |
+|---|---|---|---|---|---|
+| 1 | 이름이 `김,철수`인 행 | Export 클릭 뒤 `csv.reader`로 읽기 | 열 4개 | 열 3개, 이름 `김,철수` | `evidence/main/quotes.txt` |
+
+## 2. 고칠 것 / 건드리지 말 것
+- 고칠 것: `export.py`의 `write_row()`에서 쉼표·따옴표가 든 값을 감싸기
+- 건드리지 말 것: 머리글 순서, 인쇄·PDF
+
+## 3. QA 성공 조건
+| QA | 실행 (명령·클릭·입력값) | 성공 조건 (정확한 값·문구·종료 코드) | 반려 때 나온 값 | 남길 증거 |
+|---|---|---|---|---|
+| QA-1 | `python -m pytest tests/test_export.py -k quotes` | exit 0, `1 passed` | 테스트 없음 | `evidence/rework1/quotes.txt` |
+
+## 4. 포크 자체 리뷰 (2회 이상, 회차마다 다른 조건)
+| 회차 | 이번에 쓸 조건 | 볼 대상·확인 방법 | 결함으로 볼 조건 | 남길 기록 |
+|---|---|---|---|---|
+| 1 | 이름에 줄바꿈, 빈 이름 | Export 뒤 행·열 수 비교 | 행이 늘거나 열이 밀림 | `evidence/rework1/newline.txt` |
+| 2 | 10,000건, 인쇄·PDF | 수정 전 결과와 비교 | 5초 초과, 인쇄·PDF가 달라짐 | `evidence/rework1/print.png` |
+```
 
 ## Tool map
 

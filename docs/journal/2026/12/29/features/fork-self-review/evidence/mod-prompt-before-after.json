@@ -1,0 +1,94 @@
+{
+ "before (HEAD eefecb6 hooks)": {
+  "parallel-fork-prompt-self-review 2": {
+   "scenario": "parallel-fork-prompt-self-review",
+   "spawned": 1,
+   "hasReview": false,
+   "count": null,
+   "hasConditions": false,
+   "hasSkip": false,
+   "rawPlaceholder": false,
+   "hasRules": true
+  },
+  "parallel-fork-prompt-self-review 0": {
+   "scenario": "parallel-fork-prompt-self-review",
+   "spawned": 1,
+   "hasReview": false,
+   "count": null,
+   "hasConditions": false,
+   "hasSkip": false,
+   "rawPlaceholder": false,
+   "hasRules": true
+  },
+  "parallel-rework-prompt details": {
+   "scenario": "parallel-rework-prompt",
+   "spawned": 1,
+   "asRework": true,
+   "evidenceWhole": false,
+   "hasDetails": false,
+   "block": 0,
+   "hasGuide": false,
+   "truncatedNote": false,
+   "hasReview": false,
+   "beforeReport": true
+  },
+  "parallel-rework-prompt evidence-only": {
+   "scenario": "parallel-rework-prompt",
+   "spawned": 1,
+   "asRework": true,
+   "evidenceWhole": false,
+   "hasDetails": false,
+   "block": 0,
+   "hasGuide": false,
+   "truncatedNote": false,
+   "hasReview": false,
+   "beforeReport": true
+  }
+ },
+ "after (working tree hooks)": {
+  "parallel-fork-prompt-self-review 2": {
+   "scenario": "parallel-fork-prompt-self-review",
+   "spawned": 1,
+   "hasReview": true,
+   "count": "2",
+   "hasConditions": true,
+   "hasSkip": true,
+   "rawPlaceholder": false,
+   "hasRules": true
+  },
+  "parallel-fork-prompt-self-review 0": {
+   "scenario": "parallel-fork-prompt-self-review",
+   "spawned": 1,
+   "hasReview": false,
+   "count": null,
+   "hasConditions": false,
+   "hasSkip": false,
+   "rawPlaceholder": false,
+   "hasRules": true
+  },
+  "parallel-rework-prompt details": {
+   "scenario": "parallel-rework-prompt",
+   "spawned": 1,
+   "asRework": true,
+   "evidenceWhole": true,
+   "hasDetails": true,
+   "block": 2023,
+   "hasGuide": true,
+   "truncatedNote": false,
+   "hasReview": true,
+   "beforeReport": true
+  },
+  "parallel-rework-prompt evidence-only": {
+   "scenario": "parallel-rework-prompt",
+   "spawned": 1,
+   "asRework": true,
+   "evidenceWhole": true,
+   "hasDetails": false,
+   "block": 1929,
+   "hasGuide": true,
+   "truncatedNote": false,
+   "hasReview": true,
+   "beforeReport": true
+  }
+ }
+}

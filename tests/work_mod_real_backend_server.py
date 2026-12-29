@@ -166,7 +166,7 @@ def config():
     # (work_parallel_total, 2026-12-11); the total is lifted to the highest
     # value so only the per-priority limits apply, as these scenarios assume.
     # The total itself: test_work_parallel_total and the fork-total-limit E2E.
-    return {"work_mode": True, "work_parallel_host": {"token": host_token(), "capability_ready": True},
+    return {"work_mode": True, "work_fork_review_min": 0, "work_parallel_host": {"token": host_token(), "capability_ready": True},
             "work_parallel_start_delays": {priority: 0 for priority in ("P0", "P1", "P2", "P3", "P4", "P5")},
             "work_parallel_total_limit": 80}
 

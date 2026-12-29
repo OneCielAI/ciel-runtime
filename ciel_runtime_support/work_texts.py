@@ -46,6 +46,15 @@ TEXTS: dict[str, str] = {
     'guard_capacity_recovery': 'work_storage(action=status,target=all)로 상태를 확인하십시오. finalization/stranded byte limit이면 work_storage(action=migration-preview)로 전환 조건을 확인하고 표시된 라우터들을 정상 종료한 뒤 로컬 저장소 메뉴에서 migration-apply를 확인 실행하십시오. 원본 JSON은 보존됩니다. finalization review bound 또는 stranded row bound이면 work_parallel_status의 미결 리뷰·재작업을 정상 처리한 뒤 재시도하십시오. finalization의 종료 이력도 최근 24시간은 재전송 보호돼 즉시 공간이 나지 않을 수 있습니다. 보호 기간이 지나거나 다른 정리 가능 이력이 생긴 뒤 재시도하십시오. 종료 이력은 새 접수 시 원본 그대로 archive되지만 pending·replacement 참조·불확실한 전송은 지우지 않습니다. maintenance-preview 후 confirmed=true의 maintenance-apply 또는 reclaim은 보관 이력·DB 공간용이며 미결 저널 상한을 해제하지 않습니다. 보드·운영 영수증 상한은 work_status 또는 Audit 탭(operation-reconcile/release)에서 정상 정리한 뒤 재시도하십시오.',
     'guard_identity_reason': '이 호출에 Work 보드를 선택할 대화 ID가 전달되지 않았습니다.',
     'guard_identity_recovery': '같은 호출을 반복하는 대신 메인 대화에서 /work-mode status를 열거나, 해당 작업공간 터미널에서 ciel-runtimectl work status --session claude:<실제 세션 ID>로 조회하십시오. 조회 도구가 계속 실패하면 확인한 내용과 남은 일을 메인 대화에 전달해 수동으로 기록하십시오.',
+    'guard_report_reviews_reason': (
+        '완료 보고에 자체 리뷰 기록이 설정된 횟수보다 적어 되돌렸습니다. 보고 실패나 연결 오류가 아니며, 리스와 슬롯은 그대로입니다.'),
+    'guard_report_reviews_recovery': (
+        '둘 중 하나를 고르십시오. (1) 부족한 횟수만큼 스스로 리뷰하고 같은 리스·같은 worker_token으로 completion을 다시 보고합니다. '
+        'SOW의 포크 자체 리뷰에 적힌 방법을 따르고 회차마다 '
+        'detail.reviews=[{"checked":"무엇을 어떻게 확인했는지","conditions":"이번 회차에 바꾼 조건과 값","evidence":"스크린샷·로그 파일 경로","findings":"발견·수정한 결함과 남은 문제, 없으면 없음"}]에 '
+        '한 건씩 적습니다. 네 필드가 모두 필요하고, 앞 회차와 조건이 같은 기록은 세지 않으므로 회차마다 입력값·데이터·권한·순서·환경 중 하나를 바꿔 시험합니다. '
+        '(2) 리뷰를 더 할 수 없거나 이 작업에 맞지 않으면 detail.review_skip_reason에 이유를 적어 다시 보고합니다. 그대로 제출되고 이유가 메인에 전달됩니다. '
+        '하지 않은 리뷰를 적지 마십시오. 남은 일이 있으면 handoff로 보고해도 됩니다.'),
     'guard_report_format_reason': '인계 데이터의 형식이 맞지 않아 보고서를 기록하지 못했습니다. Side 설정과는 무관합니다.',
     'guard_report_format_recovery': '첫 줄에 나온 필드를 고쳐 같은 리스·같은 event의 work_parallel_report를 다시 호출하십시오. 완료 보고(completion)를 handoff로 바꾸지 마십시오. completion의 detail.workspace는 생략하거나 null로 둘 수 있으며, 경로 문자열 대신 실제 Git으로 확인한 path·branch·head·dirty·changed_files·diff_stat 객체를 보낼 수도 있습니다. 경로·검증 결과는 evidence에 기록하십시오. handoff의 done·remaining·blockers는 문자열 또는 문자열 목록, next_step은 다음 단계입니다. 자동 기록이 계속 실패하거나 ciel-runtime MCP를 호출할 수 없으면 완료·남은 일·작업트리 경로·다음 단계를 SendMessage(to="main")로 메인에 보내고 작업공간 저널에도 남기십시오.',
     'guard_artifact_format_reason': '완료 보고의 artifact가 SHA-256 형식에 맞지 않습니다. 이 오류는 리스 상태 조회가 아니라 artifact 인자 수정으로 복구합니다.',
@@ -247,6 +256,20 @@ TEXTS: dict[str, str] = {
         "| 1 | | | |\n"
         "| 2 | | | |\n\n"
         "- 실패로 볼 조건과 그때 할 일:\n\n"
+        "### 조건별 테스트\n"
+        "같은 테스트를 같은 조건으로 다시 하면 같은 값만 나옵니다. 결과가 달라질 수 있는 조건을 골라 값까지 적습니다: 입력값·경계값, 데이터 양과 상태, 계정·권한, 순서·반복·동시 실행, 화면 크기·환경, 실패 상황(오류·끊김·빈 값).\n\n"
+        "| 조건 | 바꾸는 것 | 구체적 값 | 실행 (명령·클릭·입력값) | 기대 결과 (정확한 값·문구·상태·종료 코드) | 남길 증거 |\n"
+        "|---|---|---|---|---|---|\n"
+        "| C-1 기준 | | | | | |\n"
+        "| C-2 | | | | | |\n"
+        "| C-3 | | | | | |\n\n"
+        "### 포크 자체 리뷰\n"
+        "포크가 제출하기 전에 스스로 회차별로 확인할 내용을 이 작업에 맞게 적습니다(기본 2회, 리워크도 2회 이상, 한 회차에 여러 줄 가능). 회차마다 위 표에서 다른 조건을 쓰고, '꼼꼼히 확인' 같은 말 대신 볼 파일·화면·데이터, 실행할 명령·클릭과 비교 대상, 결함으로 볼 조건을 씁니다.\n\n"
+        "| 회차 | 이번에 쓸 조건 (C-n) | 볼 대상 (파일·화면·데이터) | 확인 방법 (명령·클릭·비교 대상) | 결함으로 볼 조건 | 남길 기록 (스크린샷·로그) |\n"
+        "|---|---|---|---|---|---|\n"
+        "| 1 증거와 QA 방법의 허점 | | | | | |\n"
+        "| 2 요구사항·원본 대조 | | | | | |\n"
+        "| 2 기존 기능 영향 | | | | | |\n\n"
         "## 8. 완료 기준\n\n"
         "## 9. 위험과 롤백\n\n"
         "## 10. 산출물\n"),
@@ -498,6 +521,25 @@ TEXTS: dict[str, str] = {
         "(sow_template이 있는 폴더)에서 자기 아이템이나 상위 아이템을 다루는 문서를 읽고 따르며, 사용한 경로를 보고에 적으십시오. "
         "SOW에 목업이 있으면 그 모습대로 구현하고 실제 화면 스크린샷을 증거로 남기십시오. "
         "SOW가 없으면 보드 note대로 진행합니다."),
+    # User 2026-12-29: the fork session reviews its own result at least {min}
+    # times (work_fork_review_min) before it submits it. Appended to a fork
+    # prompt only when the router sent that number. How to review a given piece
+    # of work is main's to write in the SOW; the views here are the fallback.
+    # Every return names its way around (work_fork_reviews).
+    'mod_fork_review': (
+        "제출 전 자체 리뷰: 완료(completion)를 메인에 제출하기 전에 이 포크 세션이 스스로 자기 결과를 최소 {min}회 리뷰하고, 회차마다 detail.reviews에 한 건씩 적으십시오. "
+        "리워크도 이전 기록을 다시 쓰지 말고 처음부터 {min}회 이상 합니다.\n"
+        "회차마다 조건을 바꾸십시오. 같은 테스트를 같은 조건으로 반복하면 같은 값만 나오므로, conditions가 앞 회차와 같은 기록은 세지 않습니다. "
+        "입력값·경계값, 데이터 양과 상태, 계정·권한, 순서·반복·동시 실행, 화면 크기·환경, 실패 상황 중 결과가 달라질 수 있는 것을 골라 바꾸십시오.\n"
+        "SOW에 '조건별 테스트'와 '포크 자체 리뷰'가 있으면 거기 적힌 회차별 조건·대상·확인 방법·결함 조건을 그대로 따르십시오. 없으면 다음 관점을 회차별로 나눠 모두 다루고, 횟수가 더 많으면 관점을 더 잘게 나누십시오.\n"
+        "1. 증거와 QA 방법: 완료 조건·QA를 한 줄씩 최종 상태의 실제 증거와 맞춰 보고, QA 방법의 허점(고장 나도 통과하는 검사, 빠진 경우, 모호한 기대 결과)을 찾아 보완합니다.\n"
+        "2. 요구사항과 기존 기능: 자신의 결론이 맞다고 가정하지 말고 검수자의 눈으로 SOW·note, 원본, 실제 변경 내용을 다시 읽고 다른 점과 권한·기본값·경계값 오류를 직접 실행해 확인합니다. "
+        "바꾼 부분을 함께 쓰는 기존 기능을 실제로 시험하고, QA 단계마다 스크린샷과 로그(명령·출력·종료 코드) 파일이 남았는지 열어 확인합니다.\n"
+        "찾은 문제는 재현해 맞는 것만 배정 범위 안에서 고치고 영향받는 QA를 다시 실행하십시오. 같은 문제가 두 번 나오면 멈추고 남은 문제로 보고하십시오.\n"
+        "기록 형식: detail.reviews=[{\"checked\":\"무엇을 어떻게 확인했는지\", \"conditions\":\"이번 회차에 바꾼 조건과 값\", \"evidence\":\"스크린샷·로그 파일 경로\", "
+        "\"findings\":\"발견·수정한 결함과 남은 문제, 없으면 없음\"}]. 하지 않은 리뷰를 적지 마십시오.\n"
+        "기록이 {min}건보다 적으면 완료 보고가 되돌아오지만 막히는 것은 아닙니다. 리뷰를 더 할 수 없거나 이 작업에 맞지 않으면 "
+        "detail.review_skip_reason에 이유를 적어 다시 보고하십시오. 그대로 제출되고 이유가 메인에 전달됩니다. 질문과 handoff 보고는 되돌리지 않습니다."),
     # The complete work_parallel_report event=question contract (question_wait).
     # Appended to a fork prompt only when the router advertises the
     # question_wait capability: a router from before it refuses waiting_on and
@@ -550,7 +592,18 @@ TEXTS: dict[str, str] = {
         "확인하고, 틀렸거나 이미 풀렸으면 대기를 해제하십시오. (3) 결과에 sow가 있으면 그 SOW 문서도 참고해 검수하고, "
         "QA 기대 결과가 '정상 동작'·'성공'처럼 모호하면 정확한 값·상태·종료 코드로 구체화해 검증하십시오. "
         "(4) SOW의 QA 실행 단계와 note의 검수 조건을 메인이 직접 다시 실행(명령·E2E·화면)해 포크가 한 일을 확인하고, 목업이 있으면 "
-        "실제 화면과 비교하십시오. 포크의 증거 파일을 읽는 것만으로 승인하지 말고, 직접 실행할 수 없는 항목은 그 이유를 검수 evidence에 적으십시오."),
+        "실제 화면과 비교하십시오. 포크의 증거 파일을 읽는 것만으로 승인하지 말고, 직접 실행할 수 없는 항목은 그 이유를 검수 evidence에 적으십시오. "
+        "(5) rework를 요청할 때는 findings에 결함마다 재현 조건·단계와 실제 결과·기대 결과를, rework_instructions에 고칠 것·건드리지 말 것과 "
+        "QA별 성공 조건을 정확한 값으로 적으십시오(길면 sow_addendum 문서). 그대로 리워크 포크에 전달됩니다."),
+    # The rework fork's instructions, sent with main's text (<rework>).
+    'mod_fork_rework_details': (
+        "메인의 리워크 지시입니다. 적힌 실패 조건을 먼저 그대로 재현하고, 고친 뒤 같은 조건에서 성공 조건의 정확한 값이 나오는지 확인하십시오. "
+        "그다음 조건을 바꿔 가며 자체 리뷰를 새로 하십시오. 지시가 모호하면 기대한 값을 SOW와 원본에서 찾아 보고에 적으십시오."),
+    # In the review response when a rework carried only evidence (user 2026-12-29). Advice; the decision is recorded.
+    'work_rework_gaps': (
+        "리워크는 접수됐습니다(차단 아님). 이번에는 evidence만 있고 findings·rework_instructions·sow_addendum이 없어 포크가 받는 지시가 짧습니다. "
+        "SendMessage로 그 포크에 보충하거나 다음 리워크부터 함께 적으십시오: 결함마다 재현 조건·단계와 실제 결과·기대 결과, 고칠 것과 건드리지 말 것, "
+        "QA별 성공 조건(정확한 값·문구·종료 코드), 회차마다 조건을 바꾼 자체 리뷰 2회 이상."),
     # Main is told at its turn end that fork results await its review.
     'mod_review_reminder': (
         "Ciel Work: 포크 결과 {count}건이 메인의 검수를 기다립니다(아이템 {items}). 검수는 메인의 일입니다. 각 결과의 QA 항목을 직접 다시 실행해 확인하고 {c"
