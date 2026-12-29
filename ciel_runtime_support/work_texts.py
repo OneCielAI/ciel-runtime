@@ -113,6 +113,13 @@ TEXTS: dict[str, str] = {
         "process's snapshot-version floor stays denied: after verifying the restored board, reload the "
         "Work plugin or restart/resume the same session to establish a fresh read floor. "
         "This does not approve execution; the restored goal must still be approved."),
+    # A P0 goal gets no fork because main took its runnable leaf over (Andy
+    # 2026-12-27): in the reply to the priority change and in main's one P0 notice.
+    'p0_main_takeover': (
+        "이 P0 목표에서 지금 실행할 수 있는 스텝({items})은 메인이 인수해 직접 하고 있어 포크가 시작되지 않습니다. 같은 일을 둘이 하지 않게 한 것이며 차단이 아닙니다. "
+        "포크에 넘기려면 하던 수정을 멈춰 커밋하고, 그 작업트리 경로와 커밋을 아이템 note에 적은 뒤(새 포크는 새 작업트리에서 시작합니다) "
+        "work_parallel_event를 다음 인자에 reason을 더해 호출하십시오: {calls}. 곧바로 P0 포크가 시작됩니다. "
+        "메인이 직접 끝낼 거면 그대로 계속하고, 아이템을 완료한 뒤 같은 lease_id로 event=main_takeover_done을 호출하십시오."),
     'mod_fork_gate_recovery': (
         "Read work_parallel_status before retrying. Send main the exact lease ID and this refusal. "
         "Main calls work_parallel_event(event=fork_diagnose,lease_id=<exact lease ID>) and uses its "

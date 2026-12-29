@@ -1,0 +1,97 @@
+{
+ "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\p0-takeover-e2e-d85sw07i",
+ "source": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+ "router_port": 61151,
+ "checks": {
+  "idle_p0_fork_starts_within_10s": false,
+  "busy_p0_fork_starts_within_10s": false,
+  "fresh_p0_fork_starts_within_10s": false,
+  "guard_unchanged": true
+ },
+ "session_id": "claude:f607bdb1-5526-43b0-bf6c-ecc2c5820d95",
+ "idle": {
+  "ctl": {
+   "args": [
+    "priority",
+    "n1",
+    "P0",
+    "--session",
+    "claude:f607bdb1-5526-43b0-bf6c-ecc2c5820d95",
+    "--expected-version",
+    "3"
+   ],
+   "exit": 0,
+   "stdout": "ok: True\nschema_version: 1\noperation: node_update\noperation_id: c6cb78f1fdd64197b6216fcde752c319\npriority_operation_id: c6cb78f1fdd64197b6216fcde752c319\npriority_operation_ref: 604478d242ebe766\nversion: 3\nchanged: True\nreplayed: False\nresult: {\"canonical_priority\": \"P1\", \"effective_priority\": \"P0\", \"priority_operation_ref\": \"604478d242ebe766\", \"root_id\": \"n1\"}\nsession_id: claude:f607bdb1-5526-43b0-bf6c-ecc2c5820d95\nrequest: {\"command\": \"node-update\", \"expected_version\": 3, \"id\": \"n1\", \"operation_id\": \"c6cb78f1fdd64197b6216fcde752c319\", \"priority\": \"P0\"}",
+   "stderr": ""
+  },
+  "lease": {
+   "id": "a38392c9cc324fa8aacea06ff7d7e48c",
+   "state": "reserved",
+   "dispatch_name": "work-p0-bd406035fcea46efb5848cf5ec344d75"
+  },
+  "seconds_to_first_request": 34.4
+ },
+ "busy": {
+  "ctl": {
+   "args": [
+    "priority",
+    "n4",
+    "P0",
+    "--session",
+    "claude:f607bdb1-5526-43b0-bf6c-ecc2c5820d95",
+    "--expected-version",
+    "3"
+   ],
+   "exit": 0,
+   "stdout": "ok: True\nschema_version: 1\noperation: node_update\noperation_id: c92a4d004c75488ebb04cb3aaed3c54e\npriority_operation_id: c92a4d004c75488ebb04cb3aaed3c54e\npriority_operation_ref: ee3a645dd571c9e2\nversion: 3\nchanged: True\nreplayed: False\nresult: {\"canonical_priority\": \"P1\", \"effective_priority\": \"P0\", \"priority_operation_ref\": \"ee3a645dd571c9e2\", \"root_id\": \"n4\"}\nsession_id: claude:f607bdb1-5526-43b0-bf6c-ecc2c5820d95\nrequest: {\"command\": \"node-update\", \"expected_version\": 3, \"id\": \"n4\", \"operation_id\": \"c92a4d004c75488ebb04cb3aaed3c54e\", \"priority\": \"P0\"}",
+   "stderr": ""
+  },
+  "lease": {
+   "id": "20da8d19ed1641fcaa639a4063144f5c",
+   "state": "running",
+   "dispatch_name": "work-p0-ac2c1b1629d1443a8695e5637f27043f"
+  },
+  "seconds_to_first_request": 56.4
+ },
+ "fresh": {
+  "ctl": {
+   "args": [
+    "priority",
+    "n7",
+    "P0",
+    "--session",
+    "claude:f607bdb1-5526-43b0-bf6c-ecc2c5820d95",
+    "--expected-version",
+    "3"
+   ],
+   "exit": 0,
+   "stdout": "ok: True\nschema_version: 1\noperation: node_update\noperation_id: a5e0eb9fc4784d25a68b8ccfb25e863d\npriority_operation_id: a5e0eb9fc4784d25a68b8ccfb25e863d\npriority_operation_ref: 5e9439a9ab264fd1\nversion: 3\nchanged: True\nreplayed: False\nresult: {\"canonical_priority\": \"P1\", \"effective_priority\": \"P0\", \"priority_operation_ref\": \"5e9439a9ab264fd1\", \"root_id\": \"n7\"}\nsession_id: claude:f607bdb1-5526-43b0-bf6c-ecc2c5820d95\nrequest: {\"command\": \"node-update\", \"expected_version\": 3, \"id\": \"n7\", \"operation_id\": \"a5e0eb9fc4784d25a68b8ccfb25e863d\", \"priority\": \"P0\"}",
+   "stderr": ""
+  },
+  "lease": {
+   "id": "f0a23343949a428292a5f8493a820acb",
+   "state": "running",
+   "dispatch_name": "work-p0-71cf74442b2f4e1c899ce1d1172ce2a9"
+  },
+  "seconds_to_first_request": 57.0
+ },
+ "prompts": {
+  "n3": {
+   "at": 1798577110.8466105,
+   "lease_id": "a38392c9cc324fa8aacea06ff7d7e48c",
+   "p0": true
+  },
+  "n6": {
+   "at": 1798577178.0316558,
+   "lease_id": "20da8d19ed1641fcaa639a4063144f5c",
+   "p0": true
+  },
+  "n9": {
+   "at": 1798577243.8317275,
+   "lease_id": "f0a23343949a428292a5f8493a820acb",
+   "p0": true
+  }
+ },
+ "errors": [],
+ "requests": 12
+}

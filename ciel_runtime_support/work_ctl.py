@@ -542,7 +542,7 @@ class WorkCtl:
             if not target or value not in ("P0", "", "P1", "P2", "P3", "P4", "P5"):
                 raise CtlError("work priority ROOT P0|P1|P2|P3|P4|P5 --session S --expected-version N")
             if args.expected_version is None:
-                raise CtlError("priority requires --expected-version from work board --json")
+                raise CtlError("priority requires --expected-version: the version in work item ROOT --session S --json")
             body = {"id": target, "priority": value, "expected_version": args.expected_version,
                     "operation_id": op or uuid.uuid4().hex}
             # The same REST application command used by web; the exact operation

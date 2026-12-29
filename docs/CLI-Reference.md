@@ -228,6 +228,7 @@ ciel-runtimectl work worktree-refs LEASE_ID --session S --json
 ciel-runtimectl work worktree-ref-add LEASE_ID order-41,thread-92 --session S --expected-version N
 ciel-runtimectl work worktree-ref-remove LEASE_ID order-41 --session S --expected-version N
 ciel-runtimectl work execute [ROOT] --session S --confirm [--expected-version N]   # ROOT: 줄을 선 목표 하나만 승인
+ciel-runtimectl work priority ROOT P0|P1|P2|P3|P4|P5 --session S --expected-version N   # N: work item ROOT --json의 version. P0로 올리면 2초 간격의 다음 확인에서 P0 포크 시작
 ciel-runtimectl work workflow [ROOT] --session S        # 승인 워크플로우: 단계·담당·차단 사유·제안서·승인·QA·재작업·메인 할 일
 ciel-runtimectl work workflow-prompts|workflow-metrics --session S
 ciel-runtimectl work workflow-resolve ROOT resend|cancel|escalate_main|escalate_model=MODEL --session S [--confirm]
@@ -321,6 +322,11 @@ SSE 사이드가 기록된 대기를 해제한 항목이 다음 슬롯을 기다
 해제된 대기는 P0 다음, 일반 P1–P5보다 먼저 그 우선순위의 다음 빈 슬롯에서 실행된다. 실행 중인 작업을
 선점하지 않고, 저장된 우선순위를 바꾸지 않으며, 실행 승인도 아니다. `parked_first_eligible`이면 그
 우선순위의 슬롯 하나가 비워진 채로 유지되고, 메인이 SendMessage로 그 워커를 재개할 때 소비된다.
+
+메인이 목표를 P0로 올리면(`work_node_update`, `work_plan_set`) 응답의 `dispatch`가 실제 상태를 말한다.
+`immediate`(지금 시작), `running`(이미 포크가 있음), `none`(시작할 포크 없음, `dispatch_reason`에 이유),
+`by_priority`(P0가 아님), `unknown`(상태를 읽지 못함)이다. 메인이 인수한 스텝뿐이라 포크가 시작되지 않으면
+`dispatch_hint`에 포크로 넘기는 정확한 호출(`main_takeover_release`)이 함께 온다. 같은 안내가 P0 결과 알림으로도 한 번 간다.
 
 `--confirm`은 웹 콘솔이 위험 확인 대화상자를 띄우는 조치에만 필요하다. 없으면 콘솔과 같은
 경고와 보낼 요청을 출력하고 아무것도 바꾸지 않은 채 종료 코드 3으로 끝난다. 거부·버전

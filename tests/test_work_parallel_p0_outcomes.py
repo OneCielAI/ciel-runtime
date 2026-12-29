@@ -167,6 +167,83 @@ class P0GoalRowTests(P0OutcomeBase):
         with patch.object(m, "_owner_classes", return_value={reserved["lease_id"]: "other_live"}):
             self.assertEqual("owner_failure", self.goals()[root]["code"])
 
+    def taken_over(self):
+        """One P1 goal: main took "a" over from its fork, "b" waits for "a" (Andy n4133)."""
+        root, ids = self.goal("hotfix", ["a", "b"], p0=False, executing=True)
+        tree.update_node(self.board.doc, ids["b"], waiting_on="a and main's own check")
+        first = self.launch("reserve_next", "fork")
+        self.assertEqual(ids["a"], first["item_id"])
+        self.call("main_takeover", {"internal": True}, lease_id=first["lease_id"], reason="upstream 503")
+        return root, ids, first["lease_id"]
+
+    def promote(self, root):
+        node = next(row for row in self.board.doc["nodes"] if row["id"] == root)
+        side = p0_store(self.store)
+        side.activate_root(SCOPE, root, node["created_at"], set_by="user",
+                           expected_version=side.read()["version"], now=9.0)
+
+    def test_a_leaf_main_took_over_is_mains_work_and_never_a_pending_launch(self):
+        # Andy 2026-12-27: 48 minutes of "launch pending; no refusal seen" on n4133.
+        root, ids, lease = self.taken_over()
+        self.promote(root)
+        row = self.goals()[root]
+        self.assertEqual(("blocked", "main_takeover"), (row["state"], row["code"]))
+        self.assertEqual((0, 1, 1, 0), (row["runnable"], row["main_held"], row["waiting"], row["fenced"]))
+        self.assertIn("main took its runnable leaf over and works on it itself", row["reason"])
+        self.assertIn("(" + ids["a"] + ")", row["reason"])
+        self.assertEqual([{"item_id": ids["a"], "lease_id": lease}], row["held"])
+        with self.assertRaisesRegex(WorkParallelError, "no eligible candidate"):
+            self.launch()
+        lane = self.host_view()["priority_diagnosis"]["rows"][0]
+        self.assertEqual((0, 1, "goal_blocked"), (lane["candidates"], lane["blocked"]["main_takeover"], lane["state"]))
+
+    def test_the_host_row_tells_main_how_to_hand_the_leaf_to_a_fork_and_it_then_starts(self):
+        root, ids, lease = self.taken_over()
+        self.promote(root)
+        row = self.goals()[root]
+        self.assertIn('"event": "main_takeover_release", "lease_id": "' + lease + '"', row["hint"])
+        self.assertIn("main_takeover_done", row["hint"])
+        self.assertNotIn("{", row["hint"].replace('{"event"', ""))
+        # A model's own status names the reason, never the host-only rows.
+        with patch.object(m, "ledger", return_value=self.store):
+            model = m.project(self.store, SCOPE, self.board.doc)
+        self.assertNotIn("p0_goals", model)
+        self.assertNotIn("hint", model["priority_diagnosis"]["rows"][0]["goals"][0])
+        # The bypass: the call in the hint, as it is, starts the P0 fork.
+        call = json.loads(row["hint"].split("호출하십시오: ", 1)[1].split("}. ", 1)[0] + "}")
+        self.call(call.pop("event"), {"internal": True}, reason="hand to a fork", **call)
+        self.assertEqual("pending", self.goals()[root]["state"])
+        again = self.launch()
+        self.assertEqual(ids["a"], again["item_id"])
+        self.assertNotEqual(lease, again["lease_id"])
+        self.assertEqual("running", self.goals()[root]["state"])
+
+    def test_an_ordinary_lane_does_not_call_mains_own_leaf_a_candidate(self):
+        self.taken_over()
+        lane = self.host_view()["priority_diagnosis"]["rows"][1]
+        self.assertEqual((0, 1, "no_candidates"), (lane["candidates"], lane["blocked"]["main_takeover"], lane["state"]))
+        self.assertIn("main took it over and works on it itself 1", lane["reason"])
+
+    def test_the_change_to_p0_says_what_really_happens_to_the_fork(self):
+        root, ids, lease = self.taken_over()
+        self.promote(root)
+        held = m.priority_dispatch(self.store, SCOPE, self.board.doc, root, "P0")
+        self.assertEqual("none", held["dispatch"])
+        self.assertIn(ids["a"], held["dispatch_reason"])
+        self.assertIn(lease, held["dispatch_hint"])
+        waits, wait = self.goal("waits", ["c"])
+        tree.update_node(self.board.doc, wait["c"], waiting_on="vendor answer")
+        answer = m.priority_dispatch(self.store, SCOPE, self.board.doc, waits, "P0")
+        self.assertEqual(("none", "every remaining leaf waits or is blocked"),
+                         (answer["dispatch"], answer["dispatch_reason"].split(";")[0]))
+        self.assertNotIn("dispatch_hint", answer)
+        ready, _ = self.goal("ready", ["d"])
+        self.assertEqual({"dispatch": "immediate"}, m.priority_dispatch(self.store, SCOPE, self.board.doc, ready, "P0"))
+        self.launch()
+        self.assertEqual({"dispatch": "running"}, m.priority_dispatch(self.store, SCOPE, self.board.doc, ready, "P0"))
+        self.assertEqual({"dispatch": "by_priority"}, m.priority_dispatch(self.store, SCOPE, self.board.doc, ready, "P2"))
+        self.assertEqual({"dispatch": "unknown"}, m.priority_dispatch(self.store, SCOPE, None, ready, "P0"))
+
     def test_the_lease_bound_is_named_when_a_leaf_could_run(self):
         root, _ = self.goal("bound", ["a"])
         with patch("ciel_runtime_support.work_parallel.lease_bound_reached", return_value=True):

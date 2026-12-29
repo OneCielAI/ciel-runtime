@@ -807,6 +807,18 @@ export function sideParkedResume(fn) { parkedResume = fn }
 // Approval workflow: register.js passes a closure that wakes the fork pump.
 let workflowApproved = () => {}
 export function sideWorkflowApproved(fn) { workflowApproved = fn }
+// A goal raised to P0 outside main (web console, REST, ctl) wakes the fork pump
+// through the same kind of closure. The claim lists the active P0 goals; one not
+// seen at that activation time is new. An older router lists none.
+let p0Activated = () => {}
+let p0Seen = { identity:null, at:{} }
+export function sideP0Activated(fn) { p0Activated = fn }
+function noteP0Activations(identity, activations) {
+  if (!activations || typeof activations !== 'object' || Array.isArray(activations)) return
+  const last = p0Seen.identity === identity ? p0Seen.at : {}
+  p0Seen = { identity, at:activations }
+  if (Object.keys(activations).some(id => activations[id] !== last[id])) p0Activated()
+}
 
 // ---- workflow approval read: begin (self-contained; tests slice it out)
 // Approval workflow request read (spec 4.4; user decision 2026-11-18): an
@@ -2053,6 +2065,7 @@ export async function pollSide($, identity) {
     const answer = reuse ? {claim:reuse.event,settings:reuse.settings}
       : await callRouter($,'work_side_claim',{owner:'side-'+generation},{},identity)
     claimSettings = answer.settings || null
+    noteP0Activations(identity, answer.p0_activations)
     // Receipt ACKs first: every event that arrived, claimed or still waiting.
     await sendOwedAcks($,identity,answer.pending_acks)
     for (const reply of answer.pending_replies || []) {

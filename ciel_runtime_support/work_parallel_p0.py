@@ -1100,6 +1100,11 @@ class WorkParallelP0Store:
             return row
         return self._change(apply, expected_version)
 
+    def activations(self, scope):
+        """{goal id: activation time} of the conversation's active P0 markers."""
+        return {row["root_id"]: row["set_at"] for row in self.read_snapshot()["roots"].values()
+                if row["scope"] == scope and row["state"] == "active"}
+
     def active_lease_ids(self, state=None):
         state = self.read_snapshot() if state is None else state
         validate(state)

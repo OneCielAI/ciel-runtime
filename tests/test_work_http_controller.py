@@ -396,6 +396,48 @@ class WorkHttpTests(unittest.TestCase):
             self.assertTrue(refused["error"])
             self.assertIn("authenticated Work host", refused["text"])
 
+    def test_raising_a_goal_to_p0_says_when_main_itself_holds_its_only_runnable_leaf(self):
+        # Andy 2026-12-27 n4133: the reply said "immediate" while no fork could start.
+        from unittest import mock
+        from ciel_runtime_support import work_mcp_tools, work_parallel_mcp
+        from ciel_runtime_support.work_parallel import WorkParallelStore
+        store = session_work_plan_store(self.state, "claude:one")
+        doc, root = store.transaction(lambda d: tree.set_plan(d, {"title": "Hotfix", "priority": "P1", "children": [
+            {"title": "fix"}, {"title": "release", "waiting_on": "fix and main's check"}]}, None))
+        doc, _ = store.transaction(lambda d: tree.set_phase(d, tree.PHASE_EXECUTING, root), expected_version=doc["version"])
+        leaf = next(row["id"] for row in doc["nodes"] if row["title"] == "fix")
+        parallel = WorkParallelStore(Path(self.temp.name) / "held-parallel.json")
+        token = "t" * 40
+        config = {"work_parallel_host": {"token": token, "capability_ready": True}}
+
+        def mcp(name, **args):
+            answer = work_mcp_tools.dispatch_work_tool(
+                1, name, {"session_id": "claude:one", **args}, load_config=lambda: config, state_dir=self.state,
+                respond=lambda _id, text, error=False: {"text": text, "error": error})
+            self.assertFalse(answer["error"], answer["text"])
+            return json.loads(answer["text"])
+
+        def event(name, host, **args):
+            return mcp("work_parallel_event", event=name, expected_version=parallel.read()["version"],
+                       _host={"token": token, **host}, **args)
+
+        def priority(value, operation):
+            return mcp("work_priority_command", command="work_node_update",
+                       payload={"id": root, "priority": value, "operation_id": operation * 32,
+                                "expected_version": store.read()["version"]},
+                       _host={"token": token, "internal": True})
+        with mock.patch.object(work_parallel_mcp, "ledger", lambda *_config: parallel):
+            lease = event("reserve", {"fork": True}, item_id=leaf, priority="P1")["lease_id"]
+            event("bind", {"host_id": "agent-1", "agent_name": "work-fixture"}, lease_id=lease)
+            event("main_takeover", {"internal": True}, lease_id=lease, reason="fork failed with 503")
+            raised = priority("P0", "b")
+            self.assertEqual(("P0", "none"), (raised["effective_priority"], raised["dispatch"]))
+            self.assertIn("(" + leaf + ")", raised["dispatch_reason"])
+            self.assertIn('"lease_id": "' + lease + '"', raised["dispatch_hint"])
+            event("main_takeover_release", {"internal": True}, lease_id=lease, reason="hand to a fork")
+            self.assertEqual("by_priority", priority("P2", "c")["dispatch"])
+            self.assertEqual("immediate", priority("P0", "d")["dispatch"])
+
     def test_blank_priority_does_not_route_detail_update_to_root_priority(self):
         from dataclasses import replace
         from ciel_runtime_support import work_mcp_tools

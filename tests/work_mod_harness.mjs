@@ -6245,6 +6245,38 @@ Object.assign(scenarios, {
     return { periodicArmed, periodicPumped, rearmed, gateCalls:gate.length,
       logs:state.logs.filter(l => /host round/.test(l)) }
   },
+  // 2026-12-29: a goal raised to P0 by the web console, REST or ctl got its fork
+  // 34-57 s later (idle refresh, minute pump). The 2 s claim now names the
+  // activations, and a new one runs the P0 lane at once.
+  async 'p0-raised-outside-main-runs-the-lane-at-once'() {
+    let activations = {}
+    let lane = 0
+    const { $ } = host(async (tool, args) => {
+      if (tool === 'work_status') return text(snapshot())
+      if (tool === 'work_parallel_status') return text({ version:1, leases:{},
+        root_priorities:[{ root_id:'n1', canonical_priority:'P1', effective_priority:'P0' }],
+        policy:{ enabled:true, paused:false, priority_limits:{P1:3,P2:2,P3:1,P4:1,P5:1}, launches_per_minute:4 } })
+      if (tool === 'work_parallel_event') {
+        if (args.event === 'p0_reserve_next') lane++
+        throw new Error('no eligible candidate')
+      }
+      if (tool === 'work_side_claim') return text({ claim:null, settings:{}, handoff_replies:[], main_wakes:[],
+        ...(activations === undefined ? {} : { p0_activations:activations }) })
+      if (tool === 'work_side_status') return text({ side_inbox_receipts:[] })
+      return text({})
+    })
+    await handlers['session.start']($, { isInteractive:true }, next({ cwd:'C:/w' }))
+    await sleep(40)
+    const after = async value => {
+      activations = value
+      const before = lane
+      await sidePump($); await sleep(40)
+      return lane - before
+    }
+    return { none:await after({}), raised:await after({ n1:5 }), same:await after({ n1:5 }),
+      second:await after({ n1:5, n2:6 }), cleared:await after({ n2:6 }), again:await after({ n1:9, n2:6 }),
+      unreadable:await after(null), olderRouter:await after(undefined), known:await after({ n1:9, n2:6 }) }
+  },
   // 2026-11-18: each P0 goal's outcome reaches main once: fork started, or the
   // exact refusal. A pending launch says nothing; a failed delivery can retry.
   async 'parallel-p0-outcome-notices'() {
@@ -6256,7 +6288,10 @@ Object.assign(scenarios, {
       refusal:{ code:'workspace_git_untrusted', item_id:'n4', detail:'detected dubious ownership in repository' } }
     const pending = { root_id:'n5', title:'pending', forks:0, runnable:1, state:'pending', code:'', reason:'launch pending; no refusal seen', notified:{} }
     const done = { root_id:'n6', title:'ran earlier', forks:0, runnable:0, state:'blocked', code:'open_lease', reason:'its leaves already hold open leases', notified:{ started:1 } }
-    const goals = mode === 'started-only' ? [started] : [started, blocked, pending, done]
+    const held = { root_id:'n7', title:'hotfix', forks:0, runnable:0, main_held:1, state:'blocked', code:'main_takeover',
+      reason:'main took its runnable leaf over and works on it itself, so no fork starts for it (n8)', notified:{},
+      hint:'HANDOVER {"event": "main_takeover_release", "lease_id": "L8", "expected_version": 12}' }
+    const goals = mode === 'started-only' ? [started] : mode === 'main-held' ? [held] : [started, blocked, pending, done]
     const claimed = new Set(), claims = []
     const { $, state } = host(async (tool, args) => {
       if (tool === 'work_status') return text(snapshot())

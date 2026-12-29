@@ -1,0 +1,103 @@
+{
+ "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\p0-takeover-e2e-ls27tadi",
+ "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\theta-ci-1214\\.local\\work-p0-dispatch-status",
+ "router_port": 53335,
+ "checks": {
+  "first_fork_running": true,
+  "main_holds_the_leaf": true,
+  "no_second_worker_on_mains_leaf": true,
+  "reply_does_not_claim_a_dispatch": true,
+  "reply_names_the_leaf_and_the_handover": true,
+  "diagnosis_says_main_holds_it": true,
+  "model_status_says_so_too": true,
+  "main_got_one_notice_with_the_handover": true,
+  "p0_fork_starts_after_the_handover": true,
+  "guard_unchanged": true
+ },
+ "session_id": "claude:6c6653bd-e296-4ded-884c-f42ff8578ba1",
+ "takeover": {
+  "text": "{\"lease_id\":\"a307605f670544b5b4c72e7116fb0da8\",\"item_id\":\"n3\",\"receipt_digest\":\"f2a9fc5a73a0b51357d97122d06119ba8acf7a92086447b7c14db0a7dcf6897d\",\"takeover\":\"active\",\"state\":\"main_takeover\",\"version\":4,\"workspace\":{\"path\":\"C:\\\\Users\\\\djlov\\\\AppData\\\\Local\\\\Temp\\\\p0-takeover-e2e-ls27tadi\\\\workspace\\\\.claude\\\\worktrees\\\\work-parallel-af18795ab07a3208dd7b2383\",\"branch\":\"work-parallel/af18795ab07a3208dd7b238340ac4e13b958dd48a8910618b8f9b6d37060521d\",\"head\":\"3456e6401c25a2613a7004c272a8fbc93625894d\",\"dirty\":false,\"changed_files\":[],\"diff_stat\":\"no tracked diff\"},\"workspace_path\":\"C:\\\\Users\\\\djlov\\\\AppData\\\\Local\\\\Temp\\\\p0-takeover-e2e-ls27tadi\\\\workspace\\\\.claude\\\\worktrees\\\\work-parallel-af18795ab07a3208dd7b2383\",\"read_item\":{\"tool\":\"work_status\",\"item_id\":\"n3\"},\"next_step\":\"Main executes n3 directly in exact workspace \\\"C:\\\\Users\\\\djlov\\\\AppData\\\\Local\\\\Temp\\\\p0-takeover-e2e-ls27tadi\\\\workspace\\\\.claude\\\\worktrees\\\\work-parallel-af18795ab07a3208dd7b2383\\\" (main's shell cwd does not switch automatically). Read item details with work_status(item_id='n3').\",\"host_id\":\"a7ff01ff5ddbadc8e\",\"fork_stop\":{\"agent_id\":\"a7ff01ff5ddbadc8e\",\"stopped\":true,\"status\":\"running\"}}",
+  "is_error": false,
+  "transcript": "6c6653bd-e296-4ded-884c-f42ff8578ba1.jsonl"
+ },
+ "promote": {
+  "text": "{\"root_id\": \"n1\", \"canonical_priority\": \"P1\", \"effective_priority\": \"P0\", \"version\": 2, \"priority_operation_ref\": \"18de693768c09a31\", \"replayed\": false, \"dispatch\": \"none\", \"dispatch_reason\": \"main took its runnable leaf over and works on it itself, so no fork starts for it (n3); 1 leaf/leaves waiting\", \"dispatch_hint\": \"이 P0 목표에서 지금 실행할 수 있는 스텝(n3)은 메인이 인수해 직접 하고 있어 포크가 시작되지 않습니다. 같은 일을 둘이 하지 않게 한 것이며 차단이 아닙니다. 포크에 넘기려면 하던 수정을 멈춰 커밋하고, 그 작업트리 경로와 커밋을 아이템 note에 적은 뒤(새 포크는 새 작업트리에서 시작합니다) work_parallel_event를 다음 인자에 reason을 더해 호출하십시오: {\\\"event\\\": \\\"main_takeover_release\\\", \\\"lease_id\\\": \\\"a307605f670544b5b4c72e7116fb0da8\\\", \\\"expected_version\\\": 4}. 곧바로 P0 포크가 시작됩니다. 메인이 직접 끝낼 거면 그대로 계속하고, 아이템을 완료한 뒤 같은 lease_id로 event=main_takeover_done을 호출하십시오.\"}",
+  "is_error": false,
+  "transcript": "6c6653bd-e296-4ded-884c-f42ff8578ba1.jsonl"
+ },
+ "leases_12s_after_promote": [
+  {
+   "id": "a307605f670544b5b4c72e7116fb0da8",
+   "item_id": "n3",
+   "state": "unreported",
+   "dispatch_name": "work-auto-my96lf6j-svlr3mvydh"
+  }
+ ],
+ "goal_row_after_promote": {
+  "root_id": "n1",
+  "activated_at": 1798577494.6697333,
+  "set_by": "user",
+  "phase": "executing",
+  "unfinished": 2,
+  "runnable": 0,
+  "waiting": 1,
+  "fenced": 0,
+  "main_held": 1,
+  "stranded": 0,
+  "fenced_states": {},
+  "forks": 0,
+  "state": "blocked",
+  "code": "main_takeover",
+  "reason": "main took its runnable leaf over and works on it itself, so no fork starts for it (n3); 1 leaf/leaves waiting"
+ },
+ "promote_answer": {
+  "root_id": "n1",
+  "canonical_priority": "P1",
+  "effective_priority": "P0",
+  "version": 2,
+  "priority_operation_ref": "18de693768c09a31",
+  "replayed": false,
+  "dispatch": "none",
+  "dispatch_reason": "main took its runnable leaf over and works on it itself, so no fork starts for it (n3); 1 leaf/leaves waiting",
+  "dispatch_hint": "이 P0 목표에서 지금 실행할 수 있는 스텝(n3)은 메인이 인수해 직접 하고 있어 포크가 시작되지 않습니다. 같은 일을 둘이 하지 않게 한 것이며 차단이 아닙니다. 포크에 넘기려면 하던 수정을 멈춰 커밋하고, 그 작업트리 경로와 커밋을 아이템 note에 적은 뒤(새 포크는 새 작업트리에서 시작합니다) work_parallel_event를 다음 인자에 reason을 더해 호출하십시오: {\"event\": \"main_takeover_release\", \"lease_id\": \"a307605f670544b5b4c72e7116fb0da8\", \"expected_version\": 4}. 곧바로 P0 포크가 시작됩니다. 메인이 직접 끝낼 거면 그대로 계속하고, 아이템을 완료한 뒤 같은 lease_id로 event=main_takeover_done을 호출하십시오."
+ },
+ "notices": [
+  "<system-reminder>\nNote from the ciel-work plugin, not from the user:\nCiel Work P0 outcome (host notice; no acknowledgment is needed and it grants no approval):\n- n1 (Hotfix goal): no P0 fork (main_takeover): main took its runnable leaf over and works on it itself, so no fork starts for it (n3); 1 leaf/leaves waiting. 이 P0 목표에서 지금 실행할 수 있는 스텝(n3)은 메인이 인수해 직접 하고 있어 포크가 시작되지 않습니다. 같은 일을 둘이 하지 않게 한 것이며 차단이 아닙니다. 포크에 넘기려면 하던 수정을 멈춰 커밋하고, 그 작업트리 경로와 커밋을 아이템 note에 적은 뒤(새 포크는 새 작업트리에서 시작합니다) work_parallel_event를 다음 인자에 reason을 더해 호출하십시오: {\"event\": \"main_takeover_release\", \"lease_id\": \"a307605f670544b5b4c72e7116fb0da8\", \"expected_version\": 4}. 곧바로 P0 포크가 시작됩니다. 메인이 직접 끝낼 거면 그대로 계속하고, 아이템을 완료한 뒤 같은 lease_id로 event=main_takeover_done을 호출하십시오.\n</system-reminder>\n"
+ ],
+ "release": {
+  "text": "{\"lease_id\":\"a307605f670544b5b4c72e7116fb0da8\",\"item_id\":\"n3\",\"state\":\"released\",\"version\":5,\"completed\":false,\"next\":\"work_parallel_run\"}",
+  "is_error": false,
+  "transcript": "6c6653bd-e296-4ded-884c-f42ff8578ba1.jsonl"
+ },
+ "seconds_from_release_to_p0_fork": 5.1,
+ "leases_end": [
+  {
+   "id": "a307605f670544b5b4c72e7116fb0da8",
+   "item_id": "n3",
+   "state": "unreported",
+   "dispatch_name": "work-auto-my96lf6j-svlr3mvydh"
+  },
+  {
+   "id": "85f7830e907844c391d8ec6076b1a801",
+   "item_id": "n3",
+   "state": "running",
+   "dispatch_name": "work-p0-ec7a6cb821554b4ca7a6b38dd43a95b5"
+  }
+ ],
+ "prompts": {
+  "first": {
+   "at": 1798577484.8797965,
+   "lease_id": "a307605f670544b5b4c72e7116fb0da8",
+   "item_id": "n3",
+   "agent_id": "a7ff01ff5ddbadc8e"
+  },
+  "p0": {
+   "at": 1798577513.7274945,
+   "lease_id": "85f7830e907844c391d8ec6076b1a801",
+   "item_id": "n3",
+   "agent_id": "af91830e64425cae3"
+  }
+ },
+ "errors": [],
+ "requests": 17
+}

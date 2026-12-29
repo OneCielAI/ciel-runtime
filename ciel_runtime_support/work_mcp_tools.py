@@ -499,7 +499,7 @@ def dispatch_work_tool(
                 confirmed=args.get('confirmed') is True, scope_identity=identity)
             return respond(request_id, json.dumps({'ok': True, 'session_id': identity, **result}, ensure_ascii=False))
         if name == "work_priority_command":
-            from .work_parallel_mcp import host_context, ledger
+            from .work_parallel_mcp import host_context, ledger, priority_dispatch
             from .work_priority_service import mutate_existing_priority
             import hashlib
             import secrets
@@ -545,7 +545,8 @@ def dispatch_work_tool(
                     "root_id": done["result"]["root_id"], "canonical_priority": done["result"]["canonical_priority"],
                     "effective_priority": done["result"]["effective_priority"], "version": done["version"],
                     "priority_operation_ref": done["priority_operation_ref"], "replayed": done["replayed"],
-                    "created": True, "dispatch": "immediate"}, ensure_ascii=False))
+                    "created": True, **priority_dispatch(ledger(), identity, scoped.read(),
+                                                         done["result"]["root_id"], "P0")}, ensure_ascii=False))
             clean = {key: value for key, value in payload.items()
                      if key not in ("priority", "operation_id", "expected_version")}
             manifest = hashlib.sha256(json.dumps(
@@ -590,7 +591,7 @@ def dispatch_work_tool(
                 "root_id": root["id"], "canonical_priority": result["canonical_priority"],
                 "effective_priority": result["effective_priority"], "version": result["version"],
                 "priority_operation_ref": ref, "replayed": result["replayed"],
-                "dispatch": "immediate"}, ensure_ascii=False))
+                **priority_dispatch(ledger(), identity, scoped.read(), root["id"], target)}, ensure_ascii=False))
         if name not in ('work_side_status', 'work_side_settings', 'work_side_intake', 'work_side_drain'):
             scoped = session_work_plan_store(state_dir, identity, log=log)
             store = store or scoped

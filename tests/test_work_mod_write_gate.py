@@ -178,6 +178,22 @@ class WorkModWriteGateTests(unittest.TestCase):
         self.assertTrue(all(call["internal"] for call in row["claims"]), row)
         self.assertEqual(1, len(row["wakes"]), row)   # a refusal wakes an idle main
 
+    def test_main_is_told_once_that_it_holds_the_p0_leaf_and_how_to_hand_it_over(self):
+        # Andy 2026-12-27: main raised to P0 a goal whose only runnable leaf it had taken over.
+        row = self.run_scenario("parallel-p0-outcome-notices", "main-held")
+        self.assertEqual(1, len(row["notices"]), row)
+        self.assertIn("n7 (hotfix): no P0 fork (main_takeover): main took its runnable leaf over", row["notices"][0])
+        self.assertIn('HANDOVER {"event": "main_takeover_release", "lease_id": "L8", "expected_version": 12}', row["notices"][0])
+        self.assertEqual(1, len(row["wakes"]), row)
+
+    def test_a_goal_raised_to_p0_outside_main_runs_the_p0_lane_at_the_next_claim(self):
+        # Web, REST and ctl changes reached the host only at its 30 s idle
+        # refresh or its minute pump (measured 34-57 s, 2026-12-29).
+        row = self.run_scenario("p0-raised-outside-main-runs-the-lane-at-once")
+        row.pop("scenario", None)
+        self.assertEqual({"none": 0, "raised": 1, "same": 0, "second": 1, "cleared": 0, "again": 1,
+                          "unreadable": 0, "olderRouter": 0, "known": 0}, row)
+
     def test_a_started_p0_fork_is_told_without_waking_main(self):
         row = self.run_scenario("parallel-p0-outcome-notices", "started-only")
         self.assertEqual(1, len(row["notices"]), row)

@@ -22,7 +22,7 @@ from typing import Any, Iterable, Mapping
 from . import work_plan_tree as tree
 from .durable_file_lock import exclusive_file_lock
 from .durable_json_file import save
-from .work_parallel_diagnosis import FENCE_STATES, _leaves, _path
+from .work_parallel_diagnosis import FENCE_STATES, _leaves, _path, main_takeovers
 
 FILE_NAME = "work-parallel-p0-outcomes.json"
 MAX_ROOTS = 256
@@ -33,6 +33,7 @@ REASON_WORDS = {
     "waiting_on": "every remaining leaf waits or is blocked",
     "open_lease": "its leaves already hold open leases",
     "owner_failure": "its open lease belongs to another or an ended process",
+    "main_takeover": "main took its runnable leaf over and works on it itself, so no fork starts for it",
     "stranded_result": "a stranded result awaits main's decision",
     "lease_bound": "the lease bound is reached",
     "spawn_denied": "the native fork launch was refused",
@@ -151,6 +152,7 @@ def goal_rows(board: Mapping[str, Any] | None, scope: str, markers: Mapping[str,
     by_item: dict[str, list[str]] = {}
     for ident, row in mine.items():
         by_item.setdefault(row["item_id"], []).append(ident)
+    taken = main_takeovers(leases, scope)
     rows = []
     for root_id, marker in markers.items():
         root = nodes.get(root_id)
@@ -158,7 +160,8 @@ def goal_rows(board: Mapping[str, Any] | None, scope: str, markers: Mapping[str,
             continue
         row = {"root_id": root_id, "activated_at": marker.get("set_at"), "set_by": marker.get("set_by"),
                "phase": tree.root_phase(board, root_id), "unfinished": 0, "runnable": 0, "waiting": 0,
-               "fenced": 0, "stranded": 0, "fenced_states": {}, "forks": 0}
+               "fenced": 0, "main_held": 0, "stranded": 0, "fenced_states": {}, "forks": 0}
+        held = []
         agents, waits, foreign, pending_only = [], [], 0, True
         for node_id, node in nodes.items():
             if _path(nodes, node)[-1]["id"] != root_id:
@@ -184,6 +187,9 @@ def goal_rows(board: Mapping[str, Any] | None, scope: str, markers: Mapping[str,
                     row["fenced_states"][lease["state"]] = row["fenced_states"].get(lease["state"], 0) + 1
                     pending_only = pending_only and lease["state"] == "reserved" and not lease.get("host_id")
                     foreign += owner_classes.get(ident) in ("other_live", "gone")
+            elif leaf["id"] in taken:
+                row["main_held"] += 1
+                held.append({"item_id": leaf["id"], "lease_id": taken[leaf["id"]]})
             elif leaf["id"] in stranded_items:
                 row["stranded"] += 1
             elif leaf["id"] in runnable:
@@ -203,12 +209,15 @@ def goal_rows(board: Mapping[str, Any] | None, scope: str, markers: Mapping[str,
             state, code = "pending", ""
         elif row["fenced"]:
             state, code = "blocked", "owner_failure" if foreign else "open_lease"
+        elif held:
+            state, code = "blocked", "main_takeover"
         elif row["waiting"]:
             state, code = "blocked", "waiting_on"
         elif row["stranded"]:
             state, code = "blocked", "stranded_result"
         else:
             state, code = "blocked", "no_runnable_leaf"
+        row["held"] = held[:8]
         row.update(state=state, code=code, reason=_reason(row, state, code),
                    title=str(root.get("title") or "")[:200], fork_agents=agents[:8], waits=waits[:3],
                    refusal=refusal, notified=dict(record.get("notified") or {}))
@@ -222,6 +231,8 @@ def _reason(row: Mapping[str, Any], state: str, code: str) -> str:
     if state == "pending":
         return "launch pending; no refusal seen"
     parts = [REASON_WORDS.get(code, code)]
+    if code == "main_takeover":
+        parts[0] += " (" + ", ".join(item["item_id"] for item in row["held"]) + ")"
     if row["fenced_states"]:
         parts.append("open leases: " + ", ".join(f"{key} {value}" for key, value in sorted(row["fenced_states"].items())))
     if row["waiting"] and code != "waiting_on":
@@ -232,7 +243,33 @@ def _reason(row: Mapping[str, Any], state: str, code: str) -> str:
 
 
 PUBLIC_FIELDS = ("root_id", "activated_at", "set_by", "phase", "unfinished", "runnable", "waiting", "fenced",
-                 "stranded", "fenced_states", "forks", "state", "code", "reason")
+                 "main_held", "stranded", "fenced_states", "forks", "state", "code", "reason")
+
+
+def handover_hint(state_dir: Path | None, row: Mapping[str, Any], version: int) -> str:
+    """How main gives the leaf it holds to a fork, or finishes it (managed text); '' when it holds none."""
+    if row.get("code") != "main_takeover" or not row.get("held"):
+        return ""
+    from .work_workflow_prompts import render
+    calls = "; ".join(json.dumps({"event": "main_takeover_release", "lease_id": item["lease_id"],
+                                  "expected_version": version}) for item in row["held"])
+    return render(state_dir, "p0_main_takeover", items=", ".join(item["item_id"] for item in row["held"]),
+                  calls=calls)[0]
+
+
+def dispatch_answer(row: Mapping[str, Any] | None, *, state_dir: Path | None, version: int) -> dict[str, str]:
+    """What a change to P0 can truthfully say about the fork, from the goal's own row.
+
+    The reply said "immediate" whatever the goal's leaves were doing, so a goal
+    that waits or that main works on itself read as if a fork were starting
+    (Andy 2026-12-27).
+    """
+    if row is None or row["state"] == "running":
+        return {"dispatch": "running" if row is not None else "unknown"}
+    if row["state"] == "pending":
+        return {"dispatch": "immediate"}
+    hint = handover_hint(state_dir, row, version)
+    return {"dispatch": "none", "dispatch_reason": row["reason"], **({"dispatch_hint": hint} if hint else {})}
 
 
 def public_row(row: Mapping[str, Any]) -> dict[str, Any]:
@@ -240,4 +277,5 @@ def public_row(row: Mapping[str, Any]) -> dict[str, Any]:
     return {key: row[key] for key in PUBLIC_FIELDS}
 
 
-__all__ = ["FILE_NAME", "P0Outcomes", "PUBLIC_FIELDS", "goal_rows", "outcome_key", "public_row", "refusal_code"]
+__all__ = ["FILE_NAME", "P0Outcomes", "PUBLIC_FIELDS", "dispatch_answer", "goal_rows", "handover_hint", "outcome_key",
+           "public_row", "refusal_code"]

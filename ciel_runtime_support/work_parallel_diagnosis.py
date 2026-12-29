@@ -37,7 +37,21 @@ REASON_WORDS = {"waiting": "waiting/blocked", "planning": "goal in planning", "n
                 # Approval workflow (spec 9): counted only when present, so a
                 # board without workflows keeps the original five keys.
                 "awaiting_proposal": "awaiting main's proposal", "awaiting_approval": "awaiting approval",
-                "escalated": "escalated rework"}
+                "escalated": "escalated rework",
+                # Counted only when present, like the workflow keys above.
+                "main_takeover": "main took it over and works on it itself"}
+
+
+def main_takeovers(leases: Mapping[str, Mapping[str, Any]], scope: str) -> dict[str, str]:
+    """{item id: lease id} of the items main took over and has neither finished nor released.
+
+    Admission refuses a fork for them (two workers on one item). The diagnosis
+    counted such a leaf as runnable, so a P0 goal main was working on itself said
+    "launch pending; no refusal seen" for 48 minutes (Andy 2026-12-27, n4133).
+    """
+    return {lease["item_id"]: ident for ident, lease in leases.items()
+            if lease.get("scope") == scope and lease.get("role") in ("worker", "resume")
+            and (lease.get("terminal") or {}).get("reason") == "main_takeover"}
 
 
 def tree_workflow_gate(board: Mapping[str, Any], root_id: str) -> str:
@@ -95,6 +109,7 @@ def diagnose(ledger: Mapping[str, Any], board: Mapping[str, Any] | None, scope: 
         if (lease.get("scope") == scope and lease.get("role") in ("worker", "resume")
                 and lease.get("state") in FENCE_STATES):
             fences.setdefault(lease["item_id"], []).append(lease["state"])
+    taken = main_takeovers(leases, scope)
     rows = {name: {"priority": name, "limit": None if name == "P0" else limits.get(name, 0),
                    "active": active[name], "held_for_parked": 0 if name == "P0" else holds.get(name, 0),
                    "unfinished": 0, "candidates": 0, "blocked": dict.fromkeys(REASONS, 0),
@@ -120,6 +135,8 @@ def diagnose(ledger: Mapping[str, Any], board: Mapping[str, Any] | None, scope: 
                 reason = "fenced"
                 for state in fences[leaf["id"]]:
                     row["fenced_states"][state] = row["fenced_states"].get(state, 0) + 1
+            elif leaf["id"] in taken:
+                reason = "main_takeover"
             elif leaf["id"] in stranded_items:
                 reason = "stranded"
             elif leaf["id"] in (p0_runnable if name == "P0" else runnable):
@@ -129,7 +146,7 @@ def diagnose(ledger: Mapping[str, Any], board: Mapping[str, Any] | None, scope: 
                 reason = "planning"
             else:
                 reason = "not_ready"
-            row["blocked"][reason] += 1
+            row["blocked"][reason] = row["blocked"].get(reason, 0) + 1
     stopped = not policy["enabled"] or policy["paused"]
     rate = len([stamp for stamp in ledger.get("launches", []) if now - stamp < 60]) >= policy["launches_per_minute"]
     bound = bounded_open >= max_leases

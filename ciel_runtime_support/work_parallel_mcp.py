@@ -485,6 +485,7 @@ def _p0_next_rows(store, board, identity, *, include_refused=True):
     ordinary lane skips them (``include_refused=False``): its dispatch goes on.
     """
     from .work_parallel import ACTIVE_STATES
+    from .work_parallel_diagnosis import main_takeovers
     from .work_parallel_p0_outcomes import P0Outcomes, outcome_key
     rows = [row for row in _p0_runnable_leaves(store, board, identity)
             if not _stranded_item_pending(store, identity, row["item_id"])]
@@ -495,11 +496,12 @@ def _p0_next_rows(store, board, identity, *, include_refused=True):
                   if row["scope"] == identity and row["state"] in ("intent", "reserved", "spawning")}
     # A main takeover fences its item exactly as ledger admission does, so the
     # P0 lane does not pick an item reserve() can only refuse.
-    fenced = {lease["item_id"] for lease in store.read()["leases"].values()
+    leases = store.read()["leases"]
+    fenced = {lease["item_id"] for lease in leases.values()
               if lease["scope"] == identity and lease["role"] in ("worker", "resume")
-              and ((lease["state"] in ACTIVE_STATES
-                    and not (lease.get("dispatch_name") in replayable and lease.get("host_id") is None))
-                   or (lease.get("terminal") or {}).get("reason") == "main_takeover")}
+              and lease["state"] in ACTIVE_STATES
+              and not (lease.get("dispatch_name") in replayable and lease.get("host_id") is None)}
+    fenced |= set(main_takeovers(leases, identity))
     rows = [row for row in rows if row["item_id"] not in fenced]
     saved = P0Outcomes(store.path).read()["roots"]
     nodes = {node["id"]: node for node in board.get("nodes", [])}
@@ -634,12 +636,38 @@ def priority_diagnosis(store, identity, board, *, ledger_document=None, now=None
         except Exception:
             goals = []
     if goals_out is not None:
+        from .runtime_paths import WORKSPACE_STATE_DIR
+        from .work_parallel_p0_outcomes import handover_hint
+        for row in goals:
+            # How main hands a leaf it holds to a fork, for its one outcome notice.
+            hint = handover_hint(WORKSPACE_STATE_DIR, row, d["version"])
+            if hint:
+                row["hint"] = hint
         goals_out.extend(goals)
     return diagnose(d, board, identity, p0_roots=p0_roots, p0_runnable=p0_runnable,
                     p0_active_ids=_p0_active_lease_ids(store.path), stranded_items=stranded_items,
                     holds=holds, now=time.time() if now is None else now, max_leases=MAX_LEASES,
                     bounded_open=bounded_open_leases(d["leases"]), p0_goals=[public_row(row) for row in goals],
                     total_limit=store.total_limit)
+
+
+def priority_dispatch(store, identity, board, root_id, target):
+    """What a priority change can truthfully say about the goal's fork (work_priority_command).
+
+    Read after the change. A read that fails says "unknown"; it never undoes the change.
+    """
+    if target != "P0":
+        return {"dispatch": "by_priority"}
+    from .runtime_paths import WORKSPACE_STATE_DIR
+    from .work_parallel_p0_outcomes import dispatch_answer
+    try:
+        goals = []
+        document = store.read()
+        priority_diagnosis(store, identity, board, ledger_document=document, goals_out=goals)
+        return dispatch_answer(next((row for row in goals if row["root_id"] == root_id), None),
+                               state_dir=WORKSPACE_STATE_DIR, version=document["version"])
+    except Exception:
+        return {"dispatch": "unknown"}
 
 
 def _p0_key_required(state):

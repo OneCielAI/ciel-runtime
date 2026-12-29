@@ -285,6 +285,23 @@ def _complaint_notice(state_dir, receipt_id, result):
     return text[:8000]
 
 
+def _p0_activations(identity):
+    """{goal id: activation time} of this conversation's P0 goals; None when unreadable.
+
+    The host claims every 2 s, main busy or not. A goal raised to P0 by the web
+    console, REST or ctl reached the host only at its idle refresh (up to 30 s)
+    or its minute pump: 36.0 s and 58.3 s to the P0 fork's first request
+    (isolated run 2026-12-29). The claim now names the activations, so the host
+    starts the fork at its next claim.
+    """
+    try:
+        from .work_parallel_mcp import ledger
+        from .work_parallel_p0 import p0_store
+        return p0_store(ledger()).activations(identity)
+    except Exception:  # noqa: BLE001 - the claim never depends on the P0 lane
+        return None
+
+
 def _settle_side_p0(store, identity, receipt_id, result):
     if result.get('p0_root_id'):
         # The receipt-scoped operation also rolls forward a prior attempt.
@@ -742,6 +759,7 @@ def run(name, args, config, state_dir, identity, store):
                 'settings': settings, 'handoff_replies': replies, 'main_wakes': [] if gate_only else main_wakes,
                 'main_notices': side_notice.offered(inbox, eligible=gate_report_receipt if gate_only else None),
                 'main_forwards': [] if gate_only else forwards_offered(inbox),
+                'p0_activations': _p0_activations(identity),
                 # Receipt ACKs still owed, including events that wait for a
                 # slot; the host sends them before and apart from any claim.
                 'pending_acks': [] if gate_only else acks_owed(state_dir, identity),

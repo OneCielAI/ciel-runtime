@@ -1,0 +1,81 @@
+{
+ "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\p0-takeover-e2e-laram738",
+ "source": "C:\\Users\\djlov\\AppData\\Roaming\\npm\\node_modules\\@one-ciel-ai\\ciel-runtime",
+ "router_port": 58053,
+ "checks": {
+  "first_fork_running": true,
+  "main_holds_the_leaf": true,
+  "no_second_worker_on_mains_leaf": true,
+  "reply_does_not_claim_a_dispatch": false,
+  "reply_names_the_leaf_and_the_handover": false,
+  "diagnosis_says_main_holds_it": false,
+  "model_status_says_so_too": false,
+  "main_got_one_notice_with_the_handover": false,
+  "p0_fork_starts_after_the_handover": false,
+  "guard_unchanged": true
+ },
+ "session_id": "claude:f6352d3e-ced6-4ddc-89dd-b936a1af09fc",
+ "takeover": {
+  "text": "{\"lease_id\":\"ae4f5890eb2f4af6840bff4d48e277ca\",\"item_id\":\"n3\",\"receipt_digest\":\"851b4cc13302e4cff56f7a6537bb3ee7a0fff0ffdade3db23c5e93a95f141e23\",\"takeover\":\"active\",\"state\":\"main_takeover\",\"version\":4,\"workspace\":{\"path\":\"C:\\\\Users\\\\djlov\\\\AppData\\\\Local\\\\Temp\\\\p0-takeover-e2e-laram738\\\\workspace\\\\.claude\\\\worktrees\\\\work-parallel-649fa692ba87248a26f0a422\",\"branch\":\"work-parallel/649fa692ba87248a26f0a422ae78de74a976e9b841eb197de43b46458643e8c4\",\"head\":\"70aac98e83f5c294c51acb8f3cf9248c1f4eae4d\",\"dirty\":false,\"changed_files\":[],\"diff_stat\":\"no tracked diff\"},\"workspace_path\":\"C:\\\\Users\\\\djlov\\\\AppData\\\\Local\\\\Temp\\\\p0-takeover-e2e-laram738\\\\workspace\\\\.claude\\\\worktrees\\\\work-parallel-649fa692ba87248a26f0a422\",\"read_item\":{\"tool\":\"work_status\",\"item_id\":\"n3\"},\"next_step\":\"Main executes n3 directly in exact workspace \\\"C:\\\\Users\\\\djlov\\\\AppData\\\\Local\\\\Temp\\\\p0-takeover-e2e-laram738\\\\workspace\\\\.claude\\\\worktrees\\\\work-parallel-649fa692ba87248a26f0a422\\\" (main's shell cwd does not switch automatically). Read item details with work_status(item_id='n3').\",\"host_id\":\"a1bca7189456d46a1\",\"fork_stop\":{\"agent_id\":\"a1bca7189456d46a1\",\"stopped\":true,\"status\":\"running\"}}",
+  "is_error": false,
+  "transcript": "f6352d3e-ced6-4ddc-89dd-b936a1af09fc.jsonl"
+ },
+ "promote": {
+  "text": "{\"root_id\": \"n1\", \"canonical_priority\": \"P1\", \"effective_priority\": \"P0\", \"version\": 2, \"priority_operation_ref\": \"084c95041fc71065\", \"replayed\": false, \"dispatch\": \"immediate\"}",
+  "is_error": false,
+  "transcript": "f6352d3e-ced6-4ddc-89dd-b936a1af09fc.jsonl"
+ },
+ "leases_12s_after_promote": [
+  {
+   "id": "ae4f5890eb2f4af6840bff4d48e277ca",
+   "item_id": "n3",
+   "state": "unreported",
+   "dispatch_name": "work-auto-my95en91-wr3zflcpq7o"
+  }
+ ],
+ "goal_row_after_promote": {
+  "root_id": "n1",
+  "activated_at": 1798575499.2429938,
+  "set_by": "user",
+  "phase": "executing",
+  "unfinished": 2,
+  "runnable": 1,
+  "waiting": 1,
+  "fenced": 0,
+  "stranded": 0,
+  "fenced_states": {},
+  "forks": 0,
+  "state": "pending",
+  "code": "",
+  "reason": "launch pending; no refusal seen"
+ },
+ "promote_answer": {
+  "root_id": "n1",
+  "canonical_priority": "P1",
+  "effective_priority": "P0",
+  "version": 2,
+  "priority_operation_ref": "084c95041fc71065",
+  "replayed": false,
+  "dispatch": "immediate"
+ },
+ "notices": [],
+ "release": null,
+ "leases_end": [
+  {
+   "id": "ae4f5890eb2f4af6840bff4d48e277ca",
+   "item_id": "n3",
+   "state": "unreported",
+   "dispatch_name": "work-auto-my95en91-wr3zflcpq7o"
+  }
+ ],
+ "prompts": {
+  "first": {
+   "at": 1798575489.7972324,
+   "lease_id": "ae4f5890eb2f4af6840bff4d48e277ca",
+   "item_id": "n3",
+   "agent_id": "a1bca7189456d46a1"
+  }
+ },
+ "errors": [],
+ "requests": 13
+}

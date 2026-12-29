@@ -794,6 +794,43 @@ class SideMcpTests(unittest.TestCase):
         self.assertEqual(sorted(FIELDS), event['decision_fields'])
         self.assertIn('refs', event['decision_fields'])
 
+    def test_claim_names_this_conversations_p0_activations(self):
+        # 2026-12-29: the 2 s claim is how the host hears of a goal that the web
+        # console, REST or ctl raised to P0 (the fork started 34-57 s late).
+        from unittest.mock import patch
+        from ciel_runtime_support import work_plan_tree as tree
+        from ciel_runtime_support.work_parallel import WorkParallelStore
+        from ciel_runtime_support.work_priority_service import set_root_priority
+        ledger = WorkParallelStore(self.root / 'work-parallel.json')
+
+        def raise_goal(identity, priority):
+            store = session_work_plan_store(self.root, identity)
+            if not store.read()['nodes']:
+                store.transaction(lambda d: tree.set_plan(d, {'title': 'Goal', 'children': [{'title': 'Step'}]}, None))
+            board = store.read()
+            root = next(n for n in board['nodes'] if n.get('parent_id') is None)
+            set_root_priority(store, ledger, identity, root['id'], priority, expected_board_version=board['version'],
+                              external_operation_id=identity + priority, set_by='operator')
+            return root['id']
+
+        def named():
+            result = self.invoke('work_side_claim', {'owner': 'actor'})
+            self.assertFalse(result['error'], result)
+            return json.loads(result['text'])['p0_activations']
+
+        with patch('ciel_runtime_support.work_parallel_mcp.ledger', return_value=ledger):
+            raise_goal('claude:other', 'P0')
+            self.assertEqual({}, named())
+            root = raise_goal(self.identity, 'P0')
+            self.assertEqual([root], list(named()))
+            self.assertGreater(named()[root], 0)
+            self.config['work_side_intake']['enabled'] = False   # the claim runs for the gate checker too
+            self.assertEqual([root], list(named()))
+            raise_goal(self.identity, 'P2')
+            self.assertEqual({}, named())
+        with patch('ciel_runtime_support.work_parallel_mcp.ledger', side_effect=OSError('ledger unavailable')):
+            self.assertIsNone(named())   # the claim itself goes on
+
     def test_queue_decision_without_related_ids_is_refused_and_rechecked(self):
         store = session_work_plan_store(self.root, self.identity)
         # setUp's plain event first: a source with no message id queues without refs.

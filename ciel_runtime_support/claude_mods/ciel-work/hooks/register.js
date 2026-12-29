@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import { startSide, pollSide, sideSpawnInput, completeSide, suppressSide, ownedSideAgent, sideReceipts, sideActors, sideMcpParity, readWorkMcp, callWorkMcp, recoverWorkMcpFailure, resetWorkMcpRecovery, hostJson, eventView, sideMainBusy, sideStopWake, sideRecordStopWake, sideWakeKnown, sidePromptSubmit, sidePromptPending, sidePromptTurnStart, sidePromptTurnComplete, sidePromptReassert, sidePromptRef, sideMainTurnStart, sideMainStep, sideMainFence, sideAppendStored, sideStopNotPresented, sideWakeRead, sideWakeReminded, sideReviewAppended, sideReviewDelivery, sideReviewRecheck, noticeToMain, questionToMain, sideParkedResume, sideWorkflowApproved, sidePersonInput, sideGateLifecycle } from './side-intake.js'
+import { startSide, pollSide, sideSpawnInput, completeSide, suppressSide, ownedSideAgent, sideReceipts, sideActors, sideMcpParity, readWorkMcp, callWorkMcp, recoverWorkMcpFailure, resetWorkMcpRecovery, hostJson, eventView, sideMainBusy, sideStopWake, sideRecordStopWake, sideWakeKnown, sidePromptSubmit, sidePromptPending, sidePromptTurnStart, sidePromptTurnComplete, sidePromptReassert, sidePromptRef, sideMainTurnStart, sideMainStep, sideMainFence, sideAppendStored, sideStopNotPresented, sideWakeRead, sideWakeReminded, sideReviewAppended, sideReviewDelivery, sideReviewRecheck, noticeToMain, questionToMain, sideParkedResume, sideWorkflowApproved, sideP0Activated, sidePersonInput, sideGateLifecycle } from './side-intake.js'
 import { T, setTextOverrides } from './texts.generated.js'
 import { reportModeHealth } from './mode-health.js'
 import { pendingSowUpdates, resetSowUpdates, seedSowUpdate, settleSowUpdate } from './sow-updates.js'
@@ -1646,6 +1646,7 @@ function parallelP0OutcomeLine(row, outcome) {
   const refused = row.refusal?.code === row.code ? ' Exact refusal on item ' + row.refusal.item_id + ': ' + clipped(row.refusal.detail, 400) : ''
   const waits = row.code === 'waiting_on' ? ' Waiting: ' + (row.waits || []).map(wait => wait.id + ' "' + clipped(wait.waiting_on, 120) + '"').join(', ') : ''
   return '- ' + goal + ': no P0 fork (' + row.code + '): ' + clipped(row.reason || '', 240) + '.' + refused + waits
+    + (typeof row.hint === 'string' && row.hint ? ' ' + clipped(row.hint, 1500) : '')
 }
 async function parallelP0Outcomes($, state) {
   const lines = [], claimed = []
@@ -6541,6 +6542,8 @@ export function register(on) {
     sideParkedResume((ids, texts) => parallelResumeReleased($, ids, texts))
     // A host-verified approval (spec 4.4) wakes the fork pump at once.
     sideWorkflowApproved(() => { void parallelPump($, 'workflow-approved').catch(() => {}) })
+    // So does a goal another surface raised to P0 (web console, REST, ctl).
+    sideP0Activated(() => { void parallelPump($, 'p0-activated').catch(() => {}) })
     resetParallelHostState()
     compactEpoch++; compacts.clear(); continuationSession = null
     continuationVersion = null; unchangedContinuations = 0
