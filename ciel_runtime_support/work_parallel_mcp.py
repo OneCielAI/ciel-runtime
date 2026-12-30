@@ -1008,7 +1008,6 @@ def report(args, board_store, config, *, bind_wait=None, on_bind_wait=None, cloc
     unbound reservation waited. ``bind_wait`` defaults to REPORT_BIND_WAIT_SECONDS.
     """
     from .work_fork_reviews import minimum
-    review_min = minimum(config if isinstance(config, dict) else None)
     store = ledger()
     d = store.read()
     token = args.get("worker_token")
@@ -1023,6 +1022,7 @@ def report(args, board_store, config, *, bind_wait=None, on_bind_wait=None, cloc
             on_bind_wait(lease["id"], clock() - started, not _awaiting_bind(lease))
         if _awaiting_bind(lease):
             raise WorkParallelError(_bind_pending_text())
+    review_min = minimum(config if isinstance(config, dict) else None, lease)
     return json.dumps(_worker_event(store, board_store, lease, args, review_min), ensure_ascii=False)
 
 
@@ -1390,7 +1390,7 @@ def _close_ended_p0_intents(store, p0, identity, item_id):
 
 
 def _reserve_assignment(store, board_store, identity, host, version, *, item_id=None,
-                        role="worker", p0_only=False, log=None):
+                        role="worker", p0_only=False, log=None, review_min=None):
     _repair_no_report_rows(store, identity)
     _release_unlaunched_ended_p0(store, identity)
     board = board_store.read()
@@ -1500,7 +1500,7 @@ def _reserve_assignment(store, board_store, identity, host, version, *, item_id=
             admission_bypass="p0" if p0_intent is not None else None,
             p0_intent=p0_intent,
             preemptible=(host.get("preemptible") if p0_intent is None and role == "worker" else None),
-            preempted=displaced,
+            preempted=displaced, review_min=review_min,
         )
         for row in displaced:
             coord = coordination(store)
@@ -1616,6 +1616,8 @@ def _reserve_assignment(store, board_store, identity, host, version, *, item_id=
               "workspace": workspace, "priority": lease["priority"],
               "role": lease["role"], "generation": 1,
               "item_id": lease["item_id"], **item, **reference_projection(item.get("item_sow"))}
+    if "review_min" in lease:
+        result["review_min"] = lease["review_min"]
     if token is not None:
         result["worker_token"] = token
     if displaced:
@@ -4128,6 +4130,11 @@ def _with_start_delay(config, assignment):
                                                                     assignment)}
 
 
+def _review_count(config, lease):
+    from .work_fork_reviews import minimum
+    return minimum(config if isinstance(config, dict) else None, lease)
+
+
 def _dispatched(config, board_store, assignment, log=None):
     """A reservation result with its start delay, recorded on the item's board node.
 
@@ -4136,6 +4143,7 @@ def _dispatched(config, board_store, assignment, log=None):
     (work_fork_start_trace). The record never blocks the dispatch.
     """
     result = _with_start_delay(config, assignment)
+    result["fork_review_min"] = _review_count(config, assignment)
     result.update(_sow_for_fork(config, board_store, result.get("item_id")))
     from .work_fork_start_trace import record_dispatch
     record_dispatch(board_store, result, log=log)
@@ -4413,6 +4421,7 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                            "item_path": [_clip(t, 120) for t in (item.get("item_path") or [])[:8]],
                            **reference_projection(item.get("item_sow")),
                            **_sow_for_fork(config, board_store, lease["item_id"]),
+                           "fork_review_min": _review_count(config, lease),
                            "dispatch_without_approval": True}, ensure_ascii=False)
     if event == "p0_launch_spawning":
         if actor is not None or host.get("internal") is not True:
@@ -4713,6 +4722,7 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                                                 expected_version=version)
         return json.dumps(_dispatched(config, board_store, {
             "lease_id": replacement_id, "worker_token": token,
+            **({"review_min": replacement["review_min"]} if "review_min" in replacement else {}),
             "plan_version": replacement["plan_version"], "item_id": replacement["item_id"],
             "priority": replacement["priority"], "role": "resume",
             "generation": source["replacement_generation"],
@@ -4722,6 +4732,10 @@ def run(name, args, board_store, identity, config, save_config, log=None):
             raise WorkParallelError("verified coordinator fork capability required")
         p0_only = event.startswith("p0_")
         explicit = event in ("reserve", "p0_reserve")
+        if "review_min" in args:
+            from .work_fork_reviews import valid
+            require(explicit and args.get("item_id") and valid(args["review_min"]),
+                    "review_min requires an exact item_id and an integer from 0 to 10")
         p0_board = board_store.read()
         p0_next = (args.get("item_id") if explicit else
                    next((row["item_id"] for row in _p0_next_rows(store, p0_board, identity,
@@ -4730,7 +4744,7 @@ def run(name, args, board_store, identity, config, save_config, log=None):
             assignment = _reserve_assignment(
                 store, board_store, identity, host, version,
                 item_id=args.get("item_id") if explicit else None,
-                role=args.get("role", "worker"), p0_only=p0_only, log=log,
+                role=args.get("role", "worker"), p0_only=p0_only, log=log, review_min=args.get("review_min"),
             )
         except WorkParallelError as error:
             message = str(error)
@@ -4752,6 +4766,7 @@ def run(name, args, board_store, identity, config, save_config, log=None):
             # deterministic dispatch name with its P0 assignment capability.
             return json.dumps(_dispatched(config, board_store, {
                 "dispatch": "ready", "intent_id": intent["intent_id"],
+                **({"review_min": lease["review_min"]} if "review_min" in lease else {}),
                 "continuation": "initial", "intent_state": intent["state"],
                 "dispatch_name": intent["dispatch_name"],
                 "effective_priority": "P0", "dispatch_without_approval": True,

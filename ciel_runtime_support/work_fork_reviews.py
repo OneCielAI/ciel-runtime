@@ -1,7 +1,7 @@
 """How many times a Work fork reviews its own result before it reports completion.
 
 User requirement 2026-12-29: the fork session reviews its own result a set
-number of times (default 2) before it submits it to main. This is
+number of times (default 3) before it submits it to main. This is
 the one exception to "a report is never refused for its shape" (2026-12-18,
 work_parallel_report_shape): a completion with fewer review records than the
 setting is returned to the fork and its lease keeps running.
@@ -29,7 +29,7 @@ because routers of an earlier build refuse a stored receipt with an unknown one.
 The number is a Work setting of the workspace (config.json
 ``work_fork_review_min``), changed from the settings menu, the web Settings tab
 (REST settings-update), ``ciel-runtimectl work set`` and the MCP
-work_live_settings tool. It applies to the next completion report.
+work_live_settings tool. It applies to the next completion report unless main pinned review_min to this lease.
 """
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ from .work_parallel_receipts import MAX_TEXT
 from .work_parallel_report_shape import clean_strings, clean_text
 
 KEY = "work_fork_review_min"
-DEFAULT = 2  # user 2026-12-29
+DEFAULT = 3  # user 2026-12-30
 MINIMUM = 0  # 0 = no required reviews
 MAXIMUM = 10
 FIELDS = ("checked", "conditions", "evidence", "findings")
@@ -55,10 +55,14 @@ _returns: dict[str, int] = {}
 _lock = threading.Lock()
 
 
-def minimum(config: dict[str, Any] | None) -> int:
+def valid(value: Any) -> bool:
+    return type(value) is int and MINIMUM <= value <= MAXIMUM
+
+
+def minimum(config: dict[str, Any] | None, lease: dict[str, Any] | None = None) -> int:
     """The required number; a missing or invalid value is the default."""
-    value = (config or {}).get(KEY)
-    return value if type(value) is int and MINIMUM <= value <= MAXIMUM else DEFAULT
+    value = (lease or {}).get("review_min", (config or {}).get(KEY))
+    return value if valid(value) else DEFAULT
 
 
 def set_value(config: dict[str, Any], raw: Any) -> None:

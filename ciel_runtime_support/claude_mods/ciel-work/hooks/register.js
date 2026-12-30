@@ -2864,6 +2864,7 @@ function parallelAssignment(r) {
   return JSON.stringify({ item_id:r.item_id, title:r.item_title || '', note:r.item_note || '',
     path:r.item_path || [], worktree:r.workspace?.path || null, working_directory:r.working_directory, lease_id:r.lease_id,
     plan_version:r.plan_version, worker_token:r.worker_token, role,
+    ...(Number.isSafeInteger(r.fork_review_min) ? { review_min:r.fork_review_min } : {}),
     ...(Number.isInteger(r.generation) ? { generation:r.generation } : {}),
     // Approval workflow (spec 4.5): spec, step, linked QA, rules and the report format.
     ...(r.workflow && typeof r.workflow === 'object' ? { workflow:r.workflow } : {}),
@@ -3163,9 +3164,10 @@ let routerQuestionWait = false
 // How many reviews of its own result a completion needs (work_fork_review_min,
 // user 2026-12-29). 0 also for a router from before it, which counts none.
 let forkReviewMin = 0
-function forkRules() {
+function forkRules(request) {
+  const min = Number.isSafeInteger(request.fork_review_min) ? request.fork_review_min : forkReviewMin
   return T('mod_worker_identity') + '\n\n' + T('mod_fork_rules')
-    + (forkReviewMin > 0 ? '\n\n' + T('mod_fork_review', { min:forkReviewMin }) : '') + (routerQuestionWait ? '\n\n' + T('mod_fork_question_wait') : '')
+    + (min > 0 ? '\n\n' + T('mod_fork_review', { min }) : '') + (routerQuestionWait ? '\n\n' + T('mod_fork_question_wait') : '')
     + (routerQuestionWait && routerCapabilities.has('wait_check') ? '\n\n' + T('mod_fork_wait_check') : '')
 }
 // The ledger version alone, for an event's expected_version: one small reply
@@ -3609,6 +3611,8 @@ async function parallelToolCall($, e, next) {
     if (name === 'work_parallel_run') {
       if (e.agentId !== undefined) return { deny: 'Workers cannot dispatch Work agents.' }
       if (!(await hostCredential($)).token) return { deny: 'Parallel host capability is not provisioned.' }
+      if ('review_min' in args && (!args.item_id || !Number.isSafeInteger(args.review_min) || args.review_min < 0 || args.review_min > 10))
+        return { deny: 'review_min requires an exact item_id and an integer from 0 to 10' }
       const current = await hostStatus($)
       if (args.role && args.role !== 'worker') return { deny: 'Work parallel starts workers only; main reviews submitted results without a reviewer fork.' }
       const open = Object.values(current.leases).find(r => r.item_id === args.item_id
@@ -3620,6 +3624,7 @@ async function parallelToolCall($, e, next) {
       const meta = boardTitleMap(board)[args.item_id] || {}
       const label = parallelItemLabel({ item_id: args.item_id, item_title: meta.title, item_ref: meta.ref })
       const request = { ...args, scope: await sessionId($), item_title: meta.title,
+        fork_review_min: undefined,
         item_ref: meta.ref, item_note: meta.note, goal_title: meta.goal_title, item_path: meta.path,
         ...(meta.sow ? { item_sow: meta.sow } : {}) }
       parallelPending.set(key, request)
@@ -3753,7 +3758,7 @@ async function parallelP0Spawn($) {
   const prompt = 'Execute exactly this P0 Work assignment immediately. Native fork context and permissions are inherited; '
     + 'the configured P0 fork model is applied by the request gate. '
     + 'Report a question or result only through work_parallel_report using the exact worker_token. '
-    + 'Do not configure policy or accept your result. ' + forkRules() + sowDocumentBlock(request) + ' Assignment JSON:\n' + parallelAssignment(request)
+    + 'Do not configure policy or accept your result. ' + forkRules(request) + sowDocumentBlock(request) + ' Assignment JSON:\n' + parallelAssignment(request)
   await parallelEvent($, { event:'p0_launch_spawning', intent_id:request.intent_id,
     lease_id:request.lease_id, dispatch_name:key }, { internal:true })
   let spawned
@@ -3992,6 +3997,7 @@ async function scheduleDelayedLaunch($, key, request, r, scope, delayMs, intent 
   const seconds = Math.round(delayMs / 1000)
   const startIso = new Date(startAt).toISOString()
   return { result: JSON.stringify({ dispatch: 'scheduled', item_id: request.item_id, lease_id: request.lease_id,
+    ...(Number.isSafeInteger(request.fork_review_min) ? { review_min: request.fork_review_min } : {}),
     priority, name: key, start_delay_seconds: seconds, start_at: startIso,
     instruction: T('mod_dispatch_scheduled', { item: request.item_id, lease: request.lease_id, name: key,
       priority, seconds, start_at: startIso }) }) }
@@ -4070,7 +4076,7 @@ async function parallelLaunchReserved($, key, request, r, scope, canLaunch = nul
     const p0Prompt = 'Execute exactly this P0 Work assignment immediately. Native fork context and permissions are inherited; '
       + 'the configured P0 fork model is applied by the request gate. '
       + 'Report a question or result only through work_parallel_report using the exact worker_token. '
-      + 'Do not configure policy or accept your result. ' + forkRules() + sowDocumentBlock(request) + ' Assignment JSON:\n' + parallelAssignment(request)
+      + 'Do not configure policy or accept your result. ' + forkRules(request) + sowDocumentBlock(request) + ' Assignment JSON:\n' + parallelAssignment(request)
     await parallelEvent($, { event:'p0_launch_spawning', intent_id:request.intent_id,
       lease_id:request.lease_id, dispatch_name:p0Key }, { internal:true })
     let p0Spawn
@@ -4096,7 +4102,9 @@ async function parallelLaunchReserved($, key, request, r, scope, canLaunch = nul
     seedSowAssignment(request, p0Spawn.agentId)
     scheduleNativeObservation($)
     return { result:JSON.stringify({ dispatch:'started', item_id:request.item_id,
-      lease_id:request.lease_id, agent_id:p0Spawn.agentId, name:p0Key }) }
+      lease_id:request.lease_id,
+      ...(Number.isSafeInteger(request.fork_review_min) ? { review_min:request.fork_review_min } : {}),
+      agent_id:p0Spawn.agentId, name:p0Key }) }
   }
   const label = parallelItemLabel({ ...request, item_title: r.item_title || request.item_title,
     item_ref: r.item_ref ?? request.item_ref })
@@ -4107,7 +4115,7 @@ async function parallelLaunchReserved($, key, request, r, scope, canLaunch = nul
     + reworkHandoffWarning(request) + reworkSowHint(request)
     + reworkRequest(request)
     + 'Report a question or result only through work_parallel_report using the exact worker_token. '
-    + 'Do not configure policy or accept your result. ' + forkRules() + sowDocumentBlock(request) + ' Assignment JSON:\n' + parallelAssignment(request)
+    + 'Do not configure policy or accept your result. ' + forkRules(request) + sowDocumentBlock(request) + ' Assignment JSON:\n' + parallelAssignment(request)
   const rework = request.role === 'resume'
   // The capability above is host-only. Persist the exact launch name before
   // the native call; after an unknown outcome the backend refuses token rotation.
@@ -4211,7 +4219,9 @@ async function parallelLaunchReserved($, key, request, r, scope, canLaunch = nul
   // The spawn result is not evidence; the observer confirms it from the list.
   scheduleNativeObservation($)
   return { result: JSON.stringify({ dispatch: 'started', item_id: request.item_id,
-    lease_id: request.lease_id, agent_id: spawned.agentId, name: key,
+    lease_id: request.lease_id,
+    ...(Number.isSafeInteger(request.fork_review_min) ? { review_min: request.fork_review_min } : {}),
+    agent_id: spawned.agentId, name: key,
     description: 'Work ' + label,
     instruction: 'Fork ' + key + ' started for Work item ' + label + ' under lease ' + request.lease_id
       + '. Do not call Agent for this item; validate its reported result before acceptance.' }) }

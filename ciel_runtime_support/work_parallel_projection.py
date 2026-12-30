@@ -363,6 +363,9 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
             # and its content revision (a running fork is told when it changes).
             # No board read means unknown, so both keys are left out, never "none".
             row.update(_sow_revision_fields(item, sow_memo))
+        if config is not None:
+            from .work_fork_reviews import minimum
+            row["fork_review_min"] = minimum(config, source)
         leases[ident] = row
     if host_view and board is not None:
         parked = {ident: row["item_id"] for ident, row in leases.items() if "wait_clear_now" in row}
@@ -603,6 +606,9 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
             # execute_root: work_execute approves the exact root_id it names;
             # an older router ignores root_id and approves the active goal.
             "capabilities": list(PARALLEL_CAPABILITIES)}
+    if config is not None:
+        from .work_fork_reviews import minimum
+        view["work_fork_review_min"] = minimum(config)
     if host_view:
         # The Work pane and /work-mode parallel show the same durable rows and
         # server texts as web, REST and ctl. Never in a model's own status.
@@ -617,8 +623,7 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
         # The number the host puts in a fork's prompt; the report path reads the
         # setting itself. Absent from an older router, so the mod says nothing.
         if config is not None:
-            from .work_fork_reviews import minimum
-            view["fork_review_min"] = minimum(config)
+            view["fork_review_min"] = view["work_fork_review_min"]
         view["restart_revivable"] = [
             {"lease_id": lease["id"], "item_id": lease["item_id"], "priority": lease["priority"],
              "host_id": lease["host_id"], "agent_name": lease["agent_name"]}

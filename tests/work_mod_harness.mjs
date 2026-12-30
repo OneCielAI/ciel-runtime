@@ -2866,6 +2866,47 @@ const scenarios = {
       hasConditions:prompt.includes('회차마다 조건을 바꾸십시오'),hasSkip:prompt.includes('detail.review_skip_reason'),
       rawPlaceholder:prompt.includes('{min}'),hasRules:prompt.includes('OKF')}
   },
+  // User 2026-12-30: main can pass per-fork review_min (0..10) on work_parallel_run
+  // for an exact item_id, overriding the workspace default (3).
+  async 'parallel-fork-prompt-per-fork-review-min'() {
+    const mode = process.argv[3]
+    const sent = []
+    const spawned = []
+    const { $ } = host(async (tool, args) => {
+      if (tool === 'work_status') return text(snapshot())
+      if (tool === 'work_parallel_status') return text({ version: 11, active_device: 0, fork_review_min: 3,
+        policy: { enabled: true, paused: false, priority_limits: { P1: 2, P2: 0, P3: 0, P4: 0, P5: 0 } }, leases: {} })
+      if (tool === 'work_parallel_event') {
+        if (args.event === 'reserve_next') return { isError: true, ...text('no eligible candidate') }
+        if (args.event === 'reserve') {
+          sent.push({ event: args.event, item_id: args.item_id, review_min: args.review_min })
+          return text({ lease_id: 'L1', plan_version: 7, item_id: args.item_id, priority: 'P1',
+            worker_token: 'e'.repeat(64), fork_review_min: args.review_min, review_min: args.review_min })
+        }
+        return text({})
+      }
+      return text({})
+    })
+    $.session.repo = async () => null
+    $.session.root = async () => '/repo'
+    $.agent.spawn = async args => { spawned.push(args); return { agentId: 'agent-override' } }
+    await handlers['session.start']($, { isInteractive: true }, next(undefined))
+    const toolArgs = mode === 'no-item'
+      ? { tool: 'mcp__ciel-runtime-router__work_parallel_run', priority: 'P1', role: 'worker', expected_version: 11, review_min: 5 }
+      : mode === 'bad-range'
+      ? { tool: 'mcp__ciel-runtime-router__work_parallel_run', item_id: 'n2', priority: 'P1', role: 'worker', expected_version: 11, review_min: 11 }
+      : { tool: 'mcp__ciel-runtime-router__work_parallel_run', item_id: 'n2', priority: 'P1', role: 'worker', expected_version: 11, review_min: Number(mode) }
+    const run = await handlers['tool.call']($, toolArgs, next({}))
+    const prompt = spawned[0]?.prompt || ''
+    return {
+      deny: run.deny || null,
+      result: run.result ? JSON.parse(run.result) : null,
+      sent,
+      spawned: spawned.length,
+      hasReview: prompt.includes('제출 전 자체 리뷰'),
+      count: (prompt.match(/자기 결과를 최소 (\d+)회/) || [])[1] || null,
+    }
+  },
   // Main's rework text reaches the rework fork whole, with its line breaks
   // (found 2026-12-29: instructions and findings were never delivered and the
   // evidence was cut at 1,600 characters on one line).

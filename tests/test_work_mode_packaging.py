@@ -50,6 +50,18 @@ class WorkModePackagingTests(unittest.TestCase):
         self.assertEqual(["./register.js"], json.loads(hooks.read_text(encoding="utf-8"))["modules"])
         self.assertIn("export function register(", register.read_text(encoding="utf-8"))
 
+    def test_bundled_work_operations_skill_is_packaged_and_isolated(self):
+        skill = w.CLAUDE_MOD_DIR / "skills" / "work-operations" / "SKILL.md"
+        self.assertTrue(skill.is_file(), skill)
+        relative = skill.relative_to(ROOT).as_posix()
+        self.assertTrue(relative.startswith(MODS_ENTRY), relative)
+        text = skill.read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("---\n"), "SKILL.md must start with YAML frontmatter")
+        self.assertIn("\nname: work-operations\n", text)
+        self.assertIn("네가티브 기준", text)
+        self.assertIn("High-quality static mockups (not finished code)", text)
+        self.assertIn("work_fork_review_min", text)
+
 
 if __name__ == "__main__":
     unittest.main()

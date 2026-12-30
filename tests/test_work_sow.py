@@ -316,6 +316,41 @@ class WorkSowTests(unittest.TestCase):
             settings(config, {"key": "work_sow_reminder", "value": "off"}, saved.append)
         self.assertEqual(Path("/ws") / "SOW", sow.sow_dir({}, "/ws"))
 
+    def test_sow_template_instructions_and_skill_specify_concrete_implementation_and_mockup_level(self):
+        template = TEXTS["sow_template"]
+        for phrase in (
+            "SOW와 목업은 완성품이 아닙니다",
+            "구현 포크가 추측하지 않도록",
+            "바로 구현을 시작할 수 있는 수준의 완성도 높은 정적 시안",
+            "좋은 퀄리티의 정적 시안(이미지·SVG·HTML 시안",
+            "완성품 작성 금지",
+            "프로덕션 코드나 JavaScript 동작 로직",
+            "네가티브(피해야 할) 검수사항",
+            "네가티브 기준 (나오면 즉시 실패)",
+            "work_fork_review_min",
+        ):
+            self.assertIn(phrase, template)
+        main = TEXTS["mod_instructions"]
+        for phrase in (
+            "SOW와 목업은 완성품이 아닙니다",
+            "더 가벼운 모델일 수 있음",
+            "바로 구현을 시작할 수 있도록 이미지·SVG·HTML 등 좋은 퀄리티의 정적 시안",
+            "실제 프로덕션 코드·JS 동작 로직·완성본을 목업에 대신 구현하지 마십시오",
+            "네가티브·피해야 할 검수사항",
+            "work_fork_review_min",
+        ):
+            self.assertIn(phrase, main)
+        skill = (ROOT / "ciel_runtime_support" / "claude_mods" / "ciel-work" / "skills"
+                 / "work-operations" / "SKILL.md").read_text(encoding="utf-8")
+        for phrase in (
+            "Make mockups high-quality and fork-ready, but never finished code.",
+            "High-quality static mockups (not finished code)",
+            "negative / must-avoid",
+            "네가티브(피해야 할) 검수사항",
+            "work_fork_review_min",
+        ):
+            self.assertIn(phrase, skill)
+
     def test_rest_commands_carry_a_sow_like_mcp(self):
         from ciel_runtime_support.work_application import WorkApplication
         app = WorkApplication(self.store)

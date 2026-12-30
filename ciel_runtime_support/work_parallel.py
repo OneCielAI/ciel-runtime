@@ -242,7 +242,7 @@ def validate(d):
         # Optional fields keep ledgers written before the corresponding lifecycle
         # evidence readable. Plain worker capabilities are never persisted.
         base = "id scope item_id priority created_at role mode plan_version state host_id slot usage artifact rework evidence idle_proof cleanup_proof"
-        optional = "agent_name workspace dispatch_name owner report_hash terminal"
+        optional = "agent_name workspace dispatch_name owner report_hash terminal review_min"
         require(type(r) is dict and set(base.split()) <= set(r) and not set(r) - set((base + " " + optional).split()), "lease fields")
         require(r.get("agent_name") is None or text(r["agent_name"], 200), "agent name")
         require(r.get("dispatch_name") is None or text(r["dispatch_name"], 200), "dispatch name")
@@ -250,6 +250,9 @@ def validate(d):
         require(owner is None or (fields(owner, "session_pid identity") and integer(owner["session_pid"], 1)
                 and (owner["identity"] is None or type(owner["identity"]) is str)), "owner identity")
         require(r.get("report_hash") is None or digest(r["report_hash"]), "report hash")
+        if "review_min" in r:
+            from .work_fork_reviews import valid
+            require(valid(r["review_min"]), "review_min")
         terminal = r.get("terminal")
         require(terminal is None or (fields(terminal, "reason observed_at proof") and text(terminal["reason"], 100)
                 and number(terminal["observed_at"], 1e15) and text(terminal["proof"])), "terminal proof")
@@ -701,7 +704,7 @@ class WorkParallelStore:
 
     def reserve(self, candidates, *, scope, expected_version, now=None, dispatch_name=None,
                 report_hash=None, owner=None, admission_bypass=None, p0_intent=None,
-                preemptible=None, preempted=None):
+                preemptible=None, preempted=None, review_min=None):
         """Candidates require exact fields validated below. Caller order is the
         authoritative tree projection (including focus ordering); ineligible rows
         and rows whose priority is full are skipped without re-sorting. Admission
@@ -812,6 +815,8 @@ class WorkParallelStore:
                     state="reserved", host_id=None, slot=True, usage=r["usage"], artifact=None,
                     rework=0, evidence=None, idle_proof=None, cleanup_proof=None,
                     dispatch_name=dispatch_name, owner=copy.deepcopy(owner), report_hash=report_hash, terminal=None)
+                if review_min is not None:
+                    d["leases"][ident]["review_min"] = review_min
                 if bypass is None:
                     d["launches"] = history + [stamp]
                 return ident
@@ -1175,6 +1180,8 @@ class WorkParallelStore:
                 idle_proof=None, cleanup_proof=None,
                 dispatch_name=bypass["dispatch_name"] if bypass is not None else None,
                 owner=copy.deepcopy(owner), report_hash=None, terminal=None)
+            if "review_min" in old:
+                d["leases"][replacement_ident]["review_min"] = old["review_min"]
             if bypass is None:
                 d["launches"] = [value for value in d["launches"] if stamp - value < 60] + [stamp]
             return replacement_ident
@@ -1245,6 +1252,8 @@ class WorkParallelStore:
                 idle_proof=None, cleanup_proof=None,
                 dispatch_name=bypass["dispatch_name"] if bypass is not None else None,
                 owner=copy.deepcopy(owner), report_hash=None, terminal=None)
+            if "review_min" in old:
+                d["leases"][replacement_ident]["review_min"] = old["review_min"]
             if bypass is None:
                 d["launches"] = history + [stamp]
             return replacement_ident

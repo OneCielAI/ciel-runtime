@@ -277,7 +277,7 @@ class WorkParallelMCPTests(unittest.TestCase):
         tools = {row["name"]: row["inputSchema"] for row in m.schemas()}
         self.assertEqual({}, tools["work_parallel_status"]["properties"])
         self.assertEqual({"changes", "expected_version"}, set(tools["work_parallel_configure"]["properties"]))
-        self.assertEqual({"item_id", "priority", "role", "expected_version"},
+        self.assertEqual({"item_id", "priority", "role", "review_min", "expected_version"},
                          set(tools["work_parallel_run"]["properties"]))
         self.assertEqual({"lease_id", "worker_token", "event", "evidence", "artifact", "detail", "detail_digest"},
                          set(tools["work_parallel_report"]["properties"]))
@@ -304,7 +304,8 @@ class WorkParallelMCPTests(unittest.TestCase):
                       "clear_wait", "expected_board_version", "add_refs", "remove_refs", "workspace", "remote_ref"):
             self.assertIn(field, main_events)
         size = sum(len(json.dumps(row, ensure_ascii=False).encode()) for row in m.schemas())
-        self.assertLess(size, 12000)
+        # Headroom for work_parallel_report detail.reviews/review_skip_reason/completion fields.
+        self.assertLess(size, 12600)
 
     def setUp(self):
         temporary = TemporaryDirectory()

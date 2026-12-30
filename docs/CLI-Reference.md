@@ -446,7 +446,9 @@ QA 성공 조건을 함께 적도록 안내한다.
   아이템을 가리키지만 연결되지 않은 SOW 문서(`work_sow_unlinked`)를 알려 준다. 그런 문서는 포크 배정의
   `sow_candidates`에도 실린다(보드에는 연결하지 않는다). 안내일 뿐 차단하지 않는다.
 - 제출 전 자체 리뷰: 포크 세션은 완료 보고를 메인에 제출하기 전에 자기 결과를 스스로 최소 `work_fork_review_min`회
-  (기본 2, 0~10, 0 = 끔) 리뷰하고 회차마다 `detail.reviews[]`에 `{checked, conditions, evidence, findings}`를 적는다.
+  (기본 3, 0~10, 0 = 끔) 리뷰하고 회차마다 `detail.reviews[]`에 `{checked, conditions, evidence, findings}`를 적는다.
+  메인 세션이 특정 포크만 다른 횟수로 돌리고 싶으면 `work_parallel_run` 호출 시 `item_id`와 함께 `review_min`(0~10)을
+  전달해 해당 포크(및 그 리워크)에 개별 적용할 수 있다.
   `conditions`는 그 회차에 바꾼 조건(입력값·데이터·권한·순서·환경)이며, 앞 회차와 같은 조건의 기록은 세지 않는다.
   리워크 포크도 처음부터 같은 횟수를 한다. 회차별로 무엇을 어떤 조건에서 볼지는 메인이 SOW의 `조건별 테스트`와
   `포크 자체 리뷰` 표에 적고, 없으면 포크가 기본 관점을 쓴다. 기록이 모자란 완료 보고는
@@ -458,7 +460,7 @@ QA 성공 조건을 함께 적도록 안내한다.
   ```bash
   ciel-runtimectl work set work_fork_review_min 5        # 최소 5회
   ciel-runtimectl work set work_fork_review_min 0        # 끔
-  ciel-runtimectl work set work_fork_review_min default  # 기본값 2
+  ciel-runtimectl work set work_fork_review_min default  # 기본값 3
   ```
 - 아이템 필드: `work_plan_set`, `work_node_add`, `work_node_update`(나중에 입력·수정, 빈 문자열은 삭제)와
   REST `plan-set`/`node-add`/`node-update`가 선택 필드 `sow`(보통 SOW 문서 경로, 자유 형식, 최대 1024자)를

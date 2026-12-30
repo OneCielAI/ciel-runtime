@@ -477,7 +477,7 @@ test('immediate command, router tree, bounded prompt context', async ($, on) => 
   const r = await $.prompt.submit({ text: 'Do it', context: ['existing'], wait: false })
   expect(r.context[0]).toBe('existing')
   expect(r.context[1]).toContain('work_plan_set')
-  expect(r.context[1].length < 4000).toBe(true)
+  expect(r.context[1].length < 4500).toBe(true)
 })
 test('ordinary file edits in main and forks never read the Work board or replace native checks', async ($, on) => {
   const s = setup(on)
@@ -1982,7 +1982,7 @@ test('hybrid prompt keeps bounded valid active summary without queued title note
   expect(data.active_root.title.length <= 180).toBe(true)
   expect(data.queue_count).toBe(20)
   expect(data.queued_ids.length).toBe(5)
-  expect(text.length < 4400).toBe(true)
+  expect(text.length < 4900).toBe(true)
 })
 test('ask approval reads exact active goal only and never overrides native edit denial', async ($, on) => {
   const s = setup(on, { approval: 'ask', phase: 'executing' })

@@ -16,6 +16,8 @@ FIELDS = {
     "priority": {"type": "string", "enum": ["P1", "P2", "P3", "P4", "P5"]},
     "role": {"type": "string", "enum": ["worker", "resume"]},
     "expected_version": {"type": "integer", "minimum": 0},
+    "review_min": {"type": "integer", "minimum": 0, "maximum": 10,
+                   "description": "This fork only; 0 off. Overrides item and workspace."},
     "changes": {"type": "object"}, "event": {"type": "string"},
     "artifact": {"type": "string"}, "evidence": {"type": "string"},
     "plan_version": {"type": "integer", "minimum": 0},
@@ -57,7 +59,7 @@ TOOL_FIELDS = {
     # models_only/for_model belong to the host's authenticated read.
     "work_parallel_status": (),
     "work_parallel_configure": ("changes", "expected_version"),
-    "work_parallel_run": ("item_id", "priority", "role", "expected_version"),
+    "work_parallel_run": ("item_id", "priority", "role", "expected_version", "review_min"),
     # Main's lifecycle and recovery events (fork_diagnose, recover_parked_worker,
     # recover_submitted_review, recovery_reconcile, ledger_takeover,
     # main_takeover*, recover_ended_fork, prepare_parked_workspace,
@@ -151,8 +153,27 @@ def schemas():
         if name == "work_parallel_report":
             from .work_wait_check_contract import release_hint_schema
             schema["properties"]["detail"]["properties"] = {
+                "summary": {"type": "string"},
+                "coverage": {"type": "array", "items": {"type": "object"}},
+                "verification": {"type": "string"},
+                "reviews": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "checked": {"type": "string"},
+                            "conditions": {"type": "string"},
+                            "evidence": {"type": "string"},
+                            "findings": {"type": "string"},
+                        },
+                        "required": ["checked", "conditions", "evidence", "findings"],
+                    },
+                },
+                "review_skip_reason": {"type": "string", "maxLength": 400},
                 "waiting_on": {"type": "string", "minLength": 1, "maxLength": 120},
-                "release_hint": release_hint_schema()}
+                "release_hint": release_hint_schema(),
+            }
+            schema["properties"]["detail"]["additionalProperties"] = True
             schema["required"] = ["lease_id", "worker_token", "event"]
         elif name == "work_parallel_item_review":
             # decision_id is derived when absent (review_decision_id); requiring

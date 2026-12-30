@@ -2523,6 +2523,25 @@ class WorkModWriteGateTests(unittest.TestCase):
                 off = self.run_scenario("parallel-fork-prompt-self-review", mode)
                 self.assertEqual((1, False), (off["spawned"], off["hasReview"]), off)
 
+    def test_main_can_override_self_review_count_per_fork(self):
+        five = self.run_scenario("parallel-fork-prompt-per-fork-review-min", "5")
+        self.assertIsNone(five["deny"], five)
+        self.assertEqual(5, five["result"]["review_min"], five)
+        self.assertEqual([{"event": "reserve", "item_id": "n2", "review_min": 5}], five["sent"], five)
+        self.assertEqual((1, True, "5"), (five["spawned"], five["hasReview"], five["count"]), five)
+
+        off = self.run_scenario("parallel-fork-prompt-per-fork-review-min", "0")
+        self.assertIsNone(off["deny"], off)
+        self.assertEqual(0, off["result"]["review_min"], off)
+        self.assertEqual([{"event": "reserve", "item_id": "n2", "review_min": 0}], off["sent"], off)
+        self.assertEqual((1, False, None), (off["spawned"], off["hasReview"], off["count"]), off)
+
+        for mode in ("no-item", "bad-range"):
+            with self.subTest(mode=mode):
+                denied = self.run_scenario("parallel-fork-prompt-per-fork-review-min", mode)
+                self.assertIn("review_min requires an exact item_id", denied["deny"] or "", denied)
+                self.assertEqual((0, []), (denied["spawned"], denied["sent"]), denied)
+
     def test_a_rework_fork_gets_all_of_mains_text_with_its_line_breaks(self):
         # Found 2026-12-29: instructions and findings never reached the fork and
         # the evidence was cut at 1,600 characters on one line.

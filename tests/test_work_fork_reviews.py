@@ -28,11 +28,11 @@ def review(number, conditions=None, **changes):
 
 
 class RecordTests(unittest.TestCase):
-    def test_the_default_is_two_and_the_setting_is_bounded(self):
-        self.assertEqual(2, reviews.DEFAULT)
-        self.assertEqual(2, reviews.minimum(None))
-        self.assertEqual(2, reviews.minimum({}))
-        for value, expected in ((0, 0), (1, 1), (10, 10), (11, 2), (-1, 2), ("3", 2), (True, 2), (2.0, 2)):
+    def test_the_default_is_three_and_the_setting_is_bounded(self):
+        self.assertEqual(3, reviews.DEFAULT)
+        self.assertEqual(3, reviews.minimum(None))
+        self.assertEqual(3, reviews.minimum({}))
+        for value, expected in ((0, 0), (1, 1), (10, 10), (11, 3), (-1, 3), ("3", 3), (True, 3), (2.0, 3)):
             with self.subTest(value=value):
                 self.assertEqual(expected, reviews.minimum({reviews.KEY: value}))
 
@@ -43,6 +43,8 @@ class RecordTests(unittest.TestCase):
         reviews.set_value(config, 0)
         self.assertEqual({reviews.KEY: 0}, config)
         reviews.set_value(config, "2")
+        self.assertEqual({reviews.KEY: 2}, config)
+        reviews.set_value(config, "3")
         self.assertEqual({}, config)
         reviews.set_value(config, "7")
         reviews.set_value(config, "default")
@@ -166,8 +168,8 @@ class ReportTests(unittest.TestCase):
         with self.assertRaises(WorkParallelError) as caught:
             self.report()
         self.assertTrue(str(caught.exception).startswith(
-            "completion reviews required: 0 of 2 recorded in detail.reviews"))
-        with self.assertRaisesRegex(WorkParallelError, "1 of 2 recorded"):
+            "completion reviews required: 0 of 3 recorded in detail.reviews"))
+        with self.assertRaisesRegex(WorkParallelError, "1 of 3 recorded"):
             self.report(detail={"reviews": [review(1)]})
         self.assertEqual(before, self.store.read())
         self.assertEqual(coordination_before, m.coordination(self.store).read())
@@ -188,27 +190,27 @@ class ReportTests(unittest.TestCase):
                 self.assertIn(phrase, diagnostic.recovery_steps[0])
 
     def test_enough_reviews_with_different_conditions_are_submitted_with_their_records(self):
-        result = self.report(detail={"reviews": [review(1, "admin, 12 rows"), review(2, "viewer, 0 rows")]})
+        result = self.report(detail={"reviews": [review(1, "admin, 12 rows"), review(2, "viewer, 0 rows"), review(3, "admin, 10,000 rows")]})
         self.assertEqual("submitted", result["state"])
         body = self.receipt()
         # The receipt keeps its own fields: a router of an earlier build refuses an unknown one.
         self.assertLessEqual(set(body), {"summary", "coverage", "verification", "workspace"})
-        self.assertTrue(body["verification"].startswith("QA-1 exit 0\nSelf-reviews before submission: 2\n"))
+        self.assertTrue(body["verification"].startswith("QA-1 exit 0\nSelf-reviews before submission: 3\n"))
         self.assertIn("conditions: admin, 12 rows", body["verification"])
         self.assertIn("conditions: viewer, 0 rows", body["verification"])
 
     def test_two_rounds_under_the_same_conditions_come_back(self):
-        with self.assertRaisesRegex(WorkParallelError, "1 of 2 recorded.*review 2 has the same conditions as review 1"):
+        with self.assertRaisesRegex(WorkParallelError, "1 of 3 recorded.*review 2 has the same conditions as review 1"):
             self.report(detail={"reviews": [review(1, "admin, 12 rows"), review(2, "Admin,  12 ROWS")]})
         self.assertEqual("running", self.state())
         self.report(detail={"reviews": [review(1, "admin, 12 rows"), review(2, "Admin,  12 ROWS"),
-                                        review(3, "admin, 10,000 rows")]})
+                                        review(3, "admin, 10,000 rows"), review(4, "viewer, 0 rows")]})
         self.assertEqual("submitted", self.state())
 
     def test_a_reason_submits_without_the_reviews(self):
         result = self.report(detail={"review_skip_reason": "문서만 바꿔 실행할 대상이 없음", "reviews": [review(1)]})
         self.assertEqual("submitted", result["state"])
-        self.assertIn("Self-reviews before submission: 1 of 2 required; the fork submitted without the rest: "
+        self.assertIn("Self-reviews before submission: 1 of 3 required; the fork submitted without the rest: "
                       "문서만 바꿔 실행할 대상이 없음", self.receipt()["verification"])
 
     def test_the_fourth_report_of_one_lease_is_taken_as_it_is(self):
@@ -217,7 +219,7 @@ class ReportTests(unittest.TestCase):
                 self.report()
         self.assertEqual("running", self.state())
         self.assertEqual("submitted", self.report()["state"])
-        self.assertIn("Self-reviews before submission: 0 of 2 required; taken as it is after 3 returns",
+        self.assertIn("Self-reviews before submission: 0 of 3 required; taken as it is after 3 returns",
                       self.receipt()["verification"])
 
     def test_questions_and_handoffs_are_never_returned(self):
@@ -232,18 +234,18 @@ class ReportTests(unittest.TestCase):
     def test_the_records_reach_main_whatever_shape_the_detail_has(self):
         # A detail the receipt cannot hold is replaced by the router; the review text is still added.
         self.report(detail={"coverage": "not a list", "extra": {"a": 1},
-                            "reviews": [review(1, "admin, 12 rows"), review(2, "viewer, 0 rows")]})
+                            "reviews": [review(1, "admin, 12 rows"), review(2, "viewer, 0 rows"), review(3, "admin, 10,000 rows")]})
         body = self.receipt()
-        self.assertIn("\nSelf-reviews before submission: 2\n", body["verification"])
+        self.assertIn("\nSelf-reviews before submission: 3\n", body["verification"])
         self.assertIn("conditions: viewer, 0 rows", body["verification"])
         self.assertLessEqual(len(body["verification"]), MAX_TEXT)
 
     def test_a_detail_that_is_not_an_object_is_taken_after_three_returns_and_main_is_told(self):
         for _ in range(reviews.MAX_RETURNS):
-            with self.assertRaisesRegex(WorkParallelError, "completion reviews required: 0 of 2"):
+            with self.assertRaisesRegex(WorkParallelError, "completion reviews required: 0 of 3"):
                 self.report_raw("done, see evidence")
         self.assertEqual("submitted", self.report_raw("done, see evidence")["state"])
-        self.assertIn("Self-reviews before submission: 0 of 2 required; taken as it is after 3 returns",
+        self.assertIn("Self-reviews before submission: 0 of 3 required; taken as it is after 3 returns",
                       self.receipt()["verification"])
 
     def test_zero_turns_it_off(self):
@@ -257,6 +259,47 @@ class ReportTests(unittest.TestCase):
             self.report(detail={"reviews": [review(1), review(2)]})
         self.report(detail={"reviews": [review(1), review(2), review(3)]})
         self.assertIn("Self-reviews before submission: 3\n", self.receipt()["verification"])
+
+    def test_per_fork_review_min_overrides_workspace_setting_and_stays_pinned(self):
+        self.config[reviews.KEY] = 3
+        # Explicit review_min=0 disables self-review only for this fork.
+        zero_worker = self.call("event", {"fork": True}, event="reserve", item_id="n3", priority="P1", review_min=0)
+        self.assertEqual(0, zero_worker["fork_review_min"])
+        self.assertEqual(0, zero_worker["review_min"])
+        self.assertEqual(0, self.store.read()["leases"][zero_worker["lease_id"]]["review_min"])
+        self.call("event", {"host_id": "agent-2", "agent_name": "work-fixture-2"},
+                  event="bind", lease_id=zero_worker["lease_id"])
+        self.addCleanup(reviews.settled, zero_worker["lease_id"])
+        # Even if workspace setting increases to 5, the pinned lease stays at 0.
+        self.config[reviews.KEY] = 5
+        result = self.report(lease_id=zero_worker["lease_id"], worker_token=zero_worker["worker_token"],
+                             detail={"coverage": [{"item_id": "n3", "verified": True}]})
+        self.assertEqual("submitted", result["state"])
+
+    def test_per_fork_review_min_higher_than_workspace_is_enforced_on_report(self):
+        self.config[reviews.KEY] = 1
+        strict = self.call("event", {"fork": True}, event="reserve", item_id="n3", priority="P1", review_min=4)
+        self.assertEqual(4, strict["fork_review_min"])
+        self.assertEqual(4, strict["review_min"])
+        self.call("event", {"host_id": "agent-2", "agent_name": "work-fixture-2"},
+                  event="bind", lease_id=strict["lease_id"])
+        self.addCleanup(reviews.settled, strict["lease_id"])
+        with self.assertRaisesRegex(WorkParallelError, "3 of 4 recorded"):
+            self.report(lease_id=strict["lease_id"], worker_token=strict["worker_token"],
+                        detail={"coverage": [{"item_id": "n3", "verified": True}],
+                                "reviews": [review(1), review(2), review(3)]})
+        submitted = self.report(lease_id=strict["lease_id"], worker_token=strict["worker_token"],
+                                detail={"coverage": [{"item_id": "n3", "verified": True}],
+                                        "reviews": [review(1), review(2), review(3), review(4)]})
+        self.assertEqual("submitted", submitted["state"])
+
+    def test_per_fork_review_min_validation_requires_explicit_item_and_valid_range(self):
+        with self.assertRaisesRegex(WorkParallelError, "review_min requires an exact item_id"):
+            self.call("event", {"fork": True}, event="reserve_next", priority="P1", review_min=4)
+        for bad in (-1, 11, "3", True, 2.5, None):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(WorkParallelError, "review_min requires an exact item_id"):
+                    self.call("event", {"fork": True}, event="reserve", item_id="n3", priority="P1", review_min=bad)
 
     def test_a_retry_after_the_receipt_was_stored_is_not_held(self):
         with patch.object(m, "_completion_receipt_recorded", return_value=True):
@@ -273,10 +316,22 @@ class ReportTests(unittest.TestCase):
             with patch.object(m, "ledger", return_value=self.store):
                 return json.loads(m.run("work_parallel_status", args, Board(), SCOPE, config, None))
         host = {"_host": {"token": SECRET}}
-        self.assertEqual(2, status(self.config, **host)["fork_review_min"])
+        self.assertEqual(3, status(self.config, **host)["fork_review_min"])
         self.assertEqual(5, status({**self.config, reviews.KEY: 5}, **host)["fork_review_min"])
         self.assertEqual(0, status({**self.config, reviews.KEY: 0}, **host)["fork_review_min"])
         self.assertNotIn("fork_review_min", status(self.config))
+
+    def test_report_tool_schema_exposes_reviews_and_completion_detail_fields(self):
+        from ciel_runtime_support.work_parallel_schemas import schemas
+        report = next(s for s in schemas() if s["name"] == "work_parallel_report")
+        detail = report["inputSchema"]["properties"]["detail"]
+        props = detail["properties"]
+        for field in ("summary", "coverage", "verification", "reviews", "review_skip_reason",
+                      "waiting_on", "release_hint"):
+            self.assertIn(field, props, field)
+        self.assertTrue(detail.get("additionalProperties"))
+        review_item = props["reviews"]["items"]
+        self.assertEqual(["checked", "conditions", "evidence", "findings"], review_item["required"])
 
 
 class SettingTests(unittest.TestCase):
@@ -291,7 +346,7 @@ class SettingTests(unittest.TestCase):
             saved = []
             with patch("ciel_runtime_support.work_parallel_mcp.ledger", return_value=ledger):
                 row = next(r for r in settings(config, {}, None)["settings"] if r["key"] == reviews.KEY)
-                self.assertEqual((2, "number", "next_completion_report"), (row["value"], row["kind"], row["status"]))
+                self.assertEqual((3, "number", "next_completion_report"), (row["value"], row["kind"], row["status"]))
                 self.assertIn("자체 리뷰 최소 횟수", row["label"])
                 result = settings(config, {"key": reviews.KEY, "value": "4"}, lambda c: saved.append(dict(c)))
                 self.assertEqual(4, next(r for r in result["settings"] if r["key"] == reviews.KEY)["value"])
@@ -309,12 +364,12 @@ class SettingTests(unittest.TestCase):
         from ciel_runtime_support import work_settings_menu as menu
         from ciel_runtime_support.recent_menu_text import TEXT
         self.assertEqual((0, 10), menu.NUMBER_RANGES[reviews.KEY])
-        self.assertIn(2, menu.NUMBER_PRESETS[reviews.KEY])
+        self.assertIn(3, menu.NUMBER_PRESETS[reviews.KEY])
         self.assertIn(0, menu.NUMBER_PRESETS[reviews.KEY])
         self.assertEqual(4, len(menu.DESCRIPTIONS[reviews.KEY]))
         self.assertEqual(4, len(TEXT[reviews.KEY]))
         for text in menu.DESCRIPTIONS[reviews.KEY]:
-            self.assertIn("2", text)
+            self.assertIn("3", text)
 
     def test_the_report_schema_names_the_fields(self):
         from ciel_runtime_support.work_parallel_schemas import schemas
@@ -389,7 +444,7 @@ class ReworkDetailTests(ReworkFixture):
         decided = self.decide(first)
         self.assertEqual("rework_ready", decided["state"])
         self.assertIn("리워크는 접수됐습니다(차단 아님)", decided["rework_advice"])
-        for phrase in ("재현 조건", "QA별 성공 조건", "자체 리뷰 2회 이상"):
+        for phrase in ("재현 조건", "QA별 성공 조건", "자체 리뷰 3회 이상"):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, decided["rework_advice"])
         row = next(row for row in self.pending() if row["lease_id"] == first)
@@ -421,9 +476,10 @@ class ReworkDetailTests(ReworkFixture):
 
     def test_the_rework_fork_reviews_its_result_again(self):
         """A rework is a new lease: earlier rounds do not count for it."""
-        self.config.pop(reviews.KEY)
+        self.config[reviews.KEY] = 3
         reserve = self.call("event", {"fork": True, "workspace_repo": str(self.repo)},
-                            event="reserve", item_id=self.board.item, priority="P1")
+                            event="reserve", item_id=self.board.item, priority="P1", review_min=2)
+        self.assertEqual(2, reserve["fork_review_min"])
         first = reserve["lease_id"]
         self.call("event", {"host_id": "worker-1"}, event="bind", lease_id=first)
         detail = {"summary": "first", "verification": "first",
@@ -439,6 +495,7 @@ class ReworkDetailTests(ReworkFixture):
         report(first, reserve["worker_token"])
         self.idle(first)
         replacement = self.decide(first, rework_instructions=self.INSTRUCTIONS)["dispatch"]["lease_id"]
+        self.assertEqual(2, self.lease(replacement)["review_min"])
         token, name = self.launch(replacement, 1, "agent-a1")
         self.bind(replacement, "agent-a1", name)
         self.addCleanup(reviews.settled, replacement)

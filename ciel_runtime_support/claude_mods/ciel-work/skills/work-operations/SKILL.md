@@ -107,7 +107,9 @@ status: draft
 | | | | |
 
 ## 5. 구현 구체화
-| 파일 | 함수·위치 | 변경 | 이유 |
+구현 포크가 추측하지 않도록 파일·함수·요소(ID/클래스)·데이터 구조·인터페이스·핵심 로직(계산식·상태 전이·경계/예외 처리)을 구체적으로 적습니다. 화면·시각 작업이면 레이아웃 구조, 좌표·비율·진행/시선 방향, 색상·타이포, 반응형 브레이크포인트, 애니메이션 연동 방식을 명시합니다.
+
+| 파일 | 함수·위치·요소 | 변경 및 구체 명세 | 이유 |
 |---|---|---|---|
 | | | | |
 
@@ -119,18 +121,22 @@ status: draft
 | | | | | |
 
 ## 6. 목업
-구현 전에 결과 모습을 만들어 SOW 폴더의 mockups/에 두고 연결합니다. 화면 작업은 현재 화면 스크린샷과 HTML 목업(과 그 스크린샷), 화면이 없으면 예시 명령·출력, 요청·응답, 흐름도를 넣습니다.
+구현 포크가 디자인·구도·컨셉을 짐작하지 않고 바로 구현을 시작할 수 있는 수준의 완성도 높은 정적 시안과 참고 자료를 만들어 SOW 폴더의 mockups/에 두고 연결합니다. 단, **목업은 완성품이 아닙니다.** 실제 구현을 위한 디테일한 수치·로직·동작 명세는 섹션 5와 7에 말과 표로 구체적으로 적습니다.
+- 화면·시각·웹 작업: 현재 화면 스크린샷(기존 화면이 있을 때)과 레이아웃·비율·색상·폰트·요소 배치·방향성·핵심 디테일을 명확히 보여 주는 좋은 퀄리티의 정적 시안(이미지·SVG·HTML 시안 및 브라우저 스크린샷 등)을 mockups/에 두고 연결합니다.
+- **완성품 작성 금지**: 목업에 실제 프로덕션 코드나 JavaScript 동작 로직(애니메이션 루프, 이벤트 핸들러, 상태 관리, 비즈니스 로직, API 연동 등)까지 구현해 포크가 목업 파일을 그대로 복사해 제출할 수 있는 완성본을 만들지 마십시오.
+- 화면이 없는 작업(CLI·API·백엔드·프로토콜): 포크가 바로 구현을 시작할 수 있는 핵심 입출력 예시, 주요 요청·응답 JSON 스키마와 오류 예시, 상태 전이·흐름도를 명확히 넣습니다.
+- 사용자가 사전 목업 파일 생성을 명시적으로 금지한 경우에만 파일 생성을 생략하고, 그 이유와 레이아웃·좌표·시각·입출력 명세를 이 섹션에 직접 적습니다.
 
-| 화면·산출물 | 형식 (HTML·스크린샷·흐름도·예시 출력) | 파일 | 확인할 점 |
+| 화면·산출물 | 목업 형식 (이미지·SVG·HTML 정적 시안·스크린샷·흐름도·예시 입출력) | 파일 | 포크가 참고·일치시킬 점 |
 |---|---|---|---|
 | | | mockups/ | |
 
 ## 7. QA 검증 방법
-메인이 검수 때 그대로 따라 실행해 같은 결과를 확인할 수 있게 적습니다. '재실행'·'비교 확인' 같은 방법 이름이나 '정상 동작'·'성공'·'이상 없음' 같은 모호한 기대 결과는 쓰지 말고, QA마다 아래처럼 명령·클릭·입력값과 검증 가능한 구체적 기대 결과(정확한 출력값·종료 코드·HTTP 상태/필드·화면 문구/요소 상태)를 씁니다.
+메인이 검수 때 그대로 따라 실행해 같은 결과를 확인할 수 있게 적습니다. '재실행'·'비교 확인' 같은 방법 이름이나 '정상 동작'·'성공'·'이상 없음' 같은 모호한 기대 결과는 쓰지 말고, QA마다 아래처럼 명령·클릭·입력값과 검증 가능한 구체적 기대 결과(정확한 출력값·종료 코드·HTTP 상태/필드·화면 문구/요소 상태)를 씁니다. 반드시 **점검해야 할 정상 기준**과 함께 **네가티브(피해야 할) 검수사항**—나오면 즉시 실패로 판정할 금지 패턴·오류·퇴화(예: placeholder/임시 구현, 방향·정렬·접점 오류, 겹침·잘림·명암 불량, 콘솔/런타임 에러, 고장 나도 통과하는 허수 테스트, 기존 기능 회귀)—도 구체적으로 적습니다.
 
-| QA | 검증 대상 | 통과 기준 (구체적 값·상태) | 증거 경로 |
-|---|---|---|---|
-| QA-1 | | | |
+| QA | 검증 대상 | 통과 기준 (구체적 값·상태) | 네가티브 기준 (나오면 즉시 실패) | 증거 경로 |
+|---|---|---|---|---|
+| QA-1 | | | | |
 
 ### QA-1 <검증 대상>
 - 전제 조건: 환경, 데이터, 계정, 먼저 해 둘 일
@@ -140,7 +146,7 @@ status: draft
 | 1 | | | |
 | 2 | | | |
 
-- 실패로 볼 조건과 그때 할 일:
+- 네가티브 / 피해야 할 검수사항 (금지 패턴·즉시 실패 조건과 그때 할 일):
 
 ### 조건별 테스트
 같은 테스트를 같은 조건으로 다시 하면 같은 값만 나옵니다. 결과가 달라질 수 있는 조건을 골라 값까지 적습니다: 입력값·경계값, 데이터 양과 상태, 계정·권한, 순서·반복·동시 실행, 화면 크기·환경, 실패 상황(오류·끊김·빈 값).
@@ -152,13 +158,13 @@ status: draft
 | C-3 | | | | | |
 
 ### 포크 자체 리뷰
-포크가 제출하기 전에 스스로 회차별로 확인할 내용을 이 작업에 맞게 적습니다(기본 2회, 리워크도 2회 이상, 한 회차에 여러 줄 가능). 회차마다 위 표에서 다른 조건을 쓰고, '꼼꼼히 확인' 같은 말 대신 볼 파일·화면·데이터, 실행할 명령·클릭과 비교 대상, 결함으로 볼 조건을 씁니다.
+포크가 제출하기 전에 스스로 회차별로 확인할 내용을 이 작업에 맞게 적습니다(`work_parallel_status`의 `work_fork_review_min` 이상, 기본 3회, 리워크도 3회 이상, 한 회차에 여러 줄 가능). 회차마다 위 표에서 다른 조건을 쓰고, '꼼꼼히 확인' 같은 말 대신 볼 파일·화면·데이터, 실행할 명령·클릭과 비교 대상, 결함으로 볼 조건을 씁니다.
 
 | 회차 | 이번에 쓸 조건 (C-n) | 볼 대상 (파일·화면·데이터) | 확인 방법 (명령·클릭·비교 대상) | 결함으로 볼 조건 | 남길 기록 (스크린샷·로그) |
 |---|---|---|---|---|---|
 | 1 증거와 QA 방법의 허점 | | | | | |
 | 2 요구사항·원본 대조 | | | | | |
-| 2 기존 기능 영향 | | | | | |
+| 3 기존 기능 영향 | | | | | |
 
 ## 8. 완료 기준
 
@@ -175,11 +181,11 @@ How to fill it in:
 | 2 | Goals a reader can measure; non-goals that name nearby work left out | A list of prohibitions |
 | 3 | Interfaces, files and data that must not change; approvals and waits needed first | "Do not touch TEST" alone |
 | 4 | How comparable products and public implementations handle the same problem, each with its source (official docs, repository, release notes), and which SOW section took what from it, or why not. Write "확인 못 함" for what you could not verify | Product names from memory with no source, or research with no line saying what changed in the SOW |
-| 5 | One row per file or function to change, then one work order per step (what to do in order, the target, the QA that passes it, what not to touch) so a fork can act on its own row; then steps one fork can finish and verify. For research, list what to read and the question each answers | A to-do list with no location |
-| 6 | For UI work, a screenshot of the current screen and an HTML mockup (with its screenshot) of the target, under `mockups/` and linked here; otherwise example commands and output, request/response or a flow diagram | A text description of the screen |
-| 7 | One summary row per claim, then numbered steps for each QA: preconditions, the exact command, click or input of each step, concrete expected results (exact output, exit code, HTTP status/fields, UI text/state), the evidence it leaves, and what counts as failure. Main reviews before `work_execute` that expected results are concrete | Method names ("run it again", "compare", "E2E") or vague expected results ("works", "succeeds", "OK") with no verifiable values |
+| 5 | One row per file, function, or UI element to change with concrete specs (symbols/IDs, data structures, formulas, state transitions, edge cases; for UI/visual work, layout coordinates, proportions, facing/motion direction, palette, typography, breakpoints, and animation mechanics), then one work order per step so a lighter coding fork can implement without guessing. For research, list what to read and the question each answers | A to-do list with no location, or a one-line file summary that forces the fork to invent design or logic |
+| 6 | **High-quality static mockups (not finished code)** under `mockups/` and linked here so the fork can start implementing right away without guessing design or layout. For UI/visual work: a screenshot of the current screen (when one exists) plus high-quality static visual mockups (images, SVG, static HTML, and browser screenshots) locking in layout, proportions, palette, typography, element placement, and facing/motion direction — **never** write production code, JS runtime logic (animation loops, event handlers, state management, API wiring), or a finished deliverable the fork could just copy. Put the detailed implementation specs in Section 5 in words/tables. For non-UI work: clear CLI/API I/O examples, key JSON request/response schemas, error payloads, and state/flow diagrams. Omit mockup files only if the user explicitly forbids them, and write the equivalent layout/coordinate/I/O spec directly here | Implementing the finished product inside `mockups/` (doing the fork's coding work), or giving a vague/rough sketch that leaves the fork unable to start implementing |
+| 7 | One summary row per claim (including **negative / must-avoid criteria**), then numbered steps for each QA: preconditions, the exact command, click or input of each step, concrete positive expected results (exact output, exit code, HTTP status/fields, UI text/state, mockup match), **explicit negative / must-avoid failure conditions** (anti-patterns that immediately fail QA: placeholders/stubs, wrong facing or motion direction, misaligned contacts, overlaps/clipping/poor contrast, console/runtime errors, tests that still pass on broken code, regressions, forbidden dependencies), and the evidence it leaves. Main reviews before `work_execute` that both positive and negative criteria are concrete | Method names ("run it again", "compare", "E2E"), vague expected results ("works", "succeeds", "OK"), checking only positive existence without negative/must-avoid failure criteria |
 | 7, tests by condition | The conditions under which this piece of work could behave differently, each with its concrete value, how to run it and the exact expected result. Pick the ones that matter here: input and boundary values, amount and state of data, account and permission, order, repetition or parallel runs, screen size and environment, failures (error, disconnect, empty) | The same command listed several times, "various inputs", or a condition with no value |
-| 7, fork self-review | What the fork checks by itself in each round before it submits, written by main for this piece of work: which conditions (C-n) this round uses, different from the other rounds; the files, screens or data to open; the command, click or original to compare with; what counts as a defect; and the screenshot or log to keep | "Review twice", "check carefully", the same conditions in every round, or the same generic rows in every SOW |
+| 7, fork self-review | What the fork checks by itself in each round before it submits, written by main for this piece of work with **at least `work_fork_review_min` rounds** (check `work_parallel_status`; default 3, rework 3+; main can also pass a per-fork `review_min` 0–10 on `work_parallel_run`): which conditions (C-n) this round uses, different from the other rounds; the files, screens or data to open; the command, click or original/mockup to compare with; what counts as a defect; and the screenshot or log to keep | "Review twice", "check carefully", fewer rounds than `work_fork_review_min`, the same conditions in every round, or the same generic rows in every SOW |
 | 8 | The conditions for calling it done, by QA number | Repeating the to-do list |
 | 9 | What can go wrong, how it is noticed, and how to undo it | Left out because the work is small |
 | 10 | Each file or report, with its path | "Report the result" |
@@ -217,21 +223,37 @@ Filled conditions and self-review rows, for the same export button:
 |---|---|---|---|---|---|
 | 1 증거와 QA 방법의 허점 | C-2 | `evidence/qa1/*`, `tests/test_export.py` | 0건·10,000건으로 Export. 내보내기 함수가 빈 파일을 쓰게 잠깐 바꾸고 `pytest -k header` 실행 후 되돌림 | 행 수가 다름, 고장 낸 코드에서도 통과함 | `evidence/review1/rows.txt`, `broken.txt` |
 | 2 요구사항·원본 대조 | C-3, C-4 | `/report` 화면, `report.csv` | 쉼표·따옴표가 든 이름과 조회 전용 계정으로 실행, 화면의 행 수·합계와 비교 | 열이 밀림, 필터가 반영되지 않음, 조회 전용 계정에서 버튼이 보임 | `evidence/review2/filter.png`, `viewer.png` |
-| 2 기존 기능 영향 | C-3의 데이터 | `report.js`를 쓰는 인쇄·PDF 버튼 | 인쇄와 PDF를 눌러 수정 전 결과와 비교, `npm test` | 인쇄·PDF 결과가 달라짐, exit 0이 아님 | `evidence/review2/print.png`, `npm-test.txt` |
+| 3 기존 기능 영향 | C-3의 데이터 | `report.js`를 쓰는 인쇄·PDF 버튼 | 인쇄와 PDF를 눌러 수정 전 결과와 비교, `npm test` | 인쇄·PDF 결과가 달라짐, exit 0이 아님 | `evidence/review3/print.png`, `npm-test.txt` |
 ```
 
+- **Make mockups high-quality and fork-ready, but never finished code.**
+  The SOW and mockup are **not** the finished deliverable. Main (a frontier
+  model) designs and reviews, while the coding fork (possibly a lighter model)
+  does the actual implementation. Provide high-quality static mockups (images,
+  SVG, static HTML, and screenshots) good enough for the fork to start
+  implementing without guessing layout, proportions, palette, or directionality
+  — **do not** write production code, JS behavior/animation loops, or a finished
+  product the fork can just copy and submit. Write the thorough, unambiguous
+  details needed to complete implementation (files, symbols, coordinates,
+  formulas, state transitions, edge cases, positive and negative QA criteria) in
+  Sections 5 and 7 in clear prose and tables.
 - **Vary the conditions; do not repeat a test.** The same test under the same
   conditions gives the same value, so a second run adds nothing. Give each round
   different conditions from the table, and say the exact value of each.
-- **Main writes how the fork reviews itself.** The fork follows these rows before
-  it submits, so name real targets of this piece of work. Think of what its QA
-  would miss: a check that passes on broken code, a permission or default the QA
-  never sets, another feature on the same code. Give each leaf that needs its own
-  rows its own SOW or its own rows. Without them the fork falls back to
-  general views.
+- **Main writes how the fork reviews itself.** Check `work_parallel_status` for
+  `work_fork_review_min` and write at least that many distinct rounds (default 3,
+  rework 3+; main can also override per fork with `review_min` 0–10 on
+  `work_parallel_run`). The fork follows these rows before it submits, so name real targets
+  of this piece of work. Think of what its QA would miss: a check that passes on
+  broken code, visual/semantic defects (wrong facing direction, misaligned
+  contacts, overlaps, clipping), a permission or default the QA never sets,
+  another feature on the same code. Give each leaf that needs its own rows its
+  own SOW or its own rows. Without them the fork falls back to general views.
 - A small item can be short, but still write **goal and non-goals**, the
-  **benchmark**, the **QA steps**, and **risks and rollback**. If one does not apply, say so in one
-  line with the reason. A UI change needs its **mockup** however small it is.
+  **benchmark**, **concrete implementation details**, **high-quality static
+  mockups** (not finished code), the **QA steps**, and **risks and rollback**.
+  If one does not apply, say so in one line with the reason. A UI change needs
+  a high-quality static **mockup** (image/SVG/HTML) however small it is.
 - Give separate requests separate SOWs, each in its own request folder. If one
   SOW holds work that needs its own approval or its own fork, split it into child
   items; their SOWs stay in the same request folder.
@@ -304,8 +326,8 @@ Filled conditions and self-review rows, for the same export button:
   compare it with completed work and QA, and continue within the approved
   assignment. The notice is not new scope or approval.
 - **Review your own result before you submit it to main.** The fork session does
-  these reviews itself, at least as many times as the workspace setting
-  `work_fork_review_min` says (default 2, 0 = off). A rework starts the rounds
+  these reviews itself, at least as many times as the assignment's `review_min`
+  or workspace setting `work_fork_review_min` says (default 3, 0 = off). A rework starts the rounds
   again; earlier records do not count for it. **Change the conditions in every
   round** (input and boundary values, amount and state of data, account and
   permission, order, repetition or parallel runs, screen size and environment,
@@ -383,7 +405,8 @@ Give it all four, in the call itself or in an addendum document:
 - **The success condition of each QA, exactly**: the command or click, and the
   value, text, status or exit code it must give. If the first SOW was vague here,
   make it exact now.
-- **The self-review rounds**, at least 2 again, with conditions that differ from
+- **The self-review rounds**, at least 3 again (or the fork's `review_min` /
+  `work_fork_review_min`), with conditions that differ from
   each other and from the ones already tried.
 
 `evidence` (up to 2,000 characters), `rework_instructions` (up to 20,000),
@@ -414,11 +437,12 @@ item SOW intact and delivers the addendum to the rework fork alongside it.
 |---|---|---|---|---|
 | QA-1 | `python -m pytest tests/test_export.py -k quotes` | exit 0, `1 passed` | 테스트 없음 | `evidence/rework1/quotes.txt` |
 
-## 4. 포크 자체 리뷰 (2회 이상, 회차마다 다른 조건)
+## 4. 포크 자체 리뷰 (3회 이상, 회차마다 다른 조건)
 | 회차 | 이번에 쓸 조건 | 볼 대상·확인 방법 | 결함으로 볼 조건 | 남길 기록 |
 |---|---|---|---|---|
 | 1 | 이름에 줄바꿈, 빈 이름 | Export 뒤 행·열 수 비교 | 행이 늘거나 열이 밀림 | `evidence/rework1/newline.txt` |
 | 2 | 10,000건, 인쇄·PDF | 수정 전 결과와 비교 | 5초 초과, 인쇄·PDF가 달라짐 | `evidence/rework1/print.png` |
+| 3 | 조회 전용 계정, 0건 | `/report` 접근 뒤 Export 결과 확인 | 권한 없는 버튼 노출, 머리글 누락 | `evidence/rework1/viewer.png` |
 ```
 
 ## Tool map
