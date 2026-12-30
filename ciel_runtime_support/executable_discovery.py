@@ -73,6 +73,9 @@ class ExecutableDiscovery:
     def find(self, name: str) -> str | None:
         for candidate in self.candidates(name):
             if found := shutil.which(candidate):
+                found_path = Path(found)
+                if not found_path.is_absolute() and found_path.exists():
+                    return str(found_path.resolve())
                 return found
         for directory in self.extra_dirs():
             for candidate in self.candidates(name):
@@ -117,7 +120,7 @@ class ExecutableDiscovery:
                 path_like = "\\" in argument and (
                     (len(argument) >= 2 and argument[1] == ":")
                     or argument.startswith("\\\\")
-                    or argument.endswith((".py", ".exe", ".cmd", ".bat", ".ps1"))
+                    or argument.lower().endswith((".py", ".exe", ".cmd", ".bat", ".ps1"))
                 )
                 normalized.append(shlex.quote(argument.replace("\\", "/") if path_like else argument))
             return " ".join(normalized)
@@ -138,4 +141,4 @@ class ExecutableDiscovery:
         for name in ("ciel-runtime-tool-guard", "ciel-runtime-tool-guard.py"):
             if found := find(name):
                 candidates.append(Path(found))
-        return next((path for path in candidates if path.exists()), None)
+        return next((path.resolve() for path in candidates if path.exists()), None)

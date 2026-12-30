@@ -206,7 +206,8 @@ def _is_guard_handler(handler: Any, legacy_markers: tuple[str, ...]) -> bool:
     if not isinstance(handler, dict):
         return False
     command = str(handler.get("command", ""))
-    return "ciel-runtime-tool-guard" in command or any(marker in command for marker in legacy_markers)
+    lowered = command.lower()
+    return "ciel-runtime-tool-guard" in lowered or any(marker.lower() in lowered for marker in legacy_markers)
 
 
 def _remove_guard_handlers(groups: list[Any], legacy_markers: tuple[str, ...]) -> bool:
@@ -250,10 +251,11 @@ def _normalize_event_groups(
                 cleaned_handlers.append(handler)
                 continue
             handler_command = str(handler.get("command", ""))
-            if any(marker in handler_command for marker in legacy_markers):
+            lowered_command = handler_command.lower()
+            if any(marker.lower() in lowered_command for marker in legacy_markers):
                 changed = True
                 continue
-            if "ciel-runtime-tool-guard" in handler_command:
+            if "ciel-runtime-tool-guard" in lowered_command:
                 if existing or group_has_current:
                     changed = True
                     continue

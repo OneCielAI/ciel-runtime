@@ -205,6 +205,63 @@ class ToolGuardTests(unittest.TestCase):
         ]
         self.assertEqual(["echo keep"], stop_commands)
 
+    def test_find_tool_guard_resolves_relative_windows_pathext_match(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cwd_dir = Path(tmp) / "cwd"
+            cwd_dir.mkdir()
+            guard_file = cwd_dir / "ciel-runtime-tool-guard.PY"
+            guard_file.write_text("# guard\n", encoding="utf-8")
+
+            discovery = ciel_runtime.ExecutableDiscovery(
+                home=Path(tmp) / "home",
+                source_file=Path(tmp) / "missing" / "ciel_runtime.py",
+                platform_path=Path,
+                ciel_user_bin=lambda: Path(tmp) / "bin",
+                agy_user_bin=lambda: Path(tmp) / "agy",
+            )
+            previous_cwd = os.getcwd()
+            try:
+                os.chdir(cwd_dir)
+                # Simulate Windows shutil.which returning a CWD-relative uppercase .PY path via PATHEXT
+                rel_match = os.path.join(".", "ciel-runtime-tool-guard.PY")
+                found = discovery.find_tool_guard(finder=lambda name: rel_match if name == "ciel-runtime-tool-guard" else None)
+                self.assertIsNotNone(found)
+                self.assertTrue(found.is_absolute(), f"expected absolute path, got {found!r}")
+                self.assertEqual(guard_file.resolve(), found.resolve())
+
+                with mock.patch("ciel_runtime_support.executable_discovery.shutil.which", return_value=rel_match):
+                    found_exec = discovery.find("ciel-runtime-tool-guard")
+                self.assertIsNotNone(found_exec)
+                self.assertTrue(Path(found_exec).is_absolute(), f"expected absolute path, got {found_exec!r}")
+                self.assertEqual(guard_file.resolve(), Path(found_exec).resolve())
+            finally:
+                os.chdir(previous_cwd)
+
+    def test_tool_guard_command_handles_uppercase_py_and_relative_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cwd_dir = Path(tmp) / "cwd"
+            cwd_dir.mkdir()
+            guard_file = cwd_dir / "ciel-runtime-tool-guard.PY"
+            guard_file.write_text("# guard\n", encoding="utf-8")
+            previous_cwd = os.getcwd()
+            try:
+                os.chdir(cwd_dir)
+                with mock.patch.object(ciel_runtime, "find_tool_guard_script", return_value=Path("ciel-runtime-tool-guard.PY")):
+                    cmd = ciel_runtime.ciel_runtime_tool_guard_command()
+            finally:
+                os.chdir(previous_cwd)
+
+            self.assertIsNotNone(cmd)
+            self.assertIn(Path(sys.executable).name.lower(), cmd.lower())
+            resolved_posix = str(guard_file.resolve()).replace("\\", "/")
+            self.assertIn(resolved_posix.lower(), cmd.replace("\\", "/").lower())
+
+    def test_install_tool_guard_hooks_replaces_uppercase_broken_entry(self):
+        broken = {"type": "command", "command": "CIEL-RUNTIME-TOOL-GUARD.PY"}
+        data = self.install_into({"PreToolUse": [{"matcher": "*", "hooks": [broken]}]})
+        commands = [hook["command"] for group in data["hooks"]["PreToolUse"] for hook in group["hooks"]]
+        self.assertEqual([GUARD_COMMAND], commands)
+
     def run_guard(
         self,
         event: dict,

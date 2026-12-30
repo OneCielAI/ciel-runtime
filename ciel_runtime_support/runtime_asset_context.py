@@ -117,10 +117,11 @@ class RuntimeAssetContext:
         script = self.compatibility.find_tool_guard()
         if script is None:
             return None
+        resolved = script.resolve() if script.exists() else script
         command = (
-            [self.executable.python_executable, str(script)]
-            if script.suffix == ".py"
-            else [str(script)]
+            [self.executable.python_executable, str(resolved)]
+            if resolved.suffix.lower() == ".py"
+            else [str(resolved)]
         )
         return self.shell_command(command)
 
