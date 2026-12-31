@@ -1025,7 +1025,9 @@ def report(args, board_store, config, *, bind_wait=None, on_bind_wait=None, cloc
             on_bind_wait(lease["id"], clock() - started, not _awaiting_bind(lease))
         if _awaiting_bind(lease):
             raise WorkParallelError(_bind_pending_text())
-    review_min = minimum(config if isinstance(config, dict) else None, lease)
+    from .work_parallel import _p0_active_lease_ids
+    review_min = minimum(config if isinstance(config, dict) else None, lease,
+                         p0=lease["id"] in _p0_active_lease_ids(store.path))
     return json.dumps(_worker_event(store, board_store, lease, args, review_min), ensure_ascii=False)
 
 
@@ -4424,7 +4426,7 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                            "item_path": [_clip(t, 120) for t in (item.get("item_path") or [])[:8]],
                            **reference_projection(item.get("item_sow")),
                            **_sow_for_fork(config, board_store, lease["item_id"]),
-                           "fork_review_min": _review_count(config, lease),
+                           "fork_review_min": _review_count(config, {**lease, "effective_priority": "P0"}),
                            "dispatch_without_approval": True}, ensure_ascii=False)
     if event == "p0_launch_spawning":
         if actor is not None or host.get("internal") is not True:

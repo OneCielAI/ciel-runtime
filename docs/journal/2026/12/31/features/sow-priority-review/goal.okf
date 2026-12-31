@@ -1,0 +1,17 @@
+---
+type: task
+title: 범용 SOW 작성 지침과 우선순위별 포크 자체 리뷰 횟수
+status: in-progress
+timestamp: 2026-12-31T00:00:00Z
+tags: [work, sow, fork-review]
+description: 목표, 변경 범위, QA 기준 기록
+---
+# 목표
+- 메인이 요청을 보고 필요한 분석을 스스로 정하는 범용 SOW 지침 하나(코드 직접 읽기, 결함이면 원인 경로 추적·대안 비교, 목업은 화면 변경 시만, 실제 실행 QA).
+- SOW 작성 시간 기본 10분(`work_sow_minutes`). 안내일 뿐 중지·차단 없음, 사용자가 시간을 말하면 그 시간.
+- 포크 자체 리뷰 횟수 P0/P1/P2=1, P3/P4/P5=5, `work_fork_review_min_p0`~`p5`로 개별 변경. 우선순위: 포크별 `review_min` > 우선순위 설정 > 기존 단일 `work_fork_review_min` > 기본값.
+# QA
+- test_work_fork_reviews 37, test_work_texts 18, test_work_sow 19, test_work_mode_packaging 6, test_work_parallel_mcp 70 통과 (로컬 Python).
+- 전체 work 테스트·플러그인 테스트·theta CI 결과는 종료 시 추가.
+# 종료 기록
+- 전체 tests/test_work_*.py 통과(출력된 실패 0), `claude plugin test` 149/149 (메인 지침 길이 4500자 한도 때문에 1건 실패 후 문구를 줄여 해결), P0 리뷰 횟수 회귀 테스트 추가 51 OK.

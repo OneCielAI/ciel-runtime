@@ -1,7 +1,8 @@
 """How many times a Work fork reviews its own result before it reports completion.
 
 User requirement 2026-12-29: the fork session reviews its own result a set
-number of times (default 3) before it submits it to main. This is
+number of times before it submits it to main (since 2026-12-31 per priority:
+P0-P2 once, P3-P5 five times; the older single setting applies to every priority). This is
 the one exception to "a report is never refused for its shape" (2026-12-18,
 work_parallel_report_shape): a completion with fewer review records than the
 setting is returned to the fork and its lease keeps running.
@@ -58,10 +59,67 @@ def valid(value: Any) -> bool:
     return type(value) is int and MINIMUM <= value <= MAXIMUM
 
 
-def minimum(config: dict[str, Any] | None, lease: dict[str, Any] | None = None) -> int:
-    """The required number; a missing or invalid value is the default."""
-    value = (lease or {}).get("review_min", (config or {}).get(KEY))
-    return value if valid(value) else DEFAULT
+PRIORITIES = ("P0", "P1", "P2", "P3", "P4", "P5")
+PRIORITY_KEYS = tuple(f"{KEY}_{p.lower()}" for p in PRIORITIES)
+SLOT = dict(zip(PRIORITY_KEYS, PRIORITIES))
+CONFIG_KEY = "work_fork_review_mins"
+# user 2026-12-31: P0-P2 forks review once, P3-P5 forks five times.
+PRIORITY_DEFAULTS = {"P0": 1, "P1": 1, "P2": 1, "P3": 5, "P4": 5, "P5": 5}
+
+
+def priority_of(lease: dict[str, Any] | None, p0: bool = False) -> str:
+    if p0 or (lease or {}).get("effective_priority") == "P0":
+        return "P0"
+    value = (lease or {}).get("priority")
+    return value if value in PRIORITIES else "P1"
+
+
+def minimum(config: dict[str, Any] | None, lease: dict[str, Any] | None = None, p0: bool = False) -> int:
+    """The required number for this fork.
+
+    Order: the fork's own ``review_min``; the priority's setting; the older
+    single setting ``work_fork_review_min`` (every priority, when someone set
+    it); the priority's default.
+    """
+    own = (lease or {}).get("review_min")
+    if valid(own):
+        return own
+    return for_priority(config, priority_of(lease, p0))
+
+
+def for_priority(config: dict[str, Any] | None, priority: str) -> int:
+    stored = (config or {}).get(CONFIG_KEY)
+    value = stored.get(priority) if isinstance(stored, dict) else None
+    if valid(value):
+        return value
+    legacy = (config or {}).get(KEY)
+    return legacy if valid(legacy) else PRIORITY_DEFAULTS.get(priority, DEFAULT)
+
+
+def priority_value(config: dict[str, Any] | None, key: str) -> int:
+    return for_priority(config, SLOT[key])
+
+
+def set_priority_value(config: dict[str, Any], key: str, raw: Any) -> None:
+    """Store one priority's number; ``default`` restores its built-in value."""
+    if key not in SLOT:
+        raise ValueError("unknown fork review setting: " + str(key))
+    token = str(raw).strip().lower()
+    stored = dict(config[CONFIG_KEY]) if isinstance(config.get(CONFIG_KEY), dict) else {}
+    if token in ("default", "reset"):
+        stored.pop(SLOT[key], None)
+    else:
+        try:
+            number = int(token, 10)
+        except ValueError:
+            number = None
+        if number is None or not MINIMUM <= number <= MAXIMUM:
+            raise ValueError(f"{key}: enter a whole number from {MINIMUM} to {MAXIMUM}")
+        stored[SLOT[key]] = number
+    if stored:
+        config[CONFIG_KEY] = stored
+    else:
+        config.pop(CONFIG_KEY, None)
 
 
 def set_value(config: dict[str, Any], raw: Any) -> None:
@@ -76,10 +134,7 @@ def set_value(config: dict[str, Any], raw: Any) -> None:
         number = None
     if number is None or not MINIMUM <= number <= MAXIMUM:
         raise ValueError(f"{KEY}: enter a whole number from {MINIMUM} to {MAXIMUM}")
-    if number == DEFAULT:
-        config.pop(KEY, None)
-    else:
-        config[KEY] = number
+    config[KEY] = number
 
 
 def _field(value: Any) -> str:

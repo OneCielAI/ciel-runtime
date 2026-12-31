@@ -34,7 +34,9 @@ from .work_sow_field import MAX_SOW, normalize, text  # noqa: F401 - re-exported
 DIR_KEY = "work_sow_dir"
 TEMPLATE_KEY = "work_sow_template"
 REQUIREMENT_KEY = "work_sow_requirement"
-KEYS = (DIR_KEY, TEMPLATE_KEY, REQUIREMENT_KEY)
+MINUTES_KEY = "work_sow_minutes"
+DEFAULT_MINUTES = 10
+KEYS = (DIR_KEY, TEMPLATE_KEY, REQUIREMENT_KEY, MINUTES_KEY)
 CONFIG_SECTION = "work_sow"
 DEFAULT_FOLDER = "SOW"
 DEFAULT_TEMPLATE = "sow-template.md"
@@ -86,7 +88,15 @@ def template_path(config: Any, root: Path | str | None = None) -> Path:
     return _resolve(raw, base) if raw else sow_dir(config, root) / DEFAULT_TEMPLATE
 
 
+def minutes(config: Any) -> int:
+    """Default minutes from the request to work_parallel_run; guidance only, nothing is stopped."""
+    stored = _section(config).get("minutes")
+    return stored if type(stored) is int and 1 <= stored <= 1440 else DEFAULT_MINUTES
+
+
 def value(config: Any, key: str) -> str:
+    if key == MINUTES_KEY:
+        return str(minutes(config))
     if key == REQUIREMENT_KEY:
         return "required" if _section(config).get("requirement") == "required" else "optional"
     if key not in _FIELDS:
@@ -96,6 +106,24 @@ def value(config: Any, key: str) -> str:
 
 def set_value(config: dict[str, Any], key: str, raw: Any) -> None:
     """Store one SOW setting (a path; empty, ``default`` or ``reset`` clears it)."""
+    if key == MINUTES_KEY:
+        token = str(raw).strip().lower()
+        section = dict(_section(config))
+        if token in ("", "default", "reset"):
+            section.pop("minutes", None)
+        else:
+            try:
+                number = int(token, 10)
+            except ValueError:
+                number = 0
+            if not 1 <= number <= 1440:
+                raise ValueError(key + ": enter whole minutes from 1 to 1440")
+            section["minutes"] = number
+        if section:
+            config[CONFIG_SECTION] = section
+        else:
+            config.pop(CONFIG_SECTION, None)
+        return
     if key == REQUIREMENT_KEY:
         clean = str(raw).strip().lower()
         if clean in ("", "default", "reset"):
@@ -210,14 +238,15 @@ def _unchanged_default(data: bytes) -> bool:
 
 def context(config: Any, state_dir: Path | None = None, root: Path | str | None = None) -> dict[str, str]:
     """Where the SOW template and folder are (the fork's assignment names the template)."""
-    return {"template": str(ensure_template(config, state_dir, root)), "dir": str(sow_dir(config, root))}
+    return {"template": str(ensure_template(config, state_dir, root)), "dir": str(sow_dir(config, root)),
+            "minutes": str(minutes(config))}
 
 
 def guidance(config: Any, state_dir: Path | None = None, root: Path | str | None = None) -> str:
     """Main's advice naming the template file and the SOW folder (managed prompt ``sow_guidance``)."""
     where = context(config, state_dir, root)
     from .work_workflow_prompts import render
-    return render(state_dir, "sow_guidance", template=where["template"], dir=where["dir"])[0]
+    return render(state_dir, "sow_guidance", template=where["template"], dir=where["dir"], minutes=where["minutes"])[0]
 
 
 # --- what a fork will receive ---------------------------------------------

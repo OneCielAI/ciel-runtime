@@ -279,7 +279,7 @@ class WorkSowTests(unittest.TestCase):
     def test_status_names_the_template_and_folder(self):
         self.plan()
         state = json.loads(self.call("work_status", format="json")["text"])
-        self.assertEqual({"template": str(self.template), "dir": str(self.directory / "sows")}, state["sow"])
+        self.assertEqual({"template": str(self.template), "dir": str(self.directory / "sows"), "minutes": "10"}, state["sow"])
 
     def test_no_sow_tool_and_no_rule_texts(self):
         names = {schema["name"] for schema in m.work_tool_schemas()}

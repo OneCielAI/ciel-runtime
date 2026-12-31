@@ -190,6 +190,23 @@ class P0EventTests(unittest.TestCase):
         self.assertEqual(["%032x" % 8], [row["intent_id"] for row in p0.evictable_intents(state, None, observed_at=100.0)])
         del side
 
+    def test_a_p0_launch_uses_the_p0_review_count_not_the_stored_p1(self):
+        """2026-12-31: the lease keeps P1; the review count must follow the effective P0."""
+        self.config["work_fork_review_mins"] = {"P0": 2, "P1": 4}
+        reserved = self.reserve()
+        args = {key: reserved[key] for key in ("intent_id", "lease_id", "dispatch_name")}
+        launched = self.call("p0_launch_assignment", {"internal": True}, **args)
+        self.assertEqual(2, launched["fork_review_min"])
+        self.call("p0_launch_spawning", {"internal": True}, **args)
+        self.call("bind", {"host_id": "agent", "agent_name": reserved["dispatch_name"]},
+                  lease_id=reserved["lease_id"])
+        view = m.project(self.store, SCOPE, self.board.doc, host_view=True, config=self.config)
+        row = next(r for g in view["forks"].values() if isinstance(g, list) for r in g
+                   if isinstance(r, dict) and r.get("lease_id") == reserved["lease_id"])
+        self.assertEqual("P0", row["effective_priority"])
+        status = view["work_fork_review_min_by_priority"]
+        self.assertEqual((2, 4, 1, 5), (status["P0"], status["P1"], status["P2"], status["P3"]))
+
     def test_a_p0_fork_row_says_it_runs_as_p0(self):
         # Celly 2026-11-17: the lease keeps the goal's canonical P1 and the panes
         # labelled the running P0 fork P1. The row carries the effective priority.

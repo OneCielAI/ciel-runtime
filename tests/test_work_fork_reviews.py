@@ -28,13 +28,31 @@ def review(number, conditions=None, **changes):
 
 
 class RecordTests(unittest.TestCase):
-    def test_the_default_is_three_and_the_setting_is_bounded(self):
-        self.assertEqual(3, reviews.DEFAULT)
-        self.assertEqual(3, reviews.minimum(None))
-        self.assertEqual(3, reviews.minimum({}))
-        for value, expected in ((0, 0), (1, 1), (10, 10), (11, 3), (-1, 3), ("3", 3), (True, 3), (2.0, 3)):
+    def test_defaults_per_priority_and_the_setting_is_bounded(self):
+        self.assertEqual([1, 1, 1, 5, 5, 5], [reviews.minimum({}, {"priority": p}) for p in reviews.PRIORITIES])
+        self.assertEqual(1, reviews.minimum(None))
+        # An effective P0 launch carries the P1 lease priority.
+        self.assertEqual(7, reviews.minimum({reviews.CONFIG_KEY: {"P0": 7}}, {"priority": "P1"}, p0=True))
+        self.assertEqual(1, reviews.minimum({reviews.CONFIG_KEY: {"P0": 7}}, {"priority": "P1"}))
+        # The fork's own number beats the priority's; the priority's beats the older single setting.
+        self.assertEqual(0, reviews.minimum({reviews.CONFIG_KEY: {"P4": 2}}, {"priority": "P4", "review_min": 0}))
+        self.assertEqual(2, reviews.minimum({reviews.CONFIG_KEY: {"P4": 2}, reviews.KEY: 9}, {"priority": "P4"}))
+        self.assertEqual(9, reviews.minimum({reviews.KEY: 9}, {"priority": "P5"}))
+        for value, expected in ((0, 0), (1, 1), (10, 10), (11, 5), (-1, 5), ("3", 5), (True, 5), (2.0, 5)):
             with self.subTest(value=value):
-                self.assertEqual(expected, reviews.minimum({reviews.KEY: value}))
+                self.assertEqual(expected, reviews.minimum({reviews.CONFIG_KEY: {"P3": value}}, {"priority": "P3"}))
+
+    def test_priority_setting_is_stored_alone_and_default_restores_it(self):
+        config = {}
+        reviews.set_priority_value(config, "work_fork_review_min_p3", "2")
+        reviews.set_priority_value(config, "work_fork_review_min_p0", "0")
+        self.assertEqual({"P3": 2, "P0": 0}, config[reviews.CONFIG_KEY])
+        reviews.set_priority_value(config, "work_fork_review_min_p3", "default")
+        reviews.set_priority_value(config, "work_fork_review_min_p0", "reset")
+        self.assertEqual({}, config)
+        for bad in ("11", "-1", "x"):
+            with self.assertRaisesRegex(ValueError, "whole number from 0 to 10"):
+                reviews.set_priority_value(config, "work_fork_review_min_p1", bad)
 
     def test_set_value_stores_a_number_and_default_restores_it(self):
         config = {}
@@ -45,7 +63,7 @@ class RecordTests(unittest.TestCase):
         reviews.set_value(config, "2")
         self.assertEqual({reviews.KEY: 2}, config)
         reviews.set_value(config, "3")
-        self.assertEqual({}, config)
+        self.assertEqual({reviews.KEY: 3}, config)
         reviews.set_value(config, "7")
         reviews.set_value(config, "default")
         self.assertEqual({}, config)
@@ -123,8 +141,8 @@ class ReportTests(unittest.TestCase):
         temp = TemporaryDirectory(prefix="fork-reviews-")
         self.addCleanup(temp.cleanup)
         self.store, self.board, config, self.call = _make_env(Path(temp.name))
-        # The product default: no value stored.
-        self.config = {key: value for key, value in config.items() if key != reviews.KEY}
+        # The older all-priorities setting pins three, so these tests keep their meaning.
+        self.config = {**config, reviews.KEY: 3}
         self.call("configure", {}, changes={"enabled": True, "priority_limits": {"P1": 2}})
         self.worker = self.call("event", {"fork": True}, event="reserve", item_id="n1", priority="P1")
         self.ident = self.worker["lease_id"]
@@ -346,7 +364,9 @@ class SettingTests(unittest.TestCase):
             saved = []
             with patch("ciel_runtime_support.work_parallel_mcp.ledger", return_value=ledger):
                 row = next(r for r in settings(config, {}, None)["settings"] if r["key"] == reviews.KEY)
-                self.assertEqual((3, "number", "next_completion_report"), (row["value"], row["kind"], row["status"]))
+                self.assertEqual((1, "number", "next_completion_report"), (row["value"], row["kind"], row["status"]))
+                prows = {r["key"]: r["value"] for r in settings(config, {}, None)["settings"]}
+                self.assertEqual([1, 1, 1, 5, 5, 5], [prows[f"work_fork_review_min_p{n}"] for n in range(6)])
                 self.assertIn("자체 리뷰 최소 횟수", row["label"])
                 result = settings(config, {"key": reviews.KEY, "value": "4"}, lambda c: saved.append(dict(c)))
                 self.assertEqual(4, next(r for r in result["settings"] if r["key"] == reviews.KEY)["value"])
@@ -368,8 +388,10 @@ class SettingTests(unittest.TestCase):
         self.assertIn(0, menu.NUMBER_PRESETS[reviews.KEY])
         self.assertEqual(4, len(menu.DESCRIPTIONS[reviews.KEY]))
         self.assertEqual(4, len(TEXT[reviews.KEY]))
-        for text in menu.DESCRIPTIONS[reviews.KEY]:
-            self.assertIn("3", text)
+        for key in reviews.PRIORITY_KEYS:
+            self.assertEqual((0, 10), menu.NUMBER_RANGES[key])
+            self.assertEqual(4, len(menu.DESCRIPTIONS[key]))
+            self.assertEqual(4, len(TEXT[key]))
 
     def test_the_report_schema_names_the_fields(self):
         from ciel_runtime_support.work_parallel_schemas import schemas
