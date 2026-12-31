@@ -120,6 +120,8 @@ def fields(v, names):
     return type(v) is dict and set(v) == set(names.split())
 
 PRIORITIES = ("P1", "P2", "P3", "P4", "P5")
+FORK_REVIEW_MINIMUM = 0  # 0 = no required reviews
+FORK_REVIEW_MAXIMUM = 10
 # Concurrent fork sessions per priority (user, 2026-11-09). There is no
 # separate device total: the device maximum is the sum of these limits.
 DEFAULT_PRIORITY_LIMITS = dict(P1=5, P2=3, P3=1, P4=1, P5=1)
@@ -251,8 +253,7 @@ def validate(d):
                 and (owner["identity"] is None or type(owner["identity"]) is str)), "owner identity")
         require(r.get("report_hash") is None or digest(r["report_hash"]), "report hash")
         if "review_min" in r:
-            from .work_fork_reviews import valid
-            require(valid(r["review_min"]), "review_min")
+            require(integer(r["review_min"], FORK_REVIEW_MINIMUM, FORK_REVIEW_MAXIMUM), "review_min")
         terminal = r.get("terminal")
         require(terminal is None or (fields(terminal, "reason observed_at proof") and text(terminal["reason"], 100)
                 and number(terminal["observed_at"], 1e15) and text(terminal["proof"])), "terminal proof")

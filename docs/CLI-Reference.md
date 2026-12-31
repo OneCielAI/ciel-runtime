@@ -462,6 +462,11 @@ QA 성공 조건을 함께 적도록 안내한다.
   ciel-runtimectl work set work_fork_review_min 0        # 끔
   ciel-runtimectl work set work_fork_review_min default  # 기본값 3
   ```
+- 포크 모델별 토큰: 포크가 완료·인계를 보고할 때마다 라우터가 포크 트랜스크립트의 토큰 수를 실제 응답한 모델별로
+  더해 그 아이템의 `fork_tokens`에 리스별로 적는다(LLM 미사용). 모델 이름이 없는 응답은 `unknown`, 토큰 수를 읽지
+  못한 응답 수는 `uncounted`(집계가 모자랄 수 있는 건수)이며, 보고 뒤의 마지막 응답은 포함되지 않는다.
+  `work_status`(`root_id`, `detail=true`), REST `GET /ca/work/api/v1/board`, 웹 보드의 아이템 화면에서 본다.
+  집계가 안 되어도 보고와 검수는 그대로 진행된다.
 - 아이템 필드: `work_plan_set`, `work_node_add`, `work_node_update`(나중에 입력·수정, 빈 문자열은 삭제)와
   REST `plan-set`/`node-add`/`node-update`가 선택 필드 `sow`(보통 SOW 문서 경로, 자유 형식, 최대 1024자)를
   받는다. 하위 아이템은 가장 가까운 상위의 `sow`를 이어받고, 포크 배정(`sow`, `sow_template`)과

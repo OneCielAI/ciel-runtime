@@ -214,6 +214,16 @@ def _subagents_for(session_id: str, leases: dict[str, Any], *,
     return subagents_dir(cfg, repo, session_id)
 
 
+def fork_transcript(lease: dict[str, Any]) -> Path | None:
+    """The transcript of one Claude fork, or None when its ids name no file."""
+    runtime, _, session_id = str(lease.get("scope")).partition(":")
+    agent_id = str(lease.get("host_id"))
+    if runtime != "claude" or not _SESSION_ID.fullmatch(session_id) or not _AGENT_ID.fullmatch(agent_id):
+        return None
+    directory = _subagents_for(session_id, {lease["id"]: lease})
+    return directory / f"agent-{agent_id}.jsonl" if directory else None
+
+
 def inspect_running_forks(leases: dict[str, Any], scope: str, *,
                           claude_config_dir: str | Path | None = None,
                           cwd: str | Path | None = None,

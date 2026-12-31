@@ -292,6 +292,11 @@ def normalize_document(raw: Any) -> dict[str, Any]:
             starts = normalize_fork_starts(item["fork_starts"])
             if starts:
                 node["fork_starts"] = starts
+        if "fork_tokens" in item:
+            from .work_fork_usage import normalize as normalize_fork_tokens
+            tokens = normalize_fork_tokens(item["fork_tokens"])
+            if tokens:
+                node["fork_tokens"] = tokens
         if node["parent_id"] is None:
             phase = item.get("phase", raw["phase"] if item.get("id") == raw.get("active_root") else PHASE_PLANNING)
             if phase not in PHASES:

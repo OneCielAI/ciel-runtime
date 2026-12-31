@@ -242,9 +242,10 @@ class WorkPlanStore:
         only ``rest_operations`` and preserves the version and timestamp too: an
         audit receipt is not a plan change, and a version bump would invalidate
         leases whose approval is pinned to the board version.
-        ``host_fact=True`` is reserved for the Work host's fork start records
-        (work_fork_start_trace). It may change only nodes' ``fork_starts`` and
-        preserves the version and timestamp for the same reason.
+        ``host_fact=True`` is reserved for the Work host's fork records: start
+        times (work_fork_start_trace) and tokens (work_fork_usage). It may change
+        only nodes' ``fork_starts`` and ``fork_tokens`` and preserves the version
+        and timestamp for the same reason.
         """
 
         if expected_version is not None and type(expected_version) is not int:
@@ -277,8 +278,9 @@ class WorkPlanStore:
                     for node in document.get("nodes", []):
                         if isinstance(node, dict):
                             node.pop("fork_starts", None)
+                            node.pop("fork_tokens", None)
                 if before_masked != after_masked:
-                    raise WorkPlanError("host fact transaction may change only fork start records")
+                    raise WorkPlanError("host fact transaction may change only fork start and token records")
             if audit_only and working != current:
                 before_masked, after_masked = copy.deepcopy(current), copy.deepcopy(working)
                 for document in (before_masked, after_masked):

@@ -959,6 +959,9 @@ def _worker_event(store, board_store, lease, args, review_min=0):
         side.close_lease_intents(lease["id"], expected_version=side.read()["version"])
     result = {"lease_id": lease["id"], "version": d["version"], "item_id": lease["item_id"],
               "state": d["leases"][lease["id"]]["state"], "slot_released": True}
+    from .work_fork_api_retry import fork_transcript
+    from .work_fork_usage import record as record_tokens
+    record_tokens(board_store, lease, fork_transcript)
     if event in ("result", "completion"):
         settled(lease["id"])
     if shape_notes:

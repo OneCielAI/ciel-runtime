@@ -36,13 +36,12 @@ from __future__ import annotations
 import threading
 from typing import Any
 
+from .work_parallel import FORK_REVIEW_MAXIMUM as MAXIMUM, FORK_REVIEW_MINIMUM as MINIMUM
 from .work_parallel_receipts import MAX_TEXT
 from .work_parallel_report_shape import clean_strings, clean_text
 
 KEY = "work_fork_review_min"
 DEFAULT = 3  # user 2026-12-30
-MINIMUM = 0  # 0 = no required reviews
-MAXIMUM = 10
 FIELDS = ("checked", "conditions", "evidence", "findings")
 # Space the records may take of the receipt's verification text.
 RECORDS_LIMIT = MAX_TEXT // 2
