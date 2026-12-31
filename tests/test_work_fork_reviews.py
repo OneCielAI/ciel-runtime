@@ -444,7 +444,7 @@ class ReworkDetailTests(ReworkFixture):
         decided = self.decide(first)
         self.assertEqual("rework_ready", decided["state"])
         self.assertIn("리워크는 접수됐습니다(차단 아님)", decided["rework_advice"])
-        for phrase in ("재현 조건", "QA별 성공 조건", "자체 리뷰 3회 이상"):
+        for phrase in ("재현 조건", "QA별 성공 조건", "설정된 횟수만큼 회차마다 조건을 바꾼 자체 리뷰"):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, decided["rework_advice"])
         row = next(row for row in self.pending() if row["lease_id"] == first)

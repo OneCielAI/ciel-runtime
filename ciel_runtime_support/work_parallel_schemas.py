@@ -17,7 +17,7 @@ FIELDS = {
     "role": {"type": "string", "enum": ["worker", "resume"]},
     "expected_version": {"type": "integer", "minimum": 0},
     "review_min": {"type": "integer", "minimum": 0, "maximum": 10,
-                   "description": "This fork only; 0 off. Overrides item and workspace."},
+                   "description": "Omit to use work_fork_review_min; overrides it for this fork only. 0 off."},
     "changes": {"type": "object"}, "event": {"type": "string"},
     "artifact": {"type": "string"}, "evidence": {"type": "string"},
     "plan_version": {"type": "integer", "minimum": 0},

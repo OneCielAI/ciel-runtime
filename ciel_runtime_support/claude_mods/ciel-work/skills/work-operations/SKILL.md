@@ -158,7 +158,7 @@ status: draft
 | C-3 | | | | | |
 
 ### 포크 자체 리뷰
-포크가 제출하기 전에 스스로 회차별로 확인할 내용을 이 작업에 맞게 적습니다(`work_parallel_status`의 `work_fork_review_min` 이상, 기본 3회, 리워크도 3회 이상, 한 회차에 여러 줄 가능). 회차마다 위 표에서 다른 조건을 쓰고, '꼼꼼히 확인' 같은 말 대신 볼 파일·화면·데이터, 실행할 명령·클릭과 비교 대상, 결함으로 볼 조건을 씁니다.
+포크가 제출하기 전에 스스로 회차별로 확인할 내용을 이 작업에 맞게 적습니다(회차 수는 `work_parallel_status`의 `work_fork_review_min` 값, 리워크도 같음, 한 회차에 여러 줄 가능). 아래 표의 행 수는 예시이니 그 값에 맞춰 행을 줄이거나 늘립니다. 회차마다 위 표에서 다른 조건을 쓰고, '꼼꼼히 확인' 같은 말 대신 볼 파일·화면·데이터, 실행할 명령·클릭과 비교 대상, 결함으로 볼 조건을 씁니다.
 
 | 회차 | 이번에 쓸 조건 (C-n) | 볼 대상 (파일·화면·데이터) | 확인 방법 (명령·클릭·비교 대상) | 결함으로 볼 조건 | 남길 기록 (스크린샷·로그) |
 |---|---|---|---|---|---|
@@ -185,7 +185,7 @@ How to fill it in:
 | 6 | **High-quality static mockups (not finished code)** under `mockups/` and linked here so the fork can start implementing right away without guessing design or layout. For UI/visual work: a screenshot of the current screen (when one exists) plus high-quality static visual mockups (images, SVG, static HTML, and browser screenshots) locking in layout, proportions, palette, typography, element placement, and facing/motion direction — **never** write production code, JS runtime logic (animation loops, event handlers, state management, API wiring), or a finished deliverable the fork could just copy. Put the detailed implementation specs in Section 5 in words/tables. For non-UI work: clear CLI/API I/O examples, key JSON request/response schemas, error payloads, and state/flow diagrams. Omit mockup files only if the user explicitly forbids them, and write the equivalent layout/coordinate/I/O spec directly here | Implementing the finished product inside `mockups/` (doing the fork's coding work), or giving a vague/rough sketch that leaves the fork unable to start implementing |
 | 7 | One summary row per claim (including **negative / must-avoid criteria**), then numbered steps for each QA: preconditions, the exact command, click or input of each step, concrete positive expected results (exact output, exit code, HTTP status/fields, UI text/state, mockup match), **explicit negative / must-avoid failure conditions** (anti-patterns that immediately fail QA: placeholders/stubs, wrong facing or motion direction, misaligned contacts, overlaps/clipping/poor contrast, console/runtime errors, tests that still pass on broken code, regressions, forbidden dependencies), and the evidence it leaves. Main reviews before `work_execute` that both positive and negative criteria are concrete | Method names ("run it again", "compare", "E2E"), vague expected results ("works", "succeeds", "OK"), checking only positive existence without negative/must-avoid failure criteria |
 | 7, tests by condition | The conditions under which this piece of work could behave differently, each with its concrete value, how to run it and the exact expected result. Pick the ones that matter here: input and boundary values, amount and state of data, account and permission, order, repetition or parallel runs, screen size and environment, failures (error, disconnect, empty) | The same command listed several times, "various inputs", or a condition with no value |
-| 7, fork self-review | What the fork checks by itself in each round before it submits, written by main for this piece of work with **at least `work_fork_review_min` rounds** (check `work_parallel_status`; default 3, rework 3+; main can also pass a per-fork `review_min` 0–10 on `work_parallel_run`): which conditions (C-n) this round uses, different from the other rounds; the files, screens or data to open; the command, click or original/mockup to compare with; what counts as a defect; and the screenshot or log to keep | "Review twice", "check carefully", fewer rounds than `work_fork_review_min`, the same conditions in every round, or the same generic rows in every SOW |
+| 7, fork self-review | What the fork checks by itself in each round before it submits, written by main for this piece of work with **as many rounds as `work_fork_review_min` says** (read it from `work_parallel_status`; the number of rows in the template and examples is not the number to use): which conditions (C-n) this round uses, different from the other rounds; the files, screens or data to open; the command, click or original/mockup to compare with; what counts as a defect; and the screenshot or log to keep | "Review twice", "check carefully", fewer rounds than `work_fork_review_min`, the same conditions in every round, or the same generic rows in every SOW |
 | 8 | The conditions for calling it done, by QA number | Repeating the to-do list |
 | 9 | What can go wrong, how it is noticed, and how to undo it | Left out because the work is small |
 | 10 | Each file or report, with its path | "Report the result" |
@@ -209,7 +209,8 @@ A filled QA:
 - 실패로 볼 조건과 그때 할 일: 행 수가 13이 아니거나 머리글이 다르면 완료 처리하지 않고 빠진 행을 기록
 ```
 
-Filled conditions and self-review rows, for the same export button:
+Filled conditions and self-review rows, for the same export button (here
+`work_fork_review_min` is 3):
 
 ```markdown
 | 조건 | 바꾸는 것 | 구체적 값 | 실행 (명령·클릭·입력값) | 기대 결과 (정확한 값·문구·상태·종료 코드) | 남길 증거 |
@@ -241,9 +242,9 @@ Filled conditions and self-review rows, for the same export button:
   conditions gives the same value, so a second run adds nothing. Give each round
   different conditions from the table, and say the exact value of each.
 - **Main writes how the fork reviews itself.** Check `work_parallel_status` for
-  `work_fork_review_min` and write at least that many distinct rounds (default 3,
-  rework 3+; main can also override per fork with `review_min` 0–10 on
-  `work_parallel_run`). The fork follows these rows before it submits, so name real targets
+  `work_fork_review_min` and write that many distinct rounds, for a rework too.
+  Leave `review_min` out of `work_parallel_run` so the setting applies; pass it
+  (0–10) only to give this fork a different number on purpose. The fork follows these rows before it submits, so name real targets
   of this piece of work. Think of what its QA would miss: a check that passes on
   broken code, visual/semantic defects (wrong facing direction, misaligned
   contacts, overlaps, clipping), a permission or default the QA never sets,
@@ -327,7 +328,7 @@ Filled conditions and self-review rows, for the same export button:
   assignment. The notice is not new scope or approval.
 - **Review your own result before you submit it to main.** The fork session does
   these reviews itself, at least as many times as the assignment's `review_min`
-  or workspace setting `work_fork_review_min` says (default 3, 0 = off). A rework starts the rounds
+  or workspace setting `work_fork_review_min` says (0 = off). A rework starts the rounds
   again; earlier records do not count for it. **Change the conditions in every
   round** (input and boundary values, amount and state of data, account and
   permission, order, repetition or parallel runs, screen size and environment,
@@ -405,8 +406,8 @@ Give it all four, in the call itself or in an addendum document:
 - **The success condition of each QA, exactly**: the command or click, and the
   value, text, status or exit code it must give. If the first SOW was vague here,
   make it exact now.
-- **The self-review rounds**, at least 3 again (or the fork's `review_min` /
-  `work_fork_review_min`), with conditions that differ from
+- **The self-review rounds**, again as many as the fork's `review_min` or
+  `work_fork_review_min` says, with conditions that differ from
   each other and from the ones already tried.
 
 `evidence` (up to 2,000 characters), `rework_instructions` (up to 20,000),
@@ -437,7 +438,7 @@ item SOW intact and delivers the addendum to the rework fork alongside it.
 |---|---|---|---|---|
 | QA-1 | `python -m pytest tests/test_export.py -k quotes` | exit 0, `1 passed` | 테스트 없음 | `evidence/rework1/quotes.txt` |
 
-## 4. 포크 자체 리뷰 (3회 이상, 회차마다 다른 조건)
+## 4. 포크 자체 리뷰 (`work_fork_review_min`이 3일 때, 회차마다 다른 조건)
 | 회차 | 이번에 쓸 조건 | 볼 대상·확인 방법 | 결함으로 볼 조건 | 남길 기록 |
 |---|---|---|---|---|
 | 1 | 이름에 줄바꿈, 빈 이름 | Export 뒤 행·열 수 비교 | 행이 늘거나 열이 밀림 | `evidence/rework1/newline.txt` |

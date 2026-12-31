@@ -265,7 +265,7 @@ class WorkTextsTests(unittest.TestCase):
             with self.subTest(text="template", phrase=phrase):
                 self.assertIn(phrase, work_texts.TEXTS["sow_template"])
         rework = skill.split("### Ask for rework", 1)[1].split("\n## Tool map", 1)[0]
-        for phrase in ("The success condition of each QA, exactly", "## 3. QA 성공 조건", "3회 이상, 회차마다 다른 조건",
+        for phrase in ("The success condition of each QA, exactly", "## 3. QA 성공 조건", "회차마다 다른 조건",
                        "`sow_addendum=\"<path>\"`"):
             with self.subTest(text="rework", phrase=phrase):
                 self.assertIn(phrase, rework)
