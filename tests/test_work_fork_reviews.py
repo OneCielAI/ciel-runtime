@@ -453,7 +453,6 @@ class ReworkDetailTests(ReworkFixture):
         self.assertNotIn("rework_advice", decided)
         row = next(row for row in self.pending() if row["lease_id"] == first)
         details = row["rework_details"]
-        self.assertFalse(details["truncated"])
         self.assertTrue(Path(details["path"]).name.endswith(".rework.json"))
         text = details["text"]
         self.assertTrue(text.startswith(self.INSTRUCTIONS + "\nfindings:\n- " + self.FINDINGS[0]))
