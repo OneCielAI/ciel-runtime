@@ -426,7 +426,7 @@ Give it all four, in the call itself or in an addendum document:
   its priority in `work_fork_review_min_by_priority` says, with conditions that differ from
   each other and from the ones already tried.
 
-`evidence` (up to 2,000 characters), `rework_instructions` (up to 20,000),
+`evidence` (up to 2,000 characters), `rework_instructions` (no length limit),
 `findings` and the `rework` packet all reach the rework fork word for word. A
 rework with `evidence` alone is still accepted; the reply only reminds you.
 

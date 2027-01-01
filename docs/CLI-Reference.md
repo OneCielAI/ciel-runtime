@@ -425,7 +425,7 @@ ciel-runtimectl work set work_sow_requirement required  # 신규 생성에 SOW �
 리워크는 `work_parallel_item_review(decision="rework", sow_addendum="별첨 경로", ...)`로
 원래 SOW를 유지하면서 별첨을 전달한다. 실행 중 문서/참조 변경은 기존 호스트 관측에서
 감지해 해당 작업자에게 알리며 새 실행 승인으로 취급하지 않는다.
-검수에 적은 `evidence`(최대 2,000자), `rework_instructions`(최대 20,000자), `findings`, `rework`는 리워크 포크의
+검수에 적은 `evidence`(최대 2,000자), `rework_instructions`(길이 제한 없음), `findings`, `rework`는 리워크 포크의
 첫 지시에 그대로 실린다. evidence만 적은 리워크도 접수되며, 응답의 `rework_advice`가 결함 재현 조건과
 QA 성공 조건을 함께 적도록 안내한다.
 

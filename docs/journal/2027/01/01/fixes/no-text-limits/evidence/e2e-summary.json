@@ -1,0 +1,22 @@
+{
+ "fork_prompt_chars": 151644,
+ "checks": {
+  "flow_finished": true,
+  "fork_gets_the_whole_sow": true,
+  "fork_gets_the_whole_note": true,
+  "lease_priority": true,
+  "fork_is_told_the_priority_count": true,
+  "w1_returned_0_of_expected": true,
+  "lease_still_running_after_w1": true,
+  "w2_submitted": true,
+  "main_sees_the_count": true,
+  "main_approved": true,
+  "status_lists_every_priority": true,
+  "main_instruction_names_the_settings": true,
+  "goal_result_says_no_time_limit": false,
+  "goal_result_has_the_general_guide": false,
+  "ctl_review_setting": true,
+  "ctl_sow_minutes": true,
+  "guard_unchanged": true
+ }
+}

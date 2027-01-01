@@ -4424,7 +4424,7 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                            "generation": run_row["generation"], "plan_version": lease["plan_version"],
                            "workspace": lease.get("workspace"), "worker_token": token,
                            "item_title": _clip(item.get("item_title"), 300), "item_ref": _clip(item.get("item_ref"), 100),
-                           "item_note": _clip(item.get("item_note"), 8000), "goal_title": _clip(item.get("goal_title"), 300),
+                           "item_note": item.get("item_note") or "", "goal_title": _clip(item.get("goal_title"), 300),
                            "item_path": [_clip(t, 120) for t in (item.get("item_path") or [])[:8]],
                            **reference_projection(item.get("item_sow")),
                            **_sow_for_fork(config, board_store, lease["item_id"]),

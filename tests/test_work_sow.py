@@ -93,7 +93,7 @@ class WorkSowTests(unittest.TestCase):
         reserved = _dispatched(self.config, self.store, {"item_id": "n3", "priority": "P3", "lease_id": "x"})
         self.assertEqual([str(written)], reserved["sow_candidates"])
         self.assertEqual({"path": str(written.resolve()), "text": "---\ntype: sow\nitem_id: old-board n2\n---\nsteps\n",
-                          "truncated": False, "attached": False}, reserved["sow_document"])
+                          "attached": False}, reserved["sow_document"])
         self.call("work_node_update", id="n2", sow=str(written), expected_version=self.store.read()["version"])
         added = self.call("work_node_add", parent_id="n2", title="three", within_scope=True,
                           expected_version=self.store.read()["version"])
@@ -115,9 +115,10 @@ class WorkSowTests(unittest.TestCase):
         for path in (outside, key, folder / "missing.md"):
             self.assertIsNone(sow.fork_document(self.config, str(path), root))
         long = folder / "long.md"
-        long.write_text("a" * 25000, encoding="utf-8")
-        given = sow.fork_document(self.config, str(long), root)
-        self.assertEqual((20000, True), (len(given["text"]), given["truncated"]))
+        # The whole document reaches the fork, whatever its size (user 2027-01-01).
+        body = "a" * 120000 + "\n## last stage\n"
+        long.write_text(body, encoding="utf-8")
+        self.assertEqual(body, sow.fork_document(self.config, str(long), root)["text"])
 
     def test_the_default_template_is_written_once_and_a_configured_one_never(self):
         self.plan()

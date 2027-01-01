@@ -503,16 +503,16 @@ class ReworkDetailTests(ReworkFixture):
         row = next(row for row in self.pending() if row["lease_id"] == first)
         self.assertEqual(self.INSTRUCTIONS, row["rework_details"]["text"])
 
-    def test_long_instructions_are_accepted_up_to_the_limit_and_named_beyond_it(self):
-        from ciel_runtime_support.work_sow_addenda import INSTRUCTIONS_LIMIT
+    def test_instructions_and_findings_reach_the_fork_whole(self):
+        """User 2027-01-01: nobody asked for a length or count limit on them."""
         first, _ = self.submitted()
-        with self.assertRaisesRegex(WorkParallelError, "rework_instructions must be at most 20000 characters.*sow_addendum"):
-            self.decide(first, rework_instructions="가" * (INSTRUCTIONS_LIMIT + 1))
-        self.assertIsNone(self.reviews()[first]["decision"])
-        decided = self.decide(first, rework_instructions="가" * INSTRUCTIONS_LIMIT)
+        instructions, finding = "가" * 120000, "나" * 30000
+        findings = [finding + str(n) for n in range(150)]
+        decided = self.decide(first, rework_instructions=instructions, findings=findings)
         self.assertEqual("rework_ready", decided["state"])
-        row = next(row for row in self.pending() if row["lease_id"] == first)
-        self.assertEqual(INSTRUCTIONS_LIMIT, len(row["rework_details"]["text"]))
+        text = next(row for row in self.pending() if row["lease_id"] == first)["rework_details"]["text"]
+        self.assertTrue(text.startswith(instructions + "\nfindings:\n- " + findings[0]))
+        self.assertTrue(text.endswith("- " + findings[-1]))
 
     def test_the_rework_fork_reviews_its_result_again(self):
         """A rework is a new lease: earlier rounds do not count for it."""

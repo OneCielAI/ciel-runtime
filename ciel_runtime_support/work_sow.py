@@ -321,12 +321,10 @@ def candidate_documents(config: Any, doc: dict[str, Any], item_id: str, root: Pa
     return list(dict.fromkeys(path for _, path in found))[:5]
 
 
-_MAX_BODY = 20000
-
-
 def fork_document(config: Any, path_text: str, root: Path | str | None = None) -> dict[str, Any] | None:
-    """The SOW text to put in a fork's prompt: {path, text, truncated}, or None.
+    """The whole SOW text to put in a fork's prompt: {path, text}, or None.
 
+    Never cut (user 2026-01-01: no limit nobody asked for).
     Only Markdown or text files inside the workspace or the SOW folder are read;
     any other reference reaches the fork as a path, which it opens under its own
     file permissions.
@@ -337,14 +335,13 @@ def fork_document(config: Any, path_text: str, root: Path | str | None = None) -
         inside = any(path.is_relative_to(folder.resolve()) for folder in (base, sow_dir(config, root)))
         if not inside or path.suffix.lower() not in (".md", ".markdown", ".txt") or not path.is_file():
             return None
-        with path.open("rb") as handle:
-            raw = handle.read(_MAX_BODY * 4 + 1)
+        raw = path.read_bytes()
     except (OSError, ValueError, RuntimeError):
         return None
     body = raw.decode("utf-8", "replace").lstrip("\ufeff").replace("\r\n", "\n")
     if not body.strip():
         return None
-    return {"path": str(path), "text": body[:_MAX_BODY], "truncated": len(body) > _MAX_BODY}
+    return {"path": str(path), "text": body}
 
 
 def _unlinked_documents(config: Any, doc: dict[str, Any], wanted: set[str],

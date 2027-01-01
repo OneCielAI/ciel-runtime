@@ -244,7 +244,7 @@ def normalize_document(raw: Any) -> dict[str, Any]:
             "parent_id": item.get("parent_id") if item.get("parent_id") is None else str(item.get("parent_id")),
             "title": _clip(item.get("title"), MAX_TITLE_CHARS),
             "status": item.get("status") if item.get("status") in STATUSES else "pending",
-            "note": _clip(item.get("note"), MAX_TEXT_CHARS),
+            "note": str(item.get("note") or "").strip(),
             # ``note`` is approved scope/requirements.  Runtime narrative belongs
             # in ``progress`` so ordinary implementation, CI and cleanup updates
             # do not revoke the root's execution approval.
@@ -422,7 +422,7 @@ def add_node(doc: dict[str, Any], parent_id: str | None, title: Any, note: Any =
         "parent_id": parent_id,
         "title": clean,
         "status": "pending",
-        "note": _clip(note, MAX_TEXT_CHARS),
+        "note": str(note or "").strip(),
         "progress": "",
         "evidence": "",
         "waiting_on": _line(waiting_on, MAX_WAIT_CHARS),
@@ -504,7 +504,7 @@ def set_plan(doc: dict[str, Any], spec: Any, root_id: str | None = None, *, now:
     if spec.get("title"):
         root["title"] = _clip(spec.get("title"), MAX_TITLE_CHARS)
     if "note" in spec:
-        root["note"] = _clip(spec.get("note"), MAX_TEXT_CHARS)
+        root["note"] = str(spec.get("note") or "").strip()
     for key, limit in (("ref", MAX_REF_CHARS), ("waiting_on", MAX_WAIT_CHARS)):
         if key in spec:
             root[key] = _line(spec[key], limit)
@@ -586,7 +586,7 @@ def update_node(doc: dict[str, Any], node_id: str, *, status: Any = None, title:
             raise WorkPlanError("node title must not be empty")
         candidate["title"] = clean
     if note is not None:
-        candidate["note"] = _clip(note, MAX_TEXT_CHARS)
+        candidate["note"] = str(note or "").strip()
     if progress is not None:
         candidate["progress"] = _clip(progress, MAX_TEXT_CHARS)
     if evidence is not None:
