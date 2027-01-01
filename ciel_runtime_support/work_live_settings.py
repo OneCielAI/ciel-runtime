@@ -335,9 +335,9 @@ def settings(config, args, save, *, load=None):
     projected.append({'key': WORKTREE_RETENTION_KEY, 'label': menu_text(WORKTREE_RETENTION_KEY, language),
                       'value': worktree_retention_days(config), 'kind': 'number', 'status': 'next_retention_sweep'})
     # How many times a fork reviews its own result before main gets it (user 2026-12-29).
-    from .work_fork_reviews import KEY as FORK_REVIEW_KEY, minimum as fork_review_min
+    from .work_fork_reviews import KEY as FORK_REVIEW_KEY, shared_value as fork_review_shared
     projected.append({'key': FORK_REVIEW_KEY, 'label': menu_text(FORK_REVIEW_KEY, language),
-                      'value': fork_review_min(config), 'kind': 'number', 'status': 'next_completion_report'})
+                      'value': fork_review_shared(config), 'kind': 'number', 'status': 'next_completion_report'})
     from .work_fork_reviews import PRIORITY_KEYS as FORK_REVIEW_PRIORITY_KEYS, priority_value as fork_review_priority
     projected += [{'key': k, 'label': menu_text(k, language), 'value': fork_review_priority(config, k),
                    'kind': 'number', 'status': 'next_completion_report'} for k in FORK_REVIEW_PRIORITY_KEYS]

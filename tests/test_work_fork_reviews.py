@@ -67,7 +67,7 @@ class RecordTests(unittest.TestCase):
         reviews.set_value(config, "7")
         reviews.set_value(config, "default")
         self.assertEqual({}, config)
-        for bad in ("11", "-1", "many", "", "1.5"):
+        for bad in ("11", "-1", "many", "1.5"):
             with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "whole number from 0 to 10"):
                 reviews.set_value(config, bad)
         self.assertEqual({}, config)
@@ -364,7 +364,7 @@ class SettingTests(unittest.TestCase):
             saved = []
             with patch("ciel_runtime_support.work_parallel_mcp.ledger", return_value=ledger):
                 row = next(r for r in settings(config, {}, None)["settings"] if r["key"] == reviews.KEY)
-                self.assertEqual((1, "number", "next_completion_report"), (row["value"], row["kind"], row["status"]))
+                self.assertEqual(("", "number", "next_completion_report"), (row["value"], row["kind"], row["status"]))
                 prows = {r["key"]: r["value"] for r in settings(config, {}, None)["settings"]}
                 self.assertEqual([1, 1, 1, 5, 5, 5], [prows[f"work_fork_review_min_p{n}"] for n in range(6)])
                 self.assertIn("자체 리뷰 최소 횟수", row["label"])
@@ -379,6 +379,24 @@ class SettingTests(unittest.TestCase):
                 settings(config, {"key": reviews.KEY, "value": "default"}, lambda c: saved.append(dict(c)))
                 self.assertNotIn(reviews.KEY, config)
                 self.assertEqual(3, len(saved))
+
+    def test_applying_the_unset_shared_row_as_shown_changes_no_priority(self):
+        """2027-01-01 web check: the unset row showed 1, and Apply stored 1 for P3-P5 as well."""
+        from ciel_runtime_support.work_live_settings import settings
+        from ciel_runtime_support.work_parallel import WorkParallelStore
+        with tempfile.TemporaryDirectory() as root:
+            ledger = WorkParallelStore(Path(root) / "ledger.json")
+            config = {}
+            with patch("ciel_runtime_support.work_parallel_mcp.ledger", return_value=ledger):
+                def rows(**args):
+                    return {r["key"]: r["value"] for r in settings(config, args, lambda _: None)["settings"]}
+                before = rows()
+                self.assertEqual("", before[reviews.KEY])
+                self.assertEqual(before, rows(key=reviews.KEY, value=str(before[reviews.KEY])))
+                self.assertEqual({}, config)
+                shared = rows(key=reviews.KEY, value="2")
+                self.assertEqual([2] * 7, [shared[key] for key in (reviews.KEY, *reviews.PRIORITY_KEYS)])
+                self.assertEqual(before, rows(key=reviews.KEY, value=""))
 
     def test_the_menu_knows_its_range_presets_and_help(self):
         from ciel_runtime_support import work_settings_menu as menu

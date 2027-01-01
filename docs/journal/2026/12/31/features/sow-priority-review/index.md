@@ -1,3 +1,4 @@
 - [goal.okf](goal.okf)
 - [SOW 작성 시간 0은 제한 없음](sow-unlimited.md)
 - [P0 리워크의 리뷰 횟수 불일치](p0-rework-count.md)
+- [공통 리뷰 횟수를 그대로 적용하면 P3~P5가 1회로 바뀌던 문제](shared-setting-blank.md)

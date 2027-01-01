@@ -342,7 +342,8 @@ the priority's review count is 3):
   assignment. The notice is not new scope or approval.
 - **Review your own result before you submit it to main.** The fork session does
   these reviews itself, at least as many times as the assignment's `review_min`
-  or workspace setting `work_fork_review_min` says (0 = off). A rework starts the rounds
+  or the setting of its priority says (`work_fork_review_min_p0`..`_p5`, or
+  `work_fork_review_min` for all of them; 0 = off). A rework starts the rounds
   again; earlier records do not count for it. **Change the conditions in every
   round** (input and boundary values, amount and state of data, account and
   permission, order, repetition or parallel runs, screen size and environment,
@@ -407,7 +408,8 @@ The fork's own review rounds are at the end of the completion's `verification`
 than the setting asks for. They show where to look; they do not replace your
 review. If the count itself gets in the way of a fork, tell it to submit with
 `detail.review_skip_reason`, or change the number with
-`work_live_settings(key="work_fork_review_min", value="0")` (0 = off).
+`work_live_settings(key="work_fork_review_min_p3", value="0")` for that priority
+(0 = off).
 
 ### Ask for rework
 
@@ -421,7 +423,7 @@ Give it all four, in the call itself or in an addendum document:
   value, text, status or exit code it must give. If the first SOW was vague here,
   make it exact now.
 - **The self-review rounds**, again as many as the fork's `review_min` or
-  `work_fork_review_min` says, with conditions that differ from
+  its priority in `work_fork_review_min_by_priority` says, with conditions that differ from
   each other and from the ones already tried.
 
 `evidence` (up to 2,000 characters), `rework_instructions` (up to 20,000),

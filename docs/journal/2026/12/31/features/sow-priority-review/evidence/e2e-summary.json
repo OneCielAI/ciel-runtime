@@ -1,0 +1,74 @@
+[
+ {
+  "run": "p1",
+  "source": "e5f3479",
+  "lease_priority": "P1",
+  "lease_state": "done",
+  "checks": {
+   "flow_finished": true,
+   "lease_priority": true,
+   "fork_is_told_the_priority_count": true,
+   "w1_returned_0_of_expected": true,
+   "lease_still_running_after_w1": true,
+   "w2_submitted": true,
+   "main_sees_the_count": true,
+   "main_approved": true,
+   "status_lists_every_priority": true,
+   "main_instruction_names_the_settings": true,
+   "goal_result_says_no_time_limit": true,
+   "goal_result_has_the_general_guide": true,
+   "ctl_review_setting": true,
+   "ctl_sow_minutes": true,
+   "guard_unchanged": true
+  },
+  "w1_reply": "completion reviews required: 0 of 1 recorded in detail.reviews; this completion was not recorded and the lease is still running. To submit without more reviews, add detail.review_skip_reason with the reason.\n완료 보고에 자체 리뷰 기록이 설정된 횟수보다 적어 되돌렸습니다. 보고 실패나 연결 오류가 아니며, 리스와 슬롯은 그대로입니다.\n둘 중 하나를 고르십시오. (1) 부족한 횟수만큼 스스로 리뷰하고 같은 리스·같은 work"
+ },
+ {
+  "run": "p4",
+  "source": "e5f3479",
+  "lease_priority": "P4",
+  "lease_state": "done",
+  "checks": {
+   "flow_finished": true,
+   "lease_priority": true,
+   "fork_is_told_the_priority_count": true,
+   "w1_returned_0_of_expected": true,
+   "lease_still_running_after_w1": true,
+   "w2_submitted": true,
+   "main_sees_the_count": true,
+   "main_approved": true,
+   "status_lists_every_priority": true,
+   "main_instruction_names_the_settings": true,
+   "goal_result_says_no_time_limit": true,
+   "goal_result_has_the_general_guide": true,
+   "ctl_review_setting": true,
+   "ctl_sow_minutes": true,
+   "guard_unchanged": true
+  },
+  "w1_reply": "completion reviews required: 0 of 5 recorded in detail.reviews; this completion was not recorded and the lease is still running. To submit without more reviews, add detail.review_skip_reason with the reason.\n완료 보고에 자체 리뷰 기록이 설정된 횟수보다 적어 되돌렸습니다. 보고 실패나 연결 오류가 아니며, 리스와 슬롯은 그대로입니다.\n둘 중 하나를 고르십시오. (1) 부족한 횟수만큼 스스로 리뷰하고 같은 리스·같은 work"
+ },
+ {
+  "run": "p4b",
+  "source": "e5f3479 + shared-setting fix",
+  "lease_priority": "P4",
+  "lease_state": "done",
+  "checks": {
+   "flow_finished": true,
+   "lease_priority": true,
+   "fork_is_told_the_priority_count": true,
+   "w1_returned_0_of_expected": true,
+   "lease_still_running_after_w1": true,
+   "w2_submitted": true,
+   "main_sees_the_count": true,
+   "main_approved": true,
+   "status_lists_every_priority": true,
+   "main_instruction_names_the_settings": true,
+   "goal_result_says_no_time_limit": true,
+   "goal_result_has_the_general_guide": true,
+   "ctl_review_setting": true,
+   "ctl_sow_minutes": true,
+   "guard_unchanged": true
+  },
+  "w1_reply": "completion reviews required: 0 of 5 recorded in detail.reviews; this completion was not recorded and the lease is still running. To submit without more reviews, add detail.review_skip_reason with the reason.\n완료 보고에 자체 리뷰 기록이 설정된 횟수보다 적어 되돌렸습니다. 보고 실패나 연결 오류가 아니며, 리스와 슬롯은 그대로입니다.\n둘 중 하나를 고르십시오. (1) 부족한 횟수만큼 스스로 리뷰하고 같은 리스·같은 work"
+ }
+]

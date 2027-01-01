@@ -96,6 +96,16 @@ def for_priority(config: dict[str, Any] | None, priority: str) -> int:
     return legacy if valid(legacy) else PRIORITY_DEFAULTS.get(priority, DEFAULT)
 
 
+def shared_value(config: dict[str, Any] | None) -> int | str:
+    """The all-priorities number, or "" when nobody set one.
+
+    Shown blank, never as some priority's default: applying the row as it stands
+    would otherwise store that number for every priority.
+    """
+    value = (config or {}).get(KEY)
+    return value if valid(value) else ""
+
+
 def priority_value(config: dict[str, Any] | None, key: str) -> int:
     return for_priority(config, SLOT[key])
 
@@ -123,9 +133,9 @@ def set_priority_value(config: dict[str, Any], key: str, raw: Any) -> None:
 
 
 def set_value(config: dict[str, Any], raw: Any) -> None:
-    """Store the number; ``default`` restores the built-in value."""
+    """Store the number for every priority; empty or ``default`` leaves it to each priority."""
     token = str(raw).strip().lower()
-    if token in ("default", "reset"):
+    if token in ("", "default", "reset"):
         config.pop(KEY, None)
         return
     try:

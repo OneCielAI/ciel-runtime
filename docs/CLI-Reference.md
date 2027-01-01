@@ -458,8 +458,9 @@ QA 성공 조건을 함께 적도록 안내한다.
   `verification`에 붙어 메인 검수에 전달된다. 라우터는 기록 수만 세고 내용은 판단하지 않는다.
 
   ```bash
-  ciel-runtimectl work set work_fork_review_min 5        # 최소 5회
-  ciel-runtimectl work set work_fork_review_min 0        # 끔
+  ciel-runtimectl work set work_fork_review_min 5        # 전체 우선순위 5회 (우선순위별 값이 있으면 그 값이 우선)
+  ciel-runtimectl work set work_fork_review_min 0        # 전체 끔
+  ciel-runtimectl work set work_fork_review_min default  # 해제: 우선순위별 값을 쓴다
   ciel-runtimectl work set work_fork_review_min_p4 5       # 우선순위별(P0~P5)
   ciel-runtimectl work set work_sow_minutes 10        # SOW 작성 기본 시간(분); 0은 제한 없음, 사용자 지정 시간 우선
   ```
