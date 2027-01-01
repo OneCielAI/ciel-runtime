@@ -1,7 +1,7 @@
 ---
 type: task
 title: 범용 SOW 작성 지침과 우선순위별 포크 자체 리뷰 횟수
-status: in-progress
+status: completed
 timestamp: 2026-12-31T00:00:00Z
 tags: [work, sow, fork-review]
 description: 목표, 변경 범위, QA 기준 기록
@@ -15,3 +15,8 @@ description: 목표, 변경 범위, QA 기준 기록
 - 전체 work 테스트·플러그인 테스트·theta CI 결과는 종료 시 추가.
 # 종료 기록
 - (정정) 처음에는 "전체 tests/test_work_*.py 통과"로 적었으나 사실이 아니다. 133개 중 22개는 `__main__`이 없어 파일을 직접 실행하면 테스트가 0개 돌고, 출력 없음을 통과로 잘못 읽었다. 22개는 이후 `scripts/run_test_group.py`로 격리 실행해 통과를 확인했다(sow-unlimited.md의 377개에 포함). 나머지 111개는 출력된 실패 0. `claude plugin test` 149/149 (메인 지침 길이 4500자 한도 때문에 1건 실패 후 문구를 줄여 해결), P0 리뷰 횟수 회귀 테스트 추가 51 OK.
+# 배포 완료 (2027-01-01)
+- theta 커밋 9603886, d93bfce(시간 0 = 제한 없음), e5f3479(P0 리워크 횟수), d2db1fb(공통 설정 빈칸 표시). 네 커밋 모두 CI 성공.
+- npm theta와 로컬 설치: 0.2.51-theta.20270101-062852.d2db1fb. 바뀐 13개 파일을 커밋 내용과 대조해 일치, 실행 중이던 프로세스 8개는 그대로.
+- 설치본에서 work_sow_minutes 10 -> 0 -> default(10)를 저장하고 다시 읽어 확인.
+- 확인하지 않은 것: 터미널 설정 메뉴 화면(단위 테스트만).
