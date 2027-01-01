@@ -17,7 +17,7 @@ from ciel_runtime_support.work_guard_diagnostics import diagnose_exception
 from ciel_runtime_support.work_parallel import WorkParallelError
 from ciel_runtime_support.work_parallel_receipts import MAX_TEXT
 from test_work_parallel_mcp import SCOPE, SECRET, _make_env
-from test_work_parallel_rework_worktree import ReworkFixture
+from test_work_parallel_rework_worktree import SCOPE as REWORK_SCOPE, ReworkFixture
 
 
 def review(number, conditions=None, **changes):
@@ -525,6 +525,46 @@ class ReworkDetailTests(ReworkFixture):
             report(replacement, token, reviews=[])
         self.assertEqual("running", self.lease(replacement)["state"])
         self.assertEqual("submitted", report(replacement, token, reviews=[review(3), review(4)])["state"])
+
+    def test_a_p0_rework_is_told_the_count_its_report_is_checked_against(self):
+        """2026-12-31: the rework dispatch carries only the stored P1, so the fork was told
+        P1's count (4) while its completion report needed P0's (2)."""
+        del self.config[reviews.KEY]
+        self.config[reviews.CONFIG_KEY] = {"P0": 2, "P1": 4}
+        item = self.board.item
+        nodes = {node["id"]: node for node in self.board.read()["nodes"]}
+        root = nodes[item]
+        while root.get("parent_id"):
+            root = nodes[root["parent_id"]]
+        m.p0_state(self.store).activate_root(REWORK_SCOPE, root["id"], root.get("created_at"), set_by="user",
+                                             expected_version=0)
+
+        def report(lease_id, token, *rounds):
+            with patch.object(m, "ledger", return_value=self.store):
+                return json.loads(m.report({
+                    "lease_id": lease_id, "worker_token": token, "event": "completion",
+                    "plan_version": self.board.read()["version"], "artifact": "a" * 64, "evidence": "e",
+                    "detail": {"summary": "s", "verification": "v", "coverage": [{"item_id": item, "verified": True}],
+                               "reviews": [review(n) for n in rounds]}}, self.board, self.config, bind_wait=0))
+
+        reserved = self.call("event", {"fork": True, "workspace_repo": str(self.repo)}, event="p0_reserve", item_id=item)
+        launch = {key: reserved[key] for key in ("intent_id", "lease_id", "dispatch_name")}
+        assigned = self.call("event", {"internal": True}, event="p0_launch_assignment", **launch)
+        self.assertEqual((2, 2), (reserved["fork_review_min"], assigned["fork_review_min"]))
+        self.call("event", {"internal": True}, event="p0_launch_spawning", **launch)
+        first = reserved["lease_id"]
+        self.call("event", {"host_id": "worker-1", "agent_name": reserved["dispatch_name"]}, event="bind", lease_id=first)
+        report(first, assigned["worker_token"], 1, 2)
+        self.idle(first)
+        replacement = self.decide(first, rework_instructions=self.INSTRUCTIONS)["dispatch"]["lease_id"]
+        told = self.call("event", {"fork": True}, event="rework_dispatch", lease_id=replacement)
+        self.assertEqual(("P1", 2), (told["priority"], told["fork_review_min"]))
+        token, name = self.launch(replacement, 1, "agent-a1")
+        self.bind(replacement, "agent-a1", name)
+        self.addCleanup(reviews.settled, replacement)
+        with self.assertRaisesRegex(WorkParallelError, "completion reviews required: 0 of 2"):
+            report(replacement, token)
+        self.assertEqual("submitted", report(replacement, token, 3, 4)["state"])
 
 
 if __name__ == "__main__":
