@@ -89,9 +89,11 @@ def template_path(config: Any, root: Path | str | None = None) -> Path:
 
 
 def minutes(config: Any) -> int:
-    """Default minutes from the request to work_parallel_run; guidance only, nothing is stopped."""
+    """Default minutes from the request to work_parallel_run; 0 = unlimited.
+
+    Guidance only, nothing is stopped."""
     stored = _section(config).get("minutes")
-    return stored if type(stored) is int and 1 <= stored <= 1440 else DEFAULT_MINUTES
+    return stored if type(stored) is int and 0 <= stored <= 1440 else DEFAULT_MINUTES
 
 
 def value(config: Any, key: str) -> str:
@@ -115,9 +117,9 @@ def set_value(config: dict[str, Any], key: str, raw: Any) -> None:
             try:
                 number = int(token, 10)
             except ValueError:
-                number = 0
-            if not 1 <= number <= 1440:
-                raise ValueError(key + ": enter whole minutes from 1 to 1440")
+                number = -1
+            if not 0 <= number <= 1440:
+                raise ValueError(key + ": enter whole minutes from 0 to 1440 (0 = unlimited)")
             section["minutes"] = number
         if section:
             config[CONFIG_SECTION] = section
@@ -246,7 +248,10 @@ def guidance(config: Any, state_dir: Path | None = None, root: Path | str | None
     """Main's advice naming the template file and the SOW folder (managed prompt ``sow_guidance``)."""
     where = context(config, state_dir, root)
     from .work_workflow_prompts import render
-    return render(state_dir, "sow_guidance", template=where["template"], dir=where["dir"], minutes=where["minutes"])[0]
+    limit = where["minutes"]
+    time = render(state_dir, "sow_time_unlimited" if limit == "0" else "sow_time_limit", minutes=limit)[0]
+    # ``minutes`` stays for a sow_guidance someone saved with that placeholder.
+    return render(state_dir, "sow_guidance", template=where["template"], dir=where["dir"], time=time, minutes=limit)[0]
 
 
 # --- what a fork will receive ---------------------------------------------

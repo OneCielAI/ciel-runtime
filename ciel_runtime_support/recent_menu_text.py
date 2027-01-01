@@ -19,7 +19,7 @@ TEXT = {
     "work_fork_review_min_p3": ("Work P3 fork self-reviews (default 5, 0 = off)", "Work P3 포크 자체 리뷰 횟수 (기본 5, 0 = 끔)", "Work P3 フォークのセルフレビュー回数（既定 5、0 = オフ）", "Work P3 分支自查次数（默认 5，0 = 关闭）"),
     "work_fork_review_min_p4": ("Work P4 fork self-reviews (default 5, 0 = off)", "Work P4 포크 자체 리뷰 횟수 (기본 5, 0 = 끔)", "Work P4 フォークのセルフレビュー回数（既定 5、0 = オフ）", "Work P4 分支自查次数（默认 5，0 = 关闭）"),
     "work_fork_review_min_p5": ("Work P5 fork self-reviews (default 5, 0 = off)", "Work P5 포크 자체 리뷰 횟수 (기본 5, 0 = 끔)", "Work P5 フォークのセルフレビュー回数（既定 5、0 = オフ）", "Work P5 分支自查次数（默认 5，0 = 关闭）"),
-    "work_sow_minutes": ("SOW writing minutes (default 10; a user's own time wins)", "SOW 작성 시간 (분, 기본 10, 사용자 지시 우선)", "SOW 作成時間（分、既定 10、ユーザー指示を優先）", "SOW 编写时间（分钟，默认 10，用户指定优先）"),
+    "work_sow_minutes": ("SOW writing minutes (default 10, 0 = unlimited; a user's own time wins)", "SOW 작성 시간 (분, 기본 10, 0 = 제한 없음, 사용자 지시 우선)", "SOW 作成時間（分、既定 10、0 = 無制限、ユーザー指示を優先）", "SOW 编写时间（分钟，默认 10，0 = 无限制，用户指定优先）"),
     "work_sow_requirement": ("SOW on new Work items (default optional)", "신규 Work 아이템 SOW (기본 optional)",
                              "新規 Work 項目の SOW（既定 optional）", "新建 Work 项目 SOW（默认 optional）"),
     "work_sow_dir": ("SOW folder (empty = <workspace root>/SOW)", "SOW 폴더 (빈 값 = <워크스페이스 루트>/SOW)",

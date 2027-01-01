@@ -461,7 +461,7 @@ QA 성공 조건을 함께 적도록 안내한다.
   ciel-runtimectl work set work_fork_review_min 5        # 최소 5회
   ciel-runtimectl work set work_fork_review_min 0        # 끔
   ciel-runtimectl work set work_fork_review_min_p4 5       # 우선순위별(P0~P5)
-  ciel-runtimectl work set work_sow_minutes 10        # SOW 작성 기본 시간(분); 사용자가 시간을 말하면 그 시간
+  ciel-runtimectl work set work_sow_minutes 10        # SOW 작성 기본 시간(분); 0은 제한 없음, 사용자 지정 시간 우선
   ```
 - 포크 모델별 토큰: 포크가 완료·인계를 보고할 때마다 라우터가 포크 트랜스크립트의 토큰 수를 실제 응답한 모델별로
   더해 그 아이템의 `fork_tokens`에 리스별로 적는다(LLM 미사용). 모델 이름이 없는 응답은 `unknown`, 토큰 수를 읽지

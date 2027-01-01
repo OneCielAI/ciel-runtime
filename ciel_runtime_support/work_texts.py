@@ -178,6 +178,13 @@ TEXTS: dict[str, str] = {
     # the QA table and risks for small work too; advice only, nothing is blocked.
     # This hint is appended only when a goal is created without a SOW, so
     # mod_instructions, the skill and the sow field description say it as well.
+    # The {time} part of sow_guidance, by work_sow_minutes (user 2026-12-31: 10 is
+    # only our default, 0 is unlimited, a time the user names always wins).
+    'sow_time_limit': (
+        "작성 시간: 요청을 받은 때부터 work_parallel_run 호출까지 기본 {minutes}분 안에 마칩니다(설정 work_sow_minutes). "
+        "사용자가 시간을 따로 말하면 설정값 대신 그 시간을 따릅니다. 시간을 넘겨도 멈추거나 막히지는 않습니다."),
+    'sow_time_unlimited': (
+        "작성 시간: 설정된 시간 제한이 없습니다(work_sow_minutes=0). 사용자가 시간을 말하면 그 시간을 따릅니다."),
     'sow_guidance': (
         "SOW(작업 명세서): Work 보드에 목표를 만들 때 SOW 문서를 함께 작성해 그 경로를 아이템의 sow 필드에 넣으십시오 "
         "(work_plan_set·work_node_add, 아이템 ID가 필요하면 만든 직후 work_node_update). 쓰기 전에 템플릿 {template}을 "
@@ -185,7 +192,7 @@ TEXTS: dict[str, str] = {
         "벤치마킹은 타 제품·유사 제품을 출처와 함께 조사하고, SOW의 어디에 어떻게 반영했는지(미반영이면 이유)를 적습니다. "
         "QA는 항목마다 전제 조건, 실행 단계(명령·클릭·입력값), 단계별 구체적 기대 결과(정확한 값·문구·상태·종료 코드, '정상 동작'·'성공' 금지), 남길 증거를 적고 "
         "work_execute 전에 메인이 기대 결과가 구체적인지 검수합니다. "
-        "작성 시간: 요청을 받은 때부터 work_parallel_run 호출까지 {minutes}분을 넘기지 않는 것이 기본입니다(설정 work_sow_minutes). 사용자가 따로 시간을 말하면 그 시간을 따릅니다. 시간 초과로 멈추거나 막히지는 않습니다. "
+        "{time} "
         "SOW 작성 방법(요청 내용을 보고 메인이 필요한 분석을 스스로 정합니다): 관련 코드를 직접 읽고, 수정할 파일과 함수(또는 화면 요소·설정), 현재 동작, 바꿀 내용, 영향을 받는 다른 부분, 건드리면 안 되는 부분을 적습니다. 확인하지 못한 위치는 추측하지 말고 '확인 필요'로 표시합니다. "
         "결함 수정이면 고칠 방법을 정하기 전에 증상이 생기는 경로를 코드에서 처음부터 끝까지 따라가 원인을 확인하고, 같은 일을 이미 올바르게 처리하는 비슷한 코드를 찾아 비교합니다. SOW에는 원인의 근거, 고칠 방법을 둘 이상 견줘 고른 이유, 고른 방법이 실패할 수 있는 상황을 적습니다. "
         "목업은 화면이 바뀔 때만, 형식과 스타일은 자유롭게 구현 담당자가 완성된 모습을 바로 알 만큼만 간결하게 만들어 mockups/에 넣고 연결합니다. "
@@ -308,7 +315,7 @@ TEXTS: dict[str, str] = {
         "목업은 포크가 디자인·구도·컨셉을 짐작하지 않고 바로 구현을 시작할 수 있도록 이미지·SVG·HTML 등 좋은 퀄리티의 정적 시안으로 만들되 실제 프로덕션 코드·JS 동작 로직·완성본을 목업에 대신 구현하지 마십시오. "
         "구현 디테일(파일·함수·요소·로직·계산식·좌표·상태 전이), "
         "QA 기대 결과(정확한 값·상태·종료 코드)와 네가티브·피해야 할 검수사항(placeholder·방향/정렬/접점 오류·겹침/잘림·런타임 에러·허수 테스트 등 즉시 실패 기준), "
-        "그리고 work_parallel_status의 work_fork_review_min_by_priority에서 그 스텝 우선순위(P0~P5)에 정해진 횟수만큼 회차별 포크 자체 리뷰를 SOW 본문에 말과 표로 구체적으로 적습니다. SOW 작성은 work_status의 sow.minutes분(사용자가 시간을 말하면 그 시간) 안에, 코드를 직접 읽고 결함이면 원인 경로를 추적해 근거를 적습니다. work_execute 전 이를 검수합니다.\n"
+        "그리고 work_parallel_status의 work_fork_review_min_by_priority에서 그 스텝 우선순위(P0~P5)에 정해진 횟수만큼 회차별 포크 자체 리뷰를 SOW 본문에 말과 표로 구체적으로 적습니다. SOW 작성은 work_status의 sow.minutes분(0은 제한 없음, 사용자 지정 시간 우선) 안에, 코드를 직접 읽고 결함이면 원인 경로를 추적해 근거를 적습니다. work_execute 전 이를 검수합니다.\n"
         "- 계획 후 work_execute를 호출하면 실행 가능한 leaf가 포크에 배정됩니다.\n"
         "- 포크 결과는 메인이 QA를 직접 다시 실행해 확인한 뒤 work_parallel_item_review로 승인·재작업합니다(포크 'pass'·증거만으로 승인 금지).\n"
         "- 구현 항목을 분석만 한 결과로 완료하지 마십시오. 버튼·호출부에 연결되지 않은 함수나 placeholder는 미완료입니다. "

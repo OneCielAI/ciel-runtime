@@ -257,7 +257,8 @@ the priority's review count is 3):
   a high-quality static **mockup** (image/SVG/HTML) however small it is.
 - **How to write it (you decide what analysis the request needs).** Stay within
   `work_status(format=json).sow.minutes` minutes from the request to `work_parallel_run`
-  unless the user names another time; this is guidance, nothing is stopped. Read the
+  (0 means unlimited), unless the user names another time; that time always takes precedence.
+  This is guidance, nothing is stopped. Read the
   related code yourself and write the files and functions (or screen elements and
   settings) to change, the current behavior, what changes, what else it affects and
   what must not be touched; mark any location you could not confirm as needing
