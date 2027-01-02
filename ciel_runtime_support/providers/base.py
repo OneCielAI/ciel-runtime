@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Mapping, Sequence
 
 from ..architecture import (
@@ -144,8 +144,11 @@ class HttpBearerProviderAdapter(ProviderAdapter):
     def model_catalog_policy(
         self, config: ProviderConfig
     ) -> ProviderModelCatalogPolicy:
-        del config
-        return self.model_catalog_policy_value
+        policy = self.model_catalog_policy_value
+        if self.context_policy(config).settings_strategy == "standard":
+            # The model list's limits apply at every launch, not only at selection.
+            return replace(policy, reapply_catalog_profile_at_launch=True)
+        return policy
 
     def configuration_policy(
         self, config: ProviderConfig

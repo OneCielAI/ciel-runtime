@@ -22,6 +22,8 @@ from pathlib import Path
 import re
 from typing import Any, Literal, Mapping, Sequence
 
+from .model_limits import limits_notice, model_limit_updates
+
 
 LaunchMode = Literal["native", "routed", "router"]
 MessageProtocol = Literal[
@@ -168,6 +170,8 @@ class ProviderModelCatalogPolicy:
     # Re-apply the selected model's cached catalog profile on every launch, so
     # limits follow a refreshed catalog without selecting the model again.
     reapply_catalog_profile_at_launch: bool = False
+    # Fetch the model list again at launch instead of using the stored one.
+    refresh_catalog_at_launch: bool = False
 
 
 @dataclass(frozen=True)
@@ -580,11 +584,21 @@ class ProviderAdapter(ABC):
     def project_model_metadata(self, raw: Mapping[str, Any]) -> Mapping[str, Any]:
         """Project provider response fields into the shared model metadata shape."""
 
-        return {
+        metadata = {
             key: raw[key]
             for key in ("owned_by", "root", "object")
             if raw.get(key) is not None
         }
+        top_provider = raw.get("top_provider")
+        for value in (
+            raw.get("max_output_tokens"),
+            raw.get("max_completion_tokens"),
+            top_provider.get("max_completion_tokens") if isinstance(top_provider, Mapping) else None,
+        ):
+            if isinstance(value, int) and value > 0:
+                metadata["max_output_tokens"] = value
+                break
+        return metadata
 
     def project_router_model_metadata(
         self, config: ProviderConfig, model_id: str
@@ -744,8 +758,22 @@ class ProviderAdapter(ABC):
         A ``None`` value removes that key from the provider configuration.
         """
 
-        del config, info
-        return {}, None
+        if not info or self.context_policy(config).settings_strategy != "standard":
+            return {}, None
+        defaults = self.default_configuration()
+        updates = model_limit_updates(
+            config.options,
+            model_context=info.get("max_model_len"),
+            declared_output=info.get("max_output_tokens"),
+            default_context=defaults.get("context_window"),
+            default_output=defaults.get("max_output_tokens"),
+        )
+        # A limit documented in this adapter's model profile stays.
+        profile, _ = self.model_configuration_profile(config)
+        for key in ("context_window", "max_model_len", "max_output_tokens"):
+            if key in profile:
+                updates.pop(key, None)
+        return updates, limits_notice(self.normalize_model_id(config.model), updates)
 
     def propagates_inbound_beta_query(self, config: ProviderConfig) -> bool:
         """Whether an inbound Claude beta query should be forwarded upstream."""

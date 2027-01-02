@@ -40,7 +40,7 @@ class DeepSeekProviderAdapter(HttpBearerProviderAdapter):
                 "interleaved_thinking",
             ],
             context_window=1048576,
-            max_output_tokens=8192,
+            max_output_tokens=128_000,
             context_reserve_tokens=8192,
             request_timeout_ms=DEFAULT_REQUEST_TIMEOUT_MS,
             stream_enabled=True,

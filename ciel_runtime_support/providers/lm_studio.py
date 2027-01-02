@@ -1,6 +1,7 @@
 """LM Studio provider adapter."""
 
 from dataclasses import dataclass, field, replace
+from typing import Any, Mapping
 
 from ..architecture import (
     ProviderCapabilities,
@@ -50,6 +51,13 @@ class LMStudioProviderAdapter(OpenAICompatibleProviderAdapter):
 
     def placeholder_model_ids(self) -> frozenset[str]:
         return super().placeholder_model_ids() | {"local-model"}
+
+    def catalog_model_configuration(
+        self, config: ProviderConfig, info: Mapping[str, Any]
+    ) -> tuple[Mapping[str, Any], str | None]:
+        # The list states the model's maximum, not the context it was loaded with.
+        del config, info
+        return {}, None
 
     def context_policy(self, config: ProviderConfig) -> ProviderContextPolicy:
         return replace(

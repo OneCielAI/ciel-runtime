@@ -54,7 +54,8 @@ class DeepSeekProviderTests(unittest.TestCase):
         self.assertEqual(expected_model, env["ANTHROPIC_DEFAULT_HAIKU_MODEL"])
         self.assertEqual("inherit", env["CLAUDE_CODE_SUBAGENT_MODEL"])
         self.assertEqual("1", env["CLAUDE_CODE_SUBAGENT_MODEL_FORCE"])
-        self.assertEqual("8192", env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"])
+        # DeepSeek's documented maximum is 384K; Claude Code asks for up to 128K.
+        self.assertEqual("128000", env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"])
         self.assertEqual(
             "effort,max_effort,thinking,interleaved_thinking",
             env["ANTHROPIC_CUSTOM_MODEL_OPTION_SUPPORTED_CAPABILITIES"],
@@ -150,7 +151,9 @@ class DeepSeekProviderTests(unittest.TestCase):
         self.assertEqual(ciel_runtime.ROUTER_BASE, launch_env["ANTHROPIC_BASE_URL"])
         self.assertEqual("sk-deepseek-test", launch_env["ANTHROPIC_AUTH_TOKEN"])
         self.assertNotIn("ANTHROPIC_API_KEY", launch_env)
-        self.assertNotIn("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", launch_env)
+        # The inherited 85 is dropped; the launch sets its own trigger below the
+        # router's input budget for the 128K output reservation.
+        self.assertNotEqual("85", launch_env.get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"))
 
     def test_deepseek_base_status_does_not_probe_model_list(self):
         cfg = self.deepseek_cfg(api_key="sk-deepseek-test")

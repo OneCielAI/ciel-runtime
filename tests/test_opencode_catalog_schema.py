@@ -58,7 +58,8 @@ class OpenCodeCatalogSchemaTests(unittest.TestCase):
         self.assertIsNone(catalog_protocol({"api": {"unknown": {}}, "recommended_api": "responses"}))
 
     def test_profile_keeps_explicit_output_and_uses_cached_protocol(self):
-        pcfg = {"current_model": self.row["id"], "max_output_tokens": 32000, "output_tokens_explicit": True, "context_window": 65536}
+        pcfg = {"current_model": self.row["id"], "max_output_tokens": 32000, "output_tokens_explicit": True,
+                "context_window": 65536, "context_window_explicit": True}
         metadata = self.adapter.project_model_metadata(self.row)
         def apply():
             return apply_adapter_model_profiles(self.adapter, lambda: self.contract(pcfg), pcfg, lambda: metadata)
@@ -80,20 +81,23 @@ class OpenCodeCatalogSchemaTests(unittest.TestCase):
         wire = self.adapter.normalize_request_options_for_protocol(self.contract(pcfg), {**request, "model": "unlisted-other-model"}, "openai_chat")
         self.assertEqual(999999, wire["max_tokens"])
 
-    def test_profile_preserves_native_output_and_clears_old_limits(self):
+    def test_profile_takes_catalog_output_and_restores_the_default_after_it(self):
         for output in (None, 8192, 32000):
             with self.subTest(output=output):
                 pcfg = {"current_model": self.row["id"]}
                 if output:
                     pcfg["max_output_tokens"] = output
                 apply_adapter_model_profiles(self.adapter, lambda: self.contract(pcfg), pcfg, lambda: self.adapter.project_model_metadata(self.row))
-                self.assertEqual(output, pcfg.get("max_output_tokens"))
+                self.assertEqual(128000, pcfg.get("max_output_tokens"))
+                self.assertEqual(1000000, pcfg.get("context_window"))
                 pcfg["current_model"] = "unlisted-other-model"
                 apply_adapter_model_profiles(self.adapter, lambda: self.contract(pcfg), pcfg, lambda: {})
                 self.assertNotIn("catalog_max_output_tokens", pcfg)
                 self.assertNotIn("max_model_len", pcfg)
                 self.assertNotIn("opencode_catalog_protocol", pcfg)
-                self.assertEqual(output, pcfg.get("max_output_tokens"))
+                defaults = self.adapter.default_configuration()
+                self.assertEqual(defaults["max_output_tokens"], pcfg.get("max_output_tokens"))
+                self.assertEqual(defaults["context_window"], pcfg.get("context_window"))
 
     def test_legacy_profile_survives_switch_from_catalog_model(self):
         pcfg = {"current_model": self.row["id"]}
@@ -117,7 +121,7 @@ class OpenCodeCatalogSchemaTests(unittest.TestCase):
                 self.assertEqual(context, updates["max_model_len"])
                 self.assertEqual(output, updates["catalog_max_output_tokens"])
                 self.assertEqual(protocol, adapter.select_protocol("anthropic_messages", config))
-                self.assertNotIn("max_output_tokens", updates)
+                self.assertEqual(min(output, 128000, context // 4), updates["max_output_tokens"])
 
     def test_non_chat_filter_legacy_and_wrapper_compatibility(self):
         rows = [self.row, "legacy-id", {"id": "legacy-dict"}]

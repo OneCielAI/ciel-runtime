@@ -32,6 +32,8 @@ class ProviderRuntimeInfoService:
             "max_context_tokens",
             "max_position_embeddings",
             "trainingContextLength",
+            "context_window",
+            "max_input_tokens",
         )
         for key in keys:
             value = ProviderRuntimeInfoService._positive_int(item.get(key))

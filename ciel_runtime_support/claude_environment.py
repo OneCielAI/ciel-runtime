@@ -297,6 +297,8 @@ class ClaudeModelAliasPolicy:
                 continue
             if "[1m]" in candidate.lower():
                 explicit_unknown_one_million = True
+        if include_current and context_limit and context_limit < 1_000_000:
+            return False
         if explicit_unknown_one_million:
             return True
         if include_current:
@@ -338,6 +340,8 @@ class ClaudeModelAliasPolicy:
             include_current=include_current,
             context_limit=context_limit,
         )
+        # With [1m] Claude Code assumes 1M and does not take a smaller declared
+        # window, so a model measured below 1M must not get the suffix.
         if claims_one_million and "[1m]" not in model.lower():
             return f"{model}[1m]"
         return model

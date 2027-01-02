@@ -291,7 +291,11 @@ class OpenCodeCatalogTests(unittest.TestCase):
                     self.assertEqual(
                         limit.get("input"), updates["opencode_catalog_max_input_tokens"]
                     )
-                    self.assertNotIn("max_output_tokens", updates)
+                    self.assertEqual(limit["context"], updates["context_window"])
+                    self.assertEqual(
+                        min(limit["output"], 128000, limit["context"] // 4),
+                        updates["max_output_tokens"],
+                    )
                     self.assertIn(
                         model, adapter.configuration_defaults_value["custom_models"]
                     )

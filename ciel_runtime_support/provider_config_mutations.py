@@ -51,6 +51,7 @@ def apply_ollama_option(
             pcfg["num_ctx"] = "auto"
         elif key in ("context_window", "context", "max_model_len"):
             pcfg.pop("context_window", None)
+            pcfg.pop("context_window_explicit", None)
             pcfg["num_ctx"] = "auto"
             pcfg.pop("num_ctx_max", None)
         elif key in ("num_ctx_min", "ctx_min", "min"):
@@ -115,6 +116,7 @@ def apply_ollama_option(
         if not fixed:
             raise SystemExit("context_window must be a positive integer")
         pcfg["context_window"] = fixed
+        pcfg["context_window_explicit"] = True
         pcfg["num_ctx"] = "auto"
         pcfg["num_ctx_max"] = fixed
         pcfg["num_ctx_min"] = min(fixed, 32768 if fixed <= 65536 else 65536)
@@ -290,6 +292,7 @@ def apply_provider_option(
         key = token.split(":", 1)[1].strip()
         if key in ("context_window", "context", "max_model_len"):
             pcfg.pop("context_window", None)
+            pcfg.pop("context_window_explicit", None)
         elif key in ("context_reserve_tokens", "reserve"):
             pcfg.pop("context_reserve_tokens", None)
         elif key in ("max_output_tokens", "max_tokens", "maxtoken", "max_token"):
@@ -362,6 +365,7 @@ def apply_provider_option(
         if not fixed:
             raise SystemExit("context_window must be a positive integer")
         pcfg["context_window"] = fixed
+        pcfg["context_window_explicit"] = True
         return
     if key in ("context_reserve_tokens", "reserve"):
         fixed = positive_int(value)

@@ -18,6 +18,12 @@ def apply_adapter_model_profiles(
 
     messages: list[str] = []
     updates, notice = adapter.model_configuration_profile(contract())
+    typed = {
+        key
+        for key, mark in (("context_window", "context_window_explicit"), ("max_output_tokens", "output_tokens_explicit"))
+        if pcfg.get(mark) and pcfg.get(key)
+    }
+    updates = {key: value for key, value in (updates or {}).items() if key not in typed}
     if updates:
         changed = any(pcfg.get(key) != value for key, value in updates.items())
         pcfg.update(updates)

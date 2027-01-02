@@ -24,6 +24,7 @@ class ModelCacheLifecyclePorts:
     # the (possibly just fetched) catalog cache.
     launch_profile: Callable[[str, dict[str, Any]], None] = lambda _provider, _config: None
     authoritative_catalog: Callable[[str, dict[str, Any]], bool] = lambda _provider, _config: False
+    refreshes_catalog: Callable[[str, dict[str, Any]], bool] = lambda _provider, _config: False
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,8 +62,26 @@ class ModelCacheLifecycleService:
         return model_ids if provider == "anthropic" else self.ports.sorted_model_ids(model_ids)
 
     def ensure_for_launch(self, provider: str, config: dict[str, Any]) -> None:
+        self._refresh_profile_catalog(provider, config)
         self._hydrate(provider, config)
         self.ports.launch_profile(provider, config)
+
+    def _refresh_profile_catalog(self, provider: str, config: dict[str, Any]) -> None:
+        """Ask the gateway again when its model limits can change between launches.
+
+        A stored list never expires for a launch, so a model's new context size
+        or output limit would never arrive. A failed request keeps the stored list.
+        """
+        if not self.ports.refreshes_catalog(provider, config):
+            return
+        try:
+            self.ports.upstream_model_ids(provider, config, force_refresh=True)
+        except Exception as exc:
+            self.ports.log(
+                "WARN",
+                "launch_model_catalog_refresh_failed "
+                f"provider={provider} error={type(exc).__name__}: {exc}",
+            )
 
     def _hydrate(self, provider: str, config: dict[str, Any]) -> None:
         if self.ports.read_list_cache(provider, config):

@@ -56,6 +56,9 @@ class ProviderModelContext:
     def cap_output_tokens(
         self, provider: str, config: dict[str, Any], configured: int | None
     ) -> int | None:
+        if self.queries.positive_int(config.get("catalog_max_output_tokens")):
+            # The model list states this model's limit; no window ratio needed.
+            return self.queries.positive_int(configured)
         return self.algorithms.apply_output_token_cap(
             configured,
             self.queries.context_policy(provider, config),

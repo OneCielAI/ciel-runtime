@@ -211,6 +211,7 @@ class ContextSetupService:
             config["ollama_explicit_options"] = sorted(explicit)
         elif strategy == "standard":
             config["context_window"] = window
+            config["context_window_explicit"] = True
             config["context_reserve_tokens"] = reserve
             if not self.configuration_policy(provider, config).preserve_output_on_preset:
                 config["max_output_tokens"] = output

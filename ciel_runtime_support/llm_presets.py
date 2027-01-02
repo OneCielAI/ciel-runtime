@@ -5,6 +5,7 @@ import re
 from typing import Any, Callable, Mapping
 
 from .architecture import ProviderConfigurationPolicy
+from .model_limits import apply_limit_updates, model_limit_updates
 
 
 def normalize_preset_token(value: str) -> str:
@@ -795,6 +796,21 @@ def apply_preset_to_provider(
                     pcfg["max_output_tokens"] = min(positive_int(pcfg.get("max_output_tokens")) or 2048, 2048)
                 else:
                     pcfg["max_output_tokens"] = min(positive_int(pcfg.get("max_output_tokens")) or 4096, max(1024, server_limit // 8))
+    if provider not in ("ollama", "ollama-cloud", "anthropic"):
+        # The model's own limits apply over a preset's numbers; a context-size
+        # preset is a chosen size and "fast" a chosen short answer.
+        if not preset_id.startswith(("long-context", "million-context")):
+            pcfg.pop("context_window_explicit", None)
+        if preset_id != "fast" and not preserve_output:
+            pcfg.pop("output_tokens_explicit", None)
+        if positive_int(pcfg.get("max_model_len")):
+            apply_limit_updates(pcfg, model_limit_updates(
+                pcfg,
+                model_context=pcfg.get("max_model_len"),
+                declared_output=pcfg.get("catalog_max_output_tokens"),
+                default_context=None,
+                default_output=pcfg.get("max_output_tokens"),
+            ))
     context_msgs.extend(cap_context_settings_to_model_capacity(provider, pcfg))
     context_msgs.extend(cap_output_settings_to_context_ratio(provider, pcfg))
     if provider == "lm-studio":

@@ -146,14 +146,15 @@ class CielAiRouterProviderTests(unittest.TestCase):
             info["capabilities"]["effort_tiers"],
         )
 
-    def test_claude_models_keep_claude_code_native_limits_and_capabilities(self):
+    def test_claude_models_take_catalog_limits_and_keep_native_capabilities(self):
         pcfg, messages = self.profile(
             "cc/claude-opus-5-5", self.info(OPUS),
             max_output_tokens=32000, claude_code_supported_capabilities=["thinking"],
         )
         self.assertEqual(1000000, pcfg["context_window"])
         self.assertEqual(1000000, pcfg["max_model_len"])
-        self.assertNotIn("max_output_tokens", pcfg)
+        # Claude Code asks for 32K on a model id it does not know.
+        self.assertEqual(128000, pcfg["max_output_tokens"])
         self.assertNotIn("claude_code_supported_capabilities", pcfg)
         self.assertEqual(128000, pcfg["catalog_max_output_tokens"])
         self.assertEqual(
@@ -168,6 +169,32 @@ class CielAiRouterProviderTests(unittest.TestCase):
             max_output_tokens=32000, output_tokens_explicit=True,
         )
         self.assertEqual(32000, pcfg["max_output_tokens"])
+
+    def test_a_context_size_the_person_entered_is_not_replaced_by_the_catalog(self):
+        """2027-01-01 Sarah: 872,000 was entered and every launch wrote the catalog's
+        1,000,000 back, so the status line and auto-compaction used 1,000,000."""
+        pcfg, _ = self.profile("cc/claude-opus-5-5", self.info(OPUS),
+                               context_window=872000, context_window_explicit=True)
+        self.assertEqual(872000, pcfg["context_window"])
+        self.assertEqual(1000000, pcfg["max_model_len"])
+        # More than the model takes is lowered to the model's size.
+        pcfg, _ = self.profile("ASTRA", self.info(ASTRA), context_window=1000000, context_window_explicit=True)
+        self.assertEqual(872000, pcfg["context_window"])
+        # A value an earlier catalog read stored is not the person's choice.
+        pcfg, _ = self.profile("cc/claude-opus-5-5", self.info(OPUS),
+                               context_window=872000, catalog_context_window=872000)
+        self.assertEqual(1000000, pcfg["context_window"])
+        # A smaller size stored before the mark existed, and no provider writes, was typed.
+        pcfg, _ = self.profile("cc/claude-opus-5-5", self.info(OPUS), context_window=800000)
+        self.assertEqual(800000, pcfg["context_window"])
+
+    def test_entering_and_unsetting_the_context_size_keeps_the_mark_in_step(self):
+        pcfg = self.pcfg()
+        ciel_runtime.apply_provider_option("cielairouter", pcfg, "context_window=872000")
+        self.assertEqual((872000, True), (pcfg["context_window"], pcfg["context_window_explicit"]))
+        ciel_runtime.apply_provider_option("cielairouter", pcfg, "unset:context_window")
+        self.assertNotIn("context_window", pcfg)
+        self.assertNotIn("context_window_explicit", pcfg)
 
     def test_other_models_take_limits_and_capabilities_from_the_catalog(self):
         pcfg, _ = self.profile("ASTRA", self.info(ASTRA))
@@ -256,7 +283,7 @@ class CielAiRouterProviderTests(unittest.TestCase):
         )
         tabitoken = copy.deepcopy(ciel_runtime.DEFAULT_CONFIG["providers"]["tabitoken"])
         self.assertFalse(
-            ciel_runtime.provider_model_catalog_policy("tabitoken", tabitoken).reapply_catalog_profile_at_launch
+            ciel_runtime.provider_model_catalog_policy("tabitoken", tabitoken).refresh_catalog_at_launch
         )
         profile = mock.Mock(return_value=["changed"])
         reapply_launch_catalog_profile("tabitoken", tabitoken, False, profile, dict, saved.append, lambda *_: None)

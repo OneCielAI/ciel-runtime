@@ -140,6 +140,8 @@ def cap_output_settings(
 ) -> list[str]:
     if policy.settings_strategy == "managed" or not policy.uses_output_context_ratio_cap:
         return []
+    if positive_int(config.get("catalog_max_output_tokens")):
+        return []
     cap = small_context_output_token_cap(
         context_window,
         positive_int=positive_int,

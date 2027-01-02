@@ -32,7 +32,11 @@ class OpenCodeModelCardTests(unittest.TestCase):
                     tiers = reasoning_efforts(caps)
                     if tiers:
                         self.assertEqual(tiers, updates['codex_model_catalog']['ciel_reasoning_efforts'])
-                    self.assertNotIn('max_output_tokens', updates)
+                    legacy, _ = adapter.model_configuration_profile(config)
+                    context, output = card.get('max_model_len'), card.get('max_output_tokens')
+                    if context and output and 'max_output_tokens' not in legacy:
+                        self.assertEqual(context, updates['context_window'])
+                        self.assertEqual(min(output, 128000, context // 4), updates['max_output_tokens'])
                     self.assertNotIn('effort_level', updates)
                     self.assertTrue(adapter.project_router_model_metadata(config, model)['router_supported'])
 

@@ -1,0 +1,34 @@
+{
+ "variant": "gateway",
+ "scratch": "C:\\Users\\djlov\\AppData\\Local\\Temp\\limits-e2e-zw92v1en",
+ "source": "C:\\Users\\djlov\\ciel-runtime\\.local\\tmp\\rollback-18b1c1d",
+ "tui_ready": true,
+ "answered": true,
+ "status_lines": [
+  "[stub-combo (cielairouter)] workspace | ciel-runtime 0.2.51 | SSE gate on: open | ctx 1,200/872,000 tok (0.1%) | upstream 1s 20,511 tok                                       Debug · work: plan 0/0"
+ ],
+ "upstream_requests": [
+  {
+   "path": "/v1/messages",
+   "model": "stub-combo",
+   "max_tokens": 128000,
+   "tools": 15,
+   "status": 200
+  }
+ ],
+ "stored": {
+  "context_window": 872000,
+  "context_window_explicit": null,
+  "max_model_len": 872000,
+  "max_output_tokens": 128000,
+  "output_tokens_explicit": null,
+  "catalog_max_output_tokens": 128000,
+  "catalog_output_fallback_tokens": 65536
+ },
+ "router_log": [],
+ "claude_autocompact_log": [
+  "2027-01-02T05:15:12.336Z [DEBUG] autocompact: tokens=[REDACTED] level=ok effectiveWindow=695040"
+ ],
+ "live_settings_unchanged": true,
+ "router_port_closed": true
+}

@@ -230,6 +230,59 @@ class UpstreamRetryServices:
     http: UpstreamRetryHttp
 
 
+def _body_within_output_limit(data: Any, limit: int) -> bytes | None:
+    """The request body asking for at most ``limit`` output, or None when it already does."""
+
+    try:
+        payload = json.loads(data)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    changed = False
+    for key in ("max_tokens", "max_completion_tokens", "max_output_tokens"):
+        value = payload.get(key)
+        if isinstance(value, int) and value > limit:
+            payload[key] = limit
+            changed = True
+    if not changed:
+        return None
+    thinking = payload.get("thinking")
+    if isinstance(thinking, dict) and isinstance(thinking.get("budget_tokens"), int):
+        thinking["budget_tokens"] = min(thinking["budget_tokens"], limit - 1)
+    return json.dumps(payload).encode("utf-8")
+
+
+def _with_output_limit_fallback(
+    open_once: Callable[[], Any],
+    provider: str,
+    request: Any,
+    config: dict[str, Any],
+    log: Callable[[str, str], Any],
+) -> Callable[[], Any]:
+    """Resend once with the lower output limit when a raised one is refused."""
+
+    fallback = config.get("catalog_output_fallback_tokens")
+    if not isinstance(fallback, int) or fallback <= 0:
+        return open_once
+
+    def attempt() -> Any:
+        try:
+            return open_once()
+        except urllib.error.HTTPError as error:
+            if error.code not in (400, 422):
+                raise
+            body = _body_within_output_limit(getattr(request, "data", None), fallback)
+            if body is None:
+                raise
+            log("WARN", f"upstream_output_limit_fallback provider={provider} code={error.code} max_tokens={fallback}")
+            error.close()
+            request.data = body
+            return open_once()
+
+    return attempt
+
+
 def _open_cielairouter_transient(
     open_once: Callable[[], Any],
     *,
@@ -258,6 +311,7 @@ def _open_cielairouter_transient(
             release_read_timeout(getattr(error, "fp", None), budget_for(config, provider))
             raise
         return release_read_timeout(response, budget_for(config, provider))
+    open_once = _with_output_limit_fallback(open_once, provider, request, config, log)
     if (provider != "cielairouter"
             or (_selected_cielairouter_gateway(provider, config) and http.reselect is None)):
         return open_once()

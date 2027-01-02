@@ -850,6 +850,7 @@ def provider_model_catalog_context() -> ProviderModelCatalogContext:
                 provider, pcfg, provider_model_catalog_policy(provider, pcfg).reapply_catalog_profile_at_launch,
                 apply_provider_model_profile, load_config, save_config, router_log),
             lambda provider, pcfg: provider_model_catalog_policy(provider, pcfg).authoritative_upstream_catalog,
+            lambda provider, pcfg: provider_model_catalog_policy(provider, pcfg).refresh_catalog_at_launch,
         ),
         compatibility=ProviderModelCatalogCompatibilityPorts(
             lambda *args, **kwargs: read_model_list_cache(*args, **kwargs),

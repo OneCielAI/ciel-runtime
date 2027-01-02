@@ -29,6 +29,7 @@ from ..architecture import (
     ProviderRequestPolicy,
     ProviderStatusPolicy,
 )
+from ..model_limits import CLIENT_DEFAULT_OUTPUT_TOKENS, gateway_output_limit, model_limit_updates
 from .base import OpenAICompatibleProviderAdapter, provider_configuration
 from .constants import DEFAULT_REQUEST_TIMEOUT_MS, PROVIDER_DEFAULT_BASE_URLS
 
@@ -262,6 +263,8 @@ class CielAiRouterProviderAdapter(OpenAICompatibleProviderAdapter):
             authoritative_upstream_catalog=True,
             per_key_catalog=True,
             reapply_catalog_profile_at_launch=True,
+            # Combos change on the gateway, so a launch asks for the list again.
+            refresh_catalog_at_launch=True,
         )
     )
 
@@ -350,24 +353,27 @@ class CielAiRouterProviderAdapter(OpenAICompatibleProviderAdapter):
             if str(tier).strip()
         ]
         context = _positive_int(info.get("max_model_len"))
-        output_cap = _positive_int(info.get("max_output_tokens"))
+        declared = _positive_int(info.get("max_output_tokens"))
+        output_cap = gateway_output_limit(context, declared)
         claude = bool(_CLAUDE_MODEL.search(model) or _CLAUDE_MODEL.search(root))
-        updates: dict[str, Any] = {
-            "catalog_max_output_tokens": output_cap,
-            "catalog_effort_tiers": tiers or None,
-        }
-        if context:
-            updates["context_window"] = context
-            updates["max_model_len"] = context
-        explicit_output = bool(config.options.get("output_tokens_explicit"))
+        updates = model_limit_updates(
+            config.options,
+            model_context=context,
+            declared_output=output_cap,
+            default_context=self.default_configuration().get("context_window"),
+            default_output=None,
+        )
+        # The router resends with this when the gateway refuses the larger limit.
+        updates["catalog_output_fallback_tokens"] = (
+            (declared or CLIENT_DEFAULT_OUTPUT_TOKENS)
+            if output_cap and output_cap > (declared or 0)
+            else None
+        )
+        updates["catalog_effort_tiers"] = tiers or None
         if claude:
-            # Claude Code knows Claude models natively: it picks its own output
-            # limit and infers effort/thinking support from the model name,
-            # exactly as on the native Anthropic provider.  The catalog limit
-            # still bounds what the router forwards.
+            # Claude Code infers effort/thinking support from a Claude model
+            # name, exactly as on the native Anthropic provider.
             updates["claude_code_supported_capabilities"] = None
-            if not explicit_output:
-                updates["max_output_tokens"] = None
         else:
             supported: list[str] = []
             if any(tier in tiers for tier in ("low", "medium", "high")):
@@ -379,8 +385,6 @@ class CielAiRouterProviderAdapter(OpenAICompatibleProviderAdapter):
             if _supports_thinking(capabilities):
                 supported.append("thinking")
             updates["claude_code_supported_capabilities"] = supported or None
-            if output_cap and not explicit_output:
-                updates["max_output_tokens"] = output_cap
         codex_efforts = [effort for effort in CODEX_REASONING_EFFORTS if effort in tiers]
         templates = [root]
         base_root = _EFFORT_SUFFIX.sub("", root)

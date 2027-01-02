@@ -17,6 +17,7 @@ from ..architecture import (
     ProviderRequestPolicy,
     ProviderStatusPolicy,
 )
+from ..model_limits import model_limit_updates
 from .base import (
     HttpBearerProviderAdapter,
     configuration_policy,
@@ -289,11 +290,17 @@ class OpenCodeProviderAdapter(HttpBearerProviderAdapter):
             legacy_profile, _ = self.model_configuration_profile(config)
             if "supports_vision" not in legacy_profile:
                 updates["supports_vision"] = None
-        # Capacity is not the user's chosen input budget or output setting.
-        if context:
-            updates["max_model_len"] = context
-        elif config.options.get("opencode_catalog_model"):
-            legacy_profile, _ = self.model_configuration_profile(config)
+        defaults = self.default_configuration()
+        legacy_profile, _ = self.model_configuration_profile(config)
+        limits = model_limit_updates(
+            config.options,
+            model_context=context,
+            declared_output=cap,
+            default_context=defaults.get("context_window"),
+            default_output=defaults.get("max_output_tokens"),
+        )
+        updates.update({key: value for key, value in limits.items() if key not in legacy_profile})
+        if not context and config.options.get("opencode_catalog_model"):
             if "max_model_len" not in legacy_profile:
                 updates["max_model_len"] = None
         detail = f"Model context size from provider specs: {context:,} tokens. " if context else ""

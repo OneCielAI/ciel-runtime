@@ -1,0 +1,45 @@
+
+ ▐▛███▛u   Claude Code v2.1.358
+▝▜██████▀  ciel-runtime-cielairouter-stub-combo · API Usage Billing
+ ▝▝   ▝▝   ~\AppData\Local\Temp\limits-e2e-ffvyt5oz\workspace
+
+⚠ CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set, so dangerous rm commands can run without a prompt in bypass permissions mode once managed settings and plugin hooks have loaded. If you
+  didn't set it, check your shell profile.
+⚠ CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set. In bypass permissions mode, once managed settings and plugin hooks have loaded, Claude in Chrome actions in any Chrome connected to your
+  account can run without auto mode's safety check, a permission prompt, or the Chrome extension's site permissions. If you didn't set it, check your shell profile.
+
+▎ Debug mode enabled · logging to C:\Users\djlov\AppData\Local\Temp\limits-e2e-ffvyt5oz\claude\debug\773c74a2-6d35-47e3-bfe9-418a4e6ed445.txt
+
+∷ ciel-work: Ciel Work mode is on: plan and execute by item; new independent requests queue without pausing approved Work. Items show above the prompt · /work-mode help · turn off:
+  ciel-runtime menu → LLM options → Work mode, or the agent (work_mode_set)
+
+❯ say the probe word
+
+● LIMITS-OK
+
+✻ Baked for 0s · done 11:17 PM
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+w: Work 0/0 no goal [+]                                                                                                                                                                             [-]
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⚠ ~/.claude/CLAUDE.md and ~/.claude/rules no longer load here because CLAUDE_CONFIG_DIR is set · to keep using CLAUDE.md, add @~/.claude/CLAUDE.md to
+  ~\AppData\Local\Temp\limits-e2e-ffvyt5oz\claude\CLAUDE.md
+  [stub-combo (cielairouter)] workspace | ciel-runtime 0.2.51 | SSE gate on: open | ctx 1,200/600,000 tok (0.2%) | upstream 1s 20,511 tok                                       Debug · work: plan 0/0
+  ⏵⏵ bypass permissions on (shift+tab to cycle)
