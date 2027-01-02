@@ -365,7 +365,7 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
             row.update(_sow_revision_fields(item, sow_memo))
         if config is not None:
             from .work_fork_reviews import minimum
-            row["fork_review_min"] = minimum(config, {**source, "effective_priority": row.get("effective_priority")})
+            row["fork_review_min"] = minimum(config, source)
         leases[ident] = row
     if host_view and board is not None:
         parked = {ident: row["item_id"] for ident, row in leases.items() if "wait_clear_now" in row}
@@ -608,9 +608,7 @@ def project(store, identity, board=None, *, host_view=False, caller_nonce=None, 
             "capabilities": list(PARALLEL_CAPABILITIES)}
     if config is not None:
         from .work_fork_reviews import minimum
-        from .work_fork_reviews import PRIORITIES, for_priority
         view["work_fork_review_min"] = minimum(config)
-        view["work_fork_review_min_by_priority"] = {p: for_priority(config, p) for p in PRIORITIES}
     if host_view:
         # The Work pane and /work-mode parallel show the same durable rows and
         # server texts as web, REST and ctl. Never in a model's own status.

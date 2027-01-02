@@ -280,30 +280,7 @@ class WorkSowTests(unittest.TestCase):
     def test_status_names_the_template_and_folder(self):
         self.plan()
         state = json.loads(self.call("work_status", format="json")["text"])
-        self.assertEqual({"template": str(self.template), "dir": str(self.directory / "sows"), "minutes": "10"}, state["sow"])
-
-    def test_zero_minutes_is_unlimited_and_reset_restores_default(self):
-        def apply(value):
-            view = settings(self.config, {"key": sow.MINUTES_KEY, "value": value}, lambda _: None)
-            return next(r["value"] for r in view["settings"] if r["key"] == sow.MINUTES_KEY)
-
-        self.assertEqual(0, apply("0"))
-        self.assertEqual(0, self.config["work_sow"]["minutes"])
-        for invalid in ("-1", "1441", "abc", "0.5"):
-            with self.subTest(invalid=invalid), self.assertRaises(WorkPlanError):
-                apply(invalid)
-        self.assertEqual(0, sow.minutes(self.config))
-        advice = self.plan()["text"]
-        self.assertIn("설정된 시간 제한이 없습니다", advice)
-        self.assertIn("사용자가 시간을 말하면 그 시간을 따릅니다", advice)
-        self.assertNotIn("0분", advice)
-        self.assertNotIn("{time}", advice)
-        state = json.loads(self.call("work_status", format="json")["text"])
-        self.assertEqual("0", state["sow"]["minutes"])
-        self.assertEqual(15, apply("15"))
-        self.assertIn("기본 15분 안에 마칩니다", sow.guidance(self.config, self.directory))
-        self.assertEqual(10, apply("default"))
-        self.assertIn("기본 10분 안에 마칩니다", sow.guidance(self.config, self.directory))
+        self.assertEqual({"template": str(self.template), "dir": str(self.directory / "sows")}, state["sow"])
 
     def test_no_sow_tool_and_no_rule_texts(self):
         names = {schema["name"] for schema in m.work_tool_schemas()}

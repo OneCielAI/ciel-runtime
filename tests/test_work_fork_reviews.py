@@ -17,7 +17,7 @@ from ciel_runtime_support.work_guard_diagnostics import diagnose_exception
 from ciel_runtime_support.work_parallel import WorkParallelError
 from ciel_runtime_support.work_parallel_receipts import MAX_TEXT
 from test_work_parallel_mcp import SCOPE, SECRET, _make_env
-from test_work_parallel_rework_worktree import SCOPE as REWORK_SCOPE, ReworkFixture
+from test_work_parallel_rework_worktree import ReworkFixture
 
 
 def review(number, conditions=None, **changes):
@@ -28,31 +28,13 @@ def review(number, conditions=None, **changes):
 
 
 class RecordTests(unittest.TestCase):
-    def test_defaults_per_priority_and_the_setting_is_bounded(self):
-        self.assertEqual([1, 1, 1, 5, 5, 5], [reviews.minimum({}, {"priority": p}) for p in reviews.PRIORITIES])
-        self.assertEqual(1, reviews.minimum(None))
-        # An effective P0 launch carries the P1 lease priority.
-        self.assertEqual(7, reviews.minimum({reviews.CONFIG_KEY: {"P0": 7}}, {"priority": "P1"}, p0=True))
-        self.assertEqual(1, reviews.minimum({reviews.CONFIG_KEY: {"P0": 7}}, {"priority": "P1"}))
-        # The fork's own number beats the priority's; the priority's beats the older single setting.
-        self.assertEqual(0, reviews.minimum({reviews.CONFIG_KEY: {"P4": 2}}, {"priority": "P4", "review_min": 0}))
-        self.assertEqual(2, reviews.minimum({reviews.CONFIG_KEY: {"P4": 2}, reviews.KEY: 9}, {"priority": "P4"}))
-        self.assertEqual(9, reviews.minimum({reviews.KEY: 9}, {"priority": "P5"}))
-        for value, expected in ((0, 0), (1, 1), (10, 10), (11, 5), (-1, 5), ("3", 5), (True, 5), (2.0, 5)):
+    def test_the_default_is_three_and_the_setting_is_bounded(self):
+        self.assertEqual(3, reviews.DEFAULT)
+        self.assertEqual(3, reviews.minimum(None))
+        self.assertEqual(3, reviews.minimum({}))
+        for value, expected in ((0, 0), (1, 1), (10, 10), (11, 3), (-1, 3), ("3", 3), (True, 3), (2.0, 3)):
             with self.subTest(value=value):
-                self.assertEqual(expected, reviews.minimum({reviews.CONFIG_KEY: {"P3": value}}, {"priority": "P3"}))
-
-    def test_priority_setting_is_stored_alone_and_default_restores_it(self):
-        config = {}
-        reviews.set_priority_value(config, "work_fork_review_min_p3", "2")
-        reviews.set_priority_value(config, "work_fork_review_min_p0", "0")
-        self.assertEqual({"P3": 2, "P0": 0}, config[reviews.CONFIG_KEY])
-        reviews.set_priority_value(config, "work_fork_review_min_p3", "default")
-        reviews.set_priority_value(config, "work_fork_review_min_p0", "reset")
-        self.assertEqual({}, config)
-        for bad in ("11", "-1", "x"):
-            with self.assertRaisesRegex(ValueError, "whole number from 0 to 10"):
-                reviews.set_priority_value(config, "work_fork_review_min_p1", bad)
+                self.assertEqual(expected, reviews.minimum({reviews.KEY: value}))
 
     def test_set_value_stores_a_number_and_default_restores_it(self):
         config = {}
@@ -63,11 +45,11 @@ class RecordTests(unittest.TestCase):
         reviews.set_value(config, "2")
         self.assertEqual({reviews.KEY: 2}, config)
         reviews.set_value(config, "3")
-        self.assertEqual({reviews.KEY: 3}, config)
+        self.assertEqual({}, config)
         reviews.set_value(config, "7")
         reviews.set_value(config, "default")
         self.assertEqual({}, config)
-        for bad in ("11", "-1", "many", "1.5"):
+        for bad in ("11", "-1", "many", "", "1.5"):
             with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "whole number from 0 to 10"):
                 reviews.set_value(config, bad)
         self.assertEqual({}, config)
@@ -141,8 +123,8 @@ class ReportTests(unittest.TestCase):
         temp = TemporaryDirectory(prefix="fork-reviews-")
         self.addCleanup(temp.cleanup)
         self.store, self.board, config, self.call = _make_env(Path(temp.name))
-        # The older all-priorities setting pins three, so these tests keep their meaning.
-        self.config = {**config, reviews.KEY: 3}
+        # The product default: no value stored.
+        self.config = {key: value for key, value in config.items() if key != reviews.KEY}
         self.call("configure", {}, changes={"enabled": True, "priority_limits": {"P1": 2}})
         self.worker = self.call("event", {"fork": True}, event="reserve", item_id="n1", priority="P1")
         self.ident = self.worker["lease_id"]
@@ -364,9 +346,7 @@ class SettingTests(unittest.TestCase):
             saved = []
             with patch("ciel_runtime_support.work_parallel_mcp.ledger", return_value=ledger):
                 row = next(r for r in settings(config, {}, None)["settings"] if r["key"] == reviews.KEY)
-                self.assertEqual(("", "number", "next_completion_report"), (row["value"], row["kind"], row["status"]))
-                prows = {r["key"]: r["value"] for r in settings(config, {}, None)["settings"]}
-                self.assertEqual([1, 1, 1, 5, 5, 5], [prows[f"work_fork_review_min_p{n}"] for n in range(6)])
+                self.assertEqual((3, "number", "next_completion_report"), (row["value"], row["kind"], row["status"]))
                 self.assertIn("자체 리뷰 최소 횟수", row["label"])
                 result = settings(config, {"key": reviews.KEY, "value": "4"}, lambda c: saved.append(dict(c)))
                 self.assertEqual(4, next(r for r in result["settings"] if r["key"] == reviews.KEY)["value"])
@@ -380,24 +360,6 @@ class SettingTests(unittest.TestCase):
                 self.assertNotIn(reviews.KEY, config)
                 self.assertEqual(3, len(saved))
 
-    def test_applying_the_unset_shared_row_as_shown_changes_no_priority(self):
-        """2027-01-01 web check: the unset row showed 1, and Apply stored 1 for P3-P5 as well."""
-        from ciel_runtime_support.work_live_settings import settings
-        from ciel_runtime_support.work_parallel import WorkParallelStore
-        with tempfile.TemporaryDirectory() as root:
-            ledger = WorkParallelStore(Path(root) / "ledger.json")
-            config = {}
-            with patch("ciel_runtime_support.work_parallel_mcp.ledger", return_value=ledger):
-                def rows(**args):
-                    return {r["key"]: r["value"] for r in settings(config, args, lambda _: None)["settings"]}
-                before = rows()
-                self.assertEqual("", before[reviews.KEY])
-                self.assertEqual(before, rows(key=reviews.KEY, value=str(before[reviews.KEY])))
-                self.assertEqual({}, config)
-                shared = rows(key=reviews.KEY, value="2")
-                self.assertEqual([2] * 7, [shared[key] for key in (reviews.KEY, *reviews.PRIORITY_KEYS)])
-                self.assertEqual(before, rows(key=reviews.KEY, value=""))
-
     def test_the_menu_knows_its_range_presets_and_help(self):
         from ciel_runtime_support import work_settings_menu as menu
         from ciel_runtime_support.recent_menu_text import TEXT
@@ -406,10 +368,8 @@ class SettingTests(unittest.TestCase):
         self.assertIn(0, menu.NUMBER_PRESETS[reviews.KEY])
         self.assertEqual(4, len(menu.DESCRIPTIONS[reviews.KEY]))
         self.assertEqual(4, len(TEXT[reviews.KEY]))
-        for key in reviews.PRIORITY_KEYS:
-            self.assertEqual((0, 10), menu.NUMBER_RANGES[key])
-            self.assertEqual(4, len(menu.DESCRIPTIONS[key]))
-            self.assertEqual(4, len(TEXT[key]))
+        for text in menu.DESCRIPTIONS[reviews.KEY]:
+            self.assertIn("3", text)
 
     def test_the_report_schema_names_the_fields(self):
         from ciel_runtime_support.work_parallel_schemas import schemas
@@ -453,6 +413,7 @@ class ReworkDetailTests(ReworkFixture):
         self.assertNotIn("rework_advice", decided)
         row = next(row for row in self.pending() if row["lease_id"] == first)
         details = row["rework_details"]
+        self.assertFalse(details["truncated"])
         self.assertTrue(Path(details["path"]).name.endswith(".rework.json"))
         text = details["text"]
         self.assertTrue(text.startswith(self.INSTRUCTIONS + "\nfindings:\n- " + self.FINDINGS[0]))
@@ -502,16 +463,16 @@ class ReworkDetailTests(ReworkFixture):
         row = next(row for row in self.pending() if row["lease_id"] == first)
         self.assertEqual(self.INSTRUCTIONS, row["rework_details"]["text"])
 
-    def test_instructions_and_findings_reach_the_fork_whole(self):
-        """User 2027-01-01: nobody asked for a length or count limit on them."""
+    def test_long_instructions_are_accepted_up_to_the_limit_and_named_beyond_it(self):
+        from ciel_runtime_support.work_sow_addenda import INSTRUCTIONS_LIMIT
         first, _ = self.submitted()
-        instructions, finding = "가" * 120000, "나" * 30000
-        findings = [finding + str(n) for n in range(150)]
-        decided = self.decide(first, rework_instructions=instructions, findings=findings)
+        with self.assertRaisesRegex(WorkParallelError, "rework_instructions must be at most 20000 characters.*sow_addendum"):
+            self.decide(first, rework_instructions="가" * (INSTRUCTIONS_LIMIT + 1))
+        self.assertIsNone(self.reviews()[first]["decision"])
+        decided = self.decide(first, rework_instructions="가" * INSTRUCTIONS_LIMIT)
         self.assertEqual("rework_ready", decided["state"])
-        text = next(row for row in self.pending() if row["lease_id"] == first)["rework_details"]["text"]
-        self.assertTrue(text.startswith(instructions + "\nfindings:\n- " + findings[0]))
-        self.assertTrue(text.endswith("- " + findings[-1]))
+        row = next(row for row in self.pending() if row["lease_id"] == first)
+        self.assertEqual(INSTRUCTIONS_LIMIT, len(row["rework_details"]["text"]))
 
     def test_the_rework_fork_reviews_its_result_again(self):
         """A rework is a new lease: earlier rounds do not count for it."""
@@ -542,46 +503,6 @@ class ReworkDetailTests(ReworkFixture):
             report(replacement, token, reviews=[])
         self.assertEqual("running", self.lease(replacement)["state"])
         self.assertEqual("submitted", report(replacement, token, reviews=[review(3), review(4)])["state"])
-
-    def test_a_p0_rework_is_told_the_count_its_report_is_checked_against(self):
-        """2026-12-31: the rework dispatch carries only the stored P1, so the fork was told
-        P1's count (4) while its completion report needed P0's (2)."""
-        del self.config[reviews.KEY]
-        self.config[reviews.CONFIG_KEY] = {"P0": 2, "P1": 4}
-        item = self.board.item
-        nodes = {node["id"]: node for node in self.board.read()["nodes"]}
-        root = nodes[item]
-        while root.get("parent_id"):
-            root = nodes[root["parent_id"]]
-        m.p0_state(self.store).activate_root(REWORK_SCOPE, root["id"], root.get("created_at"), set_by="user",
-                                             expected_version=0)
-
-        def report(lease_id, token, *rounds):
-            with patch.object(m, "ledger", return_value=self.store):
-                return json.loads(m.report({
-                    "lease_id": lease_id, "worker_token": token, "event": "completion",
-                    "plan_version": self.board.read()["version"], "artifact": "a" * 64, "evidence": "e",
-                    "detail": {"summary": "s", "verification": "v", "coverage": [{"item_id": item, "verified": True}],
-                               "reviews": [review(n) for n in rounds]}}, self.board, self.config, bind_wait=0))
-
-        reserved = self.call("event", {"fork": True, "workspace_repo": str(self.repo)}, event="p0_reserve", item_id=item)
-        launch = {key: reserved[key] for key in ("intent_id", "lease_id", "dispatch_name")}
-        assigned = self.call("event", {"internal": True}, event="p0_launch_assignment", **launch)
-        self.assertEqual((2, 2), (reserved["fork_review_min"], assigned["fork_review_min"]))
-        self.call("event", {"internal": True}, event="p0_launch_spawning", **launch)
-        first = reserved["lease_id"]
-        self.call("event", {"host_id": "worker-1", "agent_name": reserved["dispatch_name"]}, event="bind", lease_id=first)
-        report(first, assigned["worker_token"], 1, 2)
-        self.idle(first)
-        replacement = self.decide(first, rework_instructions=self.INSTRUCTIONS)["dispatch"]["lease_id"]
-        told = self.call("event", {"fork": True}, event="rework_dispatch", lease_id=replacement)
-        self.assertEqual(("P1", 2), (told["priority"], told["fork_review_min"]))
-        token, name = self.launch(replacement, 1, "agent-a1")
-        self.bind(replacement, "agent-a1", name)
-        self.addCleanup(reviews.settled, replacement)
-        with self.assertRaisesRegex(WorkParallelError, "completion reviews required: 0 of 2"):
-            report(replacement, token)
-        self.assertEqual("submitted", report(replacement, token, 3, 4)["state"])
 
 
 if __name__ == "__main__":

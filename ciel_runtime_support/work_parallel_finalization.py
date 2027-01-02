@@ -13,7 +13,6 @@ import os
 import re
 import secrets
 import threading
-import sys
 import time
 import uuid
 from pathlib import Path
@@ -92,9 +91,13 @@ def decision_digest(lease_id, decision, evidence, findings=None, rework_instruct
     body = {"lease_id": lease_id, "decision": decision, "evidence": evidence,
             "findings": [] if findings is None else findings,
             "rework_instructions": "" if rework_instructions is None else rework_instructions}
-    require(type(body["findings"]) is list and all(text(value, sys.maxsize) for value in body["findings"]),
-            "findings must be a list of non-empty strings")
-    require(type(body["rework_instructions"]) is str, "rework_instructions must be a string")
+    require(type(body["findings"]) is list and len(body["findings"]) <= 100
+            and all(text(value, 2_000) for value in body["findings"]),
+            "findings must be at most 100 entries of 1-2000 characters")
+    from .work_sow_addenda import INSTRUCTIONS_LIMIT
+    require(type(body["rework_instructions"]) is str and len(body["rework_instructions"]) <= INSTRUCTIONS_LIMIT,
+            "rework_instructions must be at most %d characters; put longer ones in a document and pass its path "
+            "as sow_addendum" % INSTRUCTIONS_LIMIT)
     if sow_addendum is not None:
         # Present only when main attached one, so a decision without an
         # addendum keeps the digest every earlier build recorded.

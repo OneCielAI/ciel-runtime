@@ -17,7 +17,7 @@ FIELDS = {
     "role": {"type": "string", "enum": ["worker", "resume"]},
     "expected_version": {"type": "integer", "minimum": 0},
     "review_min": {"type": "integer", "minimum": 0, "maximum": 10,
-                   "description": "Omit to use its priority setting; overrides it for this fork only. 0 off."},
+                   "description": "Omit to use work_fork_review_min; overrides it for this fork only. 0 off."},
     "changes": {"type": "object"}, "event": {"type": "string"},
     "artifact": {"type": "string"}, "evidence": {"type": "string"},
     "plan_version": {"type": "integer", "minimum": 0},
@@ -35,7 +35,7 @@ FIELDS = {
     # them is in the managed texts (mod_review_checks, the skill): the schemas of
     # all tools together stay under 12 kB (test_each_tool_schema_lists_only_its_own_arguments).
     "findings": {"type": "array", "items": {"type": "string"}, "description": "Delivered to the rework fork."},
-    "rework_instructions": {"type": "string", "description": "Delivered to the rework fork."},
+    "rework_instructions": {"type": "string", "description": "Delivered to the rework fork; max 20000."},
     "sow_addendum": {"type": "string", "maxLength": 1024,
                      "description": "Optional separate SOW addendum document reference for rework; supplements, never replaces, the original item SOW. No document content or format check."},
     "generation": {"type": "integer", "minimum": 1},

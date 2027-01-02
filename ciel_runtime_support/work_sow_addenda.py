@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-import sys
 import uuid
 
 from .work_sow_field import normalize
@@ -77,6 +76,9 @@ def read(journal, row):
 # frozen, so the text is kept beside them like the SOW addendum, in its own file.
 
 # Main's instructions for a rework: delivered to the fork, never stored in the review row.
+INSTRUCTIONS_LIMIT = 20_000
+DETAILS_BYTES = 8 * 1024 * 1024
+DETAILS_PROMPT_CHARS = 24_000
 _PACKET = ('failed_qa', 'observed', 'fix', 'evidence_required')
 
 
@@ -84,12 +86,9 @@ def rework_details(args):
     """Main's rework text by field, or None when it sent none beyond evidence."""
     from .work_parallel_report_shape import clean_strings, clean_text
     packet = args.get('rework') if isinstance(args.get('rework'), dict) else {}
-    # Delivered whole: no length or count limit (user 2027-01-01).
-    def whole(value):
-        return clean_strings(value, items=sys.maxsize, chars=sys.maxsize)
-    details = {'instructions': clean_text(args.get('rework_instructions'), sys.maxsize) or '',
-               'findings': whole(args.get('findings')),
-               **{key: whole(packet.get(key)) for key in _PACKET}}
+    details = {'instructions': clean_text(args.get('rework_instructions'), INSTRUCTIONS_LIMIT) or '',
+               'findings': clean_strings(args.get('findings')),
+               **{key: clean_strings(packet.get(key)) for key in _PACKET}}
     return details if any(details.values()) else None
 
 
@@ -113,14 +112,18 @@ def save_details(journal, row, details):
 
 
 def read_details(journal, row):
-    """The whole {text, path} for the rework fork's prompt, or None."""
+    """{text, path, truncated} for the rework fork's prompt, or None."""
     if row.get('decision') != 'rework' and not row.get('replacement_lease_id'):
         return None
     path = _details_path(journal, row)
     if path is None:
         return None
     try:
-        data = json.loads(path.read_bytes())
+        with path.open('rb') as stream:
+            raw = stream.read(DETAILS_BYTES + 1)
+        if len(raw) > DETAILS_BYTES:
+            return None
+        data = json.loads(raw)
         if any(data.get(key) != row.get(key) for key in ('lease_id', 'decision_id', 'decision_digest')):
             return None
         details = data['details']
@@ -130,4 +133,5 @@ def read_details(journal, row):
         text = '\n'.join(lines)
     except (OSError, ValueError, TypeError, AttributeError, KeyError):
         return None
-    return {'text': text, 'path': str(path)} if text else None
+    return {'text': text[:DETAILS_PROMPT_CHARS], 'path': str(path),
+            'truncated': len(text) > DETAILS_PROMPT_CHARS} if text else None

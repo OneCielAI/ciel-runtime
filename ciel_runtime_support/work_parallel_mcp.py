@@ -1025,9 +1025,7 @@ def report(args, board_store, config, *, bind_wait=None, on_bind_wait=None, cloc
             on_bind_wait(lease["id"], clock() - started, not _awaiting_bind(lease))
         if _awaiting_bind(lease):
             raise WorkParallelError(_bind_pending_text())
-    from .work_parallel import _p0_active_lease_ids
-    review_min = minimum(config if isinstance(config, dict) else None, lease,
-                         p0=lease["id"] in _p0_active_lease_ids(store.path))
+    review_min = minimum(config if isinstance(config, dict) else None, lease)
     return json.dumps(_worker_event(store, board_store, lease, args, review_min), ensure_ascii=False)
 
 
@@ -4135,22 +4133,20 @@ def _with_start_delay(config, assignment):
                                                                     assignment)}
 
 
-def _review_count(config, lease, p0=False):
+def _review_count(config, lease):
     from .work_fork_reviews import minimum
-    return minimum(config if isinstance(config, dict) else None, lease, p0=p0)
+    return minimum(config if isinstance(config, dict) else None, lease)
 
 
-def _dispatched(config, board_store, assignment, log=None, p0=False):
+def _dispatched(config, board_store, assignment, log=None):
     """A reservation result with its start delay, recorded on the item's board node.
 
     User requirement 2026-12-10: the board keeps when the fork was dispatched,
     when its start delay ends and (at bind) when it really started
-    (work_fork_start_trace). The record never blocks the dispatch. ``p0`` names a
-    P0 lease whose assignment carries only its stored P1 (a rework), so the fork
-    is told the same review count its completion report is checked against.
+    (work_fork_start_trace). The record never blocks the dispatch.
     """
     result = _with_start_delay(config, assignment)
-    result["fork_review_min"] = _review_count(config, assignment, p0)
+    result["fork_review_min"] = _review_count(config, assignment)
     result.update(_sow_for_fork(config, board_store, result.get("item_id")))
     from .work_fork_start_trace import record_dispatch
     record_dispatch(board_store, result, log=log)
@@ -4424,11 +4420,11 @@ def run(name, args, board_store, identity, config, save_config, log=None):
                            "generation": run_row["generation"], "plan_version": lease["plan_version"],
                            "workspace": lease.get("workspace"), "worker_token": token,
                            "item_title": _clip(item.get("item_title"), 300), "item_ref": _clip(item.get("item_ref"), 100),
-                           "item_note": item.get("item_note") or "", "goal_title": _clip(item.get("goal_title"), 300),
+                           "item_note": _clip(item.get("item_note"), 8000), "goal_title": _clip(item.get("goal_title"), 300),
                            "item_path": [_clip(t, 120) for t in (item.get("item_path") or [])[:8]],
                            **reference_projection(item.get("item_sow")),
                            **_sow_for_fork(config, board_store, lease["item_id"]),
-                           "fork_review_min": _review_count(config, {**lease, "effective_priority": "P0"}),
+                           "fork_review_min": _review_count(config, lease),
                            "dispatch_without_approval": True}, ensure_ascii=False)
     if event == "p0_launch_spawning":
         if actor is not None or host.get("internal") is not True:
@@ -4724,7 +4720,6 @@ def run(name, args, board_store, identity, config, save_config, log=None):
         require(source is not None, "rework finalization is not dispatch-ready")
         require(source["launch"]["state"] in ("none", "spawn_denied"),
                 "rework launch intent outcome is unresolved; reconcile its dispatch name first")
-        from .work_parallel import _p0_active_lease_ids
         token = secrets.token_hex(32)
         d, _ = store.rotate_reserved_capability(replacement_id, hash_worker_token(token),
                                                 expected_version=version)
@@ -4734,8 +4729,7 @@ def run(name, args, board_store, identity, config, save_config, log=None):
             "plan_version": replacement["plan_version"], "item_id": replacement["item_id"],
             "priority": replacement["priority"], "role": "resume",
             "generation": source["replacement_generation"],
-            "workspace": replacement.get("workspace")}, log,
-            p0=replacement_id in _p0_active_lease_ids(store.path)), ensure_ascii=False)
+            "workspace": replacement.get("workspace")}, log), ensure_ascii=False)
     if event in ("reserve", "reserve_next", "p0_reserve", "p0_reserve_next"):
         if actor is not None or host.get("fork") is not True or not ready:
             raise WorkParallelError("verified coordinator fork capability required")
